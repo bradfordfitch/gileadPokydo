@@ -655,7 +655,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             <% } %>
                             <% if (Object.keys(category.subcategories).length > 0) {%>
                               <% for (let subcategory in category.subcategories) {%>
-                                <li><h5 class="ms-4 mt-3"><%=subcategory%></h5></li>
+                                <h5 class="ms-4 mt-3"><%=subcategory%></h5>
                                 <% category.subcategories[subcategory].forEach((space) => { %>
                                   <li class="list-group-item justify-content-between align-items-start" id="space-<%= space._id %>" data-category="<%= category.categoryName.replace(/\s+/g, '-') %>" data-subcategory="<%= subcategory.replace(/\s+/g, '-') %>" >
                                     <div class="row d-flex">
