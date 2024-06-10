@@ -1,0 +1,199 @@
+<% layout('layouts/boilerplate') %>
+
+<style>
+  li:hover {
+    background-color: lightgray;
+  }
+
+  .list-group-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+  }
+  
+  .left-content {
+      display: flex;
+      align-items: center;
+  }
+
+
+  .quantity-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .change-qty {
+    cursor: pointer;
+    width: 20px;
+    height: 20px;
+    background: #f2f2f2;
+    border-radius: 4px;
+    padding: 8px;
+    border: 1px solid #ddd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none; /* prevent text selection */
+  }
+
+  .qty-input {
+    width: 35px; /* Adjust the width to your preference */
+    height: 20px;
+    font-size: 12px; /* Adjust the font size to your preference */
+    align-items: center;
+  }
+
+  .change-qty {
+    min-width: 20px; /* Adjust the min-width to keep the buttons small */
+  }
+
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* Firefox */
+  input[type=number] {
+    -moz-appearance: textfield;
+  }
+</style>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<div class="container">
+  <h1>New Space Component</h1>
+  <div class="card card-body">
+    <form
+      class="row g-3 mt-0 needs-validation d-grid"
+      id="newAttributeForm"
+      method="POST"
+      action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/components"
+      novalidate
+      enctype="multipart/form-data">
+      <div class="row mb-3">
+        <div class="col-6 col-lg-4 mb-3">
+          <input type="text" class="form-control attributeForm" id="attributeName" name="attribute[name]" placeholder="Name" required>
+        </div>
+        <div class="col-6 col-lg-4 mb-3">
+          <input type="text" class="form-control attributeForm" id="attributeCategory" name="attribute[category]" placeholder="Category" list="attributeCategoryList" required>
+            <datalist id="attributeCategoryList">
+              <% for (const category of attributeCategories) { %>
+                <option value="<%= category %>">
+              <% } %>
+            </datalist>
+        </div>
+        <div class="col-6 col-lg-4">
+          <input type="number" min="1" class="form-control attributeForm" id="attributePrice" name="attribute[price]" placeholder="Unit Price">
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-12">
+          <input type="text" class="form-control attributeForm" id="attributeLink" name="attribute[link]" placeholder="Link">
+        </div>
+        <div class="col-12 mt-3">
+          <textarea type="text" class="form-control attributeForm" id="attributeNotes" placeholder="Notes" name="attribute[notes]" rows="3"></textarea>
+        </div>
+      </div>
+      
+      
+      <div class="col mb-2 ">
+        <a class="btn btn-outline-secondary " data-bs-toggle="collapse" href="#showAllSpaces" role="button" aria-expanded="false" aria-controls="showAllSpaces">
+          Link Component to Spaces
+        </a>
+        <a class="btn btn-outline-secondary ms-2" data-bs-toggle="collapse" href="#photos" role="button" aria-expanded="false" aria-controls="photos">
+          Images
+        </a>
+      </div>  
+      
+      <div class="collapse" id="photos">
+        <input type="file" name="image" id="" multiple>
+      </div>
+
+      <div class="collapse" id="showAllSpaces">
+        <div class="row">
+          <div class="col-6">
+            <h5>Unlinked Spaces</h5>
+            <div class="card" style="max-height: 500px; overflow-y: auto;">
+              <ul class="list-group list-group-flush">
+                <% spaces.forEach(space => { %>
+                  <li class="list-group-item spaceListItem" spaceid="<%= space._id %>">
+                    <div>
+                        <span class="badge text-bg-secondary"><%= space.category %></span>
+                        <span class="text-end halfP"><%= space.fullName %></span>
+                    </div>
+                    <div class="quantity-controls d-none">
+                      <button type="button" class="btn change-qty minus">-</button>
+                      <input type="number" class="form-control qty-input text-center" name="attributeQuantities[<%= space._id %>]" min="1" value="1">
+                      <button type="button" class="btn change-qty plus">+</button>
+                    </div>
+                    <span class="badge text-bg-success align-items-end spaceListLinkButton" spaceid="<%= space._id %>">
+                        <i class="bi bi-link-45deg"></i>
+                    </span> 
+                  </li>    
+                <% }) %>
+              </ul>
+            </div>
+          </div>
+          <div class="col-6">
+            <h5>Linked Spaces</h5>
+            <div class="card" style="max-height: 500px; overflow-y: auto;">
+              <ul class="list-group list-group-flush" id="associatedSpacesList">
+
+              </ul>
+            </div>          
+          </div>
+        </div>
+      </div>
+        
+        
+ 
+    
+    <div class="row my-3 mb-0">
+      <div class="col d-grid">
+        <a
+          class="btn btn-secondary "
+          <% if (project.master) { %>
+            <% if (scenario.master === true) { %>
+              <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') { %>
+                href="/user/assumptions/default/squareFeet#attributes"
+              <% } %>
+              <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') { %>
+                href="/user/assumptions/default/squareMeters#attributes"
+              <% } %>
+            <% } %>
+            href="/user/assumptions/presets/<%=scenarioId%>#attributes"
+          <% } else { %>
+            <% if (scenario.flow === "Headcount") { %>
+              href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"
+            <% } else { %>
+              href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area"
+            <% } %>
+          <% } %>
+
+          
+          >Back
+        </a>
+     </div>
+      <div class="col d-grid"><button type="submit" class="btn btn-primary " id="submitBtn" >Save</button></div>
+      
+    </div>
+    </form>
+  </div>
+</div>
+
+
+
+<div 
+  id="data" 
+  style="display: none;" 
+  data-project-id="<%= projectId %>" 
+  data-scenario-id="<%= scenarioId %>" 
+
+  >
+</div>
+
+<!-- <script src="/scripts/searchLogic.js"></script> -->
+<script src="/scripts/user/attributes/new.js"></script>
+<script src="/js/preventDoubleClick.js"></script>

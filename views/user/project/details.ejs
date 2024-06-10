@@ -1,0 +1,671 @@
+<% layout('layouts/boilerplate') %>
+
+
+
+<div 
+  id="data" 
+  style="display: none;" 
+  projectId="<%= projectId %>" 
+  unitOfMeasurement="<%= project.unitOfMeasurement %>"
+  >
+</div>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<div class="p-lg-3 p-1">
+  <h1 class="mb-4"><a class="me-3" href="/user/projects/"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a><%= project.name %></h1>
+
+  <div class="row align-items-stretch">
+    <div class="col-12 col-lg-3 col-xxl-2 d-grid mb-4 mb-lg-0 pe-0" >
+      <div class="col-12 m-0  d-flex">
+        <div class="card grey-fill">
+            <div class="card-header text-white h6" style="background-color: #88d8f5;">Menu</div>
+            <div class="px-2 pt-3 pb-1">
+              <div class="row">
+                <div class="col-12 m-0 h5 d-grid">
+                  <a class="btn btn-success align-left" id="displayNewScenarioModal">
+                    <i class="bi bi-plus-circle me-2"></i> New Scenario
+                  </a>
+                </div>
+                <div class="col-12 mt-2 h5 d-grid">
+                  <a href="/user/projects/<%= projectId %>/sideBySide" class="btn btn-primary text-white align-left">
+                    <i class="bi bi-layout-three-columns me-2"></i> Analysis
+                  </a>
+                </div>
+                
+              </div>
+              <hr class="my-2">
+              <h6 class="greyText">Manage Project</h6>
+              <div class="row">
+                <div class="col-12 m-0 h5 d-grid ">
+                  <a href="/user/projects/<%= projectId %>/edit" class="btn btn-secondary align-left">
+                    <i class="bi bi-pencil me-2"></i> Edit project
+                  </a>
+                </div>
+                <div class="col-12 mt-2 h5 d-grid">
+                  <button data-bs-toggle="modal" data-bs-target="#deleteModal<%= project._id %>" id="triggerDeleteProjectModal" class="btn btn-danger align-left">
+                    <i class="bi bi-trash me-2"></i> Delete Project
+                  </button>
+                </div>
+              </div>
+            </div>
+
+        
+          
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-9 col-xxl-10 d-flex">
+      <div class="card card-body pb-2 grey-fill">
+        <div class="row">
+          <div class="col-8">
+            <h3>Project Details</h3>
+          </div>
+          <div class="col-4 text-end">
+            <a href="/user/projects/<%= projectId %>/edit" class="badge rounded-pill text-bg-secondary px-2">Edit</a>
+          </div>
+        </div>
+        
+        <div class="row">
+          <% if (project.location && (project.location.addressLine1 !== "" || project.location.addressLine2 !== "" || project.location.city !== "" || project.location.country !== "")) {%>
+            <div class="col-5 col-xl-2 pe-2">
+              <% if (project.location.addressLine1 !== "") {%>
+                <h5 class="mt-1 mb-0">Location</h5>
+                <p class="mb-0"><%= project.location.addressLine1 %></p>
+              <% } %>
+              <% if (project.location.addressLine2 !== "") {%>
+                <p class="mb-0"><%= project.location.addressLine2 %></p>
+              <% } %>
+              <% if (project.location.city !== "") {%>
+                <p class="mb-0"><%= project.location.city %>, <%= project.location.state ? project.location.state : '' %> <%= project.location.zip ? project.location.zip : '' %></p>
+              <% } %>
+              <% if (project.location.country !== "") {%>
+                <p class="mb-0"><%= project.location.country %></p>
+              <% } %>  
+            </div>
+          <% } %>
+          <% if (project.description && project.description.length > 0) { %>
+            <div class="col-7 col-xl-4 ps-2 <%= (project.location && (project.location.addressLine1 !== "" || project.location.addressLine2 !== "" || project.location.city !== "" || project.location.country !== "")) ? 'border-left' : 'ms-1' %>">
+                <h5 class="mt-1 mb-0">Description</h5>
+                <p class="card-text mb-0" style="font-size: .9rem;">
+                    <%= project.description.substring(0, 200) %><%= project.description.length > 200 ? '...' : '' %>
+                </p>
+            </div>
+          <% } %>
+          
+        </div>
+        
+        <!-- <hr class="mt-2 mb-1"> -->
+
+        <div class="row">
+          <div class="col-12 mt-2 col-lg-4 col-xl-3 pe-lg-1">
+            <div class="card p-2 text-center">
+              <strong id="halfP" style="font-size: .9rem;">Date Created</strong>
+              <p class="lead mb-0"><%= new Date(project.dateCreated.getTime() + project.dateCreated.getTimezoneOffset() * 60000).toLocaleDateString('en-US') %></p>
+            </div>
+          </div>
+          <div class="col-12 mt-2 col-lg-4 col-xl-3 pe-lg-1">
+            <div class="card p-2 text-center">
+              <strong id="halfP" style="font-size: .9rem;">Move-In Date</strong>
+              <p class="lead mb-0"><%= new Date(project.datePlanning.getTime() + project.datePlanning.getTimezoneOffset() * 60000).toLocaleDateString('en-US') %></p>
+            </div> 
+          </div>
+          <div class="col-12 mt-2 col-lg-4 col-xl-3 ">
+            <div class="card p-2 text-center">
+              <strong id="halfP" style="font-size: .9rem;">Time Horizon</strong>
+              <p class="lead mb-0"><%= timeHorizonString %></p>
+            </div> 
+          </div>
+          <% if (project.currentRentable || project.currentLeaseExpiration || project.currentNumFloors) { %>
+            <div class="col-12">
+              <hr class="my-2">
+            </div>
+            <h5>Current Building Details</h5>
+          <% } %>
+          <% if (project.currentLeaseExpiration) { %>
+            <div class="col-12 mt-2 col-lg-4 pe-lg-1">
+              <div class="card p-2 text-center">
+                <strong id="halfP" style="font-size: .9rem;">LXD</strong>
+                <p class="lead mb-0"><%= new Date(project.currentLeaseExpiration.getTime() + project.currentLeaseExpiration.getTimezoneOffset() * 60000).toLocaleDateString('en-US') %></p>
+              </div>
+            </div>
+          <% } %>
+          <% if (project.currentRentable) { %>
+            <div class="col-12 mt-2 col-lg-4 px-lg-1">
+              <div class="card p-2 text-center">
+                <strong id="halfP" style="font-size: .9rem;">RSF</strong>
+                <p class="lead mb-0"><%= project.currentRentable.toLocaleString("en-US") %></p>
+              </div> 
+            </div>
+          <% } %>
+          <% if (project.currentNumFloors) { %>
+            <div class="col-12 mt-2 col-lg-4 ps-lg-1 pe-xl-1">
+              <div class="card p-2 text-center">
+                <strong id="halfP" style="font-size: .9rem;">Floors</strong>
+                <p class="lead mb-0"><%= project.currentNumFloors %></p>
+              </div> 
+            </div>
+          <% } %>
+          
+          
+        </div>
+        
+      </div>
+    </div>
+  </div>
+
+  <% if (project.scenarios.length > 0) {%>
+    <h3 class="my-3"><%= project.scenarios.length %> Scenario<%= project.scenarios.length > 1 ? 's' : '' %>:</h3>
+  <% } %>
+  <div class="row">
+    <% project.scenarios.forEach(scenario => { %>
+    
+    <!-- original Card -->
+    <div class="col-xl-4 col-md-6 col-12 mb-4">
+      <div class="card grey-fill">
+        <div class="card-body">
+          <div class="row mb-2">
+            <div class="col-12 d-flex justify-content-between align-items-center">
+              <div class="d-flex align-items-center">
+                  <h4 class="card-title m-0 d-flex align-items-center">
+                      <span class="scenarioName" scenario-id="<%= scenario._id %>"><%= scenario.name.length > 26 ? scenario.name.slice(0,26)+'...' : scenario.name %></span>
+                      <i class="star <%= scenario.favorited ? 'fa-solid favorited' : 'fa-regular' %> fa-star" favoriteStatus="<%= scenario.favorited ? 'true' : 'false' %>" sId="<%= scenario._id %>" style="font-size: 0.66em; margin-left: 4px; position: relative; top: 2px;"></i> <!-- Adjust the top property as needed -->
+                  </h4>
+              </div>
+              <button
+                  type="submit"
+                  class="btn btn-close"
+                  data-bs-toggle="modal"
+                  data-bs-target="#deleteModal<%= scenario._id %>"
+                  aria-label="Delete">
+              </button>
+           </div>
+        </div>
+        
+        <h6 class="card-subtitle mb-2 text-body-secondary">
+          <div class="row">
+            <div class="col-6 pe-0 ">
+              <% if (scenario.flow === "Headcount") { %>
+                <%= scenario.totalArea.rentable.toLocaleString("en-US")%> <%= project.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM" %>
+              <% } else { %>
+                <%= Math.round(scenario.dynamicArea).toLocaleString("en-US") %> <%= project.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM" %>
+              <% } %>
+            </div>
+            <div class="col-6 ps-0" style="text-align: end;" >
+              
+              <i class="halfP me-1 <%= scenario.flow === 'Area' ? 'fa-solid fa-ruler' : 'fa-solid fa-person' %>"
+                data-bs-toggle="tooltip" 
+                data-bs-placement="bottom" 
+                title="Input Method: <%= scenario.flow === 'Area' ? 'Area' : 'Headcount' %>">
+             </i>
+              <% if (scenario.dateCreated) { %>
+                <span class="btn btn-sm btn-outline-secondary m-0 px-2 py-0 "  data-bs-toggle="tooltip" data-bs-placement="bottom" title="Scenario Created: <%= new Date(scenario.dateCreated.getTime() + scenario.dateCreated.getTimezoneOffset() * 60000).toLocaleDateString('en-US', { year: '2-digit', month: 'numeric', day: 'numeric' }) %>"><i class="fa-regular fa-calendar me-1 halfP"></i><span class="halfP"><%= new Date(scenario.dateCreated.getTime() + scenario.dateCreated.getTimezoneOffset() * 60000).toLocaleDateString('en-US', { year: '2-digit', month: 'numeric', day: 'numeric' }) %></span></span>
+                
+              <% } %>
+            </div>
+          </div>
+        </h6>
+        <hr class="mb-2 mt-0" />
+
+        <h5>Individual Seating</h5>
+          
+        <div class="row">
+          <div class="col-6 pe-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <% if (scenario.flow === "Headcount") { %>
+                  <%= scenario.planningPopulation.toLocaleString("en-US") %>
+                <% } else { %>
+                  <%= scenario.dynamicHeadcount.toLocaleString("en-US") %>
+                <% } %>
+              </h6>
+              <p class="lead m-0 fs-6">People</p>
+            </div>
+          </div>
+          <div class="col-6 ps-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <% if (scenario.flow === "Headcount") { %>
+                  <%= (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all).toLocaleString("en-US") %>
+                <% } else { %>
+                  <%= scenario.dynamicSeats.toLocaleString("en-US") %>
+                <% } %>
+              </h6>
+              <p class="lead m-0 fs-6">Seats</p>
+            </div>
+          </div>
+          <div class="col-6 pe-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <% if (scenario.flow === "Headcount") { %>
+                  <%= (scenario.planningPopulation/(scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %>
+                <% } else { %>
+                  <%= (scenario.dynamicHeadcount/scenario.dynamicSeats).toFixed(2) %>
+                <% } %>
+              </h6>
+              <p class="lead m-0 fs-6">Sharing Ratio</p>
+            </div>
+          </div>
+          <div class="col-6 ps-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <% if (scenario.flow === "Headcount") { %>
+                  <%= Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.planningPopulation * 100) %>%
+                <% } else { %>
+                  <%= Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.dynamicHeadcount * 100) %>% 
+                <% } %>
+              </h6>
+              <p class="lead m-0 fs-6">Assigned</p>
+            </div>
+          </div>
+        </div>
+        <h6 class="card-title">Workstations</h6>
+        <div class="row">
+          <div class="col-6 pe-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= scenario.summaryStats.workstations.assigned %>
+              </h6>
+              <p class="lead m-0 fs-6">Assigned</p>
+            </div>
+          </div>
+          <div class="col-6 ps-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= scenario.summaryStats.workstations.shared %>
+              </h6>
+              <p class="lead m-0 fs-6">Shared</p>
+            </div>
+          </div>
+        </div>
+        <h6 class="card-title">Offices</h6>
+        <div class="row">
+          <div class="col-6 pe-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= scenario.summaryStats.offices.assigned %>
+              </h6>
+              <p class="lead m-0 fs-6">Assigned</p>
+            </div>
+          </div>
+          <div class="col-6 ps-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= scenario.summaryStats.offices.shared %>
+              </h6>
+              <p class="lead m-0 fs-6">Shared</p>
+            </div>
+          </div>
+        </div>
+
+        <hr class="mb-2 mt-2" />
+
+        <h5>Collaborative Seating</h5>
+
+        <div class="row">
+          <div class="col-6 pe-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= scenario.summaryStats.meetingRooms.settings + scenario.summaryStats.openCollabs.settings %>
+              </h6>
+              <p class="lead m-0 fs-6">Spaces</p>
+            </div>
+          </div>
+          <div class="col-6 ps-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= ((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %> : 1.00
+              </h6>
+              <p class="lead halfp m-0 fs-6">Collab Ratio</p>
+            </div>
+          </div>
+        </div>
+
+        <h6 class="card-title">Meeting Rooms</h6>
+        <div class="row">
+          <div class="col-6 pe-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= scenario.summaryStats.meetingRooms.settings %>
+              </h6>
+              <p class="lead m-0 fs-6">Rooms</p>
+            </div>
+          </div>
+          <div class="col-6 ps-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= scenario.summaryStats.meetingRooms.seats %>
+              </h6>
+              <p class="lead m-0 fs-6">Seats</p>
+            </div>
+          </div>
+        </div>
+        <h6 class="card-title">Open Collaboration</h6>
+        <div class="row">
+          <div class="col-6 pe-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= scenario.summaryStats.openCollabs.settings %>
+              </h6>
+              <p class="lead m-0 fs-6">Settings</p>
+            </div>
+          </div>
+          <div class="col-6 ps-1">
+            <div class="card p-2 light-grey-fill mb-2 text-center">
+              <h6 class="card-title m-0">
+                <%= scenario.summaryStats.openCollabs.seats %>
+              </h6>
+              <p class="lead m-0 fs-6">Seats</p>
+            </div>
+          </div>
+        </div>
+
+        
+        
+            <div class="btn-group mt-2">
+              <a
+                type="button "
+                <% if (scenario.flow === "Headcount") { %>
+                  href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount/program"
+                <% } else { %>
+                  href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/area/program"
+                <% } %>
+                class="btn btn-primary pe-2"
+                >View Program</a
+              >
+              <button
+                type="button"
+                class="btn btn-primary dropdown-toggle dropdown-toggle-split ps-2"
+                data-bs-toggle="dropdown"
+                aria-expanded="false">
+                <span class="visually-hidden">Toggle Dropdown</span>
+              </button>
+              <% if (scenario.flow === "Headcount") {%>
+                <ul class="dropdown-menu">
+                  <li>
+                    <a
+                      class="dropdown-item"
+                      href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount"
+                      >Headcount</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item"
+                      href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount/seats"
+                      >Seat Allocation</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item"
+                      href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount/assumptions"
+                      >Design Assumptions</a
+                    >
+                  </li>
+                </ul>
+              <% } %>
+              <% if (scenario.flow === "Area") {%>
+                <ul class="dropdown-menu">
+                  <li>
+                    <a
+                      class="dropdown-item"
+                      href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/area"
+                      >Assumptions</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item"
+                      href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/area/program"
+                      >Program</a
+                    >
+                  </li>
+                </ul>
+              <% } %>
+            </div>
+        
+          
+        
+          
+
+          
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div
+      class="modal fade"
+      id="deleteModal<%= scenario._id %>"
+      tabindex="-1"
+      aria-labelledby="deleteModalLabel"
+      aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="deleteModalLabel">Confirm Deletion</h5>
+          </div>
+          <div class="modal-body">Are you sure you want to delete this scenario?</div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+              Cancel
+            </button>
+            <form
+              action="/user/projects/<%= project._id %>/scenarios/<%= scenario._id %>?_method=DELETE"
+              method="POST">
+              <button type="submit" class="btn btn-danger">Delete</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <% }) %>
+  </div>
+</div>
+  
+
+
+<!-- New Scenario Modal -->
+<div class="modal fade" id="newScenarioModal">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h2 class="modal-title">New Scenario</h2>
+      </div>
+      <div class="modal-body">   
+        <form
+          id="scenarioForm"
+          class="needs-validation"
+          method="POST"
+          action="/user/projects/<%= projectId %>"
+          novalidate>
+          <div class="mb-3">
+            <label for="newScenarioName" class="form-label">Scenario Name</label>
+            <input
+              type="text"
+              class="form-control"
+              id="newScenarioName"
+              name="scenario[name]"
+              placeholder="Enter scenario name"
+              required />
+              <div class="invalid-feedback">
+                Scenario must have a name
+              </div>
+          </div>
+          <div class="row">
+            <div class="col-xxl-6 col-12">
+              <div class="row">
+                <div class="col-12">
+                  <label class="mb-2" for="inputMethod">Input Method</label>
+                  <div
+                    class="btn-group d-flex mb-3"
+                    role="group"
+                    aria-label="Basic radio toggle button group">
+                    <input
+                      type="radio"
+                      class="btn-check"
+                      name="scenario[flow]"
+                      id="btnradio1"
+                      value="Headcount"
+                      autocomplete="off"
+                      checked />
+                    <label class="btn btn-outline-primary" for="btnradio1">Headcount</label>
+                    <input
+                      type="radio"
+                      class="btn-check"
+                      name="scenario[flow]"
+                      id="btnradio2"
+                      value="Area"
+                      autocomplete="off" />
+                    <label class="btn btn-outline-primary px-4" for="btnradio2">Area</label>
+                  </div>
+                </div>
+                
+                <div class="col-12">
+                  <div id="areaDetails" class="mb-3" style="display: none;">
+                    <label for="targetArea" class="form-label">Target Area</label>
+                    <div class="input-group">
+                      <input
+                        type="text"
+                        id="targetArea"
+                        name="scenario[targetArea][area]"
+                        class="form-control numInput"
+                        placeholder="Ex: 25,000"
+                        aria-label="Target Area"
+                        aria-describedby="unit"
+                        data-min-value="<%= project.unitOfMeasurement === "Square Feet" ? "10000" : "900" %>"
+                         />
+                         
+                      <span class="input-group-text" id="unit"><%= project.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM" %></span>
+                    </div> 
+                    <div class="btn btn-danger mt-2 d-none" id="tooSmallArea"><%= project.unitOfMeasurement === "Square Feet" ? "This tool is designed for office footprints of at least 10,000 rentable square feet" : "This tool is designed for office footprints of at least 900 rentable square meters" %></div>
+                  </div>
+                </div>
+              
+
+
+              </div>
+            </div>
+            <div class="col-xxl-6 col-12">
+              <label class="mb-2" for="assumptions">Assumptions</label>
+              <select name="assumptions" class="form-select form-select-md mb-3" aria-label="Which assumptions do you want to use?">
+                <option value="default.default" selected>Default Assumptions</option>
+                <% if (presets && presets.length > 0) {%>
+                  <% for (const preset of presets) {%>
+                    <option class="mt-5" value="preset.<%= preset.name %>">Preset: <%= preset.name %> <%= preset.category ? `(${preset.category})` : '' %></option>
+                  <% } %>
+                <% } %>
+                
+                <% const scenarios = project.scenarios %>
+                <% if (scenarios && scenarios.length > 0) {%>
+                  <hr class="dropdown-divider mt-5">
+                  <% for (const scenario of scenarios) {%>
+                    <option class="mt-5" value="scenario.<%= scenario.name %>">Scenario: <%= scenario.name %></option>
+                  <% } %>
+                <% } %>
+              </select>
+            </div>
+
+            <div class="col-12" id="headcountInputMethod">
+              <label class="mb-2" for="headcountInputMethodRadio">Define Headcount by:</label>
+              <div
+                class="btn-group d-flex mb-3"
+                role="group"
+                id="headcountInputMethodRadio"
+                aria-label="Basic radio toggle button group">
+                <input
+                  type="radio"
+                  class="btn-check"
+                  id="overallPopulation"
+                  name="populationType"
+                  value="single"
+                  checked />
+                <label class="btn btn-outline-primary" for="overallPopulation">One Large Population</label>
+                <input
+                  type="radio"
+                  class="btn-check"
+                  id="byTeam"
+                  name="populationType"
+                  value="multiple"
+                  />
+                <label class="btn btn-outline-primary px-4" for="byTeam">Multiple Teams</label>
+              </div>
+            </div>
+
+            <div class="col-lg-6 col-12" id="lumpPopulationInput">
+              <div class="mb-3">
+                <label for="lumpPopulation" class="form-label">Population</label>
+                <div class="input-group">
+                  <input
+                    type="text"
+                    id="lumpPopulation"
+                    class="form-control numInput"
+                    name="lumpPopulation"
+                    required
+                    placeholder="Ex: 200"
+                    aria-label="Lump Sum Population"
+                    aria-describedby="people" />
+                  <span class="input-group-text" id="people">ppl</span>
+                </div> 
+              </div>
+            </div>
+
+          </div>
+          
+        
+      </div>
+      <div class="modal-footer">        
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-success">Create</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal<%= project._id %>" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deleteModalLabel">Confirm Deletion</h5>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to delete this project?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form action="/user/projects/<%= project._id %>?_method=DELETE" method="POST">
+          <button type="submit" class="btn btn-danger">Delete</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Update Scenario Name Modal -->
+<div class="modal fade" id="updateScenarioNameModal">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h2 class="modal-title">Rename Assumptions</h2>
+      </div>
+      <div class="modal-body">
+          <input type="text" class="form-control" id="newName" placeholder="Enter new name">
+          <div id="error-message" style="color: red; display: none;">Please enter a name.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success" id="confirmUpdateScenarioButton" disabled>Update</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/scripts/user/project/details.js"></script>
+  
+<script src="/js/preventDoubleClick.js"></script>

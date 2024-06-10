@@ -1,0 +1,2072 @@
+const projectId = document.getElementById("data").getAttribute("data-project-id");
+const scenarioId = document.getElementById("data").getAttribute("data-scenario-id");
+const numWorkstationsOn = document.getElementById("data").getAttribute("data-numWorkstationsOn");
+const numOfficesOn = document.getElementById("data").getAttribute("data-numOfficesOn");
+const numMeetingRoomsOn = document.getElementById("data").getAttribute("data-numMeetingRoomsOn");
+const numOpenCollabsOn = document.getElementById("data").getAttribute("data-numOpenCollabsOn");
+
+const categoryColorsString = document.getElementById("data").getAttribute("categoryColors");
+let categoryColors = JSON.parse(categoryColorsString);
+
+const customizeColorModal = document.getElementById('customizeColorModal');
+const myCustomizeColorModal = new bootstrap.Modal(customizeColorModal);
+
+const deleteModal = document.getElementById('deleteModal');
+const myModal = new bootstrap.Modal(deleteModal);
+
+const deleteAttributeModal = document.getElementById("deleteAttributeModal");
+const myDeleteAttributeModal = new bootstrap.Modal(deleteAttributeModal);
+
+const updateScenarioNameModal = document.getElementById("updateScenarioNameModal");
+const myUpdateScenarioNameModal = new bootstrap.Modal(updateScenarioNameModal);
+let currentUpdateFunction = null; // Store the current update function
+
+let operationInProgress = false;
+
+function beginOperation() {
+  if (operationInProgress) {
+    console.log('Please wait for the current operation to finish.');
+    return false;
+  } else {
+    operationInProgress = true;
+    // Usually, you would show some loading indicator to the user here.
+    return true;
+  }
+}
+
+function endOperation() {
+  operationInProgress = false;
+}
+
+
+// Stuff Relating to Update Scenario Name
+document.addEventListener("DOMContentLoaded", () => {
+  const newNameInput = document.getElementById('newName');
+  const confirmUpdateScenarioButton = document.getElementById('confirmUpdateScenarioButton');
+  const errorMessage = document.getElementById('error-message');
+
+  // Enable or disable the button based on input
+  newNameInput.addEventListener('input', () => {
+    if (newNameInput.value.trim() === '') {
+      confirmUpdateScenarioButton.disabled = true;
+      errorMessage.style.display = 'none';
+    } else {
+      confirmUpdateScenarioButton.disabled = false;
+      errorMessage.style.display = 'none';
+    }
+  });
+
+  confirmUpdateScenarioButton.addEventListener('click', () => {
+    if (newNameInput.value.trim() === '') {
+      errorMessage.style.display = 'block';
+    } else {
+      errorMessage.style.display = 'none';
+      updateScenarioName(scenarioId); // Call the update function only if input is not empty
+    }
+  });
+
+  document.querySelectorAll(".scenarioName").forEach(name => {
+    name.addEventListener("click", () => {
+      if (currentUpdateFunction) {
+          confirmUpdateScenarioButton.removeEventListener("click", currentUpdateFunction);
+      }
+      currentUpdateFunction = () => updateScenarioName(scenarioId);
+      confirmUpdateScenarioButton.addEventListener("click", currentUpdateFunction);
+      myUpdateScenarioNameModal.show();
+    });
+  });
+});
+
+function updateScenarioName(scenarioId) {
+  showAlert('Updating assumptions...', 'primary', true);
+  myUpdateScenarioNameModal.hide();
+  const newNameInput = document.getElementById("newName");
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/updateScenarioName`;
+
+  fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({ newName: newNameInput.value }) // Send the input's value
+  })
+  .then(response => {
+      if (!response.ok) {
+        throw new Error('Network response was not ok');
+      }
+      console.log("Scenario Name Updated");
+      showAlert('Scenario Name Updated', 'success');
+      const scenarioHeader = document.querySelector(`.scenarioName`);
+      scenarioHeader.innerText = `Assumptions: ${newNameInput.value}`; // Update with the input's value
+  })
+  .catch(error => {
+      showAlert('Error renaming scenario', 'danger');
+  });
+}
+
+
+
+// This adds the query string or whatever
+document.querySelectorAll('.nav-link').forEach(tab => {
+  tab.addEventListener('click', function() {
+    const selectedTab = this.getAttribute('href').substring(1); // Get the tab name from href attribute
+    window.history.pushState({}, '', `#${selectedTab}`);
+  });
+});
+  
+
+document.addEventListener('DOMContentLoaded', () => {
+  const tabs = document.querySelectorAll('.nav-link');
+  let currentTab = window.location.hash.substring(1); // Get the current tab from the URL
+  currentTab = '#'+ currentTab
+
+  if (currentTab) {
+    tabs.forEach(tab => {
+      if (tab.getAttribute('href') === currentTab) {
+        console.log("Found it")
+        // Activate this tab
+        new bootstrap.Tab(tab).show(); // Using Bootstrap's Tab component
+      }
+    });
+  }
+});
+
+
+
+// Customize Color Stuff
+document.addEventListener('DOMContentLoaded', () => {
+  // Select all your customizeColor icons
+  const customizeColorIcons = document.querySelectorAll('.customizeColor');
+
+  // Loop through each icon
+  customizeColorIcons.forEach(icon => {
+    // Mouse enter event
+    icon.addEventListener('mouseenter', (e) => {
+      // Find the closest parent button that triggers the accordion
+      let accordionButton = icon.closest('.accordion-button');
+      if (accordionButton) {
+        // Temporarily remove the attribute to disable accordion toggle
+        accordionButton.setAttribute('data-bs-toggle', '');
+      }
+    });
+
+    // Mouse leave event
+    icon.addEventListener('mouseleave', (e) => {
+      // Find the closest parent button that triggers the accordion
+      let accordionButton = icon.closest('.accordion-button');
+      if (accordionButton) {
+        // Re-add the attribute to re-enable accordion toggle
+        accordionButton.setAttribute('data-bs-toggle', 'collapse');
+      }
+    });
+
+    // Click event on your icon
+    icon.addEventListener('click', (e) => {
+      // Stop the event from propagating to prevent triggering the accordion
+      e.stopPropagation();
+
+      // Implement your custom click logic here
+      console.log('Palette icon clicked!');
+    });
+  });
+});
+
+
+// Customize Color Stuff
+document.addEventListener('DOMContentLoaded', () => {
+  letThereBeColor();
+
+  document.querySelectorAll('.customizeColor').forEach(category => {
+    category.addEventListener("click", () => {
+      const categoryName = category.getAttribute("spaceCategory").replace(/-/g, ' ');
+      const categoryColor = category.getAttribute("categoryColor");
+      const modalHeaderCategory = document.getElementById("modalHeaderCategory");
+      const colorPicker = document.getElementById("colorValue"); // Ensure this is the ID of your color input in the modal
+
+      modalHeaderCategory.innerText = categoryName;
+
+      const color = categoryColor !== 'none' ? categoryColor : '#000000';
+      colorPicker.value = color;
+      colorPicker.jscolor.fromString(color);
+      
+      document.getElementById('updateColor').addEventListener('click', async () => {
+        await updateCategoryColor();
+        setTimeout(() => {
+          letThereBeColor();
+        }, 3000);
+      })
+
+      myCustomizeColorModal.show();
+    });
+  });
+});
+
+// This is the function that would be called on successful response from your PUT AJAX call.
+function updateLocalCategoryColors(categoryName, colorHex) {
+  // Check if the category already exists in the array
+  const categoryIndex = categoryColors.findIndex(cat => cat.category === categoryName);
+
+  if (categoryIndex > -1) {
+    // Update the existing category's color
+    categoryColors[categoryIndex].color = colorHex;
+  } else {
+    // Add the new category color
+    categoryColors.push({ category: categoryName, color: colorHex });
+  }
+
+  console.log("Category Colors Now: ", categoryColors)
+}
+
+const updateCategoryColor = async () => {
+  if (!beginOperation()) {
+    // If beginOperation returns false, it means an operation is already in progress.
+    return;
+  }
+  myCustomizeColorModal.hide();
+  showAlert('Updating assumptions...', 'primary', true);
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/updateCategoryColor`;
+
+  const categoryName = document.getElementById('modalHeaderCategory').innerText;
+  const colorValue = document.getElementById('colorValue').value;
+  const color = `${colorValue}`; // Assuming colorValue is just the color part without '#'
+
+  const data = {
+    category: categoryName,
+    color: color
+  };
+
+  fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      // If you're using token-based authentication include the Authorization header
+      // 'Authorization': 'Bearer your_token_here',
+    },
+    body: JSON.stringify(data)
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    console.log('Success:', data);
+    // Handle success
+    updateLocalCategoryColors(categoryName, color)
+    showAlert('Color updated', 'success');
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    showAlert('Error updating scenario', 'danger');
+  })
+  .finally(() => {
+    endOperation();
+  });
+
+  // Close the modal, assuming 'myCustomizeColorModal' is your modal instance
+  
+}
+
+
+
+const setFilterListeners = () => {
+  document.querySelectorAll(".filterSubcategory").forEach(subcategoryFilter => {
+    subcategoryFilter.addEventListener("click", () => filterSubcategory(subcategoryFilter));
+  });
+  document.querySelectorAll(".filterOnByDefault").forEach(filter => {
+    filter.addEventListener("click", () => filterOnByDefault(filter));
+  });
+  document.querySelectorAll(".filterOffByDefault").forEach(filter => {
+    filter.addEventListener("click", () => filterOffByDefault(filter));
+  });
+}
+
+// This script assumes the CSS hover effects are sufficient for visual change
+// and does not add or remove classes but could offer a visual cue for the active state.
+
+document.addEventListener('DOMContentLoaded', function () {
+  const navLinks = document.querySelectorAll('.menu.nav-link');
+  let originalActiveLink = document.querySelector('.menu.nav-link.active');
+
+  // Function to update the original active link
+  function updateOriginalActiveLink() {
+      originalActiveLink = document.querySelector('.menu.nav-link.active');
+  }
+
+  navLinks.forEach(link => {
+      link.addEventListener('click', function() {
+          if (link !== originalActiveLink) {
+              // Update active link on click
+              originalActiveLink.classList.remove('active', 'hover-active');
+              link.classList.add('active');
+              updateOriginalActiveLink();
+          }
+      });
+
+      link.addEventListener('mouseenter', function() {
+          if (link !== originalActiveLink) {
+              link.classList.add('hover-active');
+              originalActiveLink.classList.add('nav-link-inactive');
+          }
+      });
+
+      link.addEventListener('mouseleave', function() {
+          link.classList.remove('hover-active');
+          originalActiveLink.classList.remove('nav-link-inactive');
+      });
+  });
+
+  // Update original active link on tab change
+  document.querySelector('.nav').addEventListener('shown.bs.tab', updateOriginalActiveLink);
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+document.addEventListener("DOMContentLoaded", () => {
+  setFilterListeners();
+})
+
+const filterOnByDefault = (onByDefaultFilter) => {
+  const category = onByDefaultFilter.getAttribute("category");
+  let filterStatus = onByDefaultFilter.getAttribute("filterStatus");
+
+  console.log("Hit filter onByDefault");
+  console.log(category);
+  console.log(filterStatus);
+  document.querySelectorAll(`.space-card[category="${category.replace(/\s+/g, '-')}"][onByDefault="true"]`).forEach(space => {
+    const subcategory = space.getAttribute("subcategory");
+    const subcategoryFilter = document.querySelector(`.filterSubcategory[category="${category.replace(/\s+/g, '-')}"][subcategory="${subcategory}"]`);
+    const subcategoryFilterStatus = subcategoryFilter ? subcategoryFilter.getAttribute("filterStatus") : 'on';
+
+    console.log(space.id);
+    if (filterStatus === 'on') {
+      console.log("TRUE TO FALSE");
+      space.classList.add('d-none');
+    } else if (filterStatus === 'off' && subcategoryFilterStatus === 'on') {
+      console.log("FALSE TO TRUE");
+      space.classList.remove('d-none');
+    }
+  });
+
+  // Toggle filterStatus and classes based on the current filterStatus
+  if (filterStatus === 'on') {
+    onByDefaultFilter.setAttribute('filterStatus', 'off');
+    onByDefaultFilter.classList.remove('btn-secondary');
+    onByDefaultFilter.classList.add('btn-outline-secondary');
+  } else if (filterStatus === 'off') {
+    onByDefaultFilter.setAttribute('filterStatus', 'on');
+    onByDefaultFilter.classList.remove('btn-outline-secondary');
+    onByDefaultFilter.classList.add('btn-secondary');
+  }
+};
+
+const filterOffByDefault = (offByDefaultFilter) => {
+  const category = offByDefaultFilter.getAttribute("category");
+  let filterStatus = offByDefaultFilter.getAttribute("filterStatus");
+
+  console.log("Hit filter offByDefault");
+  console.log(category);
+  console.log(filterStatus);
+  document.querySelectorAll(`.space-card[category="${category.replace(/\s+/g, '-')}"][onByDefault="false"]`).forEach(space => {
+    const subcategory = space.getAttribute("subcategory");
+    const subcategoryFilter = document.querySelector(`.filterSubcategory[category="${category.replace(/\s+/g, '-')}"][subcategory="${subcategory}"]`);
+    const subcategoryFilterStatus = subcategoryFilter ? subcategoryFilter.getAttribute("filterStatus") : 'on';
+
+    console.log(space.id);
+    if (filterStatus === 'on') {
+      console.log("TRUE TO FALSE");
+      space.classList.add('d-none');
+    } else if (filterStatus === 'off' && subcategoryFilterStatus === 'on') {
+      console.log("FALSE TO TRUE");
+      space.classList.remove('d-none');
+    }
+  });
+
+  // Toggle filterStatus and classes based on the current filterStatus
+  if (filterStatus === 'on') {
+    offByDefaultFilter.setAttribute('filterStatus', 'off');
+    offByDefaultFilter.classList.remove('btn-secondary');
+    offByDefaultFilter.classList.add('btn-outline-secondary');
+  } else if (filterStatus === 'off') {
+    offByDefaultFilter.setAttribute('filterStatus', 'on');
+    offByDefaultFilter.classList.remove('btn-outline-secondary');
+    offByDefaultFilter.classList.add('btn-secondary');
+  }
+};
+
+const filterSubcategory = (subcategoryFilter) => {
+  const category = subcategoryFilter.getAttribute("category");
+  const subcategory = subcategoryFilter.getAttribute("subcategory");
+  let filterStatus = subcategoryFilter.getAttribute("filterStatus");
+
+  const onByDefaultFilter = document.querySelector(`.filterOnByDefault[category='${category}']`)
+  const onByDefaultFilterStatus = onByDefaultFilter.getAttribute("filterStatus")
+  console.log("onByDefaultFilterStatus: ", onByDefaultFilterStatus)
+
+  const offByDefaultFilter = document.querySelector(`.filterOffByDefault[category='${category}']`)
+  const offByDefaultFilterStatus = offByDefaultFilter.getAttribute("filterStatus")
+
+
+  const filterLogicHelper = (space, oldSubcategoryStatus, onByDefaultFilterStatus, offByDefaultFilterStatus) => {
+    const onByDefault = space.getAttribute("onByDefault") === "true" ? true : false
+
+    // Switch everything off temporarily
+    space.classList.add('d-none');
+
+    if (oldSubcategoryStatus === "off") {
+      // Switch back on what needs to be on
+      if (onByDefaultFilterStatus === "on" && offByDefaultFilterStatus === "on") {
+        space.classList.remove('d-none')
+      } else if (onByDefaultFilterStatus === "on" && offByDefaultFilterStatus === "off") {
+        if (onByDefault === true) {
+          space.classList.remove('d-none')
+        }
+      } else if (onByDefaultFilterStatus === "off" && offByDefaultFilterStatus === "on") {
+        if (onByDefault === false) {
+          space.classList.remove('d-none')
+        }
+      }
+    }
+  }
+
+  console.log("Hit filter subcategory");
+  document.querySelectorAll(`.space-card[category="${category.replace(/\s+/g, '-')}"][subcategory="${subcategory.replace(/\s+/g, '-')}"]`).forEach(space => {
+    filterLogicHelper(space, filterStatus, onByDefaultFilterStatus, offByDefaultFilterStatus);
+    
+    // if (filterStatus === 'on') {
+    //   // Switching off, hide those spaces
+    //   space.classList.add('d-none');
+    // } else if (filterStatus === 'off') {
+    //    // Switching on, show those spaces
+    //   if (space.getAttribute("onByDefault") === 'true') {
+    //     space.classList.remove('d-none');
+    //   }
+    // }
+  });
+  document.querySelectorAll(`.subcategoryHeader[category="${category.replace(/\s+/g, '-')}"][subcategory="${subcategory.replace(/\s+/g, '-')}"]`).forEach(header => {
+    if (filterStatus === 'on') {
+      header.classList.add('d-none');
+    } else if (filterStatus === 'off') {
+      header.classList.remove('d-none');
+    }
+  });
+  if (filterStatus === 'on') {
+    subcategoryFilter.setAttribute('filterStatus', 'off');
+    subcategoryFilter.classList.remove('btn-secondary');
+    subcategoryFilter.classList.add('btn-outline-secondary');
+  } else if (filterStatus === 'off') {
+    subcategoryFilter.setAttribute('filterStatus', 'on');
+    subcategoryFilter.classList.remove('btn-outline-secondary');
+    subcategoryFilter.classList.add('btn-secondary');
+  }
+};
+
+async function saveChangesAndRedirect(scenarioId) {
+  if (!beginOperation()) {
+    // If beginOperation returns false, it means an operation is already in progress.
+    return;
+  }
+  showAlert('Updating assumptions...', 'primary', true);
+  console.log("HIT SAVE CHANGES AND REDIRECT")
+    // Prevent the default form submission
+    // event.preventDefault();
+
+    // Prepare data for submission
+    const jsonData = prepareDataForSubmission();
+    console.log("DATA")
+    console.log(jsonData)
+
+    try {
+        // Perform a fetch request to send the JSON data
+        let response = await fetch(`/user/updateAssumptions/${scenarioId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify(jsonData)
+        });
+
+        // Process the response
+        if (response.ok) {
+            let data = await response.json();
+
+            // Logic after successful response
+            if (data.success) {
+                showAlert("Saved", "success")
+            } else {
+                console.error('Form submission failed:', data.message);
+                showAlert("Error updating assumptions", "danger")
+            }
+        } else {
+            // Handle HTTP errors
+            showAlert("Error updating assumptions", "danger")
+            // throw new Error(`HTTP error: ${response.status}`);
+        }
+
+
+        const collaborationSpaces = document.querySelectorAll('.space-card[category="Collaboration"]');
+
+        // Update collab cards allocation, if need be
+        if (jsonData.scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+          collaborationSpaces.forEach(space => {
+            // Find the span with the class 'collabComposition' and remove the 'd-none' class
+            const collabComp = space.querySelector('.collabComposition');
+            if (collabComp) {
+                collabComp.classList.remove('d-none');
+            }
+        
+            // Find all spans with the class 'traditionalAllocation' and add the 'd-none' class
+            const traditionalAllocations = space.querySelectorAll('.traditionalAllocation');
+            traditionalAllocations.forEach(span => {
+                span.classList.add('d-none');
+            });
+          });
+        } else {
+          collaborationSpaces.forEach(space => {
+            // Find the span with the class 'collabComposition' and remove the 'd-none' class
+            const collabComp = space.querySelector('.collabComposition');
+            if (collabComp) {
+                collabComp.classList.add('d-none');
+            }
+        
+            // Find all spans with the class 'traditionalAllocation' and add the 'd-none' class
+            const traditionalAllocations = space.querySelectorAll('.traditionalAllocation');
+            traditionalAllocations.forEach(span => {
+                span.classList.remove('d-none');
+            });
+          });
+        }
+
+        // Update individual allocation cards, if need be
+        if (jsonData.scenario.designAssumptions.individualAllocation === "Standard") {
+          document.querySelectorAll(".hideIfAdvanced").forEach(section => {
+            section.classList.remove("d-none")
+          })
+          
+         document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
+        } else {
+          document.querySelectorAll(".hideIfAdvanced").forEach(section => {
+            section.classList.add("d-none")
+          })
+          document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
+        }
+    } catch (error) {
+        // Handle any errors that occur during fetch
+        showAlert("Error updating assumptions", "danger")
+        console.error('Error:', error);
+    }
+
+    endOperation();
+}
+
+function prepareDataForSubmission() {
+    const formData = new FormData(document.querySelector('form'));
+
+    // Function to get the value of the selected radio button
+    function getSelectedRadioValue(name) {
+        const radios = document.querySelectorAll(`input[name="${name}"]`);
+        for (let radio of radios) {
+            if (radio.checked) {
+                return radio.value;
+            }
+        }
+        return null; // or a default value if needed
+    }
+
+    const jsonData = {
+        defaultWorkstation: document.getElementById('defaultWorkstation').value,
+        defaultOffice:  document.getElementById('defaultOffice').value,
+        scenario: {
+            designAssumptions: {
+                individualAllocation: getSelectedRadioValue('scenario[designAssumptions][individualAllocation]'),
+                collaborationAllocation: getSelectedRadioValue('scenario[designAssumptions][collaborationAllocation]'),
+                targetCollaborationRatio: document.getElementById('targetCollaborationRatio').value,
+                percentEnclosedCollaboration: document.getElementById('percentEnclosedCollaborationNumber').value,
+                openCirculation: document.getElementById('openCircNumber').value,
+                enclosedCirculation: document.getElementById('enclosedCircNumber').value,
+                lossFactor: document.getElementById('lossFactorNumber').value
+            },
+            defaultSeating: {
+                percentAssigned: document.getElementById('seatAssignmentInput').value,
+                dsr: document.getElementById('levelOfSharingInput').value,
+                assignedPercentEnclosed: document.getElementById('assignedPopulationInput').value,
+                sharedPercentEnclosed: document.getElementById('sharingPopulationInput').value
+            }
+        },
+    };
+    return jsonData;
+}
+
+
+
+
+async function saveAdvancedIndividual(scenarioId) {
+  if (!beginOperation()) {
+    // If beginOperation returns false, it means an operation is already in progress.
+    return;
+  }
+  showAlert('Updating assumptions...', 'primary', true);
+  console.log("Hit Saved Advanced Individual Assumptions");
+
+  // Gather inputs and prepare data
+  const inputs = document.querySelectorAll(".advancedIndividual");
+  const data = Array.from(inputs).map(input => ({
+      spaceId: input.getAttribute("space-id"),
+      value: parseInt(input.value), // convert input value to integer
+      type: input.id.includes("Assigned") ? 'assignedComposition' : 'sharedComposition' // Check if the ID includes 'Assigned' or 'Shared'
+  }));
+
+  console.log("Data: ", data)
+
+  const url = `/user/updateAssumptions/${scenarioId}/advancedIndividualSeating`;
+
+  fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ data }),
+  })
+  .then(response => {
+      if (!response.ok) {
+        throw new Error('Network response was not ok');
+      }
+      return response.json();
+  })
+  .then(data => {
+      showAlert("Saved", "success")
+  })
+  .catch(error => {
+      showAlert("Error updating assumptions", "danger")
+  })
+  .finally(() => {
+      endOperation();
+  });
+}
+
+
+function updatePopulationTotal() {
+  let assignedTotal = 0;
+  let sharedTotal = 0;
+
+  // Sum up all assigned population percentages
+  document.querySelectorAll("#advancedSeatingAllocationSection input[id*='Assigned']").forEach(input => {
+      assignedTotal += Number(input.value);
+  });
+
+  // Update the displayed total for assigned population
+  const assignedTotalSpan = document.getElementById("assignedPopulationAdvancedSeatingPercentTotal");
+  assignedTotalSpan.textContent = `(Currently: ${assignedTotal}%)`;
+  // Change class to btn and btn-danger if total is not exactly 100%
+  if (assignedTotal !== 100) {
+      assignedTotalSpan.className = 'btn btn-danger';
+  } else {
+      assignedTotalSpan.className = ''; // Reset to no class
+  }
+
+  // Similarly, sum up all shared population percentages
+  document.querySelectorAll("#advancedSeatingAllocationSection input[id*='Shared']").forEach(input => {
+      sharedTotal += Number(input.value);
+  });
+
+  // Update the displayed total for sharing population
+  const sharedTotalSpan = document.getElementById("sharingPopulationAdvancedSeatingPercentTotal");
+  sharedTotalSpan.textContent = `(Currently: ${sharedTotal}%)`;
+  // Change class to btn and btn-danger if total is not exactly 100%
+  if (sharedTotal !== 100) {
+      sharedTotalSpan.className = 'btn btn-danger';
+  } else {
+      sharedTotalSpan.className = ''; // Reset to no class
+  }
+}
+
+// Call this function on page load
+document.addEventListener("DOMContentLoaded", () => {
+  updatePopulationTotal();
+
+  // Add event listeners to all percentage input fields to update totals when changed
+  document.querySelectorAll("#advancedSeatingAllocationSection .advancedIndividual").forEach(input => {
+      input.addEventListener('input', updatePopulationTotal);
+  });
+});
+
+
+
+let scenarioDebounceTimer;
+
+document.addEventListener("DOMContentLoaded", () => {
+  
+  const scenarioInputs = document.querySelectorAll('.scenario-setting');
+  scenarioInputs.forEach(input => {
+    input.addEventListener('input', (event) => {
+      clearTimeout(scenarioDebounceTimer);
+      scenarioDebounceTimer = setTimeout(() => {
+        saveChangesAndRedirect(scenarioId);
+      }, 1500); // Adjust delay as needed
+    });
+  });
+
+  document.querySelectorAll(".advancedIndividual").forEach(input => {
+    input.addEventListener('input', () => {
+      clearTimeout(scenarioDebounceTimer);
+      scenarioDebounceTimer = setTimeout(() => {
+        saveAdvancedIndividual(scenarioId);
+      }, 1500);
+    })
+  })
+  
+  // document.getElementById('defaultWorkstation').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('defaultOffice').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('targetCollaborationRatio').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('percentEnclosedCollaborationNumber').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('openCircNumber').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('openCircSlider').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+
+  // document.getElementById('enclosedCircNumber').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+
+  // document.getElementById('enclosedCircSlider').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('lossFactorNumber').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+
+  // document.getElementById('lossFactorSlider').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('seatAssignmentInput').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('seatAssignmentSlider').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('levelOfSharingInput').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('levelOfSharingSlider').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('assignedPopulationInput').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('assignedPopulationSlider').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('sharingPopulationInput').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // document.getElementById('sharingPopulationSlider').addEventListener('change', () => {
+  //   saveChangesAndRedirect(scenarioId);
+  // });
+  
+  // Radio buttons for 'collaborationAllocation'
+  // document.querySelectorAll('input[name="scenario[designAssumptions][collaborationAllocation]"]').forEach(radio => {
+  //   radio.addEventListener('change', () => {
+  //     saveChangesAndRedirect(scenarioId);
+  //   });
+  // });
+  
+
+  // Listen for click events on all links
+  document.querySelectorAll('a').forEach(link => {
+    link.addEventListener('click', function(event) {
+
+      // Check if the link is for tab navigation (starts with '#')
+      if (this.getAttribute('href').startsWith('#')) {
+      // It's a tab navigation link, so don't do anything special.
+      return;
+      }
+      // Store the intended URL
+      intendedNavigationUrl = this.getAttribute('href');
+      // If the form has changed, show the modal and store the intended URL
+      if (window.isFormChanged) {
+        console.log("FORM CHANGE")
+        event.preventDefault();
+        $('#unsavedChangesModal').modal('show');
+      }
+    });
+  });
+
+  // // When the user chooses to leave without saving, navigate to the stored URL
+  // document.getElementById('leaveWithoutSaving').addEventListener('click', async () => {
+  //   if (intendedNavigationUrl) {
+  //     window.location.href = intendedNavigationUrl;
+  //   }
+  // });
+
+  // // If the user decides to save the changes
+  // document.getElementById('saveChanges').addEventListener('click', async () => {
+  //   console.log("Save changes modal button")
+  //   await saveChangesAndRedirect();
+  // });
+
+  // Start off Page with turned off spaces off
+  // filterOnByDefault(true)
+})
+
+function updateOpenCircNumberInput(value) {
+  document.getElementById("openCircNumber").value = value;
+}
+
+function updateOpenCircSliderInput(value) {
+  document.getElementById("openCircSlider").value = value;
+}
+
+function updateEnclosedCircNumberInput(value) {
+  document.getElementById("enclosedCircNumber").value = value;
+}
+
+function updateEnclosedCircSliderInput(value) {
+  document.getElementById("enclosedCircSlider").value = value;
+}
+
+function updateLossFactorNumberInput(value) {
+  document.getElementById("lossFactorNumber").value = value;
+}
+
+function updateLossFactorSliderInput(value) {
+  document.getElementById("lossFactorSlider").value = value;
+}
+
+
+function updateTextInput(inputId, value) {
+  document.getElementById(inputId).value = value;
+  if (inputId === 'levelOfSharingInput') {
+    updateLevelOfSharing(value);
+  }
+}
+
+function updateRangeInput(rangeId, value) {
+  document.getElementById(rangeId).value = value;
+  if (rangeId === 'levelOfSharingSlider') {
+    updateLevelOfSharing(value);
+  }
+}
+
+function updateLevelOfSharing(value) {
+  document.getElementById('levelOfSharingInput').value = value;
+  document.getElementById('levelOfSharingSlider').value = value;
+  document.getElementById('sharingRatioText').innerText = `${value} people for every 1 individual seat (workstations + offices)`;
+}
+
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Select the radio buttons
+  const allocationRatioRadio = document.getElementById('btnradio1');
+  const targetCollaborationRadio = document.getElementById('btnradio2');
+
+  // Select the content to hide
+  const contentToHide = document.getElementById('contentToHide');
+
+  // Function to toggle visibility
+  function toggleContentVisibility() {
+    if (allocationRatioRadio.checked) {
+      contentToHide.style.display = 'none';
+    } else {
+      contentToHide.style.display = 'block';
+    }
+  }
+
+  // Event listeners
+  allocationRatioRadio.addEventListener('change', toggleContentVisibility);
+  targetCollaborationRadio.addEventListener('change', toggleContentVisibility);
+
+  // Initial check
+  toggleContentVisibility();
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  // const highlightSpace = "<%= highlightSpace %>";
+  // if (highlightSpace) {
+  //   const cardToHighlight = document.getElementById(`space-card-${highlightSpace}`);
+  //   if (cardToHighlight) {
+  //     // Get the card body
+  //     const cardBody = cardToHighlight.querySelector(".card-body");
+
+  //     // Add the text-bg-success class to the card's body
+  //     if (cardBody) {
+  //       cardBody.classList.add("text-bg-success");
+
+  //       // Remove the text-bg-success class after 3 seconds (3000ms)
+  //       setTimeout(() => {
+  //         cardBody.classList.remove("text-bg-success");
+  //       }, 3000);
+  //     }
+
+  //     // Open the accordion section
+  //     const accordionItem = cardToHighlight.closest(".accordion-item");
+  //     if (accordionItem) {
+  //       const accordionButton = accordionItem.querySelector(".accordion-button");
+  //       const accordionCollapse = accordionItem.querySelector(".accordion-collapse");
+  //       if (accordionButton && accordionCollapse) {
+  //         accordionButton.classList.remove("collapsed");
+  //         accordionCollapse.classList.add("show");
+  //       }
+  //     }
+
+  //     // Scroll to the highlighted card
+  //     cardToHighlight.scrollIntoView({ behavior: "smooth", block: "center" });
+  //   }
+  // }
+
+  // *******************************************************
+  // Grey Out level of sharing card if percent assigned is 100
+  // *******************************************************
+  // Select the seat assignment input
+  const seatAssignmentInput = document.getElementById('seatAssignmentInput');
+  const seatAssignmentSlider = document.getElementById('seatAssignmentSlider');
+
+  // Select the level of sharing input and its card
+  const levelOfSharingInput = document.getElementById('levelOfSharingInput');
+  const levelOfSharingCard = document.querySelector('.levelOfSharing'); // Replace with a more specific selector if necessary
+
+  // Select the Sharing Population % Enclosed section
+  const sharingPopulationSection = document.getElementById('sharingPopulationSection');
+
+  // Function to update level of sharing and sharing population section based on seat assignment
+  function updateSectionsBasedOnAssignment() {
+      const seatAssignmentValue = parseInt(seatAssignmentInput.value, 10);
+      if (seatAssignmentValue === 100) {
+          console.log("HITTTTTT")
+          levelOfSharingInput.value = 1;
+          levelOfSharingCard.classList.add('greyOut');
+          sharingPopulationSection.classList.add('greyOut');
+      } else {
+          levelOfSharingCard.classList.remove('greyOut');
+          sharingPopulationSection.classList.remove('greyOut');
+      }
+  }
+
+  // Event listener for changes in seat assignment
+  seatAssignmentInput.addEventListener('change', updateSectionsBasedOnAssignment);
+  seatAssignmentSlider.addEventListener('change', updateSectionsBasedOnAssignment);
+
+  // Initial check
+  updateSectionsBasedOnAssignment();
+
+});
+  
+
+// UPDATE THE COLLABORATION COMPOSITION ASSUMPTIONS AJAX
+let debounceTimer;
+
+document.addEventListener('DOMContentLoaded', () => {
+  const inputs = document.querySelectorAll('.collabComposition');
+
+  inputs.forEach(input => {
+    input.addEventListener('input', (event) => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        updateCollabComposition(event.target);
+      }, 1000); // Adjust the delay as needed
+    });
+  });
+});
+
+function updateCollabComposition(inputElement) {
+  showAlert('Updating info. Please wait for confirmation.', 'primary', true);
+  const nameRegex = /spaces\[(.+?)\]\[composition\]/;
+  const matches = inputElement.name.match(nameRegex);
+  console.log(inputElement.name)
+
+  if (!matches) {
+    console.error('Invalid input name format');
+    return;
+  }
+
+  const spaceId = matches[1];
+  const value = inputElement.value;
+
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/collaborationAllocation`;
+
+  fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ composition: value }),
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+      
+      console.log("First get")
+      // Initial fetch to potentially allow backend processes to complete
+      const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
+      return fetch(urlGet, {
+          method: 'GET',
+          headers: {
+              'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
+          }
+      });
+  })
+  .then(response => response.json()) // Assuming this fetch is successful but might not get the latest
+  .then(data => {
+    console.log("DATA RECEIVED", data);
+    
+    let meetingRoomCompTotal = 0;
+    let openCollabCompTotal = 0;
+
+    // Collab Stuff
+    //// Meeting Rooms 
+    let allMeetingHasComposition = true;
+    data.meetingRooms.forEach((meetingRoom, index) => {
+      meetingRoomCompTotal += meetingRoom.composition
+      const explainerElement = document.getElementById(`meetingRoomExplainer${index}`);
+      if (meetingRoom.composition != null && meetingRoom.composition > 0) {
+        if (explainerElement) {
+          explainerElement.textContent = `${meetingRoom.composition}% of meeting room seats will be a ${meetingRoom.fullName}`;
+        }
+      } else {
+        allMeetingHasComposition = false;
+      }
+      
+      const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
+      
+      if (meetingRoomCompTotal != 100) {
+        // If the total composition does not add up to 100%, show the warning and update its message
+        warningMeetingRoomCompTotal.classList.add('d-block');
+        warningMeetingRoomCompTotal.classList.remove('d-none');
+        warningMeetingRoomCompTotal.textContent = `Composition of meeting rooms does not add up to 100%. Currently: ${meetingRoomCompTotal}%`;
+      } else {
+        // If the total composition equals 100%, hide the warning
+        warningMeetingRoomCompTotal.classList.remove('d-block');
+        warningMeetingRoomCompTotal.classList.add('d-none');
+      }
+      
+    });
+
+    
+    const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps')
+    if (allMeetingHasComposition === false) {
+      warningMeetingRoomComps.classList.add('d-block');
+      warningMeetingRoomComps.classList.remove('d-none');
+    } else {
+      warningMeetingRoomComps.classList.add('d-none');
+      warningMeetingRoomComps.classList.remove('d-block');
+    }
+
+    //// Open Collaboration
+    let allOpenHasComposition = true;
+    data.openCollab.forEach((openCollab, index) => {
+      openCollabCompTotal += openCollab.composition
+      const explainerElement = document.getElementById(`openCollabExplainer${index}`);
+      if (openCollab.composition != null && openCollab.composition > 0) {
+        if (explainerElement) {
+          explainerElement.textContent = `${openCollab.composition}% of open collaboration seats will be a ${openCollab.fullName}`;
+        } 
+      } else {
+        allOpenHasComposition = false;
+      }
+      
+      const warningMeetingOpenCollabTotal = document.getElementById('warningOpenCollabCompTotal')
+      
+      if (openCollabCompTotal != 100) {
+        // If the total composition does not add up to 100%, show the warning and update its message
+        warningMeetingOpenCollabTotal.classList.add('d-block');
+        warningMeetingOpenCollabTotal.classList.remove('d-none');
+        warningMeetingOpenCollabTotal.textContent = `Composition of open collaboration does not add up to 100%. Currently: ${openCollabCompTotal}%`;
+      } else {
+        // If the total composition equals 100%, hide the warning
+        warningMeetingOpenCollabTotal.classList.remove('d-block');
+        warningMeetingOpenCollabTotal.classList.add('d-none');
+      }
+    });
+    
+    const warningOpenCollabComps = document.getElementById('warningOpenCollabComps')
+    if (allOpenHasComposition === false) {
+      warningOpenCollabComps.classList.add('d-block');
+      warningOpenCollabComps.classList.remove('d-none');
+    } else {
+      warningOpenCollabComps.classList.add('d-none');
+      warningOpenCollabComps.classList.remove('d-block');
+    }
+
+    // Remove "Missing Composition" buttons for meetingRooms with composition
+    data.meetingRooms.forEach((meetingRoom) => {
+      if (meetingRoom.composition != null && meetingRoom.composition > 0) { // Check if the meetingRoom has a composition
+        const missingCompBtn = document.getElementById(`missingCompWarning-${meetingRoom._id}`);
+        if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
+      }
+    });
+
+    // Remove "Missing Composition" buttons for openCollab spaces with composition
+    data.openCollab.forEach((openCollab) => {
+      if (openCollab.composition != null && openCollab.composition > 0 ) { // Check if the openCollab space has a composition
+        const missingCompBtn = document.getElementById(`missingCompWarning-${openCollab._id}`);
+        if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
+      }
+    });
+
+    showAlert('Updated collaboration composition successfully', 'success');
+    
+    // Re-Call ToolTips
+    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+  })
+  .catch(error => {
+    showAlert(`${error}`, 'danger');
+    // 'Error updating collaboration space: '
+  });
+}
+
+///////////////////////////////////////////////
+// Event Listeners
+///////////////////////////////////////////////
+
+document.getElementById('openCircSlider').addEventListener('input', function() {
+  updateOpenCircNumberInput(this.value);
+});
+
+// Toggle On by Default
+document.addEventListener('DOMContentLoaded', function() {
+  // Select only checkboxes with the class 'toggleOnByDefault'
+  var toggleCheckboxes = document.querySelectorAll('.form-check-input.toggleOnByDefault');
+
+  toggleCheckboxes.forEach(function(checkbox) {
+      checkbox.addEventListener('change', function() {
+          const spaceId = this.getAttribute('data-space-id')
+          toggleOnByDefault(spaceId); // 'this' refers to the checkbox element
+      });
+  });
+});
+
+
+
+// Open Circulation
+  // openCircNumber
+  document.getElementById('openCircNumber').addEventListener('input', function() {
+    updateOpenCircSliderInput(this.value);
+  });
+
+  // openCircSlider
+  document.getElementById('openCircSlider').addEventListener('input', function() {
+    updateOpenCircNumberInput(this.value);
+  });
+
+// Enclosed Circulation
+  // enclosedCircNumber
+  document.getElementById('enclosedCircNumber').addEventListener('input', function() {
+    updateEnclosedCircSliderInput(this.value);
+  });
+
+  // enclosedCircSlider
+  document.getElementById('enclosedCircSlider').addEventListener('input', function() {
+    updateEnclosedCircNumberInput(this.value);
+  });
+
+// Loss Factor
+  // Number
+  document.getElementById('lossFactorNumber').addEventListener('input', function() {
+    updateLossFactorSliderInput(this.value);
+  });
+
+  // Slider
+  document.getElementById('lossFactorSlider').addEventListener('input', function() {
+    updateLossFactorNumberInput(this.value);
+  });
+
+// Assigned Seat Percent
+  // Number
+  document.getElementById('seatAssignmentInput').addEventListener('input', function() {
+    updateRangeInput('seatAssignmentSlider', this.value);
+  });
+
+  // Slider
+  document.getElementById('seatAssignmentSlider').addEventListener('input', function() {
+    updateTextInput('seatAssignmentInput', this.value);
+  });
+
+// Level of Sharing
+  // Number
+  document.getElementById('levelOfSharingInput').addEventListener('input', function() {
+    updateLevelOfSharing(this.value);
+  });
+
+  // Slider
+  document.getElementById('levelOfSharingSlider').addEventListener('input', function() {
+    updateLevelOfSharing(this.value);
+  });
+
+// Percent Offices - Assigned
+  // Number
+  document.getElementById('assignedPopulationInput').addEventListener('input', function() {
+    updateRangeInput('assignedPopulationSlider', this.value);
+  });
+
+  // Slider
+  document.getElementById('assignedPopulationSlider').addEventListener('input', function() {
+    updateTextInput('assignedPopulationInput', this.value);
+  });
+
+// Percent Offices - Shared
+  // Number
+  document.getElementById('sharingPopulationInput').addEventListener('input', function() {
+    updateRangeInput('sharingPopulationSlider', this.value);
+  });
+
+  // Slider
+  document.getElementById('sharingPopulationSlider').addEventListener('input', function() {
+    updateTextInput('sharingPopulationInput', this.value);
+  });
+
+
+// updateDeleteModal.js
+// document.addEventListener('DOMContentLoaded', function () {
+  
+//   deleteModal.addEventListener('show.bs.modal', function (event) {
+//     // Button that triggered the modal
+//     const button = event.relatedTarget;
+//     // Extract info from data-* attributes
+//     const spaceId = button.getAttribute('data-space-id');
+//     console.log("Space ID to delete: ", spaceId)
+        
+//     const deleteButton = document.getElementById('deleteSpaceButton')
+
+//     deleteButton.addEventListener('click', () => {
+//       deleteSpace(spaceId)
+//     })
+    
+//   });
+// });
+
+
+// Meeting Room Event Listener Helper
+function updateInputEventListeners() {
+  let debounceTimer;
+  const inputs = document.querySelectorAll('.collabComposition');
+  console.log("inputs")
+  console.log(inputs)
+
+  inputs.forEach(input => {
+    input.addEventListener('input', (event) => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        updateCollabComposition(event.target);
+      }, 750); // Adjust the delay as needed
+    });
+  });
+}
+
+function toggleOnByDefault(spaceId) {
+  if (!beginOperation()) {
+    // If beginOperation returns false, it means an operation is already in progress.
+    return;
+  }
+  showAlert('Updating...', 'primary', true);
+  let collaborationAllocation = '';
+  fetch(`/api/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/removeSpaceFromScenario`, {
+      method: 'PUT'
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    
+      console.log("Hit headcount get")
+      const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
+      return fetch(urlGet, {
+          method: 'GET',
+          headers: {
+              'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
+          }
+      });
+      
+  })
+  .then(response => response.json()) // Assuming this fetch is successful but might not get the latest
+  .then(data => {
+    console.log("Headcount data received", data);
+    const collaborationAllocation = data.collaborationAllocation;
+
+    if (collaborationAllocation === "Target Collaboration Ratio") {
+
+      // Recreate Tables
+      updateMeetingRoomsTable(data.meetingRooms, data.meetingRoomTarget)
+      updateOpenCollabTable(data.openCollab, data.openCollabTarget)
+
+      // Add the event listeners back to new table
+      updateInputEventListeners();
+    }
+  })
+  .then(data => {
+      console.log("Getting Space Info")
+      
+      return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/categorySpaces/${spaceId}`, {
+          method: 'GET',
+          headers: {
+              'X-Requested-With': 'XMLHttpRequest'
+          }
+      });
+  })
+  .then(response => {
+      if (!response.ok) {
+          throw new Error('Network response was not ok');
+      }
+      return response.json(); // This fetch should have the latest data
+  })
+  .then(categorySpaces => {
+    console.log("Category Spaces Data:")
+    console.log(categorySpaces)
+    
+    const space = categorySpaces.space
+    const spaces = categorySpaces.spaces    
+
+    if (space.category === 'Collaboration' && categorySpaces.collaborationAllocation === "Target Collaboration Ratio") {
+      showAlert("Important: Make sure to update your composition of collaboration space.", "warning")
+
+      const tabs = document.querySelectorAll('.nav-link');
+      const collaborationtab = "#collaborative"
+  
+      tabs.forEach(tab => {
+        if (tab.getAttribute('href') === collaborationtab) {
+          console.log("Found it")
+          // Activate this tab
+          new bootstrap.Tab(tab).show(); // Using Bootstrap's Tab component
+        }
+      });
+    } else {
+      showAlert(`Saved`, 'success');
+    }
+
+    // // Remove the space from where it is currently
+    // const spaceElementId = `space-card-${space._id}`
+    // let spaceElement = document.getElementById(spaceElementId);
+    // if (spaceElement) {
+    //   spaceElement.parentNode.removeChild(spaceElement);
+    // }
+
+    console.log("Space element removed")
+
+    const onByDefaultFilter = document.querySelector(`.filterOnByDefault[category='${space.category.replace(/\s+/g, '-')}']`)
+    const onByDefaultFilterStatus = onByDefaultFilter.getAttribute("filterStatus")
+    console.log(onByDefaultFilterStatus)
+
+    const offByDefaultFilter = document.querySelector(`.filterOffByDefault[category='${space.category.replace(/\s+/g, '-')}']`)
+    const offByDefaultFilterStatus = offByDefaultFilter.getAttribute("filterStatus")
+    console.log(offByDefaultFilterStatus)
+
+    const target = "space-card-"+space._id
+    const spaceCard = document.getElementById(target)
+
+    if (space.onByDefault === true) {
+      spaceCard.setAttribute('onByDefault', 'true')
+    } else {
+      spaceCard.setAttribute('onByDefault', 'false')
+    }
+
+    if (space.onByDefault === false && offByDefaultFilterStatus === "off") {
+      spaceCard.classList.add('d-none');
+    } 
+  
+    // Select card-header, card-body, and card-footer within the current spaceCard
+    const cardHeader = spaceCard.querySelector('.card-header');
+    const cardBody = spaceCard.querySelector('.card-body');
+    const cardFooter = spaceCard.querySelector('.card-footer');
+  
+    // Check 'onByDefault' to toggle 'greyOut' class appropriately
+    if (space.onByDefault === true) {
+      cardHeader && cardHeader.classList.remove('greyOut');
+      cardBody && cardBody.classList.remove('greyOut');
+      cardFooter && cardFooter.classList.remove('greyOut');
+    } else {
+      cardHeader && cardHeader.classList.add('greyOut');
+      cardBody && cardBody.classList.add('greyOut');
+      cardFooter && cardFooter.classList.add('greyOut');
+    }    
+    
+  })
+  .catch(error => {
+    showAlert(`Error updating space`, 'danger');
+    console.log(error)
+    // 'Error updating collaboration space: '
+  })
+  .finally(() => {
+    endOperation();
+  });
+}
+  
+// Update Meeting Room Table
+function updateMeetingRoomsTable(meetingRooms, target) {
+  const table = document.getElementById('meetingRoomsTable');
+  const tbody = table.querySelector('tbody');
+  const thead = table.querySelector('thead');
+
+  // Assuming `missingMeetingRoomData` and `meetingRoomCompositionTotal` are known or calculated
+  const missingMeetingRoomData = meetingRooms.some(room => !room.composition || room.composition <= 0);
+  const meetingRoomCompositionTotal = meetingRooms.reduce((total, room) => total + (room.composition || 0), 0);
+
+  // Clear existing table content except the first header row
+  thead.querySelectorAll('tr:not(:first-child)').forEach(tr => tr.remove());
+  tbody.innerHTML = '';
+
+  // Header row for room names
+  const headerRow = document.createElement('tr');
+  const emptyHeaderCell = document.createElement('th'); // Placeholder for alignment
+  headerRow.appendChild(emptyHeaderCell);
+
+  meetingRooms.forEach((room, i) => {
+      const missing = !(room.composition > 0 && room.composition != null);
+      const th = document.createElement('th');
+      th.className = 'py-0 text-center bottomBorder';
+      th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${room._id}">${room.fullName}</a> <div class="p">(${room.seats} seats per room)</div>` + (missing ? "<div class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '');
+      headerRow.appendChild(th);
+  });
+  thead.appendChild(headerRow);
+
+  // First column for the body rows
+  function createFirstColumnRow(text, includeWarning = false) {
+      const th = document.createElement('th');
+      th.className = "col-xl-3 col-lg-4 col-md-6";
+      th.scope = "row";
+      th.innerHTML = text;
+      if (includeWarning) {
+          th.innerHTML += `<div class='btn btn-danger btn-md my-1 py-1 ${!missingMeetingRoomData && meetingRoomCompositionTotal != 100 ? 'd-block' : 'd-none'}' id='warningMeetingRoomCompTotal'>Composition of meeting rooms does not add up to 100%.</div>`;
+      }
+      return th;
+  }
+
+  // Body Rows
+  const compositionRow = document.createElement('tr');
+  compositionRow.appendChild(createFirstColumnRow('% Share of Meeting Room Seats', true));
+
+  
+  
+
+  let backupComposition = missingMeetingRoomData ? (100 / meetingRooms.length) : 0;
+
+  meetingRooms.forEach((room, i) => {
+      const compositionTd = document.createElement('td');
+      compositionTd.className = 'table-active pb-1 leftRightBottomBorder';
+      const isMissingComposition = !(room.composition && room.composition > 0);
+      const compositionInputId = isMissingComposition ? `missingMeetingRoomComp${i}` : `meetingRoomComp${i}`;
+      compositionTd.innerHTML = `
+          <div class="input-group">
+              <input id="${compositionInputId}" type="number" name="spaces[${room._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : room.composition)}" data-space-id="${room._id}" class="form-control text-end collabComposition" aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+              <span class="input-group-text">%</span>
+          </div>
+          <p id="meetingRoomExplainer${i}" class="halfP my-0 text-center">${Math.round(isMissingComposition ? backupComposition : room.composition)}% of <u>meeting room seats</u> will be a ${room.fullName}</p>
+      `;
+      compositionRow.appendChild(compositionTd);
+  });
+
+  tbody.appendChild(compositionRow);
+ 
+
+  
+}
+
+// Update Open Collab Table
+function updateOpenCollabTable(openCollab, target) {
+    const table = document.getElementById('openCollabTable'); // Consider renaming this ID to match openCollab context
+    const tbody = table.querySelector('tbody');
+    const thead = table.querySelector('thead');
+
+    // Assuming `missingOpenCollabData` and `openCollabCompositionTotal` are known or calculated
+    const missingOpenCollabData = openCollab.some(setting => !setting.composition || setting.composition <= 0);
+    const openCollabCompositionTotal = openCollab.reduce((total, setting) => total + (setting.composition || 0), 0);
+
+    // Clear existing table content except the first header row
+    thead.querySelectorAll('tr:not(:first-child)').forEach(tr => tr.remove());
+    tbody.innerHTML = '';
+
+    // Header row for setting names
+    const headerRow = document.createElement('tr');
+    const emptyHeaderCell = document.createElement('th'); // Placeholder for alignment
+    headerRow.appendChild(emptyHeaderCell);
+
+    openCollab.forEach((setting, i) => {
+        const missing = !(setting.composition > 0 && setting.composition != null);
+        const th = document.createElement('th');
+        th.className = 'py-0 text-center bottomBorder';
+        th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${setting._id}">${setting.fullName}</a> <div class="p">(${setting.seats} seats per setting)</div>` + (missing ? "<div class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '');
+        headerRow.appendChild(th);
+    });
+    thead.appendChild(headerRow);
+
+    // First column for the body rows
+    function createFirstColumnRow(text, includeWarning = false) {
+        const th = document.createElement('th');
+        th.className = "col-xl-3 col-lg-4 col-md-6";
+        th.scope = "row";
+        th.innerHTML = text;
+        if (includeWarning) {
+            th.innerHTML += `<div class='btn btn-danger btn-md my-1 py-1 ${!missingOpenCollabData && openCollabCompositionTotal != 100 ? 'd-block' : 'd-none'}' id='warningOpenCollabCompTotal'>Composition of open collaboration settings does not add up to 100%.</div>`;
+        }
+        return th;
+    }
+
+    // Body Rows
+    const compositionRow = document.createElement('tr');
+    compositionRow.appendChild(createFirstColumnRow('% Share of Open Collaboration Seats', true));
+
+    
+
+    let backupComposition = missingOpenCollabData ? (100 / openCollab.length) : 0;
+
+    openCollab.forEach((setting, i) => {
+        const compositionTd = document.createElement('td');
+        compositionTd.className = 'table-active pb-1 leftRightBottomBorder';
+        const isMissingComposition = !(setting.composition && setting.composition > 0);
+        const compositionInputId = isMissingComposition ? `missingOpenCollabComp${i}` : `openCollabComp${i}`;
+        compositionTd.innerHTML = `
+            <div class="input-group">
+                <input id="${compositionInputId}" type="number" name="spaces[${setting._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : setting.composition)}" data-space-id="${setting._id}" class="form-control text-end collabComposition" aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                <span class="input-group-text">%</span>
+            </div>
+            <p id="openCollabExplainer${i}" class="halfP my-0 text-center">${Math.round(isMissingComposition ? backupComposition : setting.composition)}% of <u>open collaboration seats</u> will be a ${setting.fullName}</p>
+        `;
+        compositionRow.appendChild(compositionTd);
+
+        
+    });
+
+    tbody.appendChild(compositionRow);
+    
+}
+
+
+
+
+
+let currentDeleteFunction = null; // This will hold the current delete function for spaces
+let currentDeleteAttributeFunction = null; // This will hold the current delete function for attributes
+
+// Using the same script for the delete space and delete attribute via the if statement
+const setDeleteButtons = () => {
+  document.querySelectorAll('.btn-close').forEach(item => {
+    item.addEventListener('click', async function() {
+      const spaceId = this.getAttribute('data-space-id');
+      const attributeId = this.getAttribute("attributeId");
+      
+      if (spaceId) {
+        console.log("have spaceId")
+        // Define a new delete function specific to this spaceId
+        const newDeleteFunction = () => deleteSpace(spaceId);
+  
+        const deleteButton = document.getElementById('deleteSpaceButton')
+  
+        // Remove the previous event listener if it exists
+        if (currentDeleteFunction) {
+          deleteButton.removeEventListener('click', currentDeleteFunction);
+        }
+  
+        // Add the new event listener
+        deleteButton.addEventListener('click', newDeleteFunction);
+        
+        // Update the currentDeleteFunction to the new function
+        currentDeleteFunction = newDeleteFunction;
+        
+        myModal.show();
+      } else if (attributeId) {
+        const deleteAttributeButton = document.getElementById("deleteAttributeButton");
+        
+        // Remove the previous event listener if it exists
+        if (currentDeleteAttributeFunction) {
+          deleteAttributeButton.removeEventListener('click', currentDeleteAttributeFunction);
+        }
+
+        // Define a new delete function specific to this attributeId
+        const newDeleteAttributeFunction = async () => {
+          await deleteAttribute(attributeId);
+          
+          const selector = `.xButtonAttribute[attributeId='${attributeId}']`;
+          const xButton = document.querySelector(selector);
+          const category = xButton.getAttribute("attributeCategory")
+
+          const categoryContainer = document.getElementById(category)
+          const categoryCount = categoryContainer.getAttribute("categoryCount");
+          
+          const attributeColumn = document.getElementById(`attributeCard-${attributeId}`)
+          attributeColumn.remove();
+
+          if (categoryCount === "1") {
+            categoryContainer.remove();
+          }
+          myDeleteAttributeModal.hide();
+        }
+
+        // Add the new event listener
+        deleteAttributeButton.addEventListener('click', newDeleteAttributeFunction);
+
+        // Update the currentDeleteAttributeFunction to the new function
+        currentDeleteAttributeFunction = newDeleteAttributeFunction;
+
+        myDeleteAttributeModal.show();
+      }
+    });
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  setDeleteButtons();
+});
+
+
+const deleteAttribute = async (attributeId) => {
+  if (!beginOperation()) {
+    // If beginOperation returns false, it means an operation is already in progress.
+    return;
+  }
+  showAlert('Deleting component...', 'primary', true);
+  const url = `/user/scenarios/${scenarioId}/components/${attributeId}`
+  
+  fetch(url, {
+    method: 'DELETE',
+    headers: {
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    showAlert('Component Deleted', 'success');
+  })
+  .catch(error => {
+    showAlert('Error deleting component', 'danger');
+  })
+  .finally(() => {
+    endOperation();
+  });
+}
+
+// Delete Space
+
+function deleteSpace(spaceId) {
+  if (!beginOperation()) {
+    // If beginOperation returns false, it means an operation is already in progress.
+    return;
+  }
+  console.log("Hit delete space function")
+  console.log("Space ID to remove: ", spaceId)
+  showAlert('Deleting space...', 'primary', true);
+  removeSpaceCard(spaceId);
+  
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/`
+
+  fetch(url, {
+    method: 'DELETE',
+    headers: {
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    myModal.hide()
+    showAlert('Space Deleted', 'success');
+  })
+  .catch(error => {
+    showAlert('Error deleting space', 'danger');
+  })
+  .finally(() => {
+    endOperation();
+  });
+}
+
+function removeSpaceCard(spaceId) {
+  
+  const spaceCardId = `space-card-${spaceId}`;
+  const spaceCard = document.getElementById(spaceCardId)
+  spaceCard.remove();
+}
+
+// Function to calculate brightness of the color
+function getBrightness(colorHex) {
+  // Remove the hash at the start if it's there
+  colorHex = colorHex.replace('#', '');
+
+  // Parse the r, g, b values
+  const r = parseInt(colorHex.substr(0, 2), 16);
+  const g = parseInt(colorHex.substr(2, 2), 16);
+  const b = parseInt(colorHex.substr(4, 2), 16);
+
+  // Calculate brightness using YIQ equation
+  return ((r * 299) + (g * 587) + (b * 114)) / 1000;
+}
+
+// Function to determine the font color based on the brightness
+function fontColorBasedOnBrightness(colorHex) {
+  // Dark background, return white; light background, return black
+  return getBrightness(colorHex) > 128 ? '#000000' : '#FFFFFF';
+}
+
+const letThereBeColor = () => {
+  const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"]; // Example hex codes
+  let backupColorIndex = 0; // Counter for backup colors
+  
+  const categories = document.querySelectorAll('.spaceCategories');
+  
+  categories.forEach(cat => {
+    const button = cat.querySelector('.categoryButton');
+    const customizeButton = cat.querySelector('.customizeColor');
+    const spaceCategory = customizeButton.getAttribute('spaceCategory').replace(/-/g, ' '); // Retrieve the category name
+    // const categoryHeaderSpan = cat.querySelector('.categoryCardHeader');
+    // const categoryFooter = cat.querySelector('.categoryCardFooter');
+
+    console.log("Category: ", spaceCategory);
+
+    const categoryColorObject = categoryColors.find(cat => cat.category.replace(/\s+/g, '-') === spaceCategory);
+    console.log("Category Color Object ", categoryColorObject)
+    let finalColor = '';
+
+    if (categoryColorObject && categoryColorObject.color) {
+      // If a specific color is set, apply it
+      const colorHex = categoryColorObject.color;
+      finalColor = colorHex;
+      if (button) {
+        button.style.backgroundColor = colorHex
+      }
+      // if(header && footer) {
+      //   header.style.backgroundColor = colorHex;
+      //   footer.style.backgroundColor = colorHex;
+      // }
+      // Set categoryColor attribute to the customizeColor button
+      if (customizeButton) {
+        customizeButton.setAttribute('categoryColor', colorHex);
+      }
+    } else {
+      // No specific color set, use the next backup color
+      const backupColor = backupColorClasses[backupColorIndex % backupColorClasses.length];
+      finalColor = backupColor;
+      if(button) {
+        button.style.backgroundColor = backupColor;
+      }
+      // Increment the counter for the next card
+      backupColorIndex++;
+    }
+
+    const textColor = fontColorBasedOnBrightness(finalColor);
+  
+    if (button) {
+      button.style.color = textColor;
+      button.style.textDecorationColor  = textColor;
+    }
+  });
+}
+
+
+
+
+// Drag and Drop Test
+const draggables = document.querySelectorAll('.accordion-header'); // Key line to update if re-using
+const containers = document.querySelectorAll('.accordion'); // Key line to update if re-using
+
+draggables.forEach(draggable => {
+    draggable.addEventListener('dragstart', e => {
+      // Key line to update if re-using
+        e.target.closest('.accordion-item').classList.add('dragging');
+    });
+
+    draggable.addEventListener('dragend', e => {
+      // Key line to update if re-using
+        e.target.closest('.accordion-item').classList.remove('dragging');
+        updateCategoryOrderOnServer()
+    });
+});
+
+containers.forEach(container => {
+    container.addEventListener('dragover', e => {
+        e.preventDefault();
+        const afterElement = getDragAfterElement(container, e.clientY);
+        const draggable = container.querySelector('.dragging');
+        if (afterElement == null) {
+            container.appendChild(draggable);
+        } else {
+            container.insertBefore(draggable, afterElement);
+        }
+    });
+});
+
+function getDragAfterElement(container, y) {
+    // Key line to update if re-using
+    const draggableElements = [...container.querySelectorAll('.accordion-item:not(.dragging)')];
+
+    return draggableElements.reduce((closest, child) => {
+        const box = child.getBoundingClientRect();
+        const offset = y - box.top - box.height / 2;
+        if (offset < 0 && offset > closest.offset) {
+            return { offset: offset, element: child };
+        } else {
+            return closest;
+        }
+    }, { offset: Number.NEGATIVE_INFINITY }).element;
+}
+
+function updateCategoryOrderOnServer() {
+  if (!beginOperation()) {
+    // If beginOperation returns false, it means an operation is already in progress.
+    return;
+  }
+  showAlert('Updating order...', 'primary', true);
+  // Adjust the selector and method of getting the identifier based on your HTML structure.
+  let counter = 0;
+  let newCategoryOrderArray = []
+  document.querySelectorAll('.spaceCategories').forEach(category => {
+    const categoryName = category.getAttribute("space-category");
+    newCategoryOrderArray.push({category: categoryName, order: counter});
+    counter += 1;
+  })
+
+
+  fetch(`/user/scenarios/${scenarioId}/updateCategoryOrder`, {
+      method: 'PUT',
+      headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({ newOrder: newCategoryOrderArray }),
+  })
+  .then(response => response.json())
+  .then(data => {
+      console.log('Order update success:', data);
+      showAlert("Order updated", "success")
+      // Handle success response.
+  })
+  .catch((error) => {
+      console.error('Order update error:', error);
+      showAlert("Issue updating order", "danger")
+      // Handle error.
+  })
+  .finally(() => {
+    endOperation();
+  });
+}
+
+
+const showAlert = (message, type, isLoading = false) => {
+  const alertPlaceholder = document.getElementById('alertPlaceholder');
+  const alert = document.createElement('div');
+  alert.className = `alert alert-${type} alert-dismissible fade show`;
+  alert.role = 'alert';
+  if (isLoading) {
+      message += ` <div class="spinner-border spinner-border-sm" role="status"></div>`;
+  }
+  alert.innerHTML = `
+      ${message}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  `;
+
+  // Clear previous alerts
+  while (alertPlaceholder.firstChild) {
+      alertPlaceholder.removeChild(alertPlaceholder.firstChild);
+  }
+  alertPlaceholder.appendChild(alert);
+
+  if (!isLoading) {
+      setTimeout(() => {
+          alert.remove();
+      }, 3000);
+  }
+};
+
+// Prevent people from ever entering a negative number
+document.addEventListener("DOMContentLoaded", function() {
+  // Find all input elements of type number
+  const inputs = document.querySelectorAll('input[type="number"]');
+
+  // Add event listeners to each input
+  inputs.forEach(input => {
+      let lastValidValue = input.value; // Store the initial value
+      let timer; // Declare a timer variable for tracking the timeout
+
+      input.addEventListener('input', function() {
+          // Clear any existing timer when the input changes
+          clearTimeout(timer);
+
+          if (this.value < 0) {
+              showAlert("Important: Assumptions can't accept negative numbers.", "danger"); // Show alert
+              this.value = lastValidValue; // Revert to last valid value
+          } else if (this.value === '') {
+              // Set a timer to change the value to 0 if input is blank for 2 seconds
+              timer = setTimeout(() => {
+                  this.value = 0;
+                  lastValidValue = 0; // Update last valid value to 0
+              }, 1400);
+          } else {
+              lastValidValue = this.value; // Update last valid value if positive
+          }
+      });
+
+      // Also clear the timer when the input is no longer focused to avoid unexpected behavior
+      input.addEventListener('blur', function() {
+          clearTimeout(timer);
+          if (this.value === '') {
+              this.value = 0;
+              lastValidValue = 0;
+          }
+      });
+  });
+});
+
+// Component Details Modal
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll('.moreDetails').forEach(button => {
+      button.addEventListener('click', async function() {
+          const attributeId = this.getAttribute('attribute-id');
+          const scenarioId = document.querySelector('#data').getAttribute('data-scenario-id');
+          const projectId = document.querySelector('#data').getAttribute('data-project-id');
+          try {
+              const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/attributes/${attributeId}`);
+              if (response.ok) {
+                  const data = await response.json();
+                  displayComponentDetails(data);
+                  const componentDetailsModal = new bootstrap.Modal(document.getElementById('componentDetailsModal'));
+                  componentDetailsModal.show();
+              } else {
+                  console.error('Failed to fetch component details');
+              }
+          } catch (error) {
+              console.error('Error:', error);
+          }
+      });
+  });
+
+  function displayComponentDetails(data) {
+      const modalTitle = document.getElementById('componentModalTitle');
+      const modalCategory = document.getElementById('componentCategory');
+      const modalBody = document.getElementById('componentModalBody');
+      
+      modalTitle.innerText = data.name;
+      modalCategory.innerText = data.category;
+
+      const imagesHTML = data.images && data.images.length > 0 ? data.images.map((image, index) => `
+          <div class="carousel-item ${index === 0 ? 'active' : ''}">
+              <img src="${image.url}" class="d-block w-100 component-details-img" alt="${data.name} Image">
+          </div>
+      `).join('') : '';
+
+      const carouselHTML = imagesHTML ? `
+          <div id="carouselExampleControls" class="carousel slide" data-bs-ride="carousel">
+              <div class="carousel-inner">
+                  ${imagesHTML}
+              </div>
+              <button class="carousel-control-prev" type="button" data-bs-target="#carouselExampleControls" data-bs-slide="prev">
+                  <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                  <span class="visually-hidden">Previous</span>
+              </button>
+              <button class="carousel-control-next" type="button" data-bs-target="#carouselExampleControls" data-bs-slide="next">
+                  <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                  <span class="visually-hidden">Next</span>
+              </button>
+          </div>
+      ` : '';
+
+      const priceHTML = data.price ? `
+        <div class="d-flex align-items-center mb-3">
+           <div>Price: ${data.price}</div>
+        </div>` : '';
+
+      const linkHTML = data.link ? `
+        <div class="d-flex align-items-center mb-3">
+          <i class="bi bi-globe me-1"></i> <a href="${data.link.startsWith('http://') || data.link.startsWith('https://') ? data.link : 'https://' + data.link}" target="_blank">Link</a>
+        </div>` : '';
+
+      const notesHTML = data.notes ? `
+        <div class="d-flex align-items-center mb-3">
+          <div>Notes: ${data.notes}</div>
+        </div>` : '';
+
+      const linkedSpacesHTML = data.linkedSpaces && data.linkedSpaces.length > 0 ? data.linkedSpaces.map(space => `<div>${space.fullName}</div>`).join('') : '<div>No linked spaces</div>';
+
+      const detailsHTML = `
+        ${priceHTML}
+        ${priceHTML && linkHTML ? '<hr>' : ''}
+        ${linkHTML}
+        ${linkHTML && notesHTML ? '<hr>' : ''}
+        ${notesHTML}
+      `;
+
+      const linkedSpacesSection = `
+        <div class="linked-spaces" style="max-height: 200px; overflow-y: auto;">
+            <h5>Linked Spaces:</h5>
+            ${linkedSpacesHTML}
+        </div>
+      `;
+
+      if (imagesHTML) {
+          modalBody.innerHTML = `
+              <div class="container">
+                  <div class="row">
+                      <div class="col-6">
+                          ${carouselHTML}
+                      </div>
+                      <div class="col-6">
+                          ${detailsHTML}
+                          ${linkedSpacesSection}
+                      </div>
+                  </div>
+              </div>
+          `;
+      } else {
+          modalBody.innerHTML = `
+              <div class="container">
+                  <div class="row">
+                      <div class="col-6">
+                          ${detailsHTML}
+                      </div>
+                      <div class="col-6">
+                          ${linkedSpacesSection}
+                      </div>
+                  </div>
+              </div>
+          `;
+      }
+  }
+});

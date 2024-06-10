@@ -1,0 +1,1203 @@
+<% layout('layouts/boilerplate') %>
+
+<style>
+  /* Nav Stuff */
+  .list-group-item:hover {
+    background-color: lightgray;
+  }
+
+  .menu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .secondMenu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .custom-rounded {
+    border-top-left-radius: 33px;
+    border-top-right-radius: 33px;
+    background-color: aliceblue;
+  }
+
+  .menu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+  .secondMenu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .menu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .secondMenu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .menu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .secondMenu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  .menu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  .secondMenu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  /* Table Stuff */
+  .table {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  /* If Bootstrap uses more specific selectors, you might need to match them */
+  .table thead th {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .table tbody tr {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .table td {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+  
+  /* Text Wrap */
+  /* h2 {
+    white-space: nowrap;
+    font-size: clamp(16px, 4vw, 24); /* Adjust min, preferable, and max sizes
+   */
+
+  .card h2 {
+    white-space: nowrap; /* Ensures text stays in a single line */
+    overflow: hidden; /* Prevents text from spilling out */
+    text-overflow: ellipsis; /* Adds an ellipsis if the text overflows */
+    font-size: calc(1vw + 10px); /* Responsive font size, adjust as needed */
+    max-width: 100%; /* Ensures the text doesn't exceed the container width */
+  }
+ 
+
+  /* Smaller font size for medium screens */
+  @media (max-width: 1100px) {
+    .responsive-nav .nav-link {
+      font-size: 0.7rem; /* Adjust this size as needed */
+    }
+  }
+
+  /* Even smaller font size for small screens */
+  @media (max-width: 576px) {
+    .responsive-nav .nav-link {
+      font-size: 0.3rem; /* Adjust this size as needed */
+    }
+  }
+
+  
+  /* Make sure the the navs stay on one row */
+  @media (min-width: 1415px) and (max-width: 1590px) {
+    .responsive-nav-2 .nav-link {
+      font-size: 0.7rem; /* Adjust this size as needed */
+    }
+  }
+
+  @media (min-width: 1400px) and (max-width: 1414px) {
+    .responsive-nav-2 .nav-link {
+      font-size: 0.65rem; /* Adjust this size as needed */
+    }
+  }
+
+
+
+</style>
+
+<!-- Hidden Div to store misc data -->
+<div 
+  id="data" 
+  style="display: none;" 
+  data-project-id="<%= projectId %>" 
+  data-scenario-id="<%= scenarioId %>" 
+  data-category-totals="<%- JSON.stringify(categoryTotals).replace(/"/g, '&quot;') %>"
+  planningPopulation="<%= scenario.planningPopulation %>"
+  needMoreInfo="<%= needMoreInfo %>"
+  spacesThatNeedMoreInfo="<%= JSON.stringify(spacesThatNeedMoreInfo) %>"
+  missingCollaborationData="<%= missingCollaborationData %>"
+  projectName = "<%= project.name %>"
+  scenarioName = "<%= scenario.name %>"
+  categoryColors="<%= JSON.stringify(categoryColors) %>"
+  totalRentable="<%= scenario.totalArea.rentable %>"
+  totalUsable="<%= scenario.totalArea.usable %>"
+  >
+</div>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+
+
+<div class="p-lg-3 p-1">
+  <div class="row">
+    <h1 class="mb-3"><a class="me-3" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a><%= scenario.name %></h1>
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <h4>
+          <%= Math.round(scenario.totalArea.rentable).toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %> | 
+          <%= Math.round(scenario.totalArea.usable).toLocaleString("en-US") %> <%= project.shortUsableUnitOfMeasurement %> | 
+          <%= Math.round(scenario.totalArea.net).toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %>
+      </h4>
+      <span class="h4">
+          <%= scenario.designAssumptions.numFloors %> Floor<%= scenario.designAssumptions.numFloors > 1 ? 's' : '' %>
+      </span>
+    </div>
+  </div>
+  
+  <div class="row">
+    <div class="col-xxl-6">
+      <div class="card card-body grey-fill mb-3 ">
+        <div class="row">
+          <div class="col-12">
+            <div class="row">
+              <div class="col-6">
+                <h4>Category Totals</h4>
+                <!-- Hold for workstations and offices -->
+                <% for (let category in categoryTotals) { %>
+                  <div spaceCategory="<%= category.replace(/\s+/g, '-')%>" class="categoryTotals py-1 px-3"><%= category %>: <%= categoryTotals[category].rentableArea.toLocaleString("en-US") %> RSF</div>
+                <% } %>
+              </div>
+              <div class="col-6 mt-3 mb-0">
+                <canvas class="p-0 m-0" id="myDoughnutChart"></canvas>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      </div>
+    </div>
+    <div class="col-xxl-6 d-grid">
+      <div class="card custom-rounded mb-3">
+        
+        <ul class="nav nav-pills nav-fill gap-2 p-1 small bg-primary rounded-5 shadow-sm responsive-nav-2" id="kpis" role="tablist" style="--bs-nav-link-color: var(--bs-white); --bs-nav-pills-link-active-color: var(--bs-primary); --bs-nav-pills-link-active-bg: var(--bs-white);">
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5 active" aria-current="true" href="#efficiency" data-bs-toggle="tab">Efficiency</a>
+          </li>
+          <% if (project.currentRentable) { %>
+            <li class="nav-item">
+              <a class="menu nav-link rounded-5" href="#spaceSavings" data-bs-toggle="tab">Space Savings</a>
+            </li>
+          <% } %>
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5" href="#seats" data-bs-toggle="tab">Individual Seats</a>
+          </li>
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5" href="#collaboration" data-bs-toggle="tab">Collaboration Seats</a>
+          </li>
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5" href="#factors" data-bs-toggle="tab">Design Factors</a>
+          </li>
+        </ul>
+        <div class="card-body ">
+          <div class="tab-content ">
+            <!-- Ensure these tab-pane elements are direct children of the element with the "tab-content" class -->
+            <div class="tab-pane fade show active " id="efficiency">
+              <div class="col  text-center">
+                <div class="row mb-3">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100">
+                      <h2><%= scenario.planningPopulation %></h2>
+                      <h5>Population</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 text-center">
+                      <h2><%= individualQty.workstation.all + individualQty.office.all %></h2>
+                      <h5 class="text-center">Individual Seats</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center pb-2 text-center <% sharingPopulation / (individualQty.workstation.shared + individualQty.office.shared) ? 'h-100' : '' %>">
+                      <h2 class="mb-1"><%= (scenario.planningPopulation / (individualQty.workstation.all + individualQty.office.all)).toFixed(2) %> : 1.00</h2>
+                      <h5 class="text-center mb-0">Sharing Ratio</h5>
+                      <p id="halfP" class="mb-0">Entire Population</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 text-center">
+                      <h2><%= Math.round(scenario.totalArea.rentable / scenario.planningPopulation) %></h2>
+                      <h5>RSF/Employee</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 text-center">
+                      <h2><%= Math.round(scenario.totalArea.rentable / (individualQty.workstation.all + individualQty.office.all)) %></h2>
+                      <h5>RSF/Seat</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (sharingPopulation / (individualQty.workstation.shared + individualQty.office.shared)) {%>
+                      <div class="card card-body d-flex align-items-center h-100 text-center">
+                        <h2 class="mb-1"><%= Math.max(1,(sharingPopulation / (individualQty.workstation.shared + individualQty.office.shared))).toFixed(2) %> : 1.00</h2>
+                        <h5 class="text-center mb-0">Sharing Ratio</h5>
+                        <p id="halfP" class="mb-0">Sharing Population Only</p>
+                      </div>
+                    <% } %>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="spaceSavings">
+              <div class="col">
+                <div class="row mb-3">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100">
+                      <h2><%= project.currentRentable ? project.currentRentable.toLocaleString("en-US") : '' %></h2>
+                      <h5 class="text-center">Current <%= project.shortRentableUnitOfMeasurement %></h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100">
+                      <h2><%= Math.round(scenario.totalArea.rentable).toLocaleString("en-US") %></h2>
+                      <h5 class="text-center">Future <%= project.shortRentableUnitOfMeasurement %></h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center pb-2 h-100">
+                      <h2><%= project.currentRentable ? `${(project.currentRentable-Math.round(scenario.totalArea.rentable)).toLocaleString("en-US")} (${Math.round((project.currentRentable-scenario.totalArea.rentable) / project.currentRentable * 100)}%)` : '' %></h2>
+                      <h5 class="text-center">Space Savings</h5>
+                    </div>
+                  </div>
+                </div>
+                <% if (project.currentNumFloors && (scenario.designAssumptions.numFloors !== project.currentNumFloors)) { %>
+                  <div class="row">
+                    <div class="col-4 d-flex flex-column">
+                      <div class="card card-body d-flex align-items-center h-100">
+                        <h2><%= project.currentNumFloors %></h2>
+                        <h5 class="text-center">Current # Floors</h5>
+                      </div>
+                    </div>
+                    <div class="col-4 d-flex flex-column">
+                      <div class="card card-body d-flex align-items-center h-100">
+                        <h2><%= scenario.designAssumptions.numFloors %></h2>
+                        <h5 class="text-center">Future # Floors</h5>
+                      </div>
+                    </div>
+                    <div class="col-4 d-flex flex-column">
+                      <div class="card card-body d-flex align-items-center h-100">
+                        <h2><%= project.currentNumFloors - scenario.designAssumptions.numFloors %></h2>
+                        <h5 class="text-center"><%= project.currentNumFloors > scenario.designAssumptions.numFloors ? 'Fewer Floors' : 'More Floors'  %></h5>
+                      </div>
+                    </div>
+                  </div>
+                <% } %>
+                
+              </div>
+            </div>
+            <div class="tab-pane fade" id="seats">
+              <div class="col">
+                <div class="row mb-3">
+                  <div class="col-4 d-flex flex-column">
+                    
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= individualQty.workstation.assigned %></h2>
+                        <h5 class="text-center mb-0">Assigned Workstations</h5>
+                      </div>
+                    
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (individualQty.office.assigned && individualQty.office.assigned > 0) {%>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= individualQty.office.assigned %></h2>
+                        <h5 class="text-center mb-0">Assigned Offices</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= individualQty.workstation.assigned + individualQty.office.assigned %></h2>
+                        <h5 class="text-center mb-0">Assigned Seats</h5>
+                      </div>
+                    
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="col-4 d-flex flex-column">
+                    <% if (individualQty.workstation.shared && individualQty.workstation.shared > 0) {%>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= individualQty.workstation.shared %></h2>
+                        <h5 class="text-center mb-0">Shared Workstations</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (individualQty.office.shared && individualQty.office.shared > 0) {%>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= individualQty.office.shared %></h2>
+                        <h5 class="text-center mb-0">Shared Offices</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (individualQty.workstation.shared && individualQty.office.shared) {%>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= individualQty.workstation.shared + individualQty.office.shared %></h2>
+                        <h5 class="text-center mb-0">Shared Seats</h5>
+                      </div>
+                  <% } %>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="collaboration">
+              <div class="col">
+                <div class="row h-100 mb-3">
+                  <div class="col-4 d-flex flex-column">
+                    <% if (collaboration.meetingRooms && collaboration.meetingRooms.qty > 0) {%>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= collaboration.meetingRooms.qty %></h2>
+                        <h5 class="text-center mb-0">Meeting Rooms</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (collaboration.meetingRooms && collaboration.meetingRooms.qty > 0) {%>
+                        <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                          <h2 class="mb-1"><%= collaboration.meetingRooms.seats %></h2>
+                          <h5 class="text-center mb-0">Total Seats</h5>
+                        </div>
+                      <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (collaboration.meetingRooms && collaboration.meetingRooms.qty > 0) {%>
+                        <div class="card card-body d-flex align-items-center h-100 p-2 pb-2">
+                          <h2 class="mb-1"><%= (collaboration.meetingRooms.seats / (individualQty.workstation.all + individualQty.office.all)).toFixed(2)%> : 1.00</h2>
+                          <h5 class="text-center mb-0">Collaboration Ratio</h5>
+                          <p id="halfP" class="text-center mb-0">Exl. Open Collaboration</p>
+                        </div>
+                      <% } %>
+                  </div>
+                </div>
+                
+                <div class="row h-100">
+                  <div class="col-4 d-flex flex-column">
+                    <% if (collaboration.openCollab && collaboration.openCollab.qty > 0) {%>
+                        <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                          <h2 class="mb-1"><%= collaboration.openCollab.qty %></h2>
+                          <h5 class="text-center mb-0">Open Settings</h5>
+                        </div>
+                    <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (collaboration.openCollab && collaboration.openCollab.qty > 0) {%>
+                        <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                          <h2 class="mb-1"><%= collaboration.openCollab.seats %></h2>
+                          <h5 class="text-center mb-0">Total Seats</h5>
+                        </div>
+                      <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (collaboration.openCollab && collaboration.openCollab.qty > 0) {%>
+                        <div class="card card-body d-flex align-items-center h-100 p-2 pb-2">
+                          <h2 class="mb-1"><%= ((collaboration.meetingRooms.seats + collaboration.openCollab.seats)  / (individualQty.workstation.all + individualQty.office.all)).toFixed(2)%> : 1.00</h2>
+                          <h5 class="text-center mb-0">Collaboration Ratio</h5>
+                          <p id="halfP" class="text-center mb-0">Inc. Open Collaboration</p>
+                        </div>
+                    <% } %>
+                  </div>
+                </div>
+              </div>
+              
+            </div>
+            <div class="tab-pane fade" id="factors">
+              <div class="col">
+                <div class="row h-100">
+                  <div class="col-4 d-flex flex-column">
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= scenario.designAssumptions.openCirculation %>%</h2>
+                        <h5 class="text-center mb-0">Open Circulation</h5>
+                      </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                        <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                          <h2 class="mb-1"><%= scenario.designAssumptions.enclosedCirculation %>%</h2>
+                          <h5 class="text-center mb-0">Enclosed Circulation</h5>
+                        </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                        <div class="card card-body d-flex align-items-center h-100 p-2 pb-2">
+                          <h2 class="mb-1"><%= scenario.designAssumptions.lossFactor %>%</h2>
+                          <h5 class="text-center mb-0">Loss Factor</h5>
+                        </div>
+                  </div>
+                </div>
+              </div>            
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="card mb-3 custom-rounded">
+    <ul class="nav nav-pills nav-fill gap-0 p-1 small bg-primary rounded-5 shadow-sm responsive-nav" id="bottomNav" role="tablist" style="--bs-nav-link-color: var(--bs-white); --bs-nav-pills-link-active-color: var(--bs-primary); --bs-nav-pills-link-active-bg: var(--bs-white);">
+      <li class="nav-item">
+        <a class="secondMenu nav-link rounded-5 active" aria-current="true" href="#program" data-bs-toggle="tab">Space Program</a>
+      </li>
+      <% if (scenarioHasAttributes === true) { %>
+        <li class="nav-item">
+          <a class="secondMenu nav-link rounded-5" aria-current="true" href="#attributes" data-bs-toggle="tab">Space Components</a>
+        </li>
+      <% } %>
+      <li class="nav-item">
+        <a class="secondMenu nav-link rounded-5" href="#individualSeats" data-bs-toggle="tab">Individual Seats</a>
+      </li>
+      <li class="nav-item">
+        <a class="secondMenu nav-link rounded-5" href="#departmentBreakdown" data-bs-toggle="tab">Department Breakdown</a>
+      </li>
+      <li class="nav-item">
+        <a class="secondMenu nav-link rounded-5" aria-current="true" href="#financials" data-bs-toggle="tab">Financial Estimates</a>
+      </li>
+      <li class="nav-item">
+        <a class="secondMenu nav-link rounded-5" aria-current="true" href="#export" data-bs-toggle="tab">
+          Export
+        </a>
+      </li>
+      
+    </ul>
+    <div class="card-body" style="overflow-y: auto; max-height: 450px">
+      <div class="tab-content">
+        <div class="tab-pane fade" id="financials">
+          <div class="col-xl-1 col-md-2 col-3 mb-3">
+            <label for="currency" class="form-label h6">Currency</label>
+            <input type="text" class="form-control" id="currency" value="<%= project.currency ? project.currency : '' %>" list="currencyList"/>
+            <datalist id="currencyList">
+                <option value="$" <%= project.currency === "$" ? 'selected' : '' %>>USD</option>
+                <option value="€" <%= project.currency === "€" ? 'selected' : '' %>>EUR</option>
+                <option value="¥" <%= project.currency === "¥" ? 'selected' : '' %>>JPY / CNY</option>
+                <option value="£" <%= project.currency === "£" ? 'selected' : '' %>>GBP</option>
+                <option value="A$" <%= project.currency === "A$" ? 'selected' : '' %>>AUD</option>
+                <option value="C$" <%= project.currency === "C$" ? 'selected' : '' %>>CAD</option>
+                <option value="CHF" <%= project.currency === "CHF" ? 'selected' : '' %>>CHF</option>
+                <option value="kr" <%= project.currency === "kr" ? 'selected' : '' %>>SEK</option>
+                <option value="NZ$" <%= project.currency === "Z$" ? 'selected' : '' %>>NZD</option>
+            </datalist>
+          </div>
+  
+          <div class="row">
+            <div class="col-xl-4 col-6 mb-3 d-flex">
+              <div class="card card-body">
+                <h4 class="mb-3">Lease Cost: <span class="insertCurrency">$</span><span id="totalLeaseCost"></span></h4>
+  
+                <label for="rentalRate" class="form-label h6" id="leaseTermLabel">Rental Rate</label>
+                <div class="input-group mb-2">
+                  <input
+                  type="number"
+                  class="form-control"
+                  step="1" 
+                  id="rentalRate"
+                  aria-describedby="rentalRateCurrencyLabel" 
+                  min="0"
+                  value="<%= (scenario.financials.rentalRate && scenario.financials.rentalRate > 0) ? scenario.financials.rentalRate : '' %>"
+                  />
+                  <span class="input-group-text" id="rentalRateCurrencyLabel"><span class="insertCurrency">$</span>/<%= project.shortRentableUnitOfMeasurement %></span>
+                </div>
+  
+                <label for="leaseTerm" class="form-label h6" id="leaseTermLabel">Lease Term</label>
+                <div class="input-group mb-2">
+                  <input
+                  type="number"
+                  class="form-control"
+                  step="1" 
+                  id="leaseTerm"
+                  aria-describedby="years" 
+                  min="0"
+                  value="<%= (scenario.financials.leaseTerm && scenario.financials.leaseTerm > 0) ? scenario.financials.leaseTerm : '' %>"
+                  />
+                  <span class="input-group-text" id="years">years</span>
+                </div>
+              </div>
+            </div>
+            <div class="col-xl-4 col-6 mb-3 d-flex">
+              <div class="card card-body">
+                <h4 class="mb-3">Build-Out Cost: <span class="insertCurrency">$</span><span id="totalBuildOutCost"></span></h4>
+  
+                <label for="costToBuild" class="form-label h6" id="costToBuildLabel">Cost to Build</label>
+                <div class="input-group mb-2">
+                  <input
+                  type="number"
+                  class="form-control"
+                  step="1" 
+                  id="costToBuild" 
+                  aria-describedby="costToBuildLabel" 
+                  min="0"
+                  value="<%= (scenario.financials.costToBuild && scenario.financials.costToBuild > 0) ? scenario.financials.costToBuild : '' %>"
+                  />
+                  <span class="input-group-text" id="costToBuildLabel"><span class="insertCurrency">$</span>/<%= project.shortUsableUnitOfMeasurement %></span>
+                </div>
+  
+                <label for="costSpaceAttributes" class="form-label h6" >Space Components</label>
+                <div class="input-group mb-2">
+                  <span class="input-group-text insertCurrency" id="spaceAttributeCurrencyLabel">$</span>
+                  <input
+                  type="number"
+                  class="form-control"
+                  step="1" 
+                  id="costSpaceAttributes"
+                  aria-describedby="spaceAttributeCurrencyLabel" 
+                  min="0"
+                  value="<%= totalAttributeCost %>"
+                  />
+                  
+                </div>
+              </div>
+            </div>
+            <div class="col-xl-4 col-12 mb-3 d-flex">
+              <div class="card card-body">
+                <h4 class="mb-2">Total Cost:</h4>
+                <h2 class="display-2">
+                  <span class="insertCurrency">$</span>
+                  <span id="totalProjectCost"></span>
+                </h2>
+              </div>
+            </div>
+          </div>
+  
+          <div class="d-none">
+            <table id="financialsTable">
+                <thead>
+                    <tr>
+                        <th>Currency</th>
+                        <th>Lease Cost</th>
+                        <th>Rental Rate</th>
+                        <th>Lease Term</th>
+                        <th>Build-Out Cost</th>
+                        <th>Cost to Build</th>
+                        <th>Space Components Cost</th>
+                        <th>Total Cost</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td id="financialsCurrency"><%= project.currency %></td>
+                        <td id="financialsLeaseCost"><%= scenario.financials.leaseCost %></td>
+                        <td id="financialsRentalRate"><%= scenario.financials.rentalRate %></td>
+                        <td id="financialsLeaseTerm"><%= scenario.financials.leaseTerm %></td>
+                        <td id="financialsBuildOutCost"><%= scenario.financials.buildOutCost %></td>
+                        <td id="financialsCostToBuild"><%= scenario.financials.costToBuild %></td>
+                        <td id="financialsSpaceComponentsCost"><%= totalAttributeCost %></td>
+                        <td id="financialsTotalCost"></td>
+                    </tr>
+                </tbody>
+            </table>
+          </div>
+        
+          
+        </div>
+        <div class="tab-pane fade" id="export">
+          <button class="exportData btn btn-lg btn-primary text-white">
+            Export Data <i class="fa-solid fa-file-arrow-down fa-md  text-white" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download an excel file of your space program."></i>
+          </button>
+        </div>
+        <div class="tab-pane fade show active" id="program">
+          <div class="col-12">
+            <% if (individualQty.workstation.all > 0 || individualQty.office.all > 0) {%>
+              <h4>Individual</h4>
+              <% if (individualQty.workstation.all > 0) {%>
+                <h6>Workstations</h6>
+                <table class="table mb-3">
+                  <thead>
+                    <tr>
+                      <th scope="col">Space</th>
+                      <th class="text-center" scope="col">Qty</th>
+                      <th class="text-center" scope="col"><%= project.shortNetUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= project.shortUsableUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= project.shortRentableUnitOfMeasurement %></th>
+                    </tr>
+                  </thead>
+                  <tbody class="table-group-divider">
+                    <% for (const key in workstations) { %>
+                      <% const workstation = workstations[key]; %>
+                      <% console.log("Workstation: ", workstation) %>
+                      <tr>
+                        <td>
+                          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= workstation.id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;"><%= workstation.name %> - <%= workstation.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></a>
+                        </td>
+                        <td class="text-center"><%= workstation.qty.toLocaleString("en-US") %></td>
+                        <% const nsf = Math.round(workstation.size * workstation.qty) %>
+                        <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                        <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.openCirculation/100)) %>
+                        
+                        <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                        <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor/100)) %>
+                        <!-- < console.log("RSF: ",rsf) %> -->
+                        <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                      </tr>
+                    <% } %>
+                  </tbody>
+                </table>
+              <% } %>
+              <% if (individualQty.office.all > 0) {%>
+                <h6>Offices</h6>
+                <table class="table mb-3">
+                  <thead>
+                    <tr>
+                      <th scope="col">Space</th>
+                      <th class="text-center" scope="col">Qty</th>
+                      <th class="text-center" scope="col"><%= project.shortNetUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= project.shortUsableUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= project.shortRentableUnitOfMeasurement %></th>
+                    </tr>
+                  </thead>
+                  <tbody class="table-group-divider">
+                    <% for (const key in offices) { %>
+                      <% const office = offices[key]; %>
+                      <tr>
+                        <td>
+                          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= office.id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;"><%= office.name %> - <%= office.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></a>
+                        </td>
+                        <td class="text-center"><%= office.qty.toLocaleString("en-US") %></td>
+                        <% const nsf = Math.round(office.size * office.qty) %>
+                        <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                        <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.enclosedCirculation/100)) %>
+                        <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                        <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor/100)) %>
+                        <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                      </tr>
+                    <% } %>
+                  </tbody>
+                </table>
+              <% } %>
+            <% } %>
+            
+            <% for (const categoryObject of programHelper) {%>
+              <h4><%= categoryObject.categoryName %></h4>
+              <% if (categoryObject.noSubcategory.length > 0) {%>
+              <table class="table mb-3">
+                <thead>
+                  <tr>
+                    <th scope="col">Space</th>
+                    <th class="text-center" scope="col">Qty</th>
+                    <th class="text-center" scope="col"><%= project.shortNetUnitOfMeasurement %></th>
+                    <th class="text-center" scope="col"><%= project.shortUsableUnitOfMeasurement %></th>
+                    <th class="text-center" scope="col"><%= project.shortRentableUnitOfMeasurement %></th>
+                  </tr>
+                </thead>
+                <tbody class="table-group-divider">
+                  <% for (const s of categoryObject.noSubcategory) {%>
+                  <tr data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="<%= s.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation ? s.composition+" % of "+s.subcategory+" seats will be a "+s.name : (s.usePrimary === true ? (s.primaryAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.primaryAllocationDescription) : (s.alternativeAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.alternativeAllocationDescription))  %>">
+                    <td>
+                      <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= s._id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;"><%=s.fullName%> - <%= s.size.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></a>
+                    </td>
+                    <td class="qty-cell">
+                      <i class="bi bi-dash-circle decrement d-none" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Reduce quantity of <%= s.name %> by 1" space-quantity="<%= s.finalQty %>" data-space-id="<%= s._id %>"></i>
+                      <span class="qty-number"><%= s.finalQty.toLocaleString("en-US") %></span>
+                      <i class="bi bi-plus-circle increment d-none" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Increase quantity of <%= s.name %> by 1" data-space-id="<%= s._id %>"></i>
+                    </td>                 
+                    <td class="text-center"><%=s.netArea.toLocaleString("en-US")%></td>
+                    <td class="text-center"><%=s.usableArea.toLocaleString("en-US")%></td>
+                    <td class="text-center"><%=s.rentableArea.toLocaleString("en-US")%></td>
+                  </tr>
+                  <% } %>
+                </tbody>
+              </table>
+              <% } %>
+  
+              <% if (Object.keys(categoryObject.subcategories).length > 0) {%>
+                <% for (const [subcategoryName, spaces] of Object.entries(categoryObject.subcategories)) {%>
+                <h6><%= subcategoryName %></h6>
+                <table class="table mb-3">
+                  <thead>
+                    <tr>
+                      <th  scope="col">Space</th>
+                      <th class="text-center" scope="col">Qty</th>
+                      <th class="text-center" scope="col"><%= project.shortNetUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= project.shortUsableUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= project.shortRentableUnitOfMeasurement %></th>
+                    </tr>
+                  </thead>
+                  <tbody class="table-group-divider">
+                    <% for (const s of spaces) {%>
+                    <tr data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="<%= s.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation ? s.composition+" % of "+s.subcategory+" seats will be a "+s.name : (s.usePrimary === true ? (s.primaryAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.primaryAllocationDescription) : (s.alternativeAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.alternativeAllocationDescription))  %>">
+                      <td>
+                        <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= s._id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;"><%=s.fullName%> - <%= s.size.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></a>
+                      </td>
+                      <td class="qty-cell">
+                        <i class="bi bi-dash-circle decrement d-none" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Reduce quantity of <%= s.name %> by 1" space-quantity="<%= s.finalQty %>" data-space-id="<%= s._id %>"></i>
+                        <span class="qty-number"><%= s.finalQty.toLocaleString("en-US") %></span>
+                        <i class="bi bi-plus-circle increment d-none" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Increase quantity of <%= s.name %> by 1" data-space-id="<%= s._id %>"></i>
+                      </td>  
+                      <td class="text-center"><%=s.netArea.toLocaleString("en-US")%></td>
+                      <td class="text-center"><%=s.usableArea.toLocaleString("en-US")%></td>
+                      <td class="text-center"><%=s.rentableArea.toLocaleString("en-US")%></td>
+                    </tr>
+                    <% } %>
+                  </tbody>
+                </table>
+                <% } %>
+              <% }%>
+            <% } %> 
+          </div>
+  
+          <div class="d-none">
+            <table id="detailedSpaceProgramTable">
+              <thead>
+                <tr>
+                  <th>Space Category</th>
+                  <th>Space Name</th>
+                  <th>Qty</th>
+                  <th>Net Area (<%= project.shortNetUnitOfMeasurement %>)</th>
+                  <th>Usable Area (<%= project.shortUsableUnitOfMeasurement %>)</th>
+                  <th>Rentable Area (<%= project.shortRentableUnitOfMeasurement %>)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% // Individual Workstations %>
+                <% if (individualQty.workstation.all > 0) { %>
+                  <% for (const key in workstations) { %>
+                    <% const workstation = workstations[key]; %>
+                    <tr>
+                      <td>Workstation</td>
+                      <td><%= workstation.name %></td>
+                      <td><%= workstation.qty %></td>
+                      <% const nsfWorkstation = Math.round(workstation.size * workstation.qty) %>
+                      <% const usfWorkstation = Math.round(nsfWorkstation / (1 - scenario.designAssumptions.openCirculation/100)) %>
+                      <% const rsfWorkstation = Math.round(usfWorkstation * (1 + scenario.designAssumptions.lossFactor/100)) %>
+                      <td><%= nsfWorkstation.toLocaleString("en-US") %></td>
+                      <td><%= usfWorkstation.toLocaleString("en-US") %></td>
+                      <td><%= rsfWorkstation.toLocaleString("en-US") %></td>
+                    </tr>
+                  <% } %>
+                <% } %>
+                
+                <% // Individual Offices %>
+                <% if (individualQty.office.all > 0) { %>
+                  <% for (const key in offices) { %>
+                    <% const office = offices[key]; %>
+                    <tr>
+                      <td>Office</td>
+                      <td><%= office.name %></td>
+                      <td><%= office.qty %></td>
+                      <% const nsfOffice = Math.round(office.size * office.qty) %>
+                      <% const usfOffice = Math.round(nsfOffice / (1 - scenario.designAssumptions.enclosedCirculation/100)) %>
+                      <% const rsfOffice = Math.round(usfOffice * (1 + scenario.designAssumptions.lossFactor/100)) %>
+                      <td><%= nsfOffice.toLocaleString("en-US") %></td>
+                      <td><%= usfOffice.toLocaleString("en-US") %></td>
+                      <td><%= rsfOffice.toLocaleString("en-US") %></td>
+                    </tr>
+                  <% } %>
+                <% } %>
+          
+                <% // Other Spaces %>
+                <% for (const categoryObject of programHelper) { %>
+                  <% if (categoryObject.noSubcategory.length > 0) { %>
+                    <% for (const s of categoryObject.noSubcategory) { %>
+                      <tr>
+                        <td><%= categoryObject.categoryName %></td>
+                        <td><%= s.fullName %></td>
+                        <td><%= s.finalQty %></td>
+                        <td><%= s.netArea %></td>
+                        <td><%= s.usableArea %></td>
+                        <td><%= s.rentableArea %></td>
+                      </tr>
+                    <% } %>
+                  <% } %>
+                  <% if (Object.keys(categoryObject.subcategories).length > 0) { %>
+                    <% for (const [subcategoryName, spaces] of Object.entries(categoryObject.subcategories)) { %>
+                      <% for (const s of spaces) { %>
+                        <tr>
+                          <td><%= subcategoryName %></td>
+                          <td><%= s.fullName %></td>
+                          <td><%= s.finalQty %></td>
+                          <td><%= s.netArea %></td>
+                          <td><%= s.usableArea %></td>
+                          <td><%= s.rentableArea %></td>
+                        </tr>
+                      <% } %>
+                    <% } %>
+                  <% } %>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+          
+        
+        </div>
+  
+        <% if (scenarioHasAttributes) {%>
+          <div class="tab-pane fade" id="attributes">
+            <div class="row">
+              
+              <% for (let category in attributes) { %> 
+                <div class="col-xl-3 col-md-6 col-12 mb-3">
+                  <div class="card">
+                    <div class="card-header">
+                      <strong><%= category %>:</strong> <span><span class="insertCurrency">$</span><%= attributes[category].totalCost.toLocaleString("en-US") %></span>
+                    </div>
+                    <ul class="list-group list-group-flush" attribute-category="<%= category %>">
+                      <% attributes[category]['list'].forEach(attribute => { %>
+                        <a class="list-group-item d-flex justify-content-between align-items-center" attributeId="<%= attribute._id %>" data-bs-toggle="collapse" href="#attribute-<%= attribute.id %>" role="button" aria-expanded="false" aria-controls="attribute-<%= attribute._id %>">
+                          <div class="flex-fill">
+                            <%= attribute.name %>
+                            <% if (attribute.qty > 0) { %>
+                              <span class="btn btn-secondary btn-sm p-1 py-0">
+                                <span class="insertCurrency">$</span><%= attribute.price && attribute.price > 0 ? attribute.price.toLocaleString("en-US") : '' %> x <%= attribute.qty %>
+                              </span>
+                            <% } %>
+                          </div>
+                          <i class="bi bi-caret-down"></i>
+                        </a>
+                        
+                        <div class="collapse ps-3" id="attribute-<%= attribute.id %>">
+                          <strong>Associated Spaces:</strong>
+                          <ul class="ps-0 list-group list-group-flush">
+                            <% attribute.associatedSpaces.forEach(s => { %>
+                              <a class="p-o list-group-item" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= s.id %>">
+                                  <%= s.name %>
+                                  
+                                  <span class="btn btn-secondary btn-sm p-1 py-0">
+                                    <% if (attribute.price && attribute.price > 0) { %>
+                                      <span class="insertCurrency">$</span>
+                                      <%= attribute.price.toLocaleString("en-US") %> 
+                                    <% } %>
+                                    <%= s.qty > 0 ? ` x ${s.qty}` : '' %>
+                                  </span>                              
+                              </a>
+                            <% }) %> 
+                          </ul>
+                        </div>
+                      <% }) %>
+                    </ul>
+                  </div>
+                </div>
+              <% } %>
+            </div>
+            <div class="d-none">
+                <table id="attributesTable">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Attribute Name</th>
+                            <th>Price</th>
+                            <th>Quantity</th>
+                            <th>Total Cost</th>
+                            <th>Associated Spaces</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% for (let category in attributes) { %>
+                            <% attributes[category]['list'].forEach(attribute => { %>
+                                <tr>
+                                    <td><%= category %></td>
+                                    <td><%= attribute.name %></td>
+                                    <td><%= attribute.price ? attribute.price.toLocaleString("en-US") : '0' %></td>
+                                    <td><%= attribute.qty %></td>
+                                    <td><%= attribute.price ? (attribute.price * attribute.qty).toLocaleString("en-US") : '0' %></td>
+                                    <td>
+                                        <% attribute.associatedSpaces.forEach(s => { %>
+                                            <%= s.name %> x <%= s.qty %>;
+                                        <% }) %>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+          
+          
+          </div>
+        <% } %>
+  
+        <div class="tab-pane fade" id="individualSeats">
+          <div class="row">
+            <% if (Object.keys(workstations).length > 0) { %>
+              <div class="col-xs-12 col-xl-6">
+                <table class="table" style="width: 100%;">
+                  <thead>
+                    <tr>
+                      <th class="h4">Workstations</th>
+                      <th class="text-center">Assigned</th>
+                      <th class="text-center">Shared</th>
+                      <th class="text-center">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% Object.entries(workstations).forEach(([workstationId, workstation]) => {
+                      let totalAssigned = 0;
+                      let totalShared = 0;
+                      let totalWorkstations = 0;
+        
+                      Object.values(departmentsData).forEach(dept => {
+                        Object.values(dept.roles).forEach(role => {
+                          role.workstations.forEach(ws => {
+                            if (ws.name === workstation.name) {
+                              totalAssigned += ws.assignedQty;
+                              totalShared += ws.sharedQty;
+                              totalWorkstations += (ws.assignedQty + ws.sharedQty);
+                            }
+                          });
+                        });
+                      });
+                    %>
+                      <tr>
+                        <td class="fw-bold"><%= workstation.name %></td>
+                        <td class="text-center"><%= totalAssigned %></td>
+                        <td class="text-center"><%= totalShared %></td>
+                        <td class="text-center"><%= totalWorkstations %></td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+        
+            <% if (Object.keys(offices).length > 0) { %>
+              <div class="col-xs-12 col-xl-6">
+                <table class="table" style="width: 100%;">
+                  <thead>
+                    <tr>
+                      <th class="h4">Offices</th>
+                      <th class="text-center">Assigned</th>
+                      <th class="text-center">Shared</th>
+                      <th class="text-center">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% Object.entries(offices).forEach(([officeId, office]) => {
+                      let totalAssigned = 0;
+                      let totalShared = 0;
+                      let totalOffices = 0;
+        
+                      Object.values(departmentsData).forEach(dept => {
+                        Object.values(dept.roles).forEach(role => {
+                          role.offices.forEach(off => {
+                            if (off.name === office.name) {
+                              totalAssigned += off.assignedQty;
+                              totalShared += off.sharedQty;
+                              totalOffices += (off.assignedQty + off.sharedQty);
+                            }
+                          });
+                        });
+                      });
+                    %>
+                      <tr>
+                        <td class="fw-bold"><%= office.name %></td>
+                        <td class="text-center"><%= totalAssigned %></td>
+                        <td class="text-center"><%= totalShared %></td>
+                        <td class="text-center"><%= totalOffices %></td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </div>
+        </div>
+        
+        
+  
+        <div class="tab-pane fade" id="departmentBreakdown">
+          <table class="table departmentSummary">
+            <thead>
+              <tr>
+                <th></th>
+                <th></th>
+                <th colspan="3">Workstations</th>
+                <th></th>
+                <th colspan="3">Offices</th>
+              </tr>
+              <tr>
+                <th scope="col">Department</th>
+                <th scope="col" class="text-center">Headcount</th>
+                <th scope="col" class="table-group-divider">Type</th>
+                <th scope="col" class="text-center table-group-divider">Assigned</th>
+                <th scope="col" class="text-center table-group-divider">Shared</th>
+                <th></th>
+                <th scope="col" class="table-group-divider">Type</th>
+                <th scope="col" class="text-center table-group-divider">Assigned</th>
+                <th scope="col" class="text-center table-group-divider">Shared</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% for (let deptName in departmentsData) { %>
+                <% let dept = departmentsData[deptName]; %>
+                <% let roles = Object.keys(dept.roles); %>
+                <% let deptWorkstations = []; %>
+                <% let deptOffices = []; %>
+                <% let isFirstRole = true; %>
+
+                <% // Calculate department totals %>
+                <% roles.forEach((roleName) => { %>
+                  <% let role = dept.roles[roleName]; %>
+                  <% role.workstations.forEach((ws) => { %>
+                    <% let existingWs = deptWorkstations.find((dws) => dws.name === ws.name); %>
+                    <% if (existingWs) { %>
+                      <% existingWs.assignedQty += ws.assignedQty; %>
+                      <% existingWs.sharedQty += ws.sharedQty; %>
+                    <% } else { %>
+                      <% deptWorkstations.push({...ws}); %>
+                    <% } %>
+                  <% }); %>
+                  <% role.offices.forEach((off) => { %>
+                    <% let existingOff = deptOffices.find((doff) => doff.name === off.name); %>
+                    <% if (existingOff) { %>
+                      <% existingOff.assignedQty += off.assignedQty; %>
+                      <% existingOff.sharedQty += off.sharedQty; %>
+                    <% } else { %>
+                      <% deptOffices.push({...off}); %>
+                    <% } %>
+                  <% }); %>
+                <% }); %>
+
+                <% // Display department totals first %>
+                <% for (let i = 0; i < Math.max(deptWorkstations.length, deptOffices.length); i++) { %>
+                  <% let workstation = deptWorkstations[i]; %>
+                  <% let office = deptOffices[i]; %>
+                  <% if ((workstation && workstation.assignedQty === 0 && workstation.sharedQty === 0) && (office && office.assignedQty === 0 && office.sharedQty === 0)) { continue; } %>
+                  <tr>
+                    <td class="fw-bold"><%= isFirstRole && i === 0 ? deptName : '' %></td>
+                    <td class="text-center"><%= isFirstRole && i === 0 ? dept.totalHeadcount : '' %></td>
+                    <td><%= workstation ? workstation.name : '' %></td>
+                    <td class="text-center"><%= workstation ? workstation.assignedQty : '' %></td>
+                    <td class="text-center"><%= workstation ? workstation.sharedQty : '' %></td>
+                    <td></td>
+                    <td><%= office ? office.name : '' %></td>
+                    <td class="text-center"><%= office ? office.assignedQty : '' %></td>
+                    <td class="text-center"><%= office ? office.sharedQty : '' %></td>
+                  </tr>
+                <% } %>
+                
+                <% // Display role-specific totals if there are roles %>
+                <% if (roles.length > 1 || roles[0] !== 'No Role') { %>
+                  <% roles.forEach((roleName, roleIndex) => { %>
+                    <% let role = dept.roles[roleName]; %>
+                    <% if (roleName === '') { roleName = 'No Role'; } %>
+                    <% let maxRows = Math.max(role.workstations.length, role.offices.length); %>
+                    <% for (let i = 0; i < maxRows; i++) { %>
+                      <% 
+                        let workstation = role.workstations[i];
+                        let office = role.offices[i];
+                        let showRow = (workstation && (workstation.assignedQty !== 0 || workstation.sharedQty !== 0)) || (office && (office.assignedQty !== 0 || office.sharedQty !== 0));
+                        if (!showRow) continue;
+                      %>
+                      <tr>
+                        <td style="padding-left: 20px;"><%= i === 0 ? roleName : '' %></td>
+                        <td class="text-center"><%= i === 0 ? role.headcount : '' %></td>
+                        <td><%= workstation ? workstation.name : '' %></td>
+                        <td class="text-center"><%= workstation ? workstation.assignedQty : '' %></td>
+                        <td class="text-center"><%= workstation ? workstation.sharedQty : '' %></td>
+                        <td></td>
+                        <td><%= office ? office.name : '' %></td>
+                        <td class="text-center"><%= office ? office.assignedQty : '' %></td>
+                        <td class="text-center"><%= office ? office.sharedQty : '' %></td>
+                      </tr>
+                    <% } %>
+                  <% }); %>
+                <% } %>
+                
+                <% isFirstRole = false; %>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+
+
+
+
+
+
+
+
+
+
+  
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- Notification Modals -->
+<div class="modal fade" id="headcountModal">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Need More Information to View Program</h5>
+      </div>
+      <div class="modal-body">
+        <div>We cannot calculate a space program that uses headcount as an input without any headcount defined.</div>
+      </div>
+      <div class="modal-footer">
+        <a class="btn btn-primary d-flex justify-content-center text-center" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount">Define Headcount</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="specialtySpaceModal">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Need More Information</h5>
+      </div>
+      <div class="modal-body" id="specialtySpaceModalBody">
+        
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-success" id="saveSpecialtySpaces">Save</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Ignore these Spaces</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="collaborationModal">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Missing Collaboration Information</h5>
+      </div>
+      <div class="modal-body">
+        Your scenario currently allocates collaboration space by a target collaboration ratio;
+        however, there is missing data needed to do so.  
+        Please provide the composition information or switch collaboration allocation to <u>Allocation Ratio</u>
+      </div>
+      <div class="modal-footer">
+        <a class="btn btn-primary d-flex justify-content-center text-center" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions#collaborative">Collaboration Info</a>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ^^^ Notification Modals -->
+
+
+<script src="/scripts/user/scenario/headcount/program.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>  
+<script src="/js/preventDoubleClick.js"></script>

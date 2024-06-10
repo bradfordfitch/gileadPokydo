@@ -1,0 +1,180 @@
+<% layout('layouts/homePage') %>
+
+<div id="alertPlaceholder" style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1050; width: 90%; max-width: 500px; box-sizing: border-box; text-align: center;"></div>
+
+
+<style>
+    @media (max-width: 768px) {
+        #alertPlaceholder {
+        width: 90%; /* Adjust the width to fit mobile screens */
+        padding: 10px; /* Add some padding for spacing */
+        box-sizing: border-box; /* Include padding in the width calculation */
+        text-align: center; /* Center the text if necessary */
+        }
+    }
+
+</style>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        
+        <div class="col-12 px-4" >
+            <div class="row">
+                <div class="col-12 px-3 roundedRectangle" style="background-color: #7AC8E5">
+                    <h3 class="textWhite mt-3">Space Planning Made Easy</h3>
+                    <hr class="mb-1 mt-1">
+                    <h5 class="textWhite">Plan your future office space with ease and precision, backed by the guiding principles of workplace strategy.</h5>
+                    <a href="/about" class="btn btn-outline-light mb-3 mt-2 learn-more">Learn More</a>
+                    <a href="/contact" class="btn btn-outline-light mb-3 mt-2 ms-2 learn-more">Schedule a Demo</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <section class="row text-center ">
+        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
+            <div class="row">
+                <div class="col-12 pt-3 roundedRectangle" style="background-color: #6C8C80;">
+                    <i class="bi bi-layout-text-sidebar-reverse textWhite" style="font-size: 2rem;"></i>
+                    <h5 class="mt-2 textWhite">Custom Design Guidelines</h5>
+                    <p class="textWhite">Create unlimited sets of design guidelines for space planning or select from our expertly curated presets.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
+            <div class="row">
+                <div class="col-12 pt-3 roundedRectangle" style="background-color: #46543f;">
+                    <i class="bi bi-card-checklist textWhite" style="font-size: 2rem;"></i>
+                    <h5 class="mt-2 textWhite">Multiple Scenarios</h5>
+                    <p class="textWhite">Easily create and compare different workplace strategy scenarios within the same project.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
+            <div class="row">
+                <div class="col-12 pt-3 roundedRectangle" style="background-color: #535868;">
+                    <i class="bi bi-bar-chart-line textWhite" style="font-size: 2rem;"></i>
+                    <h5 class="mt-2 textWhite">Data-Driven Insights</h5>
+                    <p class="textWhite">Make informed decisions with analytics and insights tailored to your workplace.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    <section class="row text-center ">
+        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
+            <div class="row">
+                <div class="col-12 pt-3 roundedRectangle" style="background-color: #6c8c80b8;">
+                    <i class="bi bi-collection textWhite" style="font-size: 2rem;"></i>
+                    <h5 class="mt-2 textWhite">Strategy Presets</h5>
+                    <p class="textWhite">Use the included assumption presets to generate a space program in seconds.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
+            <div class="row">
+                <div class="col-12 pt-3 roundedRectangle" style="background-color: #46543fb8;">
+                    <i class="bi bi-sliders textWhite" style="font-size: 2rem;"></i>
+                    <h5 class="mt-2 textWhite mb-0">Full Control</h5>
+                    <div class="halfP textWhite mb-2">(When you want it)</div>
+                    <p class="textWhite">Control every input and lever that goes into planning your office.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
+            <div class="row">
+                <div class="col-12 pt-3 roundedRectangle" style="background-color: #535868bb;" >
+                    <i class="bi bi-tags textWhite" style="font-size: 2rem;"></i>
+                    <h5 class="mt-2 textWhite">Space Components</h5>
+                    <p class="textWhite">Add components to spaces in your design guidelines to track furniture and technology standards.</p>
+                </div>
+            </div>
+        </div>
+        
+    </section>
+    <section class="row text-center ">
+        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
+            <div class="row">
+                <div class="col-12 pt-3 roundedRectangle" style="background-color: #88a497b8;">
+                    <i class="bi bi-gear-wide textWhite" style="font-size: 2rem;"></i>
+                    <h5 class="mt-2 textWhite">Custom Spaces</h5>
+                    <p class="textWhite">Define spaces in your design guidelines however you want, from variable size spaces to specialty spaces, like lab space.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
+            <div class="row">
+                <div class="col-12 pt-3 roundedRectangle" style="background-color: #798f70b8;">
+                    <i class="bi bi-check-square textWhite" style="font-size: 2rem;"></i>
+                    <h5 class="mt-2 textWhite">Smart Planning Simplified</h5>
+                    <p class="textWhite">Plan an office at the level of detail of a workplace strategist, without having to be a workplace strategist.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
+            <div class="row">
+                <div class="col-12 pt-3 roundedRectangle" style="background-color: #707176bb;">
+                    <i class="bi bi-calendar4-week textWhite" style="font-size: 2rem;"></i>
+                    <h5 class="mt-2 textWhite">Hybrid Model Planning <span class="btn btn-sm btn-outline-warning">Coming Soon</span></h5>
+                    <p class="textWhite">Create a hybrid working model for your organization and translate that into an office space program.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+   
+
+
+</div>
+
+<!-- <div class="modal" tabindex="-1" id="cookiePopup">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Cookie Use on Pokydo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>We use cookies on our website solely for essential functionality to ensure the best experience while on our site. These cookies are necessary for features like session management and do not track your personal information or browsing habits for marketing purposes.</p>
+                <p>By continuing to use our site and clicking "Ok", you acknowledge our use of these essential cookies.</p>    
+            </div>
+            <div class="modal-footer">
+                <a href="/privacy-policy" type="button" class="btn btn-secondary">View Privacy Policy</a>
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Ok</button>
+            </div>
+        </div>
+    </div>
+</div> -->
+
+<div 
+  id="data" 
+  style="display: none;" 
+  logged-in="<%= loggedIn %>" 
+  >
+</div>
+
+<style>
+.custom-col {
+    display: flex;
+    flex-direction: column;
+}
+
+.custom-col > div {
+    flex-grow: 1;
+}
+
+hr {
+  height: 4px; /* Adjust the thickness */
+  background-color: white; /* Color of the hr */
+  border: none; /* Removes the default border */
+}
+
+.card-body {
+    background-color: transparent; /* Removes the background fill */
+    border: 2px solid white; /* Adds a white outline of 2px */
+}
+
+</style>
+
+<script src="/scripts/home.js"></script>
+
+
+  

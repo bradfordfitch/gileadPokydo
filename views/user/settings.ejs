@@ -1,0 +1,26 @@
+<% layout('layouts/boilerplate') %>
+
+<div class="container">
+    <h2>User Settings: <span><u><%= user.fullName %></u> <%= user.admin === true ? "(Admin)" : "" %></span></h2>
+    <hr>
+    
+    <h3>Reset Password</h3>
+    
+    <!-- Update Password Form -->
+    
+    <form action="/user/updatePassword" method="POST">
+        <div class="form-group mb-3 col-12 col-md-6 col-lg-4 col-xxl-3">
+        <label for="newPassword">New Password:</label>
+        <input type="password" class="form-control" id="newPassword" name="newPassword" required>
+        </div>
+        <div class="form-group mb-3 col-12 col-md-6 col-lg-4 col-xxl-3">
+        <label for="confirmNewPassword">Confirm New Password:</label>
+        <input type="password" class="form-control" id="confirmNewPassword" name="confirmNewPassword" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Update Password</button>
+    </form>
+</div>
+
+<script src="/js/preventDoubleClick.js"></script>
+
+  

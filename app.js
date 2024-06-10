@@ -1,0 +1,6406 @@
+if(process.env.NODE_ENV !== 'production') {
+    require('dotenv').config();
+}
+
+const express = require("express");
+const path = require("path");
+const mongoose = require("mongoose");
+
+// Joi Schema
+const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema, attributeSchema } = require('./schemas.js')
+
+const catchAsync = require('./utils/catchAsync');
+const scenarios = require("./controllers/scenarios");
+const projects = require("./controllers/projects");
+const departments = require("./controllers/departments");
+const spaceFunctions = require("./controllers/spaces");
+const programFunctions = require("./controllers/programs");
+const imageFunctions  = require("./controllers/images");
+const area = require("./controllers/area");
+const methodOverride = require("method-override");
+const axios = require("axios");
+const passport = require('passport');
+const LocalStrategy = require('passport-local');
+const helmet = require('helmet');
+const mongoSanitize = require('express-mongo-sanitize');
+
+const {
+  Space,
+  Project,
+  Scenario,
+  Department,
+  Attribute,
+  Image
+} = require("./models/project");
+const {
+  User,
+  Account
+} = require('./models/user');
+const { isLoggedIn, storeReturnTo } = require('./middleware.js');
+
+const MongoStore = require("connect-mongo");
+const dbUrl = process.env.DB_URL;
+// mongodb://127.0.0.1:27017/calculator_v2
+// mongoose.connect(dbUrl, {
+//    useNewUrlParser: true 
+// })
+//   .then(() => {
+//     console.log("MONGO CONNECTION OPEN!!");
+//   })
+//   .catch((err) => {
+//     console.log("OH NO MONGO ERROR!!!!");
+//     console.log(err);
+//   });
+
+mongoose.connect(dbUrl)
+  .then(() => {
+    console.log("MONGO CONNECTION OPEN!!");
+  })
+  .catch((err) => {
+    console.log("OH NO MONGO ERROR!!!!");
+    console.log(err);
+  });
+
+
+const db = mongoose.connection;
+db.on("error", console.error.bind(console, "connection error:"));
+db.once("open", () => {
+  console.log("Database connected");
+});
+
+// Email API
+const sgMail = require('@sendgrid/mail');
+sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+const crypto = require('crypto');
+
+const ejsMate = require("ejs-mate");
+const session = require('express-session');
+const flash = require('connect-flash');
+const ExpressError = require('./utils/fixExpressError.js');
+
+// For Image Storage
+const multer = require("multer");
+const { storage, cloudinary } = require('./cloudinary');
+const upload = multer({ storage });
+// const jquery = require("jquery")
+
+const app = express();
+
+app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "views"));
+
+const bodyParser = require("body-parser");
+
+app.engine("ejs", ejsMate);
+
+app.use(bodyParser.urlencoded({ extended: true }));
+app.use(bodyParser.json()); // for parsing application/json
+app.use(express.urlencoded({ extended: true }));
+app.use(methodOverride("_method"));
+app.use(express.static(path.join(__dirname, "public")));
+app.use("/scripts", express.static(path.join(__dirname, "views/scripts")));
+app.use(mongoSanitize());
+
+const secret = process.env.SECRET
+
+const store = MongoStore.create({
+  mongoUrl: dbUrl,
+  touchAfter: 24 * 60 * 60,
+  crypto: {
+      secret: secret
+  }
+});
+
+const sessionConfig = {
+  store,
+  name: "session",
+  secret,
+  resave: false,
+  saveUninitialized: true,
+  cookie: {
+    httpOnly: true,
+    // secure: true,
+    expires: Date.now() + 1000 * 60 * 60 * 24 * 7,
+    maxAge: 1000 * 60 * 60 * 24 * 7
+  }
+}
+app.use(session(sessionConfig))
+app.use(flash());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: [
+        "'self'",
+        "https://calendly.com",
+        "https://www.youtube.com/",
+      ], // Default policy for loading HTML5 content
+      baseUri: ["'self'"],
+      blockAllMixedContent: [],
+      fontSrc: ["'self'", "https:", "data:"], // Allow fonts to be loaded from any domain over HTTPS
+      frameAncestors: ["'self'"],
+      imgSrc: [
+        "'self'",
+         "data:",
+         "https://res.cloudinary.com"
+      ], // Allow images from the same origin and data URLs
+      objectSrc: ["'none'"],
+      scriptSrc: [
+        "'self'", // Allow scripts from the same origin
+        "https://cdn.jsdelivr.net", // Allow scripts from jsDelivr
+        "https://cdnjs.cloudflare.com", // Allow scripts from Cloudflare CDN (for Bootstrap Icons and Font Awesome)
+        "https://www.googletagmanager.com", // Google Analytics
+        "https://www.google-analytics.com", // Allow Google Analytics scripts
+        "https://assets.calendly.com/assets/external/widget.js" // Allow Google Analytics scripts
+      ],
+      scriptSrcAttr: ["'none'"],
+      connectSrc: [
+        "'self'", // Allow connections to the same origin
+        "https://www.google-analytics.com" // Allow data to be sent to Google Analytics
+      ],
+      styleSrc: [
+        "'self'", // Allow styles from the same origin
+        "https://cdn.jsdelivr.net", // Allow styles from jsDelivr
+        "https://cdnjs.cloudflare.com", // Allow styles from Cloudflare CDN
+        "'unsafe-inline'" // Allow inline styles (use cautiously)
+      ],
+      upgradeInsecureRequests: [],
+    }
+  },
+  // You can add other Helmet options here if needed
+}));
+// For external images, add crossorigin="anonymous" to img tag
+
+app.use(passport.initialize());
+app.use(passport.session()); //Must be AFTER USING SESSION
+// passport.use(new LocalStrategy(User.authenticate()));
+passport.use(new LocalStrategy({
+  usernameField: 'username', // this should be the name of the field in the login form
+  passReqToCallback: true
+}, async (req, username, password, done) => {
+  try {
+    const user = await User.findOne({ username: username.toLowerCase() });
+
+    if (!user) {
+      return done(null, false, { message: 'Incorrect username.' });
+    }
+
+    // Using the authenticate method provided by passport-local-mongoose
+    const result = await user.authenticate(password);
+    if (result.user) {
+      return done(null, result.user);
+    } else {
+      return done(null, false, { message: result.message });
+    }
+  } catch (err) {
+    return done(err);
+  }
+}));
+
+passport.authenticate('local', {
+  failureFlash: 'Invalid username or password',
+  failureRedirect: '/login'
+})
+
+
+
+passport.serializeUser(User.serializeUser());
+passport.deserializeUser(User.deserializeUser());
+
+app.use((req, res, next) => {
+  res.locals.currentUser = req.user;
+  res.locals.success = req.flash('success');
+  res.locals.error = req.flash('error');
+  next();
+})
+
+// Middleware to set cache control headers from chatGPT
+app.use((req, res, next) => {
+  // Prevents page from being cached
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+// app.use('/scripts', express.static('views/scripts'));
+// Server Static Directory: The server needs to serve static files, like scripts, for them to be accessible from the client side. In Express, this is typically done using the express.static middleware
+// app.use(express.static('path_to_static_files_directory'));
+
+
+
+
+/////////////////////////////////////////////////
+// JOI VALIDATION for Initial Creation of Objects
+/////////////////////////////////////////////////
+
+const { validateProject, validateScenario, validateSpace, validateDepartment, validateUser, validateAttribute } = require('./utils/joiValidation.js');
+
+/////////////////////////////////////////////////
+// AUTHORIZATION MIDDLEWARE
+/////////////////////////////////////////////////
+
+// Verify a user has access to a specific project
+const verifyUser = async (req, res, next) => {
+  if (!req.user.status === 'Active') {
+    req.flash('error', 'Your account exists but is no longer active. If you believe this is in error, please contact Pokydo support.');
+    return res.redirect('/'); // Redirect to a user-specific or home page
+  }
+
+  let project;
+  const { projectId, scenarioId } = req.params;
+
+  if (projectId) {
+    // Find project by projectId
+    project = await Project.findById(projectId);
+  } else if (scenarioId) {
+    // Assuming there is no direct reference from scenario to project in your schema
+    // Find the project by looking for one that has this scenarioId in its scenarios array
+    project = await Project.findOne({ scenarios: scenarioId });
+  }
+
+  if (project && (project.users.includes(req.user._id))) {
+    next(); // User has access
+  } else {
+    req.flash('error', 'You do not have access to this project.');
+    return res.redirect('/user');
+  }
+};
+
+
+// Old verifyUser
+// const verifyUser = async(req, res, next) => {
+//   const { projectId } = req.params;
+//   const project = await Project.findById(projectId)
+
+//   if (!(project.users.includes(req.user._id) || req.user.admin === true)) {
+//     req.flash('error', 'You do not have access to this project.')
+//     return res.redirect('/user');
+//   }
+//   next();
+// }
+
+// Verify if user has admin privileges
+const isAdmin = (req, res, next) => {
+  // Check if the user is logged in and an admin
+  if (req.isAuthenticated() && req.user.admin) {
+      return next();
+  }
+
+  // If the user is not an admin, display an error message and redirect
+  req.flash('error', 'You do not have permission to access this page.');
+  return res.redirect('/user'); // Redirect to a user-specific or home page
+};
+
+
+const validateEmail = (req, res, next) => {
+  if (!req.body.email) {
+      req.flash('error', 'An email address is required.');
+      return res.status(400).redirect('/login');
+  }
+  const email = req.body.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {  // Simple regex for email validation
+      req.flash('error', 'Invalid email format.');
+      return res.status(400).redirect('/login');
+  }
+  // Since the email is valid, proceed with the request processing
+  next();
+};
+
+// Image Middleware
+// async function processUploadedImages(req, res, next) {
+//   try {
+//       const imageFiles = [];
+
+//       for (const file of req.files) {
+//           const hash = await imageFunctions.calculateImageHash(file.path);
+//           const existingImage = await Image.findOne({ hash });
+
+//           if (existingImage) {
+//               existingImage.referenceCount += 1;
+//               await existingImage.save();
+//               imageFiles.push({ url: existingImage.url, filename: existingImage.filename, hash: existingImage.hash });
+//           } else {
+//               const newImage = await Image.create({ url: file.path, filename: file.filename, hash, referenceCount: 1 });
+//               imageFiles.push({ url: newImage.url, filename: newImage.filename, hash: newImage.hash });
+//           }
+//       }
+
+//       req.body.images = imageFiles;
+//       next();
+//   } catch (error) {
+//       next(error);
+//   }
+// }
+
+// const isActive = (req, res, next) => {
+//   if (req.user.status === 'Active') {
+//     return next();
+//   }
+
+//    // If the user is not an admin, display an error message and redirect
+//    req.flash('error', 'Your account exists but is no longer active. If you believe this is in error, please contact Pokydo support.');
+//    return res.redirect('/'); // Redirect to a user-specific or home page
+// }
+
+
+
+
+/////////////////////////////////////////////////
+
+// app.get("/addProjectsTo/:userId", async (req, res) => {
+//   const { userId } = req.params;
+
+//   try {
+//       // Check if the user exists
+//       const user = await User.findById(userId);
+//       if (!user) {
+//           return res.status(404).send('User not found');
+//       }
+
+//       // Find all project IDs
+//       const projects = await Project.find({}).select('_id');
+//       const projectIds = projects.map(project => project._id);
+
+//       // Update all projects to reference this user
+//       await Project.updateMany({}, { $set: { users: userId } });
+
+//       // Update user to reference all projects
+//       user.projects = projectIds;
+//       await user.save();
+
+//       res.send("All projects have been updated and associated with the user.");
+//   } catch (error) {
+//       console.error('Error:', error);
+//       res.status(500).send('An error occurred.');
+//   }
+//   req.flash('success', "OMG IT WORKED. Projects are tired to the userId you included in route and vice versa.")
+//   res.render("/")
+// })
+
+/////////////////////////
+// Meant to help reduce Mongo version errors during big updates
+/////////////////////////
+// async function retryOperation(operation, maxAttempts = 3) {
+//   let attempt = 0;
+//   while (attempt < maxAttempts) {
+//     try {
+//       return await operation(); // Attempt the operation
+//     } catch (error) {
+//       if (error.name === 'VersionError' && attempt < maxAttempts - 1) {
+//         console.log(`VersionError encountered, retrying... Attempt ${attempt + 1}`);
+//         attempt++;
+//       } else {
+//         throw error; // Rethrow error if not a VersionError or max attempts reached
+//       }
+//     }
+//   }
+// }
+
+////////////////////////
+
+////////////////
+// BASIC ROUTES
+////////////////
+
+// HOME PAGE
+app.get("/", (req, res) => {
+  let loggedIn = false;
+  if (res.locals.currentUser) {
+    loggedIn = true;
+  }
+  res.render("home.ejs", {loggedIn});
+});
+
+app.get("/login", (req, res) => {
+  res.render('login');
+})
+
+// app.post("/login", storeReturnTo, passport.authenticate('local', { failureFlash: true, failureRedirect: '/login' }), (req, res) => {
+//   req.flash('success', 'Welcome Back!')
+//   const redirectUrl = res.locals.returnTo || '/user/projects'
+//   res.redirect(redirectUrl)
+// })
+
+app.post('/login', storeReturnTo, (req, res, next) => {
+  passport.authenticate('local', (err, user, info) => {
+    if (err) {
+      return next(err);
+    }
+    if (!user) {
+      req.flash('error', 'Invalid username or password');
+      return res.redirect('/login');
+    }
+    req.logIn(user, (err) => {
+      if (err) {
+        return next(err);
+      }
+      req.flash('success', 'Welcome Back!');
+      const redirectUrl = res.locals.returnTo || '/user/projects';
+      res.redirect(redirectUrl);
+    });
+  })(req, res, next);
+});
+
+
+app.get('/logout', isLoggedIn, (req, res, next) => {
+  req.logout(function (err) {
+    if (err) {
+      return next(err);
+    }
+    req.flash('success', "Successfully logged out. Goodbye!")
+    res.redirect('/')
+  });
+})
+
+// Update Password
+app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
+  const { newPassword, confirmNewPassword } = req.body;
+
+  if (newPassword !== confirmNewPassword) {
+    req.flash('error', 'Passwords do not match.');
+    return res.redirect('/user/update-password'); // Redirect back to the password reset page
+  }
+
+  try {
+    const user = await User.findById(req.user._id); // Get the user from the session
+
+    await user.setPassword(newPassword); // Set the new password
+    await user.save(); // Save the user with the new password
+
+    req.flash('success', 'Your password has been updated successfully!');
+    res.redirect('/user/settings'); // Redirect to the profile page or a confirmation page
+  } catch (error) {
+    req.flash('error', 'Error updating your password.');
+    res.redirect('/user/settings');
+  }
+}));
+
+
+
+
+
+
+// Route the user hits when they request a reset
+// This creates token and sends reset email
+app.post('/request-reset', validateEmail, catchAsync(async (req, res) => {
+
+  if (!req.body.email) throw new ExpressError('Invalid email', 400);
+  const { email } = req.body;
+
+  const user = await User.findOne({ email: email.toLowerCase() });
+  if (!user) {
+      req.flash('error', 'No account with that email address exists.');
+      return res.redirect('/login');
+  }
+
+  // Check if the user is an admin
+  if (user.admin === true) {
+      // console.log('Password reset attempt blocked for admin account:', email);
+      // res.status(403).send('Password reset request is not allowed for this account.');
+      // return;
+      req.flash('success', 'Password reset request is not allowed for this account.');
+      return res.redirect('/login');
+  }
+
+  // Generate a token
+  const resetToken = crypto.randomBytes(20).toString('hex');
+  // Set expiration time (1 hour from now)
+  const expireTime = Date.now() + 3600000;
+
+  // Save the token and expiry time to the user's record
+  user.resetPasswordToken = resetToken;
+  user.resetPasswordExpires = expireTime;
+  await user.save();
+
+  // Send the email
+  const resetUrl = `http://${req.headers.host}/reset-password/${resetToken}`;
+  const message = {
+      to: user.email,
+      from: 'contact@pokydo.com',
+      subject: 'Password Reset Request',
+      text: `To reset your password, please click on the following link, or paste this into your browser: ${resetUrl}`,
+      html: `<strong>To reset your password, please click on the following link:</strong> <a href="${resetUrl}">Reset Password</a>`
+  };
+
+  try {
+      await sgMail.send(message);
+      req.flash('success', 'A link to reset your password has been sent to your email address.');
+      return res.redirect('/login');
+  } catch (error) {
+      console.error('Failed to send the password reset email', error);
+      req.flash('danger', 'Failed to send the password reset email');
+      return res.redirect('/login');
+  }
+}));
+
+// Page you see after clicking link in password reset email
+app.get('/reset-password/:token', catchAsync(async (req, res) => {
+  const { token } = req.params;
+  console.log("Received token:", token);
+
+  // Optionally, you can add a check here to see if the token is valid
+  // For example, find if there is a user with this token and the token has not expired.
+  const user = await User.findOne({
+      resetPasswordToken: token,
+      resetPasswordExpires: { $gt: Date.now() }
+  });
+
+  if (!user) {
+      req.flash('error', 'Password reset token is invalid or has expired.');
+      return res.redirect('/login'); // Redirect them to the login page or wherever appropriate
+  }
+
+  // If the token is valid, render the password reset page with the token included
+  res.render('user/forgotPasswordReset', { token: token });
+}));
+
+// Reset Password with Token
+app.post('/reset-password', catchAsync(async (req, res) => {
+  // First, ensure all expected parameters are present
+  if (!req.body.token || !req.body.newPassword || !req.body.confirmNewPassword) {
+    req.flash('error', 'Missing required fields.');
+    return res.redirect('/login');  // Redirect them to a safe and generic place, like login
+  }
+
+  const { token, newPassword, confirmNewPassword } = req.body;
+
+  if (newPassword !== confirmNewPassword) {
+    req.flash('error', 'Passwords do not match.');
+    return res.redirect(`/reset-password/${token}`);  // Include the token in the redirect URL
+  }
+
+  const user = await User.findOne({
+    resetPasswordToken: token,
+    resetPasswordExpires: { $gt: Date.now() }
+  });
+
+  if (!user) {
+    req.flash('error', 'Password reset token is invalid or has expired.');
+    return res.redirect(`/reset-password/${token}`);  // Include the token in the redirect URL
+  }
+
+  // Assuming `setPassword` is a method provided by your user model or authentication middleware
+  await user.setPassword(newPassword);
+  user.resetPasswordToken = undefined;
+  user.resetPasswordExpires = undefined;
+  await user.save();
+
+  req.flash('success', 'Your password has been updated successfully!');
+  res.redirect('/login'); // Redirect to the login page
+}));
+
+
+
+app.get("/contact", (req, res) => {
+  res.render('general/contact')
+})
+
+app.get("/about", (req, res) => {
+  res.render('general/about')
+})
+
+app.get("/services", (req, res) => {
+  res.render('general/services')
+})
+
+app.get("/privacy-policy", (req, res) => {
+  res.render('general/privacyPolicy')
+})
+
+app.get("/privacyPolicy", (req, res) => {
+  res.render('general/privacyPolicy')
+})
+
+////////////////
+// Admin ROUTES
+////////////////
+
+app.get("/admin", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const users = await User.find({}).populate({
+      path: 'projects',
+      populate: { path: 'scenarios' }
+  });
+
+  for (let user of users) {
+      // Count projects where master is false
+      user.totalNonMasterProjects = user.projects.filter(project => !project.master).length;
+
+      // Sum scenarios in projects where master is true
+      user.totalMasterScenarios = user.projects.reduce((total, project) => {
+          return project.master ? total + project.scenarios.length : total;
+      }, 0);
+  }
+
+  res.render('admin/index', { users });
+}));
+
+// Delete User
+app.delete("/user/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const { userId } = req.params;
+  const user = await User.findById(userId);
+
+  if (!user) {
+    req.flash('error', `Can't find user.`)
+    return res.redirect("/admin/index");
+  }
+
+  if (user.admin === true ) {
+    req.flash('error', `You can't delete an admin user.`)
+    return res.redirect("/admin/index");
+  }
+
+  // Find projects associated with the user
+  const projects = await Project.find({ users: userId });
+
+  for (const project of projects) {
+      // Check if other users are also associated with this project
+      const isSharedProject = project.users.length > 1;
+
+      if (!isSharedProject) {
+          // Delete all scenarios within the project
+          await Scenario.deleteMany({ _id: { $in: project.scenarios } });
+
+          // Delete the project
+          await Project.findByIdAndDelete(project._id);
+      } else {
+          // If the project is shared, remove this user from the project's users array
+          await Project.findByIdAndUpdate(project._id, { $pull: { users: userId } });
+      }
+  }
+
+   // Finally, delete the user
+   await User.findByIdAndDelete(userId);
+
+   req.flash('success', `${user.fullName}'s account was successfully deleted.`);
+   res.redirect("/admin");
+}));
+
+// New User Page
+app.get("/admin/newUser", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  res.render('admin/newUser');
+}))
+
+// Create User 
+app.post("/admin/newUser", isLoggedIn, isAdmin, validateUser, catchAsync(async (req, res) => {
+  if (!req.body.user) throw new ExpressError('Invalid project', 400);
+
+  const { user } = req.body;
+  const newUser = new User({ 
+    email: user.email.toLowerCase(), 
+    username: user.email.toLowerCase(),
+    firstName: user.firstName, 
+    lastName: user.lastName, 
+    status: "Active", 
+    admin: false
+  });
+  await User.register(newUser, user.password);
+
+  // Find the master project from an admin user
+  const adminUser = await User.findOne({ admin: true });
+  const masterProject = await Project.findOne({ users: adminUser._id, master: true }).populate('scenarios');
+
+  if (masterProject) {
+    // Deep clone the master project and its scenarios
+    let clonedScenarios = await Promise.all(masterProject.scenarios.map(async (scenario) => {
+      let clonedScenario = new Scenario({ ...scenario.toObject(), _id: new mongoose.Types.ObjectId() });
+      await clonedScenario.save();
+      return clonedScenario._id;
+    }));
+    
+    let clonedProject = new Project({ 
+      ...masterProject.toObject(), 
+      _id: new mongoose.Types.ObjectId(), 
+      users: [newUser._id], 
+      scenarios: clonedScenarios,
+      datePlanning: new Date() // set a placeholder date
+    });
+    
+    await clonedProject.save();
+
+    // Associate the cloned project with the new user
+    newUser.projects.push(clonedProject._id);
+    await newUser.save();
+  }
+
+  req.flash('success', 'Successfully created a new user.');
+  res.redirect('/admin');
+}));
+
+
+// Toggle Status of User
+app.put("/admin/:userId/toggleStatus", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const { userId } = req.params;
+  const user = await User.findById(userId);
+
+  if (user.status === "Active") {
+    user.status = "Frozen"
+  } else {
+    user.status = "Active"
+  }
+
+  await user.save()
+
+  req.flash('success', `${user.fullName} is now ${user.status}`)
+  res.redirect("/admin")
+}))
+
+
+
+////////////////
+// USER ROUTES
+////////////////
+
+app.get("/user", isLoggedIn, catchAsync(async (req, res) => {
+  const id = res.locals.currentUser._id; // or req.user._id
+  const user = await User.findById(id);
+
+  let showProjects;
+  let isAdmin;
+
+  // if (user.admin) {
+  //     // If the user is an admin, fetch all projects where master is false
+  //     showProjects = await Project.find({ master: false }).populate("users");
+  //     isAdmin = true;
+  // } else {
+      // If the user is not an admin, populate their projects with master = false
+      await user.populate({
+          path: 'projects',
+          match: { master: false }
+      });
+      showProjects = user.projects;
+      isAdmin = false;
+  // }
+
+  res.render("user/project/index", { projects: showProjects, userId: id });
+}));
+
+app.get("/user/settings", isLoggedIn, catchAsync(async (req, res) => {
+  const id = res.locals.currentUser._id; // or req.user._id
+  const user = await User.findById(id);
+
+  res.render("user/settings", { user })
+}));
+
+// /USER/PROJECTS
+app.get("/user/projects", isLoggedIn, catchAsync(async (req, res) => {
+  const id = res.locals.currentUser._id;
+
+  console.log(id.toString())
+  const user = await User.findById(id);
+
+  // console.log("currentUser: ", currentUser)
+
+  let showProjects;
+  let isAdmin;
+
+   // if (user.admin) {
+  //     // If the user is an admin, fetch all projects where master is false
+  //     showProjects = await Project.find({ master: false }).populate("users");
+  //     isAdmin = true;
+  // } else {
+      // If the user is not an admin, populate their projects with master = false
+      await user.populate({
+          path: 'projects',
+          match: { master: false }
+      });
+      showProjects = user.projects;
+      isAdmin = false;
+  // }
+
+  res.render("user/project/index", { projects: showProjects, isAdmin, userId: id.toString(), user });
+}));
+
+app.put("/user/projects/:projectId/updateStatus", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log(req.body.phase)
+
+  const { projectId } = req.params;
+  const project = await Project.findById(projectId);
+
+  project.phase = req.body.phase;
+
+  await project.save();
+
+  res.json({ status: "success" });
+}));
+
+// Create new project
+app.post("/user/projects", isLoggedIn, validateProject, catchAsync(async (req, res) => {
+  if(!req.body.project) throw new ExpressError('Invalid project', 400);
+  
+  // Find User
+  const userId = res.locals.currentUser._id;
+  const user = await User.findById(userId);
+  
+  // Find Project
+  const project = new Project(req.body.project);
+  project.users.push(userId);
+  await project.save();
+
+  // Push Project to User
+  user.projects.push(project);
+  await user.save();
+
+  req.flash('success', 'Successfully made a new project')
+  res.redirect(`/user/projects/${project._id}`);
+}));
+
+// Send New User Email to Accept Project
+// app.put("/user/projects/:projectId/inviteUser/:emailAddress", verifyUser, isLoggedIn, async (req, res) => {
+//   const { projectId, emailAddress } = req.params;
+
+//   const project = await Project.findById(projectId);
+//   if (!project) {
+//     req.flash('error', "Project doesn't exist.");
+//     return res.redirect('/user');
+//   }
+
+//   const originalCreator = project.users[0]
+//   console.log(originalCreator)
+
+//   if (!originalCreator.equals(req.user._id)) {
+//     req.flash('error', "You must be the original creator of this project to add a user to it.");
+//     return res.redirect('/user');
+// }
+
+//   const newUser = await User.findOne({ email: emailAddress.toLowerCase() });
+//   if (!newUser) {
+//       req.flash('error', 'No account with that email address exists.');
+//       return res.redirect('/user');
+//   }
+
+//   // Send the email
+//   const acceptUrl = `https://pokydo.com/${project._id}/addUser/${emailAddress}`;
+//   const message = {
+//       to: emailAddress,
+//       from: 'contact@pokydo.com',
+//       subject: `Action Required: ${req.user.fullName} wants to share a project with you`,
+//       text: `To accept this project, please click on the following link: ${acceptUrl}`,
+//       html: `<strong>To accept this project, please click on the following link:</strong> <a href="${acceptUrl}">Accept Project</a>`
+//   };
+
+//   try {
+//       await sgMail.send(message);
+//       req.flash('success', `A link was sent to ${emailAddress}. If they accept, they will have access to this project until you either delete the project or revoke their access to the project.`);
+//       return res.redirect('/user/projects');
+//   } catch (error) {
+//       console.error('Failed to send the password reset email', error);
+//       req.flash('danger', 'Failed to send the share project email');
+//       return res.redirect('/user/projects');
+//   }
+
+// });
+
+
+// // Actually Add User to Project
+// app.post("/user/projects/:projectId/inviteUser/:emailAddress", isLoggedIn, async (req, res) => {
+
+// })
+
+// Remove User from Project
+
+// Edit a project
+app.get("/user/projects/:projectId/edit", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  try {
+  const { projectId } = req.params;
+  const project = await Project.findById(projectId)
+
+  res.render("user/project/edit", { project, projectId })
+  } catch (err) {
+    console.error(err);
+    res.status(500).render("error", { error: err }); // Render an error page or handle the error as needed
+  }
+}));
+
+// Update a Project
+app.put("/user/projects/:projectId", isLoggedIn, verifyUser, validateProject, catchAsync(async (req, res) => {
+  if(!req.body.project) throw new ExpressError('Invalid project', 400);
+  const { projectId } = req.params;
+  const project = await Project.findById(projectId)
+
+  
+  // Update the properties of the space
+  Object.assign(project, req.body.project);
+
+  console.log("Updating Project");
+  // Save the scenario document
+  await project.save();
+  console.log("Project Updated");
+  req.flash('success', 'Project successfully updated.')
+  res.redirect(`/user/projects/${projectId}`);
+
+}));
+
+// Delete project
+app.delete("/user/projects/:projectId", isLoggedIn, verifyUser, catchAsync(projects.deleteProject));
+
+// Delete Scenario
+app.delete("/user/projects/:projectId/scenarios/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+
+  const scenario = await Scenario.findById(scenarioId)
+
+  // Image Accounting
+  if (scenario.attributes && scenario.attributes.length > 0) {
+    for (let attribute of scenario.attributes) {
+      if (attribute.images && attribute.images.length > 0) {
+        for (let image of attribute.images) {
+            if (image.hash) {
+                await imageFunctions.decrementImageReference(image.hash);
+            }
+        }
+      }
+    }
+  }
+
+  await Scenario.findByIdAndDelete(scenarioId);
+  res.redirect(`/user/projects/${projectId}`);
+}));
+
+// New Project Page
+app.get("/user/projects/new", isLoggedIn, catchAsync(async (req, res) => {
+  res.render("user/project/new");
+}));
+
+// app.get("/user/projects/:projectId", async (req, res) => {
+//   const { projectId } = req.params;
+//   const project = await Project.findById(projectId).populate("scenarios");
+//   res.render("user/project/details", { project, projectId });
+// });
+
+// Project Details Page
+app.get("/user/projects/:projectId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+    const { projectId } = req.params;
+    const userId = req.user._id; 
+
+    const project = await Project.findById(projectId).populate("scenarios");
+    if(!project) {
+      req.flash('error', "Cannot find that project");
+      return res.redirect("/user/projects");
+    }
+    const { unitOfMeasurement } = project;
+
+    // Fetch the Presets
+    const masterProject = await Project.findOne({ master: true, users: userId }).populate({
+      path: "scenarios",
+      match: {
+        master: false, // exclude the scenario where 'master' is true
+        'designAssumptions.unitOfMeasurement': unitOfMeasurement // filter by unitOfMeasurement
+      }
+    });
+
+    const presets = masterProject ? masterProject.scenarios : [];
+
+    const planningDate = project.datePlanning;
+    const dateCreated = project.dateCreated;
+    const timeHorizonString = projects.getYearsAndMonthsBetween(dateCreated, planningDate);
+
+    // Map each scenario to a Promise of its total seats calculation
+    // const totalSeatsPromises = project.scenarios.map(async (scenario) => {
+    //   return {
+    //     id: scenario._id,
+    //     totalSeats: await scenario.calculateTotalIndividualSeats(),
+    //   };
+    // });
+
+    // // Resolve all the Promises to get the total seats for each scenario
+    // const scenariosWithTotalSeats = await Promise.all(totalSeatsPromises);
+
+    // // Create a map of scenarioId to totalSeats for easy access in the template
+    // const scenarioSeatsMap = scenariosWithTotalSeats.reduce((acc, scenario) => {
+    //   acc[scenario.id] = scenario.totalSeats;
+    //   return acc;
+    // }, {});
+
+    res.render("user/project/details", {
+      project,
+      projectId,
+      // scenarioSeatsMap,
+      timeHorizonString,
+      presets
+    });
+}));
+
+app.get("/user/projects/:projectId/sideBySide", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId } = req.params;
+
+  const project = await Project.findById(projectId)
+    .populate({
+      path: 'scenarios', // First level of population
+      populate: {
+        path: 'departments', // Second level of population within each 'scenario'
+        model: 'Department' // Specify the model for 'departments' if necessary
+      }
+    });
+
+  console.log("Current Rentable: ")
+  console.log(project.currentRentable)
+
+  if (!project.measures || project.measures.length === 0) {
+    if (project.unitOfMeasurement === 'Square Feet') {
+      project.measures = [
+        {measureId: 'headcount', name: 'Headcount', category: 'General', isEnabled: true, order: 0},
+        {measureId: 'totalIndividualSeats', name: 'Total Individual Seats', category: 'Individual Seating', isEnabled: true, order: 1},
+        {measureId: 'totalAssignedSeats', name: 'Total Assigned Seats', category: 'Individual Seating', isEnabled: true, order: 2},
+        {measureId: 'totalSharedSeats', name: 'Total Shared Seats', category: 'Individual Seating', isEnabled: true, order: 3},
+        {measureId: 'sharingRatioSharingPop', name: 'Sharing Ratio (Sharing Population)', category: 'Individual Seating', isEnabled: true, order: 4},
+        {measureId: 'sharingRatioAll', name: 'Sharing Ratio (Total Population)', category: 'Individual Seating', isEnabled: true, order: 5},
+        {measureId: 'rsfPerSeat', name: 'RSF / Seat', category: 'KPI', isEnabled: true, order: 6},
+        {measureId: 'rsfPerEmployee', name: 'RSF / Employee', category: 'KPI', isEnabled: true, order: 7},
+        {measureId: 'totalRSF', name: 'Total RSF', category: 'General', isEnabled: true, order: 8},
+        {measureId: 'totalUSF', name: 'Total USF', category: 'General', isEnabled: false, order: 9},
+        {measureId: 'totalNSF', name: 'Total NSF', category: 'General', isEnabled: false, order: 10},
+        {measureId: 'numFloors', name: 'Number of Floors', category: 'General', isEnabled: false, order: 11},
+        {measureId: 'numWorkstationsTotal', name: 'Total Number of Workstations', category: 'Individual Seating', isEnabled: true, order: 12},
+        {measureId: 'numWorkstationsAssigned', name: 'Number of Assigned Workstations', category: 'Individual Seating', isEnabled: false, order: 13},
+        {measureId: 'numWorkstationsShared', name: 'Number of Shared Workstations', category: 'Individual Seating', isEnabled: false, order: 14},
+        {measureId: 'numOfficesTotal', name: 'Total Number of Offices', category: 'Individual Seating', isEnabled: true, order: 15},
+        {measureId: 'numOfficesAssigned', name: 'Number of Assigned Offices', category: 'Individual Seating', isEnabled: false, order: 16},
+        {measureId: 'numOfficesShared', name: 'Number of Shared Offices', category: 'Individual Seating', isEnabled: false, order: 17},
+        {measureId: 'typeWorkstation', name: 'Workstation Type', category: 'Individual Seating', isEnabled: false, order: 18},
+        {measureId: 'typeOffice', name: 'Office Type', category: 'Individual Seating', isEnabled: false, order: 19},
+        {measureId: 'numMeetingRooms', name: 'Number of Meeting Rooms', category: 'Collaboration Space', isEnabled: true, order: 20},
+        {measureId: 'numMeetingRoomSeats', name: 'Number of Meeting Room Seats', category: 'Collaboration Space', isEnabled: false, order: 21},
+        {measureId: 'numOpenCollabs', name: 'Number of Open Collaboration Spaces', category: 'Collaboration Space', isEnabled: true, order: 22},
+        {measureId: 'numOpenCollabSeats', name: 'Number of Open Collaboration Seats', category: 'Collaboration Space', isEnabled: false, order: 23},
+        {measureId: 'totalCollaborationSeats', name: 'Total Collaboration Seats', category: 'Collaboration Space', isEnabled: true, order: 24},
+        {measureId: 'totalCollaborationSettings', name: 'Total Collaboration Settings', category: 'Collaboration Space', isEnabled: true, order: 25},
+        {measureId: 'collaborationRatioEnclosed', name: 'Collaboration Ratio (Enclosed Spaces)', category: 'Collaboration Space', isEnabled: true, order: 26},
+        {measureId: 'collaborationRatioAll', name: 'Collaboration Ratio (All Spaces)', category: 'Collaboration Space', isEnabled: true, order: 27},
+        {measureId: 'totalCost', name: 'Total Cost', category: 'General', isEnabled: true, order: 28},
+        {measureId: 'spaceSavings', name: 'Space Savings', category: 'General', isEnabled: true, order: 29}
+      ]
+    } else {
+      project.measures = [
+        {measureId: 'headcount', name: 'Headcount', category: 'General', isEnabled: true, order: 0},
+        {measureId: 'totalIndividualSeats', name: 'Total Individual Seats', category: 'Individual Seating', isEnabled: true, order: 1},
+        {measureId: 'totalAssignedSeats', name: 'Total Assigned Seats', category: 'Individual Seating', isEnabled: true, order: 2},
+        {measureId: 'totalSharedSeats', name: 'Total Shared Seats', category: 'Individual Seating', isEnabled: true, order: 3},
+        {measureId: 'sharingRatioSharingPop', name: 'Sharing Ratio (Sharing Population)', category: 'Individual Seating', isEnabled: true, order: 4},
+        {measureId: 'sharingRatioAll', name: 'Sharing Ratio (Total Population)', category: 'Individual Seating', isEnabled: true, order: 5},
+        {measureId: 'rsfPerSeat', name: 'RSqM / Seat', category: 'KPI', isEnabled: true, order: 6},
+        {measureId: 'rsfPerEmployee', name: 'RSqM / Employee', category: 'KPI', isEnabled: true, order: 7},
+        {measureId: 'totalRSF', name: 'Total RSqM', category: 'General', isEnabled: true, order: 8},
+        {measureId: 'totalUSF', name: 'Total USqM', category: 'General', isEnabled: false, order: 9},
+        {measureId: 'totalNSF', name: 'Total NSqM', category: 'General', isEnabled: false, order: 10},
+        {measureId: 'numFloors', name: 'Number of Floors', category: 'General', isEnabled: false, order: 11},
+        {measureId: 'numWorkstationsTotal', name: 'Total Number of Workstations', category: 'Individual Seating', isEnabled: true, order: 12},
+        {measureId: 'numWorkstationsAssigned', name: 'Number of Assigned Workstations', category: 'Individual Seating', isEnabled: false, order: 13},
+        {measureId: 'numWorkstationsShared', name: 'Number of Shared Workstations', category: 'Individual Seating', isEnabled: false, order: 14},
+        {measureId: 'numOfficesTotal', name: 'Total Number of Offices', category: 'Individual Seating', isEnabled: true, order: 15},
+        {measureId: 'numOfficesAssigned', name: 'Number of Assigned Offices', category: 'Individual Seating', isEnabled: false, order: 16},
+        {measureId: 'numOfficesShared', name: 'Number of Shared Offices', category: 'Individual Seating', isEnabled: false, order: 17},
+        {measureId: 'typeWorkstation', name: 'Workstation Type', category: 'Individual Seating', isEnabled: false, order: 18},
+        {measureId: 'typeOffice', name: 'Office Type', category: 'Individual Seating', isEnabled: false, order: 19},
+        {measureId: 'numMeetingRooms', name: 'Number of Meeting Rooms', category: 'Collaboration Space', isEnabled: true, order: 20},
+        {measureId: 'numMeetingRoomSeats', name: 'Number of Meeting Room Seats', category: 'Collaboration Space', isEnabled: false, order: 21},
+        {measureId: 'numOpenCollabs', name: 'Number of Open Collaboration Spaces', category: 'Collaboration Space', isEnabled: true, order: 22},
+        {measureId: 'numOpenCollabSeats', name: 'Number of Open Collaboration Seats', category: 'Collaboration Space', isEnabled: false, order: 23},
+        {measureId: 'totalCollaborationSeats', name: 'Total Collaboration Seats', category: 'Collaboration Space', isEnabled: true, order: 24},
+        {measureId: 'totalCollaborationSettings', name: 'Total Collaboration Settings', category: 'Collaboration Space', isEnabled: true, order: 25},
+        {measureId: 'collaborationRatioEnclosed', name: 'Collaboration Ratio (Enclosed Spaces)', category: 'Collaboration Space', isEnabled: true, order: 26},
+        {measureId: 'collaborationRatioAll', name: 'Collaboration Ratio (All Spaces)', category: 'Collaboration Space', isEnabled: true, order: 27},
+        {measureId: 'totalCost', name: 'Total Cost', category: 'General', isEnabled: true, order: 28},
+        {measureId: 'spaceSavings', name: 'Space Savings', category: 'General', isEnabled: true, order: 29}
+      ]
+    }
+    
+  } else {
+    console.log("Already have measures")
+  }
+
+  const measureValues = project.measures.filter(m => m.isEnabled).sort((a, b) => a.order - b.order).map(measure => {
+    const values = project.scenarios.map(scenario => {
+      // Check if scenario.flow equals 'Area'
+      if (scenario.flow === 'Area') {
+        // If yes, use projects.getMeasureValueArea
+        return projects.getMeasureValueArea(scenario, measure, project);
+      } else {
+        // Otherwise, use the original projects.getMeasureValue
+        return projects.getMeasureValue(scenario, measure, project);
+      }
+    });
+    return { measure, values };
+  });
+  
+
+  let currencySymbol ='$';
+  if (project.currency) {
+    currencySymbol = project.currency;
+  }
+
+  await project.save();
+
+  res.render("user/project/sideBySide", { projectId, measures: project.measures, scenarios: project.scenarios, measureValues, currencySymbol });
+}));
+
+app.put("/user/projects/:projectId/removeMeasure/:measureId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, measureId } = req.params;
+  // Logic to remove the measure from the project
+  // This might involve finding the project, updating the measures array, and saving the project
+  
+  // await Project.updateOne({ _id: projectId }, { $pull: { measures: { measureId: measureId } } });
+  const project = await Project.findById(projectId)
+  let measure = project.measures.find(m => m.measureId === measureId);
+  
+  if (measure) {
+    measure.isEnabled = false
+    await project.save();
+    res.json({ status: "success" })
+  } else {
+    res.status(404).json({ status: "error", message: "Measure not found" });
+  }
+}));
+
+
+app.put("/user/projects/:projectId/updateMeasureOrder", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId } = req.params;
+  const { orderData } = req.body; // orderData is expected to be an array of objects with measureId and order
+
+  const project = await Project.findById(projectId);
+
+  if (project) {
+    // Map each measureId to its new order using a hash map for quick lookup
+    const orderMap = new Map(orderData.map(item => [item.measureId, item.order]));
+
+    // Update the order of the measures based on the new order
+    project.measures.forEach(measure => {
+      const newOrder = orderMap.get(measure.measureId.toString());
+      if (newOrder !== undefined) {
+        measure.order = newOrder;
+      }
+    });
+
+    // Sort the measures array by the new order
+    project.measures.sort((a, b) => a.order - b.order);
+
+    await project.save();
+    res.json({ status: "success", message: "Order updated successfully" });
+  } else {
+    res.status(404).json({ status: "error", message: "Project not found" });
+  }
+}));
+
+
+app.put("/user/projects/:projectId/addMeasures", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit add measures")
+  
+  const { projectId } = req.params;
+  const { measures } = req.body; // Assuming 'measures' is an array of measureId's from the form
+  
+  
+  // Fetch the project document from the database
+  const project = await Project.findById(projectId);
+
+  // Check if the project exists
+  if (!project) {
+    return res.status(404).send("Project not found");
+  }
+
+  // Enable the selected measures
+  measures.forEach(measureId => {
+    const measure = project.measures.find(m => m.measureId === measureId);
+    if (measure) {
+      measure.isEnabled = true;
+    }
+  });
+
+  // Save the updated project
+  await project.save();
+
+  // Redirect or send a response upon success
+  res.redirect(`/user/projects/${projectId}/sideBySide`);
+}));
+
+app.put("/user/projects/:projectId/addCurrentState/:measureId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, measureId } = req.params;
+  const { currentState } = req.body; // orderData is expected to be an array of objects with measureId and order
+
+  const project = await Project.findById(projectId);
+
+  if (project) {
+    const measure = project.measures.find(m => m.measureId === measureId)
+
+    if (measure) {
+      measure.currentState = currentState;
+    }
+
+    await project.save();
+
+    res.json({ status: "success", message: "Current State Saved" });
+  } else {
+    res.status(404).json({ status: "error", message: "Project not found" });
+  }
+}));
+
+
+// Update Favorite Scenario
+app.put("/user/projects/:projectId/scenarios/:scenarioId/toggleFavorite", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+
+  const project = await Project.findById(projectId).populate("scenarios");
+
+  if(!project) {
+    req.flash('error', "Cannot find that project");
+    return res.redirect("/user/projects");
+  }
+
+  project.scenarios.forEach(async (s) => {
+    const scenario = await Scenario.findById(s._id)
+    
+    if (scenario._id.toString() === scenarioId) {
+      scenario.favorited = !scenario.favorited
+    } else {
+      scenario.favorited = false
+    }
+    await scenario.save();
+  })
+
+  res.json({ status: "success" })
+}));
+
+// Create New Scenario
+app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, catchAsync(async (req, res) => {
+  if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);
+  if(!req.body.assumptions) throw new ExpressError('Invalid assumptions', 400);
+  
+  const userId = req.user._id; 
+  
+  const { projectId } = req.params;
+  const project = await Project.findById(projectId).populate('scenarios');
+
+  if (project.scenarios.length >= 5) {
+    req.flash('error', 'Hit Scenario Limit: A project can only have 5 scenarios.')
+    return res.redirect(`/user/projects/${projectId}`)
+  }
+
+  const { scenario } = req.body;
+  scenario.originalAssumptions = "";
+
+  const { source, name } = scenarios.grabScenarioAssumptions(req.body.assumptions);
+  console.log("Source: ", source);
+  console.log("Name: ", name);
+
+  const newScenario = new Scenario(scenario);
+
+  // Convert string inputs with commas back to numbers
+  if (scenario.flow === "Area") {
+    newScenario.targetArea.area = parseInt(req.body.scenario.targetArea.area.replace(/,/g, ''), 10);
+    newScenario.targetArea.unit = project.unitOfMeasurement;
+    newScenario.dynamicHeadcount = 0;
+    newScenario.dynamicArea = 0;
+  }
+
+  if (scenario.flow === "Headcount" && req.body.populationType === "single") {
+    req.body.lumpPopulation = parseInt(req.body.lumpPopulation.replace(/,/g, ''), 10);
+  }
+
+  
+  // const { scenario } = req.body;
+  // scenario.originalAssumptions = ""
+
+  // const { source, name } = scenarios.grabScenarioAssumptions(req.body.assumptions)
+  // console.log("Source: ", source)
+  // console.log("Name: ", name)
+
+  // const newScenario = new Scenario(scenario);
+
+  // // If inputting area, save area details
+  // if (scenario.flow === "Area") {
+  //   newScenario.targetArea.area = scenario.targetArea.area;
+  //   newScenario.targetArea.unit = project.unitOfMeasurement;
+  //   newScenario.dynamicHeadcount = 0;
+  //   newScenario.dynamicArea = 0;
+  // }
+
+  let assumptions;
+  let spaces;
+  let attributes;
+  let seating;
+  let originalAssumptions;
+  let categoryColors;
+  let categoryOrder;
+
+  if (source === "default") {
+    // assumptions = await scenarios.grabDefaultAssumptions(project.unitOfMeasurement, userId);
+    // spaces = await scenarios.grabDefaultSpaces(project.unitOfMeasurement, userId);
+    // seating = await scenarios.grabDefaultSeating(project.unitOfMeasurement, userId);
+    // attributes = await scenarios.grabAttributes(project.unitOfMeasurement, userId);
+    
+    const userMasterProject = await Project.findOne({
+        master: true,
+        users: userId // Adjusted to match projects where the user is in the 'users' array
+    }).populate({
+        path: 'scenarios'
+    });
+    
+    if (!userMasterProject) {
+        return res.status(404).send("Master project not found for the current user.");
+    }
+  
+    // Find the master scenario related to the unit of measurement within the user's master project
+    const defaultScenario = userMasterProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === project.unitOfMeasurement);
+    
+    assumptions = defaultScenario.designAssumptions;
+    spaces = defaultScenario.spaces;
+    seating = defaultScenario.defaultSeating;
+    originalAssumptions = defaultScenario._id;
+    attributes = defaultScenario.attributes;
+    categoryColors = defaultScenario.categoryColors;
+    categoryOrder = defaultScenario.categoryOrder;
+
+    // originalAssumptions = defaultScenario._id
+
+  } else if (source === "preset") {
+    // Fetch the Presets
+    const masterProject = await Project.findOne({ master: true, users: userId }).populate({
+      path: "scenarios",
+      match: { master: false },
+    });
+
+    if (!masterProject) {
+      return res.status(404).send("Master project not found.");
+    }
+
+    const presets = masterProject.scenarios;
+    const foundPreset = presets.find(s => s.name === name);
+    
+    assumptions = foundPreset.designAssumptions;
+    spaces = foundPreset.spaces;
+    seating = foundPreset.defaultSeating;
+    originalAssumptions = foundPreset._id;
+    attributes = foundPreset.attributes;
+    categoryColors = foundPreset.categoryColors;
+    categoryOrder = foundPreset.categoryOrder;
+    
+  } else if (source === "scenario") {
+    const selectedScenario = project.scenarios.find(s => s.name === name);
+    // console.log("Selected Scenario: ", selectedScenario)
+
+    assumptions = selectedScenario.designAssumptions;
+    spaces = selectedScenario.spaces;
+    seating = selectedScenario.defaultSeating;
+    originalAssumptions = selectedScenario._id;
+    attributes = selectedScenario.attributes;
+    categoryColors = selectedScenario.categoryColors;
+    categoryOrder = selectedScenario.categoryOrder;
+
+  } else {
+    res.status(500).send("Something went wrong.");
+    return; // Add return to prevent further execution
+  }
+
+  newScenario.spaces = spaces;
+  newScenario.designAssumptions = assumptions;
+  newScenario.defaultSeating = seating;
+  newScenario.description = "Description";
+  newScenario.originalAssumptions = originalAssumptions;
+  newScenario.attributes = attributes;
+  newScenario.categoryColors = categoryColors;
+  newScenario.categoryOrder = categoryOrder;
+
+  // Attribute Image Accounting:
+  if (attributes.length > 0) {
+    for (const attribute of attributes) {
+      if (attribute && attribute.images) {
+        for (const image of attribute.images) {
+          if (image.hash) {
+            await imageFunctions.incrementImageReference(image.hash);
+          }
+        }
+      }
+    }
+  }
+    
+  // If scenario.flow === headcount && overallPopulation, create a department called 'Planning Population'
+  if (scenario.flow === "Headcount" && req.body.populationType === "single") {
+    const defaultSeating = newScenario.defaultSeating;
+    const {
+      dsr,
+      percentAssigned,
+      assignedPercentEnclosed,
+      sharedPercentEnclosed,
+      defaultWorkstation,
+      defaultOffice,
+    } = defaultSeating;
+
+    let department = {
+      name: "Planning Population", 
+      currentHeadcount: req.body.lumpPopulation,
+      planningHeadcount: req.body.lumpPopulation,
+      plusMinus: 0,
+      growth: {
+        typeOfGrowth: "No Growth",
+        growthRate: 0
+      },
+      individualWorkSeating: {
+        useDefault: true,
+        dsr: dsr,
+        percentAssigned: percentAssigned,
+        assignedPercentEnclosed: assignedPercentEnclosed,
+        sharedPercentEnclosed: sharedPercentEnclosed,
+        defaultWorkstation: defaultWorkstation,
+        defaultOffice: defaultOffice,
+      },
+      seats: {
+        workstations : {
+          assigned: 0,
+          shared: 0,
+          total: 0
+        },
+        offices: {
+          assigned: 0,
+          shared: 0,
+          total: 0
+        }
+      }
+    }
+      
+    // Set Department Seats
+    const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+    const assignedPopulation = department.planningHeadcount - sharingPopulation;
+    
+    const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
+    const assignedWorkstations = assignedPopulation - assignedOffices;
+    
+    department.seats.offices.assigned = assignedOffices
+    department.seats.workstations.assigned = assignedWorkstations
+
+    const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
+    const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
+    const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
+    let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
+    const checkNumSharedSeats = sharedWorkstations + sharedOffices;
+    if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
+      sharedOffices = Math.floor(sharedOffices);
+    } else {
+      sharedOffices = Math.round(sharedOffices);
+    }
+
+    department.seats.workstations.shared = sharedWorkstations;
+    department.seats.offices.shared = sharedOffices;
+
+    department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
+    department.seats.offices.total = assignedOffices + sharedOffices;
+
+    // Do we need to calculate the areas part of the object rn?
+    newScenario.planningPopulation = req.body.lumpPopulation
+
+    const newDepartment = new Department(department);
+
+    await newDepartment.save();
+
+    newScenario.departments.push(newDepartment);
+    
+    const { spaces, departments } = newScenario;   
+    
+    // Get Initial Quantities
+    await spaceFunctions.getInitialQty(spaces, newScenario);
+    
+    let spacesWithQty;
+    if (newScenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+      spacesWithQty = spaces.filter((space) => {
+      return (space.finalQty > 0) || (space.category === "Collaboration" && space.onByDefault === true);
+      });
+    } else {
+      spacesWithQty = spaces.filter((space) => {
+      return space.finalQty > 0;
+      });
+    }
+
+    const spacesNoQty = spaces.filter((space) => {
+      return space.onByDefault === false;
+    })
+
+    spaces.forEach((space) => {
+      if (space.size.fixed === false) {
+        programFunctions.getDynamicAreaClone(space, newScenario)
+      } 
+    })
+ 
+    // Calc Areas
+    const comboMombo = await programFunctions.calcAreas(
+      spacesWithQty,
+      newScenario,
+      departments
+    );
+
+    const { categoryTotals, individualQty, individualArea, workstations, offices, collaboration } =
+      comboMombo;
+
+    newScenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
+    newScenario.summaryStats.workstations.shared = individualQty.workstation.shared;
+    newScenario.summaryStats.workstations.all = individualQty.workstation.all;
+
+    newScenario.summaryStats.offices.assigned = individualQty.office.assigned;
+    newScenario.summaryStats.offices.shared = individualQty.office.shared;
+    newScenario.summaryStats.offices.all = individualQty.office.all;
+
+    newScenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
+    newScenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
+
+    newScenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
+    newScenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
+  }
+
+  project.scenarios.push(newScenario);
+
+
+  const urlFlow = newScenario.flow.toLowerCase();
+  await newScenario.save();
+  await project.save();
+
+  req.flash('success', 'New scenario created')
+
+  if (scenario.flow === "Headcount" && req.body.populationType === "single") {
+    return res.redirect(`/user/projects/${projectId}/scenarios/${newScenario._id}/headcount/seats`);
+  }
+  res.redirect(`/user/projects/${projectId}/scenarios/${newScenario._id}/${urlFlow}`);
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/resetToOriginal", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;   
+  const scenario = await Scenario.findById(scenarioId);
+  console.log("Original Assumptions:")
+  console.log(scenario.originalAssumptions)
+  const originalAssumptions = await Scenario.findById(scenario.originalAssumptions)
+  console.log(originalAssumptions)
+
+  if (originalAssumptions) {
+    scenario.spaces = originalAssumptions.spaces;
+    scenario.designAssumptions = originalAssumptions.designAssumptions;
+    scenario.defaultSeating = originalAssumptions.defaultSeating;
+    scenario.attributes = originalAssumptions.attributes;
+    scenario.categoryColors = originalAssumptions.categoryColors;
+    scenario.categoryOrder = originalAssumptions.categoryOrder;
+  
+    await scenario.save();
+
+    req.flash('success', 'Scenario assumptions were successfully reset to the original assumptions at scenario creation.')
+  } else {
+    req.flash('success', 'We were unable to locate your original assumptions. It is possible they may have been deleted since this scenario was first created.')
+  }
+
+  if (scenario.flow === "Headcount") {
+    return res.status(303).redirect(
+      `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`
+    );
+  } else {
+    return res.redirect(
+      `/user/projects/${projectId}/scenarios/${scenarioId}/area`
+    );
+  }
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/updateScenarioName", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+
+  scenario.name = req.body.newName;
+
+  await scenario.save();
+  
+  res.json({success: true})
+}));
+
+// Define Input
+// HEAD
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+    const { projectId, scenarioId } = req.params;
+
+    console.log("HIT GET HEADCOUNT")
+
+    const project = await Project.findById(projectId)
+      .populate({
+        path: 'scenarios', // Populate scenarios in the project
+        populate: {
+          path: 'departments', // Further populate departments in each scenario
+          model: 'Department' // Specify the model for departments
+        }
+      })
+    if(!project) {
+      req.flash('error', "Cannot find that project");
+      return res.redirect("/user/projects");
+    }
+
+    const scenario = await Scenario.findById(scenarioId).populate("departments");
+    if(!scenario) {
+      req.flash('error', "Cannot find that scenario");
+      return res.redirect(`/user/projects/${projectId}`);
+    }
+
+    // const { departments } = scenario
+    
+    // let dynamicPopulation = 0;
+
+    // for (const department of scenario.departments) {
+    //   // console.log('Department: ', department.name, "||", department.planningHeadcount);
+    //   dynamicPopulation += Number(department.planningHeadcount);
+    // }
+    // // console.log('Dynamic Population: ', dynamicPopulation)
+    // planningPopulation = dynamicPopulation;
+
+    // project.save();
+    // scenario.save();
+
+    let planningPopulation = 0;
+    let currentPopulation = 0;
+    for (const department of scenario.departments) {
+      currentPopulation += department.currentHeadcount;
+      planningPopulation += department.planningHeadcount;
+    }
+    scenario.currentPopulation = currentPopulation;
+    scenario.planningPopulation = planningPopulation;
+
+    const planningDate = project.datePlanning;
+    const planningYear = planningDate.getFullYear();
+    const dateCreated = project.dateCreated;
+    const timeHorizon = projects.getYearDifference(dateCreated, planningDate);
+    const timeHorizonString = projects.getYearsAndMonthsBetween(
+      dateCreated,
+      planningDate
+    );
+
+    if (scenario.departments.length > 0) {
+
+      await spaceFunctions.getInitialQty(scenario.spaces, scenario);
+
+      let spacesWithQty;
+      if (scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+        spacesWithQty = scenario.spaces.filter((space) => {
+        return (space.finalQty > 0) || (space.category === "Collaboration" && space.onByDefault === true);
+        });
+      } else {
+        spacesWithQty = scenario.spaces.filter((space) => {
+        return space.finalQty > 0;
+        });
+      }
+      // Calc Areas
+      const comboMombo = await programFunctions.calcAreas(
+        spacesWithQty,
+        scenario,
+        scenario.departments
+      );
+
+      const { individualQty, collaboration } =
+        comboMombo;
+
+      // Added this Sat 5.18.24 because if someone adds a department, then you need to potentially run the advanced seating calcs here
+      departments.setupDepartmentSeats(scenario.departments, scenario)
+      spaceFunctions.calcIndividualSpaceQty(scenario);
+
+      // scenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
+      // scenario.summaryStats.workstations.shared = individualQty.workstation.shared;
+      // scenario.summaryStats.workstations.all = individualQty.workstation.all;
+
+      // scenario.summaryStats.offices.assigned = individualQty.office.assigned;
+      // scenario.summaryStats.offices.shared = individualQty.office.shared;
+      // scenario.summaryStats.offices.all = individualQty.office.all;
+
+      scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
+
+      scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
+      scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
+    }
+
+    const departmentNames = [...new Set(scenario.departments.map(dept => dept.name))];
+    const departmentRoles = [...new Set(scenario.departments.map(dept => dept.role))];
+
+    await scenario.save();
+
+    res.render("user/scenario/headcount/headcount", {
+      project,
+      scenario,
+      projectId,
+      scenarioId,
+      planningYear,
+      timeHorizon,
+      currentPopulation,
+      planningPopulation,
+      timeHorizonString,
+      departments: scenario.departments,
+      departmentNames,
+      departmentRoles
+    });
+  }
+));
+
+app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", upload.none(), isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  if(!req.body.scenarioToCopy) throw new ExpressError('Issue with the scenario you are trying to copy', 400); 
+  console.log("********");
+  console.log("********");
+  console.log("Post route running to create department");
+  const { projectId, scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+  const project = await Project.findById(projectId)
+  .populate({
+    path: 'scenarios', // Populate scenarios in the project
+    populate: {
+      path: 'departments', // Further populate departments in each scenario
+      model: 'Department' // Specify the model for departments
+    }
+  })
+
+  const scenarioToCopy = project.scenarios.find(s => s.name === req.body.scenarioToCopy);
+  const departmentsToCopy = scenarioToCopy.departments
+  scenario.departments = departmentsToCopy
+
+  scenario.save()
+  res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`)
+
+}));
+
+
+// Add Department to Scenario
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
+  
+  // if(!req.body.department) throw new ExpressError('Invalid department', 400);
+  console.log("********");
+  console.log("********");
+  console.log("Post route running to create department");
+  const { projectId, scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+  const project = await Project.findById(projectId);
+
+  const { datePlanning, dateCreated } = project;
+  // console.log("Date Created:", dateCreated);
+  // console.log("Planning Date:", datePlanning);
+  const timeHorizon = projects.getYearDifference(dateCreated, datePlanning);
+  // console.log("Time Horizon:", timeHorizon);
+
+  const { department } = req.body;
+  department.individualWorkSeating = {};
+  department.seats = {};
+  department.seats.workstations = {}
+  department.seats.offices = {}
+  console.log("Department before calculations:", department);
+
+  // Calculate planningHeadcount and plusMinus here
+  department.planningHeadcount = projects.calcGrowth(department, timeHorizon);
+  console.log(department.planningHeadcount);
+  department.plusMinus = projects.calcPlusMinus(department, timeHorizon);
+
+  const defaultSeating = scenario.defaultSeating;
+  const {
+    dsr,
+    percentAssigned,
+    assignedPercentEnclosed,
+    sharedPercentEnclosed,
+    defaultWorkstation,
+    defaultOffice,
+  } = defaultSeating;
+
+  department.individualWorkSeating.useDefault = true;
+  department.individualWorkSeating.dsr = dsr;
+  department.individualWorkSeating.percentAssigned = percentAssigned;
+  department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed,
+  department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed,
+  department.individualWorkSeating.defaultWorkstation = defaultWorkstation,
+  department.individualWorkSeating.defaultOffice = defaultOffice;
+    
+  // Set Department Seats
+  const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+  const assignedPopulation = department.planningHeadcount - sharingPopulation;
+  
+  const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
+  const assignedWorkstations = assignedPopulation - assignedOffices;
+  
+  department.seats.offices.assigned = assignedOffices
+  department.seats.workstations.assigned = assignedWorkstations
+
+  const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
+  const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
+  const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
+  let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
+  const checkNumSharedSeats = sharedWorkstations + sharedOffices;
+  if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
+    sharedOffices = Math.floor(sharedOffices);
+  } else {
+    sharedOffices = Math.round(sharedOffices);
+  }
+
+  department.seats.workstations.shared = sharedWorkstations;
+  department.seats.offices.shared = sharedOffices;
+
+  department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
+  department.seats.offices.total = assignedOffices + sharedOffices;
+
+  // Do we need to calculate the areas part of the object rn?
+  scenario.summaryStats.workstations.assigned += assignedWorkstations;
+  scenario.summaryStats.workstations.shared += sharedWorkstations;
+  scenario.summaryStats.workstations.all += assignedWorkstations + sharedWorkstations;
+
+  scenario.summaryStats.offices.assigned += assignedOffices;
+  scenario.summaryStats.offices.shared += sharedOffices;
+  scenario.summaryStats.offices.all += assignedOffices + sharedOffices;
+
+  const newDepartment = new Department(department);
+
+  await newDepartment.save();
+
+  scenario.departments.push(newDepartment);
+  await scenario.save();
+
+  // Redirect to the page, you might want to pass any necessary data as query parameters
+  res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount?highlighted=${newDepartment._id}`);
+}));
+
+// Update Department
+app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, async (req, res) => {
+  if(!req.body.department) throw new ExpressError('Invalid department', 400);  
+  console.log("Body: ",req.body);
+  const { scenarioId, projectId } = req.params;
+
+  // Need project for dates to get time horizon
+  const project = await Project.findById(projectId);
+  const { datePlanning, dateCreated } = project;
+  const timeHorizon = projects.getYearDifference(dateCreated, datePlanning);
+
+  req.body.department.planningHeadcount = projects.calcGrowth(
+    req.body.department,
+    timeHorizon
+  );
+  console.log(req.body.department.planningHeadcount);
+  req.body.department.plusMinus = projects.calcPlusMinus(
+    req.body.department,
+    timeHorizon
+  );
+
+  // Find the scenario with populated departments
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  console.log("Departments: ", scenario.departments)
+
+  // Check if the department exists within the scenario
+  // const department = scenario.departments.find(
+  //   (dept) =>
+  //     dept.name === req.body.department.name && dept.role === req.body.department.role
+  // );
+
+  const department = scenario.departments.find((dept) => {
+    const reqDeptName = req.body.department.name;
+    const reqDeptRole = req.body.department.role;
+    const deptRole = dept.role || '';
+  
+    if (reqDeptRole === '') {
+      return dept.name === reqDeptName;
+    }
+  
+    return dept.name === reqDeptName && deptRole === reqDeptRole;
+  });
+  
+
+  if (department) {
+    // Update the department document directly since it's a separate collection
+    await Department.findByIdAndUpdate(department._id, req.body.department);
+
+    console.log("Department updated successfully");
+    res.redirect(
+      `/user/projects/${req.params.projectId}/scenarios/${scenarioId}/headcount?highlighted=${department._id}`
+    );
+  } else {
+    res.status(404).send("Department not found");
+  }
+});
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, departmentId } = req.params;
+  console.log(req.body)
+  const {
+    planningHeadcount,
+    defaultWorkstation,
+    defaultOffice
+  } = req.body.data;
+  
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  const workstation = scenario.spaces.id(defaultWorkstation);
+  const office = scenario.spaces.id(defaultOffice);
+  req.body.data.individualWorkSeating.defaultWorkstation = workstation;
+  req.body.data.individualWorkSeating.defaultOffice = office;
+  
+  const department = await Department.findById(departmentId);
+  let updatedDepartment = department;
+  updatedDepartment.planningHeadcount = planningHeadcount;
+  updatedDepartment.individualWorkSeating = req.body.data.individualWorkSeating;
+  updatedDepartment.seats = req.body.data.seats;
+  
+  Object.assign(department, updatedDepartment);
+  await department.save();
+
+  res.json({ status: "success" });
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, departmentId } = req.params;
+    
+  const scenario = await Scenario.findById(scenarioId);
+  const { dsr, percentAssigned, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating;
+
+
+  const individualWorkSeating = {
+    useDefault: true,
+    dsr: dsr,
+    percentAssigned: percentAssigned,
+    assignedPercentEnclosed: assignedPercentEnclosed,
+    sharedPercentEnclosed: sharedPercentEnclosed,
+    defaultWorkstation: defaultWorkstation,
+    defaultOffice: defaultOffice,
+  }
+  
+  const department = await Department.findById(departmentId);
+  let updatedDepartment = department;
+  updatedDepartment.individualWorkSeating = individualWorkSeating
+  
+  Object.assign(department, updatedDepartment);
+  
+
+  // Update Totals in Scenario
+  
+  // Set Department Seats
+  const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+  const assignedPopulation = department.planningHeadcount - sharingPopulation;
+  
+  const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
+  const assignedWorkstations = assignedPopulation - assignedOffices;
+  
+  department.seats.offices.assigned = assignedOffices
+  department.seats.workstations.assigned = assignedWorkstations
+
+  const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
+  const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
+  const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
+  let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
+  const checkNumSharedSeats = sharedWorkstations + sharedOffices;
+  if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
+    sharedOffices = Math.floor(sharedOffices);
+  } else {
+    sharedOffices = Math.round(sharedOffices);
+  }
+
+  department.seats.workstations.shared = sharedWorkstations;
+  department.seats.offices.shared = sharedOffices;
+
+  department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
+  department.seats.offices.total = assignedOffices + sharedOffices;
+
+  // Do we need to calculate the areas part of the object rn?
+  scenario.summaryStats.workstations.assigned += assignedWorkstations;
+  scenario.summaryStats.workstations.shared += sharedWorkstations;
+  scenario.summaryStats.workstations.all += assignedWorkstations + sharedWorkstations;
+
+  scenario.summaryStats.offices.assigned += assignedOffices;
+  scenario.summaryStats.offices.shared += sharedOffices;
+  scenario.summaryStats.offices.all += assignedOffices + sharedOffices;
+  
+  await department.save();
+  await scenario.save();
+  
+  res.json({ status: "success" });
+}));
+
+// Delete Department From Scenario
+app.delete("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(departments.deleteDepartment));
+
+app.put("/user/projects/:projectId/updateTimeHorizon", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  if(!req.body.dateCreated) throw new ExpressError('Invalid date created', 400);
+  if(!req.body.datePlanning) throw new ExpressError('Invalid planning date', 400);
+  
+  const { projectId } = req.params;
+
+  const { dateCreated, datePlanning } = req.body;
+
+  const project = await Project.findById(projectId);
+
+  if (!project) {
+    return res.status(404).send("Project not found.");
+  }
+
+  project.dateCreated = dateCreated;
+  project.datePlanning = datePlanning;
+
+  await project.save();
+  req.flash('success', `Project timeline successfully updated. Please note this effects all scenarios in ${project.name}.`)
+  res.json({
+    success: true,
+    dateCreated: dateCreated,
+    datePlanning: datePlanning,
+  });
+}));
+
+// Get the departments for a scenario
+app.get("/api/projects/:projectId/scenarios/:scenarioId/departments", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  res.json(scenario.departments);
+}));
+
+// Get space details
+// No projectId
+app.get("/api/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, spaceId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+  const space = scenario.spaces.id(spaceId)
+  res.json(space);
+}));
+
+
+// Assign department to a specialty space
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/specialtySpace", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, spaceId } = req.params;
+  const { departmentIds } = req.body; // Receive an array of departmentIds from the request body
+  const scenario = await Scenario.findById(scenarioId);
+  const space = scenario.spaces.id(spaceId);
+
+  if (space.usePrimary === true) {
+    space.primaryAllocation.specificDepartments = []
+    space.primaryAllocation.specificDepartments.push(...departmentIds); // Use spread syntax to add all at once
+  } else {
+    space.alternativeAllocation.specificDepartments = []
+    space.alternativeAllocation.specificDepartments.push(...departmentIds);
+  }
+
+  await scenario.save();
+  res.json({status: "success"});
+}));
+
+// ASSUMPTIONS via Headcount Route
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, verifyUser, async (req, res) => {
+    // console.log("HIT THE GET ROUTE FOR ASSUMPTIONS")
+    // console.log("**********************")
+    const { projectId, scenarioId } = req.params;
+    
+    const scenario = await Scenario.findById(scenarioId).populate("departments");
+    
+    if(!scenario) {
+      req.flash('error', "Cannot find that scenario");
+      return res.redirect(`/user/projects/${projectId}`);
+    }
+
+    const project = await Project.findById(projectId);
+
+    if(!project) {
+      req.flash('error', "Cannot find that project");
+      return res.redirect(`/user/projects`);
+    }
+
+    const targetCollaborationRatio = scenario.designAssumptions.targetCollaborationRatio;
+    const percentEnclosedCollaboration = scenario.designAssumptions.percentEnclosedCollaboration;
+    const originalAssumptions = await Scenario.findById(scenario.originalAssumptions); // Used for resetting assumptions
+    const { spaces } = scenario;
+
+    // const preview = spaces.slice(0,5);
+    // console.log(preview);
+      
+    // Check if any spaces have 'specific department' specified
+    const turnedOnSpaces = spaces.filter(space => {
+      return space.onByDefault === true;
+    })
+
+    // Gather spaces that need specificDepartments array specified
+    let needMoreInfo = false;
+    let spacesThatNeedMoreInfo = [];
+
+    turnedOnSpaces.forEach(space => {
+      if (space.usePrimary && space.usePrimary === true) {
+        if (space.primaryAllocation) {
+          if (space.primaryAllocation.allocationUnit === "specific departments") {
+            if (space.primaryAllocation.specificDepartments) {
+              if (space.primaryAllocation.specificDepartments.length === 0) {
+                needMoreInfo = true;
+                const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+                spacesThatNeedMoreInfo.push(spaceObject);
+              }
+            } else {
+              needMoreInfo = true;
+              const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+              spacesThatNeedMoreInfo.push(spaceObject);
+            }
+          }
+        }
+      } else {
+        if (space.alternativeAllocation) {
+          if (space.alternativeAllocation.allocationUnit === "specific departments") {
+            if (space.alternativeAllocation.specificDepartments) {
+              if (space.alternativeAllocation.specificDepartments.length === 0) {
+                needMoreInfo = true;
+                const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+                spacesThatNeedMoreInfo.push(spaceObject);
+              }
+            } else {
+              needMoreInfo = true;
+              const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+              spacesThatNeedMoreInfo.push(spaceObject);
+            }
+          }
+        }
+      }
+    })
+
+    spaceFunctions.calcIndividualSpaceQty(scenario);
+    departments.setupDepartmentSeats(scenario.departments, scenario)
+
+    
+    
+    // Get Initial Quantities
+    await spaceFunctions.getInitialQty(spaces, scenario);
+    
+    let spacesWithQty;
+    spacesWithQty = spaces.filter(space => space.onByDefault === true && space.category !== 'Individual')
+
+    // if (scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+    //   spacesWithQty = spaces.filter((space) => {
+    //   return (space.finalQty > 0) || (space.category === "Collaboration" && space.onByDefault === true);
+    //   });
+    // } else {
+    //   spacesWithQty = spaces.filter((space) => {
+    //   return space.finalQty > 0;
+    //   });
+    // }
+
+    const spacesNoQty = spaces.filter((space) => {
+      return space.onByDefault === false;
+    })
+
+    // Get Size of dynamic area spaces
+   spaces.forEach((space) => {
+      if (space.size.fixed === false) {
+        programFunctions.getDynamicAreaClone(space, scenario)
+      } 
+   })
+ 
+    // Doing this to display categories with spaces that are all off.
+    // Otherwise you could never access the space
+    const uniqueCategories = Array.from(new Set(spaces.map(space => space.category)));
+    const categoriesWithAllOff = uniqueCategories.filter(category => 
+      spaces
+        .filter(space => space.category === category)
+        .every(space => space.onByDefault === false)
+    );
+
+    // Calc Areas
+    const comboMombo = await programFunctions.calcAreas(
+      spacesWithQty,
+      scenario,
+      scenario.departments
+    );
+
+    const { categoryTotals, individualQty, individualArea, workstations, offices, collaboration } =
+      comboMombo;
+
+    scenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
+    scenario.summaryStats.workstations.shared = individualQty.workstation.shared;
+    scenario.summaryStats.workstations.all = individualQty.workstation.all;
+
+    scenario.summaryStats.offices.assigned = individualQty.office.assigned;
+    scenario.summaryStats.offices.shared = individualQty.office.shared;
+    scenario.summaryStats.offices.all = individualQty.office.all;
+
+    scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
+    scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
+
+    scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
+    scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
+      
+    const programHelper = programFunctions.organizeSpaces(spacesWithQty);
+    
+    scenario.markModified("spaces");
+    await scenario.save();
+    
+    const highlightSpace = req.query.highlightSpace;
+   
+    res.render("user/scenario/headcount/assumptions", {
+      projectId,
+      scenarioId,
+      scenario,
+      project,
+      spaces,
+      spacesWithQty,
+      highlightSpace,
+      programHelper,
+      targetCollaborationRatio,
+      percentEnclosedCollaboration,
+      individualQty,
+      collaborationInfo: scenario.collaborationInfo,
+      spacesNoQty, 
+      categoryTotals,
+      categoriesWithAllOff,
+      originalAssumptions,
+      needMoreInfo,
+      spacesThatNeedMoreInfo,
+      categoryColors: scenario.categoryColors
+    });
+});
+
+app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  console.log("Hit route")
+  
+  const project = await Project.findById(projectId);
+  if(!project) {
+    req.flash('error', "Cannot find that project");
+    return res.redirect(`/user/projects`);
+  }
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  const unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement;
+
+  const spaces = scenario.spaces;
+
+  const categoryMap = {};
+  spaces.forEach(space => {
+    if (!categoryMap[space.category]) {
+      categoryMap[space.category] = new Set();
+    }
+    if (space.subcategory) {
+      categoryMap[space.category].add(space.subcategory);
+    }
+  });
+
+  for (const category in categoryMap) {
+    categoryMap[category] = Array.from(categoryMap[category]);
+  }
+
+  console.log("Category Map")
+  console.log(categoryMap)
+
+  console.log("Scenario attributes: ")
+  console.log(scenario.attributes)
+
+  res.render("user/spaces/new", {
+    projectId,
+    scenarioId,
+    scenario,
+    project,
+    unitOfMeasurement,
+    categoryMap,
+    unlinkedAttributes: scenario.attributes
+  })
+}));
+
+app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/togglePrimary", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("HIT toggle primary")
+  const { projectId, scenarioId, spaceId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+
+  
+  // Functions I'm taking from spaces and program controllers
+  const calculateTotalIndividualSeats = (scenario) => {
+    let total = 0;
+    scenario.departments.forEach(d => {
+      if (d.seats) {
+        total += (d.seats.workstations.total + d.seats.offices.total)
+      } else {
+        total += d.qtyIndividualSeats
+      }
+    })
+    return total;
+  }
+  
+  const calculateSharingPopulation = (scenario) => {
+    let total = 0;
+    scenario.departments.forEach(d => {
+      total += d.sharingPopulation
+    })
+    return total;
+  }
+
+  const getAllocationUnitValue = async (space, scenario) => {
+      const totalIndividualSeats = calculateTotalIndividualSeats(scenario);
+      const sharingPopulation = calculateSharingPopulation(scenario);
+  
+      let allocationUnitValue;
+      const allocationUnit = space.usePrimary
+        ? space.primaryAllocation.allocationUnit
+        : space.alternativeAllocation.allocationUnit;
+  
+      switch (allocationUnit) {
+        case "individual seats":
+          allocationUnitValue = totalIndividualSeats;
+          break;
+        case "headcount":
+          allocationUnitValue = scenario.planningPopulation;
+          break;
+        case "sharing population":
+          allocationUnitValue = sharingPopulation;
+          break;
+        case "building":
+          allocationUnitValue = 1;
+          break;
+        case "floors":
+          allocationUnitValue = scenario.designAssumptions.numFloors;
+          break;
+        case "specific departments":
+          allocationUnitValue = 0;
+          break;
+        default:
+          throw new Error(`Unknown allocation unit: ${allocationUnit}`);
+      }
+      return allocationUnitValue;
+  };
+
+  const getUsableArea = (space, scenario) => {
+  
+    let { openEnclosed, netArea } = space;
+    const { openCirculation, enclosedCirculation } = scenario.designAssumptions;
+    if (openEnclosed === "Open") {
+      space.usableArea = Math.round(netArea / (1 - openCirculation / 100));
+    } else {
+      space.usableArea = Math.round(netArea / (1 - enclosedCirculation / 100)); 
+    }
+  };
+  
+  const getRentableArea = (space, scenario) => {
+    const { lossFactor } = scenario.designAssumptions;
+    space.rentableArea = Math.round(space.usableArea * (1 + lossFactor / 100));
+  };
+
+  // Find the space within the scenario
+  const space = scenario.spaces.id(spaceId);
+  if (space) {
+    // Toggle the usePrimary value
+    space.usePrimary = !space.usePrimary;
+
+    const allocation = space.usePrimary === true ? space.primaryAllocation : space.alternativeAllocation;
+    
+    let allocationType;
+    if (allocation) {
+      allocationType = allocation.allocationType;
+    }
+    const allocationUnitValue = getAllocationUnitValue(space, scenario);
+    
+    if (allocationType === "Quantity") {
+      const initialQty = Math.round(allocation.multiplier * allocationUnitValue);
+      space.qty.initialQty = initialQty === 0 ? 1 : initialQty;
+    } else if (allocationType === "Size") {
+      space.size.size = Math.round(allocation.multiplier * allocationUnitValue);
+      space.qty.initialQty = 1;
+    }
+
+    getUsableArea(space, scenario);
+    getRentableArea(space, scenario);
+
+    scenario.markModified("spaces");
+    await scenario.save();
+    res.json({ status: "success", updatedUsePrimary: space.usePrimary });
+  } else {
+    res.status(404).json({ status: "error", message: "Space not found within the scenario" });
+  }
+}));
+
+app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSpaceFromScenario", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("HIT THE REMOVE SCENARIO SPACE PUT **************");
+  const { scenarioId, spaceId } = req.params;
+  
+  // Functions I'm taking from spaces and program controllers
+  const calculateTotalIndividualSeats = (scenario) => {
+    let total = 0;
+    scenario.departments.forEach(d => {
+      if (d.seats) {
+        total += (d.seats.workstations.total + d.seats.offices.total)
+      } else {
+        total += d.qtyIndividualSeats
+      }
+    })
+    return total;
+  }
+  
+  const calculateSharingPopulation = (scenario) => {
+    let total = 0;
+    scenario.departments.forEach(d => {
+      total += d.sharingPopulation
+    })
+    return total;
+  }
+
+  const getAllocationUnitValue = async (space, scenario) => {
+      const totalIndividualSeats = calculateTotalIndividualSeats(scenario);
+      const sharingPopulation = calculateSharingPopulation(scenario);
+  
+      let allocationUnitValue;
+      const allocationUnit = space.usePrimary
+        ? space.primaryAllocation.allocationUnit
+        : space.alternativeAllocation.allocationUnit;
+  
+      switch (allocationUnit) {
+        case "individual seats":
+          allocationUnitValue = totalIndividualSeats;
+          break;
+        case "headcount":
+          allocationUnitValue = scenario.planningPopulation;
+          break;
+        case "sharing population":
+          allocationUnitValue = sharingPopulation;
+          break;
+        case "building":
+          allocationUnitValue = 1;
+          break;
+        case "floors":
+          allocationUnitValue = scenario.designAssumptions.numFloors;
+          break;
+        case "specific departments":
+          allocationUnitValue = 0;
+          break;
+        default:
+          throw new Error(`Unknown allocation unit: ${allocationUnit}`);
+      }
+      return allocationUnitValue;
+  };
+
+  const getUsableArea = (space, scenario) => {
+  
+    let { openEnclosed, netArea } = space;
+    const { openCirculation, enclosedCirculation } = scenario.designAssumptions;
+    if (openEnclosed === "Open") {
+      space.usableArea = Math.round(netArea / (1 - openCirculation / 100));
+    } else {
+      space.usableArea = Math.round(netArea / (1 - enclosedCirculation / 100)); 
+    }
+  };
+  
+  const getRentableArea = (space, scenario) => {
+    const { lossFactor } = scenario.designAssumptions;
+    space.rentableArea = Math.round(space.usableArea * (1 + lossFactor / 100));
+  };
+
+  // Fetch the latest version of the scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Find the space within the scenario
+  const space = scenario.spaces.id(spaceId);
+  if (!space) {
+    res.status(404).json({ status: "error", message: "Space not found within the scenario" });
+    return;
+  }
+
+  // Make your updates
+  space.onByDefault = !space.onByDefault;
+  if (space.onByDefault === false) {
+    space.qty.initialQty = 0;
+    space.qty.escalations = 0;
+  } else {
+    const allocation = space.usePrimary === true ? space.primaryAllocation : space.alternativeAllocation;
+    
+    let allocationType;
+    if (allocation) {
+      allocationType = allocation.allocationType;
+    }
+    const allocationUnitValue = await getAllocationUnitValue(space, scenario);
+    
+    if (allocationType === "Quantity") {
+      const initialQty = Math.round(allocation.multiplier * allocationUnitValue);
+      space.qty.initialQty = initialQty === 0 ? 1 : initialQty;
+    } else if (allocationType === "Size") {
+      space.size.size = Math.round(allocation.multiplier * allocationUnitValue);
+      space.qty.initialQty = 1;
+    }
+
+    getUsableArea(space, scenario);
+    getRentableArea(space, scenario);
+
+    scenario.markModified("spaces");
+  }
+
+  // Attempt to save the updated scenario
+  await scenario.save();
+    
+  res.json({ status: "success" });
+  
+}));
+
+// Seat Allocation for Headcount Route
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+    const { projectId, scenarioId } = req.params;
+
+    const project = await Project.findById(projectId);
+    if(!project) {
+      req.flash('error', "Cannot find that project");
+      return res.redirect(`/user/projects`);
+    }
+
+    const scenario = await Scenario.findById(scenarioId).populate("departments");
+    if(!scenario) {
+      req.flash('error', "Cannot find that scenario");
+      return res.redirect(`/user/projects/${projectId}`);
+    }
+
+    
+
+    let hasRogueDepartments = false;
+
+    let numRogueDepartments = 0
+    
+
+    scenario.departments.forEach(d => {
+      if (d.individualWorkSeating.useDefault === false) {
+        hasRogueDepartments = true;
+        numRogueDepartments += 1;
+      }
+    })
+
+    departments.setupDepartmentSeats(scenario.departments, scenario)
+
+    spaceFunctions.calcIndividualSpaceQty(scenario);
+
+    await scenario.save();
+
+    // const { spaces, departments } = scenario;
+
+    res.render("user/scenario/headcount/seats", {
+      projectId,
+      scenarioId,
+      scenario,
+      spaces: scenario.spaces,
+      departments: scenario.departments,
+      project,
+      hasRogueDepartments,
+      numRogueDepartments
+    });
+}));
+
+// UPDATE: Seat Allocation for Headcount Route
+app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);  
+  if(!req.body.action) throw new ExpressError('Invalid action', 400);
+
+  console.log("HIT SEAT ALLOCATION PUT PUT PUT")
+  const { projectId, scenarioId } = req.params;
+  const form = req.body.scenario;
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+
+  const defaultSeating = scenario.defaultSeating;
+
+  form.defaultSeating.defaultWorkstation = defaultSeating.defaultWorkstation;
+  form.defaultSeating.defaultOffice = defaultSeating.defaultOffice;
+
+  Object.assign(scenario, form);
+
+  const {
+    dsr,
+    percentAssigned,
+    assignedPercentEnclosed,
+    sharedPercentEnclosed,
+    defaultWorkstation,
+    defaultOffice,
+  } = defaultSeating;
+
+  const departments = scenario.departments;
+
+  if (departments) {
+    for (let department of departments) {
+      // console.log("Current Index: ", department.name)
+
+      if (department.individualWorkSeating.useDefault) {
+        department.individualWorkSeating.dsr = dsr;
+        department.individualWorkSeating.percentAssigned = percentAssigned;
+        (department.individualWorkSeating.assignedPercentEnclosed =
+          assignedPercentEnclosed),
+          (department.individualWorkSeating.sharedPercentEnclosed =
+            sharedPercentEnclosed),
+          (department.individualWorkSeating.defaultWorkstation = defaultWorkstation),
+          (department.individualWorkSeating.defaultOffice = defaultOffice);
+        await department.save();
+      } else {
+        // Fill in here the logic to get the workstation and office stuff manually
+        console.log(department.name, " does not have useDefault");
+      }
+    }
+  }
+
+  await scenario.save();
+
+  // Check if the request is an AJAX request
+  if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
+    // Return a JSON response for AJAX request
+    res.json({ success: true, message: 'Update successful' });
+  } else {
+    // Handle form submission with redirect for non-AJAX request
+    if (req.body.action === 'saveContinue') {
+      res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`);
+    } else if (req.body.action === 'customizeGroup') {
+      res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seatsByGroup`);
+    } else if (req.body.action === 'gotoProgram') {
+      res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`);
+    }
+  }
+}));
+
+// UPDATE: Seat Allocation for Headcount Route
+app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  // if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);  
+  console.log("HIT SEAT ALLOCATION AJAX PUT PUT PUT")
+  const { projectId, scenarioId } = req.params;
+  const form = req.body.defaultSeating;
+  // console.log(form)
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+
+  console.log("Default workstation: ", scenario.defaultSeating.defaultWorkstation)
+
+  // Set default workstation and office
+  if (req.body.defaultWorkstation) {
+    const defaultWorkstationObj = scenario.spaces.id(req.body.defaultWorkstation);
+    if (!defaultWorkstationObj) {
+      return res.status(404).send("Default workstation not found.");
+    }
+    form.defaultWorkstation = defaultWorkstationObj;
+  }
+
+  if (req.body.defaultOffice) {
+    const defaultOfficeObj = scenario.spaces.id(req.body.defaultOffice);
+    if (!defaultOfficeObj) {
+      return res.status(404).send("Default office not found.");
+    }
+    form.defaultOffice = defaultOfficeObj;
+  }
+
+  // form.defaultWorkstation = scenario.defaultSeating.defaultWorkstation;
+  // form.defaultOffice = scenario.defaultSeating.defaultOffice;
+
+  // console.log("Default seating after update? ", defaultSeating)
+
+  scenario.defaultSeating = form;
+
+  if (req.body.individualAllocation) {
+    scenario.designAssumptions.individualAllocation = req.body.individualAllocation;
+  } 
+
+  // console.log(form);
+  
+  const {
+    dsr,
+    percentAssigned,
+    assignedPercentEnclosed,
+    sharedPercentEnclosed,
+    defaultWorkstation,
+    defaultOffice,
+  } = form
+
+  const departments = scenario.departments;
+
+  if (departments) {
+    departments.forEach(department => {
+      if (department.individualWorkSeating.useDefault && department.individualWorkSeating.useDefault === true) {
+        if (scenario.designAssumptions.individualAllocation === "Standard") {
+          department.individualWorkSeating.dsr = dsr;
+          department.individualWorkSeating.percentAssigned = percentAssigned;
+          department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed;
+          department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed;
+          department.individualWorkSeating.defaultWorkstation = defaultWorkstation;
+          department.individualWorkSeating.defaultOffice = defaultOffice;
+  
+          // Set Department Seats
+          const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+          const assignedPopulation = department.planningHeadcount - sharingPopulation;
+  
+          const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
+          const assignedWorkstations = assignedPopulation - assignedOffices;
+  
+          department.seats.offices.assigned = assignedOffices
+          department.seats.workstations.assigned = assignedWorkstations
+  
+          const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
+          const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
+          const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
+          let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
+          const checkNumSharedSeats = sharedWorkstations + sharedOffices;
+          if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
+            sharedOffices = Math.floor(sharedOffices);
+          } else {
+            sharedOffices = Math.round(sharedOffices);
+          }
+  
+          department.seats.workstations.shared = sharedWorkstations;
+          department.seats.offices.shared = sharedOffices;
+  
+          department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
+          department.seats.offices.total = assignedOffices + sharedOffices;
+  
+          department.save();
+        } else {
+          const workstationsWithComposition = scenario.spaces.filter(s => s.subcategory === 'Workstation' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
+          const officesWithComposition = scenario.spaces.filter(s => s.subcategory === 'Office' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
+
+          // Set Department Seats
+          const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+          const assignedPopulation = department.planningHeadcount - sharingPopulation;
+
+          department.individualWorkSeating.dsr = dsr;
+          department.individualWorkSeating.percentAssigned = percentAssigned;
+
+          const assignedSeats = assignedPopulation;
+          const sharedSeats = Math.floor(sharingPopulation / dsr);
+
+          department.seats.offices.assigned = 0;
+          department.seats.workstations.assigned = 0;
+
+          department.seats.workstations.shared = 0;
+          department.seats.offices.shared = 0;
+  
+          department.seats.workstations.total = 0;  
+          department.seats.offices.total = 0;
+
+          department.individualWorkSeating.workstations = []
+          department.individualWorkSeating.offices = []
+
+          workstationsWithComposition.forEach(space => {
+            const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
+            const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
+            
+            department.seats.workstations.assigned += assignedQty;
+            department.seats.workstations.shared += sharedQty;
+            department.seats.workstations.total += (assignedQty + sharedQty);  
+            
+            department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
+          })
+
+          officesWithComposition.forEach(space => {
+            const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
+            const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
+
+            department.seats.offices.assigned += assignedQty;
+            department.seats.offices.shared += sharedQty;
+            department.seats.offices.total += (assignedQty + sharedQty);
+
+            department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
+          })
+
+          department.save();
+        }
+        
+      } else {
+        // Fill in here the logic to get the workstation and office stuff manually
+        console.log(department.name, " doesn't use useDefault");
+      }
+    })
+  }
+
+  console.log(departments)
+  await scenario.save();
+
+  res.json({ success: true, message: 'Update successful' });
+}));
+
+// Save Assumptions, Redirect to Program
+app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);      
+
+  console.log("************")
+  console.log("PUT ROUTE HIT FOR ASSUMPTIONS")    
+  
+  console.log("THIS IS THE BODY")
+  console.log(req.body)
+
+  const { projectId, scenarioId } = req.params;
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  
+  if (!scenario) {
+    return res.status(404).send("Scenario not found.");
+  }
+
+  const unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement
+  req.body.scenario.designAssumptions.unitOfMeasurement = unitOfMeasurement
+
+  
+  
+  // For updating composition of meeting rooms, if using target collab ratio
+  // if (scenario.designAssumptions.collaborationAllocation === 'Target Collaboration Ratio') {
+  //   if(!req.body.spaces) throw new ExpressError('Invalid spaces', 400);  
+  //   const { spaces } = req.body;
+
+  //   for (let spaceId in spaces) {
+  //     if (spaces.hasOwnProperty(spaceId)) {
+  //       const space = scenario.spaces.id(spaceId);
+  //       if (!space) {
+  //           return res.status(404).send("Space not found");
+  //       }
+
+  //       // Initialize alternativeAllocation if it doesn't exist in the space object
+  //       if (!space.alternativeAllocation) {
+  //           space.alternativeAllocation = {};
+  //           // Optionally set default values for space's alternativeAllocation
+  //       }
+
+  //       let allocation = spaces[spaceId].alternativeAllocation;
+  //       if (allocation && allocation.x) {
+  //           let xValue = allocation.x;
+  //           space.alternativeAllocation.x = xValue;
+  //           space.alternativeAllocation.allocationType = "Composition";
+  //           space.usePrimary = false; // Set usePrimary to false
+  //           console.log(`Space ID: ${spaceId}, X Value: ${xValue}`);
+  //       } else {
+  //           console.log(`Space ID: ${spaceId} does not have a valid 'x' allocation.`);
+  //       }
+  //     }
+  //   }
+  // }
+  
+  if (req.body.scenario.designAssumptions.numFloors === undefined) {
+    req.body.scenario.designAssumptions.numFloors = 1;
+  }
+
+  scenario.designAssumptions = req.body.scenario.designAssumptions;
+
+  // if (scenario.flow === "Headcount") {
+  //   scenario.defaultSeating.defaultWorkstation = scenario.spaces.id(req.body.defaultWorkstation)
+  //   scenario.defaultSeating.defaultOffice = scenario.spaces.id(req.body.defaultOffice)
+  // }
+
+  if (scenario.flow === "Area") {
+    let workstation = scenario.spaces.id(req.body.defaultWorkstation)
+    let office = scenario.spaces.id(req.body.defaultOffice)
+
+    scenario.defaultSeating.percentAssigned = req.body.scenario.defaultSeating.percentAssigned
+    scenario.defaultSeating.dsr = req.body.scenario.defaultSeating.dsr
+    scenario.defaultSeating.assignedPercentEnclosed = req.body.scenario.defaultSeating.assignedPercentEnclosed
+    scenario.defaultSeating.sharedPercentEnclosed = req.body.scenario.defaultSeating.sharedPercentEnclosed
+    scenario.defaultSeating.defaultWorkstation = workstation
+    scenario.defaultSeating.defaultOffice = office
+    
+    // Target Area
+    scenario.targetArea = req.body.scenario.targetArea
+  } 
+
+  // const departments = scenario.departments;
+
+  // if (departments.length > 0) {
+  //   console.log("*******")
+  //   console.log("*******")
+  //   console.log("*******")
+  //   console.log("*******")
+  //   console.log("Just hit department loop")
+  //   for (let department of departments) {
+  //     // console.log("Current Index: ", department.name)
+
+  //     if (department.individualWorkSeating.useDefault === true) {
+  //       department.individualWorkSeating.defaultWorkstation = workstation,
+  //       department.individualWorkSeating.defaultOffice = office;
+  //       await department.save();
+  //     }
+  //   }
+  // }
+  
+  
+    await scenario.save();
+ 
+  
+  console.log("************")
+  console.log("************")
+  console.log("************")
+  console.log("************")
+  console.log("************")
+  console.log("************")
+
+  if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
+    // Return JSON response for AJAX request
+    return res.json({ success: true, message: 'Scenario updated successfully' });
+  } else {
+    // Redirect for standard form submission
+    res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`);
+  }
+}));
+
+// Get Program Page for Headcount Route
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit Headcount Program")
+  const { projectId, scenarioId } = req.params;
+
+  const project = await Project.findById(projectId);
+  if(!project) {
+    req.flash('error', "Cannot find that project");
+    return res.redirect(`/user/projects`);
+  }
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  departments.setupDepartmentSeats(scenario.departments, scenario)
+  const { spaces } = scenario;
+
+  // Make sure you have latest headcount info prior to subsequent calculations
+  let planningPopulation = 0;
+  let currentPopulation = 0;
+  for (const department of scenario.departments) {
+    currentPopulation += department.currentHeadcount;
+    planningPopulation += department.planningHeadcount;
+  }
+  scenario.currentPopulation = currentPopulation;
+  scenario.planningPopulation = planningPopulation;
+
+
+  // Seating Calcs
+  spaceFunctions.calcIndividualSpaceQty(scenario);
+  
+
+  await spaceFunctions.getInitialQty(spaces, scenario);
+  const spacesWithQty = spaces.filter((space) => {
+    return space.finalQty > 0 ;
+  });
+
+  const turnedOnSpaces = spaces.filter(space => {
+    return space.onByDefault === true;
+  })
+
+  let missingCollaborationData = false;
+
+  // Gather spaces that need specificDepartments array specified
+  let needMoreInfo = false;
+  let spacesThatNeedMoreInfo = [];
+
+  // ATTRIBUTE STUFF
+  let scenarioHasAttributes = false;
+  let attributes = {};
+ 
+  turnedOnSpaces.forEach(space => {
+    // Checking for missing collaboration data
+    if (space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+      if (!(space.composition && space.composition >= 0)) {
+        missingCollaborationData = true
+      }
+    }
+    
+    // ATTRIBUTE STUFF
+    // Adding in ATTRIBUTE logic
+    if (space.attributes && space.attributes.length > 0) {
+      if (!scenarioHasAttributes) {
+        scenarioHasAttributes = true;
+      }
+      space.attributes.forEach(currentAttribute => {
+        // Use an object map instead of a list for easier look-ups
+        if (!attributes[currentAttribute.category]) {
+          attributes[currentAttribute.category] = { totalCost: 0, map: {} };
+        }
+  
+        const attributeKey = currentAttribute._id.toString();
+        const existingAttribute = attributes[currentAttribute.category].map[attributeKey];
+  
+        if (existingAttribute) {
+          // Update existing attribute
+          existingAttribute.qty += currentAttribute.qty * space.finalQty; // Adjust qty based on space.finalQty
+          existingAttribute.associatedSpaces.push({name: space.fullName, id: space._id, qty: currentAttribute.qty * space.finalQty});
+        } else {
+          // Create a new attribute entry
+          attributes[currentAttribute.category].map[attributeKey] = {
+            name: currentAttribute.name,
+            qty: currentAttribute.qty * space.finalQty,
+            price: currentAttribute.price,
+            link: currentAttribute.link,
+            notes: currentAttribute.notes,
+            category: currentAttribute.category,
+            id: attributeKey,
+            associatedSpaces: [{name: space.fullName, id: space._id, qty: currentAttribute.qty * space.finalQty}]
+          };
+        }
+      });
+    }
+   
+    // Check for any spaces that are department-specific
+    if (space.usePrimary && space.usePrimary === true) {
+      if (space.primaryAllocation) {
+        if (space.primaryAllocation.allocationUnit === "specific departments") {
+          if (space.primaryAllocation.specificDepartments) {
+            if (space.primaryAllocation.specificDepartments.length === 0) {
+              needMoreInfo = true;
+              const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+              spacesThatNeedMoreInfo.push(spaceObject);
+            }
+          } else {
+            needMoreInfo = true;
+            const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+            spacesThatNeedMoreInfo.push(spaceObject);
+          }
+        }
+      }
+    } else {
+      if (space.alternativeAllocation) {
+        if (space.alternativeAllocation.allocationUnit === "specific departments") {
+          if (space.alternativeAllocation.specificDepartments) {
+            if (space.alternativeAllocation.specificDepartments.length === 0) {
+              needMoreInfo = true;
+              const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+              spacesThatNeedMoreInfo.push(spaceObject);
+            }
+          } else {
+            needMoreInfo = true;
+            const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+            spacesThatNeedMoreInfo.push(spaceObject);
+          }
+        }
+      }
+    }
+  })
+ 
+  // Calculate Component Category Totals
+  let totalAttributeCost = 0; // Initialize the total cost for all categories
+
+  Object.keys(attributes).forEach(category => {
+    const categoryAttributes = attributes[category].map;
+    attributes[category].list = Object.values(categoryAttributes); // Convert map to list for easier processing
+
+    attributes[category].totalCost = attributes[category].list.reduce((acc, attribute) => {
+      const attributeCost = attribute.price * attribute.qty; // Calculate cost for this attribute
+      return acc + attributeCost; // Accumulate the category's total cost
+    }, 0);
+
+    totalAttributeCost += attributes[category].totalCost; // Add this category's total cost to the overall total
+  });
+
+  // console.log(attributes)
+  // console.log("Total Attribute Cost: ", totalAttributeCost)
+
+
+  // Calc Sharing Population
+  let sharingPopulation = 0
+  scenario.departments.forEach(department => sharingPopulation += department.sharingPopulation)
+
+  const programHelper = programFunctions.organizeSpaces(spacesWithQty);
+
+  const comboMombo = await programFunctions.calcAreas(spacesWithQty, scenario, scenario.departments);
+  const { categoryTotals, individualQty, individualArea, workstations, offices, collaboration } =
+    comboMombo;
+
+  scenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
+  scenario.summaryStats.workstations.shared = individualQty.workstation.shared;
+  scenario.summaryStats.workstations.all = individualQty.workstation.assigned + individualQty.workstation.shared;
+
+  scenario.summaryStats.offices.assigned = individualQty.office.assigned;
+  scenario.summaryStats.offices.shared = individualQty.office.shared;
+  scenario.summaryStats.offices.all = individualQty.office.assigned + individualQty.office.shared;
+
+  scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
+  scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
+
+  scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
+  scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
+ 
+  // Department Summary
+  // Using this to organize departments a bit when user uses multiple roles
+  // for the same department name
+  let departmentsData = {};
+
+  scenario.departments.forEach(dept => {
+    let deptName = dept.name;
+    let roleName = dept.role || 'No Role';
+  
+    if (!departmentsData[deptName]) {
+      departmentsData[deptName] = {
+        totalHeadcount: 0,
+        assignedWorkstations: 0,
+        sharedWorkstations: 0,
+        assignedOffices: 0,
+        sharedOffices: 0,
+        roles: {}
+      };
+    }
+  
+    if (!departmentsData[deptName].roles[roleName]) {
+      departmentsData[deptName].roles[roleName] = {
+        headcount: 0,
+        workstations: [],
+        offices: [],
+        qtyAssignedWorkstations: 0,
+        qtySharedWorkstations: 0,
+        qtyAssignedOffices: 0,
+        qtySharedOffices: 0
+      };
+    }
+  
+    let roleData = departmentsData[deptName].roles[roleName];
+    roleData.headcount += dept.planningHeadcount;
+  
+    if (scenario.designAssumptions.individualAllocation === 'Standard') {
+      roleData.workstations.push({
+        name: dept.individualWorkSeating.defaultWorkstation.fullName,
+        assignedQty: dept.seats.workstations.assigned,
+        sharedQty: dept.seats.workstations.shared
+      });
+  
+      roleData.offices.push({
+        name: dept.individualWorkSeating.defaultOffice.fullName,
+        assignedQty: dept.seats.offices.assigned,
+        sharedQty: dept.seats.offices.shared
+      });
+  
+      roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+      roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+      roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+      roleData.qtySharedOffices += dept.seats.offices.shared;
+  
+      departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+      departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+      departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+      departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+      departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+  
+    } else if (scenario.designAssumptions.individualAllocation === 'Advanced') {
+      if (dept.individualWorkSeating.useDefault === true) {
+        dept.individualWorkSeating.workstations.forEach(ws => {
+          roleData.workstations.push({
+            name: ws.object.fullName,
+            assignedQty: ws.assignedQty,
+            sharedQty: ws.sharedQty
+          });
+  
+          roleData.qtyAssignedWorkstations += ws.assignedQty;
+          roleData.qtySharedWorkstations += ws.sharedQty;
+  
+          departmentsData[deptName].assignedWorkstations += ws.assignedQty;
+          departmentsData[deptName].sharedWorkstations += ws.sharedQty;
+        });
+  
+        dept.individualWorkSeating.offices.forEach(off => {
+          roleData.offices.push({
+            name: off.object.fullName,
+            assignedQty: off.assignedQty,
+            sharedQty: off.sharedQty
+          });
+  
+          roleData.qtyAssignedOffices += off.assignedQty;
+          roleData.qtySharedOffices += off.sharedQty;
+  
+          departmentsData[deptName].assignedOffices += off.assignedQty;
+          departmentsData[deptName].sharedOffices += off.sharedQty;
+        });
+  
+        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+      } else {
+        roleData.workstations.push({
+          name: dept.individualWorkSeating.defaultWorkstation.fullName,
+          assignedQty: dept.seats.workstations.assigned,
+          sharedQty: dept.seats.workstations.shared
+        });
+  
+        roleData.offices.push({
+          name: dept.individualWorkSeating.defaultOffice.fullName,
+          assignedQty: dept.seats.offices.assigned,
+          sharedQty: dept.seats.offices.shared
+        });
+  
+        roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+        roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+        roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+        roleData.qtySharedOffices += dept.seats.offices.shared;
+  
+        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+        departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+        departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+        departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+        departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+      }
+    }
+  });
+
+  console.log("departmentsData: ", departmentsData)
+  console.log("Roles: ", departmentsData['Planning Population']['roles'])
+  console.log("Workstations: ", departmentsData['Planning Population']['roles']['No Role']['workstations'])
+  console.log("Offices: ", departmentsData['Planning Population']['roles']['No Role']['offices'])
+  
+  // End Department Summary
+ 
+  await scenario.save();
+
+  // console.log("DEPARTMENT DATA:")
+  // console.log(departmentsData)
+
+  res.render("user/scenario/headcount/program", {
+    projectId,
+    scenarioId,
+    scenario,
+    spacesWithQty,
+    programHelper,
+    departments: scenario.departments,
+    categoryTotals,
+    individualQty,
+    individualArea,
+    workstations,
+    offices,
+    project,
+    sharingPopulation,
+    collaboration,
+    departmentsData,
+    spacesThatNeedMoreInfo,
+    needMoreInfo,
+    scenarioHasAttributes,
+    attributes,
+    missingCollaborationData,
+    categoryColors: scenario.categoryColors,
+    totalAttributeCost
+  });
+   
+}));
+
+app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit get seats info")
+  
+  const { projectId, scenarioId } = req.params;
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  spaceFunctions.calcIndividualSpaceQty(scenario);
+
+  await scenario.save();
+
+  const seats = {
+    assigned: {
+      workstations: scenario.summaryStats.workstations.assigned,
+      offices: scenario.summaryStats.offices.assigned,
+      total: scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned
+    },
+    shared: {
+      workstations: scenario.summaryStats.workstations.shared,
+      offices: scenario.summaryStats.offices.shared,
+      total: scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared
+    }
+  }
+
+  res.json({ success: true, seats: seats });
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveRentalRate", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit save rental rate server route")
+  const { projectId, scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  console.log("Body: ", req.body)
+  scenario.financials.rentalRate = req.body.rentalRate;
+
+  await scenario.save()
+
+  res.json({ success: true });
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveLeaseTerm", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  scenario.financials.leaseTerm = req.body.leaseTerm;
+
+  await scenario.save()
+
+  res.json({ success: true });
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveCostToBuild", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  scenario.financials.costToBuild = req.body.costToBuild;
+
+  await scenario.save()
+
+  res.json({ success: true });
+}))
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveCurrencySymbol", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+
+  const project = await Project.findById(projectId);
+
+  if(!project) {
+    req.flash('error', "Cannot find that project");
+    return res.redirect(`/user/projects/`);
+  }
+
+  project.currency = req.body.symbol;
+
+  await project.save()
+
+  res.json({ success: true });
+}))
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveTotalCost", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  scenario.financials.totalCost = req.body.totalCost;
+
+  await scenario.save()
+
+  res.json({ success: true });
+}))
+
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", isLoggedIn, verifyUser, async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  const project = await Project.findById(projectId);
+  if(!project) {
+    req.flash('error', "Cannot find that project");
+    return res.redirect(`/user/projects`);
+  }
+
+  const scenario = await Scenario.findById(scenarioId);
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  console.log('Hit get program')
+  
+  const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+  const { spaces } = scenario;
+  const { turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff } = comboMombo;
+
+
+  // START Stuff for parsing workstation totals now that it's more complicated due to advanced assumptions
+  function combineWorkstations(workstations) {
+    const combinedWorkstations = {};
+  
+    const processSpaces = (spaces, type) => {
+      spaces.forEach(space => {
+        const id = space.object._id.toString();
+        if (!combinedWorkstations[id]) {
+          combinedWorkstations[id] = {
+            object: space.object,
+            assignedQty: 0,
+            sharedQty: 0,
+            totalQty: 0,
+          };
+        }
+        combinedWorkstations[id][type] += space.qty;
+        combinedWorkstations[id].totalQty += space.qty;
+      });
+    };
+  
+    processSpaces(workstations.assigned.spaces, 'assignedQty');
+    processSpaces(workstations.shared.spaces, 'sharedQty');
+  
+    return Object.values(combinedWorkstations);
+  }
+
+  function combineOffices(offices) {
+    const combinedOffices = {};
+  
+    const processSpaces = (spaces, type) => {
+      spaces.forEach(space => {
+        const id = space.object._id.toString();
+        if (!combinedOffices[id]) {
+          combinedOffices[id] = {
+            object: space.object,
+            assignedQty: 0,
+            sharedQty: 0,
+            totalQty: 0,
+          };
+        }
+        combinedOffices[id][type] += space.qty;
+        combinedOffices[id].totalQty += space.qty;
+      });
+    };
+  
+    processSpaces(offices.assigned.spaces, 'assignedQty');
+    processSpaces(offices.shared.spaces, 'sharedQty');
+  
+    return Object.values(combinedOffices);
+  }
+
+  const combinedWorkstations = combineWorkstations(workstations);
+  const combinedOffices = combineOffices(offices);
+  // END Stuff for parsing workstation totals now that it's more complicated due to advanced assumptions
+  
+  let missingCollaborationData = false;
+  let needMoreInfo = false;
+  let spacesThatNeedMoreInfo = [];
+
+  // ATTRIBUTE STUFF
+  let scenarioHasAttributes = false;
+  let attributes = {};
+ 
+  turnedOnSpaces.forEach(space => {
+    // Checking for missing collaboration data
+    if (space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+      if (!(space.composition && space.composition >= 0)) {
+        missingCollaborationData = true
+      }
+    }
+    
+    // ATTRIBUTE STUFF
+    // Adding in ATTRIBUTE logic
+    if (space.attributes && space.attributes.length > 0) {
+      if (!scenarioHasAttributes) {
+        scenarioHasAttributes = true;
+      }
+      space.attributes.forEach(currentAttribute => {
+        // Use an object map instead of a list for easier look-ups
+        if (!attributes[currentAttribute.category]) {
+          attributes[currentAttribute.category] = { totalCost: 0, map: {} };
+        }
+  
+        const attributeKey = currentAttribute._id.toString();
+        const existingAttribute = attributes[currentAttribute.category].map[attributeKey];
+  
+        if (existingAttribute) {
+          // Update existing attribute
+          existingAttribute.qty += currentAttribute.qty * space.finalQty; // Adjust qty based on space.finalQty
+          existingAttribute.associatedSpaces.push({name: space.fullName, id: space._id, qty: currentAttribute.qty * space.finalQty});
+        } else {
+          // Create a new attribute entry
+          attributes[currentAttribute.category].map[attributeKey] = {
+            name: currentAttribute.name,
+            qty: currentAttribute.qty * space.finalQty,
+            price: currentAttribute.price,
+            link: currentAttribute.link,
+            notes: currentAttribute.notes,
+            category: currentAttribute.category,
+            id: attributeKey,
+            associatedSpaces: [{name: space.fullName, id: space._id, qty: currentAttribute.qty * space.finalQty}]
+          };
+        }
+      });
+    }
+   
+    // Check for any spaces that are department-specific
+    if (space.usePrimary && space.usePrimary === true) {
+      if (space.primaryAllocation) {
+        if (space.primaryAllocation.allocationUnit === "specific departments") {
+          if (space.primaryAllocation.specificDepartments) {
+            if (space.primaryAllocation.specificDepartments.length === 0) {
+              needMoreInfo = true;
+              const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+              spacesThatNeedMoreInfo.push(spaceObject);
+            }
+          } else {
+            needMoreInfo = true;
+            const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+            spacesThatNeedMoreInfo.push(spaceObject);
+          }
+        }
+      }
+    } else {
+      if (space.alternativeAllocation) {
+        if (space.alternativeAllocation.allocationUnit === "specific departments") {
+          if (space.alternativeAllocation.specificDepartments) {
+            if (space.alternativeAllocation.specificDepartments.length === 0) {
+              needMoreInfo = true;
+              const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+              spacesThatNeedMoreInfo.push(spaceObject);
+            }
+          } else {
+            needMoreInfo = true;
+            const spaceObject = {name: space.fullName, id: space._id, description: space.specialtySpaceDescription};
+            spacesThatNeedMoreInfo.push(spaceObject);
+          }
+        }
+      }
+    }
+  })
+ 
+  // Calculate Component Category Totals
+  let totalAttributeCost = 0; // Initialize the total cost for all categories
+
+  Object.keys(attributes).forEach(category => {
+    const categoryAttributes = attributes[category].map;
+    attributes[category].list = Object.values(categoryAttributes); // Convert map to list for easier processing
+
+    attributes[category].totalCost = attributes[category].list.reduce((acc, attribute) => {
+      const attributeCost = attribute.price * attribute.qty; // Calculate cost for this attribute
+      return acc + attributeCost; // Accumulate the category's total cost
+    }, 0);
+
+    totalAttributeCost += attributes[category].totalCost; // Add this category's total cost to the overall total
+  });
+
+  // Now totalAttributeCost contains the total cost of all attributes across all categories
+  // console.log("Total Attribute Cost:", totalAttributeCost);
+  // console.log("Attributes Object:", JSON.stringify(attributes, null, 2)); // Log the detailed attributes object
+
+
+  // console.log("***********")
+  // console.log("Attributes Object:")
+  // console.log(attributes)
+  // for (let category in attributes) {
+  //   console.log("Key: ", category)
+  //   console.log("Value: ", attributes[category])
+  //   console.log("***********")
+  // }
+
+  console.log("MISSING Collab Data?")
+  console.log(missingCollaborationData)
+
+  scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+  scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+  scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+  scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+  scenario.summaryStats.offices.shared = offices.shared.totalQty;
+  scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+  scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+  scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+  scenario.summaryStats.openCollabs.settings = openCollab.qty
+  scenario.summaryStats.openCollabs.seats = openCollab.seats
+
+  console.log("Workstations: ", workstations)
+  console.log("Assigned: ", workstations["assigned"]["spaces"][0])
+  console.log("Shared: ", workstations["shared"]["spaces"][0])
+
+  console.log("Offices: ", offices)
+  console.log("Assigned: ", offices["assigned"]["spaces"][0])
+  console.log("Shared: ", offices["shared"]["spaces"][0])
+
+  await scenario.save();
+
+  res.render("user/scenario/area/program", { project, projectId, scenario, scenarioId, spaces, turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff, scenarioHasAttributes, attributes, missingCollaborationData, categoryColors: scenario.categoryColors, totalAttributeCost, combinedWorkstations, combinedOffices });
+});
+
+// Seat Allocation for Headcount Route BY DEPARTMENT
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  
+  const project = await Project.findById(projectId);
+  if(!project) {
+    req.flash('error', "Cannot find that project");
+    return res.redirect(`/user/projects`);
+  }
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  const { spaces, departments } = scenario;
+
+  const workstations = spaces.filter(space => space.category === "Individual" && space.subcategory === "Workstation")
+  const offices = spaces.filter(space => space.category === "Individual" && space.subcategory === "Office")
+
+  spaceFunctions.calcIndividualSpaceQty(scenario);
+
+  await scenario.save();
+
+  res.render("user/scenario/headcount/seatsByGroup", {
+    project,
+    projectId,
+    scenarioId,
+    scenario,
+    spaces,
+    departments,
+    workstations,
+    offices
+  });
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/updateCategoryColor", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  try {
+    const { scenarioId } = req.params;
+    const { category, color } = req.body;
+  
+    const scenario = await Scenario.findById(scenarioId);
+  
+    if (!scenario) {
+      return res.status(404).json({ success: false, message: "Scenario not found" });
+    }
+
+    // Initialize categoryColors if it doesn't exist
+    if (!scenario.categoryColors) {
+      scenario.categoryColors = [];
+    }
+  
+    // Check if the category already has a color set
+    const colorCategoryIndex = scenario.categoryColors.findIndex(c => c.category === category);
+  
+    if (colorCategoryIndex > -1) {
+      // Category exists, update the color
+      scenario.categoryColors[colorCategoryIndex].color = color;
+    } else {
+      // Category does not exist, add a new color category
+      scenario.categoryColors.push({ category, color });
+    }
+  
+    // Save the updated scenario
+    await scenario.save();
+  
+    res.json({ success: true, message: "Category color updated", categoryColors: scenario.categoryColors });
+  } catch (error) {
+    console.error("Error updating category color:", error);
+    res.status(500).json({ success: false, message: "Error updating category color" });
+  }
+}));
+
+
+// For async filling the table form jumping between useDefautl
+// New GET route to fetch details of a single department
+app.get("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, departmentId } = req.params;
+  const scenario = await Scenario.findById(scenarioId).populate({
+    path: 'departments',
+    match: { _id: departmentId }
+  });
+
+  const department = scenario.departments[0];
+  if (!department) {
+    return res.status(404).json({ message: "Department not found" });
+  }
+
+  res.json(department);
+}));
+
+app.get("/api/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, departmentId } = req.params;
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  const department = scenario.departments.find(dept => dept._id.toString() === departmentId)
+  
+  const {
+    dsr,
+    percentAssigned,
+    assignedPercentEnclosed,
+    sharedPercentEnclosed,
+    defaultWorkstation,
+    defaultOffice,
+    useDefault
+  } = department.individualWorkSeating;
+
+  res.json({
+    dsr: dsr,
+    percentAssigned: percentAssigned,
+    assignedPercentEnclosed: assignedPercentEnclosed,
+    sharedPercentEnclosed: sharedPercentEnclosed,
+    defaultWorkstation: defaultWorkstation,
+    defaultOffice: defaultOffice,
+    useDefault: useDefault
+  })
+}));
+
+// Update departments for seat allocation
+app.put("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("***********")
+  console.log("HIT UPDATE DEPARTMENT ROUTE")
+  const { scenarioId, departmentId } = req.params;
+  let { fieldName, fieldValue } = req.body;
+
+  let scenario = await Scenario.findById(scenarioId).populate("departments");
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  const defaultSeating = scenario.defaultSeating;
+
+  const {
+    dsr,
+    percentAssigned,
+    assignedPercentEnclosed,
+    sharedPercentEnclosed,
+    defaultWorkstation,
+    defaultOffice,
+  } = defaultSeating;
+
+
+  const department = scenario.departments.find(dept => dept._id.toString() === departmentId);
+  if (!department) {
+    return res.status(404).send("Department not found");
+  }
+
+  if (fieldName === "defaultWorkstation") {
+    const defaultWorkstation = scenario.spaces.id(fieldValue);
+    if (!defaultWorkstation) {
+      return res.status(404).send("Default workstation not found.");
+    }
+    department.individualWorkSeating.defaultWorkstation = defaultWorkstation;
+  }
+
+  if (fieldName === "defaultOffice") {
+    const defaultOffice = scenario.spaces.id(fieldValue);
+    if (!defaultOffice) {
+      return res.status(404).send("Default office not found.");
+    }
+    department.individualWorkSeating.defaultOffice = defaultOffice;
+  }
+
+  if (fieldName === "planningHeadcount") {
+    department.plusMinus = fieldValue - department.currentHeadcount
+    department.growth.typeOfGrowth = "Manual"
+    department.growth.growthRate = fieldValue - department.currentHeadcount
+  }
+
+  if (fieldName === "individualWorkSeating[useDefault]") {
+    if (fieldValue === "on") {
+      fieldValue = true;
+      department.individualWorkSeating.dsr = dsr;
+      department.individualWorkSeating.percentAssigned = percentAssigned;
+      (department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed),
+      (department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed),
+      (department.individualWorkSeating.defaultWorkstation = defaultWorkstation),
+      (department.individualWorkSeating.defaultOffice = defaultOffice);
+    } else {
+      fieldValue = false;
+    }
+  }
+
+  // Convert fieldValue to a number if it's not one of the specific string fields
+  let value = (fieldName !== 'defaultWorkstation' && fieldName !== 'defaultOffice' && fieldName !== 'individualWorkSeating[useDefault]') 
+              ? Number(fieldValue) 
+              : fieldValue;
+
+  // Check if fieldName contains a nested field
+  if (fieldName.includes('[')) {
+    const fieldParts = fieldName.replace(/\]/g, '').split('[');
+    if (fieldParts.length == 2) {
+      department[fieldParts[0]][fieldParts[1]] = value;
+    }
+  } else if (fieldName !== 'defaultWorkstation' && fieldName !== 'defaultOffice') {
+    department[fieldName] = value;
+  }
+
+  console.log(fieldName)
+  console.log(fieldValue)
+
+  if (fieldName !== "individualWorkSeating[useDefault]" && fieldName !== "planningHeadcount") {
+    console.log("NOT USE DEFAULT")
+    department.individualWorkSeating.useDefault = false;
+  }
+  
+  await department.save();
+  await scenario.save();
+
+  // scenario = await Scenario.findById(scenarioId).populate("departments");
+  res.json({ success: true });
+
+}));
+
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, spaceId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+  const space = scenario.spaces.id(spaceId);
+  const { category } = space
+
+  const categorySpaces = scenario.spaces.filter(space => {
+    return space.category === category && space.onByDefault === true;
+  })
+
+  let categoryTotal = 0
+  categorySpaces.forEach(space => {
+    categoryTotal += space.rentableArea;
+  })
+
+  res.json({
+    space: space,
+    categoryTotal: categoryTotal
+  }); // This will return the space object in JSON format
+}));
+
+// AREA
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, verifyUser, async (req, res) => {
+  console.log("*****************")
+  console.log("*****************")
+  console.log("*****************")
+  console.log("*****************")
+  console.log("HIT GET REQUEST - AREA ASSUMPTIONS")
+  console.log("*****************")
+  const { projectId, scenarioId } = req.params;
+  
+  const project = await Project.findById(projectId);
+  if(!project) {
+    req.flash('error', "Cannot find that project");
+    return res.redirect(`/user/projects`);
+  }
+
+  const scenario = await Scenario.findById(scenarioId);
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+  
+  const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+  // console.log("COMBO MOMBO")
+  // console.log(comboMombo)
+  const { spaces } = scenario;
+  const { turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff } = comboMombo;
+
+  let usingSpecialtyAllocation = false
+  let specialtyAllocationSpaces = []
+
+  turnedOnSpaces.forEach(space => {
+    if (space.usePrimary) {
+      if (space.primaryAllocation) {
+        if (space.primaryAllocation.allocationUnit === "specific departments") {
+          usingSpecialtyAllocation = true;
+          specialtyAllocationSpaces.push(space)
+        }
+      }
+    } else {
+      if (space.alternativeAllocation) {
+        if (space.alternativeAllocation.allocationUnit === "specific departments") {
+          usingSpecialtyAllocation = true;
+          specialtyAllocationSpaces.push(space)
+        }
+      }
+    }
+  })
+
+  scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+  scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+  scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+  scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+  scenario.summaryStats.offices.shared = offices.shared.totalQty;
+  scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+  scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+  scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+  scenario.summaryStats.openCollabs.settings = openCollab.qty
+  scenario.summaryStats.openCollabs.seats = openCollab.seats
+  
+  scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+
+  await scenario.save();
+
+  // Re-fetch the scenario to get updated dynamicArea...no idea why it's necessary but it is
+  const updatedScenario = await Scenario.findById(scenarioId);
+
+  res.render("user/scenario/area/assumptions", { project, projectId, scenario: updatedScenario, scenarioId, spaces, turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff, usingSpecialtyAllocation, specialtyAllocationSpaces, categoryColors: scenario.categoryColors, categoryOrder: scenario.categoryOrder });
+});
+
+// 2.9.24 AJAX GET FOR AREA ASSUMPTIONS
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+
+  const project = await Project.findById(projectId);
+  if(!project) {
+    return res.status(404).json({ error: "Cannot find that scenario" });
+  }
+
+  const scenario = await Scenario.findById(scenarioId);
+  if(!scenario) {
+    return res.status(404).json({ error: "Cannot find that scenario" });
+  }
+  
+  const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId);
+  const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+  // Calculate dynamicArea and dynamicHeadcount if needed, or fetch them directly if they're already calculated
+  // Assuming these values are computed or updated within comboMombo or elsewhere
+
+  // Here you might calculate or update additional scenario stats as necessary
+  // ...
+
+  // Construct a JSON response with just the needed data
+  res.json({
+    dynamicArea: scenario.dynamicArea,
+    dynamicHeadcount: scenario.dynamicHeadcount,
+    workstations: {
+      assigned: workstations.assigned.totalQty,
+      shared: workstations.shared.totalQty,
+      total: workstations.assigned.totalQty + workstations.shared.totalQty
+    },
+    offices: {
+      assigned: offices.assigned.totalQty,
+      shared: offices.shared.totalQty,
+      total: offices.assigned.totalQty + offices.shared.totalQty
+    },
+    totalSeats: workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty,
+    unitOfMeasurement: project.unitOfMeasurement,
+    collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
+    meetingRooms: meetingRooms,
+    openCollab: openCollab,
+    spaces: scenario.spaces
+  });
+}));
+
+// AJAX GET FOR HEADCOUNT
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+    const { projectId, scenarioId } = req.params;
+    
+    const scenario = await Scenario.findById(scenarioId).populate("departments");
+    
+    if(!scenario) {
+      req.flash('error', "Cannot find that scenario");
+      return res.redirect(`/user/projects/${projectId}`);
+    }
+
+    const { spaces, departments } = scenario;
+
+    await spaceFunctions.getInitialQty(spaces, scenario);
+    
+    let spacesWithQty;
+    if (scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+      spacesWithQty = spaces.filter((space) => {
+      return (space.finalQty > 0) || (space.category === "Collaboration" && space.onByDefault === true);
+      });
+    } else {
+      spacesWithQty = spaces.filter((space) => {
+      return space.finalQty > 0;
+      });
+    }
+
+    const meetingRooms = spacesWithQty.filter(space => {
+      return space.category === "Collaboration" && space.openEnclosed === "Enclosed"
+    })
+
+    const openCollab = spacesWithQty.filter(space => {
+      return space.category === "Collaboration" && space.openEnclosed === "Open"
+    })
+
+    const spacesNoQty = spaces.filter((space) => {
+      return space.onByDefault === false;
+    })
+
+    const comboMombo = await programFunctions.calcAreas(
+      spacesWithQty,
+      scenario,
+      departments
+    );
+
+    scenario.markModified("spaces");
+    await scenario.save();
+  
+  res.json({
+    spacesWithQty: spacesWithQty,
+    spacesNoQty: spacesNoQty,
+    collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
+    meetingRooms: meetingRooms,
+    meetingRoomTarget: scenario.collaborationInfo.meetingRooms.targeting,
+    openCollab: openCollab,
+    openCollabTarget: scenario.collaborationInfo.openCollaboration.targeting,
+    categoryTotals: comboMombo.categoryTotals
+    // spaces: scenario.spaces
+  });
+}));
+
+// Ajax get for collaboration category only (for when switching between allocation ratio and target collaboration ratio)
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/retrieveCollab", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit retrieve collab")
+  const { scenarioId, projectId } = req.params;
+    
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  const categorySpaces = scenario.spaces.filter(space => {
+    return space.category === 'Collaboration' && space.onByDefault === true
+  })
+
+  let categoryTotal = 0;
+  let output = {};
+  categorySpaces.forEach(space => {
+    categoryTotal += space.rentableArea
+    if (!space.subcategory) {
+      if (!output.noSubcategory) {
+        output.noSubcategory = []
+      }
+      output.noSubcategory.push(space)
+    } else {
+      if (!output[space.subcategory]) {
+        output[space.subcategory] = []
+      }
+      output[space.subcategory].push(space)
+    }
+  })
+
+  const numMeetingRoomsOn =  scenario.spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Enclosed" && space.onByDefault === true).length
+  const numOpenCollabsOn =  scenario.spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Open" && space.onByDefault === true).length
+
+  res.json({
+    category: "Collaboration",
+    spacesInCategory: categorySpaces.length,
+    spaces: output,
+    collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
+    numMeetingRoomsOn: numMeetingRoomsOn,
+    numOpenCollabsOn: numOpenCollabsOn,
+    categoryTotal: categoryTotal
+  })
+  
+}));
+
+// Ajax GET Category Spaces
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpaces/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, spaceId } = req.params;
+    
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  const space = scenario.spaces.id(spaceId);
+  const subcategory = space.subcategory ? space.subcategory : 'noSubcategory'
+  const { category } = space
+
+  const categorySpaces = scenario.spaces.filter(space => {
+    return space.category === category && space.onByDefault === true
+  })
+
+  const turnedOffSpaces = scenario.spaces.filter(space => {
+    return space.category === category && space.onByDefault === false
+  })
+
+  let categoryTotal = 0;
+  let output = {};
+  categorySpaces.forEach(space => {
+    categoryTotal += space.rentableArea
+    if (!space.subcategory) {
+      if (!output.noSubcategory) {
+        output.noSubcategory = []
+      }
+      output.noSubcategory.push(space)
+    } else {
+      if (!output[space.subcategory]) {
+        output[space.subcategory] = []
+      }
+      output[space.subcategory].push(space)
+    }
+  })
+
+  const numMeetingRoomsOn =  scenario.spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Enclosed" && space.onByDefault === true).length
+  const numOpenCollabsOn =  scenario.spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Open" && space.onByDefault === true).length
+
+  res.json({
+    category: category,
+    subcategory: subcategory,
+    spacesInCategory: categorySpaces.length,
+    space: space,
+    spaces: output,
+    turnedOffSpaces: turnedOffSpaces,
+    allOff: categoryTotal === 0,
+    collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
+    numMeetingRoomsOn: numMeetingRoomsOn,
+    numOpenCollabsOn: numOpenCollabsOn,
+    categoryTotal: categoryTotal
+  })
+  
+}))
+
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpacesSpecial/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, spaceId, projectId } = req.params;
+    
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  const space = scenario.spaces.id(spaceId);
+
+  // if (space) {
+  //   console.log("SPACE FOUND:")
+  //   console.log(space)
+  // }
+  const { category } = space
+  
+  const categorySpaces = scenario.spaces.filter(space => {
+    return space.category === category && space.onByDefault === true
+  })
+
+  // console.log("**************")
+  // console.log("**************")
+  // console.log("**************")
+  // console.log("**************")
+  // console.log("**************")
+  // console.log("**************")
+  // console.log("**************")
+  // console.log("Category Spaces:")
+  // console.log(categorySpaces)
+
+  await spaceFunctions.getInitialQty(categorySpaces, scenario)
+  await programFunctions.calcAreas(scenario.spaces, scenario, scenario.departments)
+
+  console.log("Done with async functions")
+
+  let categoryTotal = 0;
+  let output = {};
+  categorySpaces.forEach(space => {
+    categoryTotal += space.rentableArea
+    if (!space.subcategory) {
+      if (!output.noSubcategory) {
+        output.noSubcategory = []
+      }
+      output.noSubcategory.push(space)
+    } else {
+      if (!output[space.subcategory]) {
+        output[space.subcategory] = []
+      }
+      output[space.subcategory].push(space)
+    }
+  })
+
+  console.log("Category Total: ", categoryTotal)
+
+  const numMeetingRoomsOn =  scenario.spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Enclosed" && space.onByDefault === true).length
+  const numOpenCollabsOn =  scenario.spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Open" && space.onByDefault === true).length
+
+  res.json({
+    category: category,
+    spacesInCategory: categorySpaces.length,
+    space: space,
+    spaces: output,
+    collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
+    numMeetingRoomsOn: numMeetingRoomsOn,
+    numOpenCollabsOn: numOpenCollabsOn,
+    categoryTotal: categoryTotal
+  })
+  
+}));
+
+// ASSUMPTIONS
+app.get("/user/assumptions/default/:unit", isLoggedIn, catchAsync(async (req, res) => {
+  console.log("Hit default assumptions")
+  const { unit } = req.params;
+  const userId = req.user._id; 
+
+  let unitOfMeasurement;
+
+  if (unit === "squareFeet") {
+    unitOfMeasurement = 'Square Feet';
+  } else if (unit === "squareMeters") {
+    unitOfMeasurement = 'Square Meters';
+  }
+
+  // Find the user's master project where the user's ID is in the 'users' array
+  const userMasterProject = await Project.findOne({
+    master: true,
+    users: userId // Adjusted to match projects where the user is in the 'users' array
+  }).populate({
+    path: 'scenarios',
+    populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
+  });
+
+  if (!userMasterProject) {
+    return res.status(404).send("Master project not found for the current user.");
+  }
+
+  // Find the master scenario related to the unit of measurement within the user's master project
+  const masterScenario = userMasterProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+
+  if (!masterScenario) {
+    throw new Error('No default scenario found for the given unit of measurement.');
+  }
+
+  // console.log("orderedSpaces before sort:")
+  // const beforeSort = masterScenario.spaces.slice(0,5);
+  // console.log(beforeSort)
+
+  const scenarioId = masterScenario._id;
+  const highlightSpace = req.query.highlightSpace;
+
+  // Fetch the Presets - scenarios where master is false
+  const presets = userMasterProject.scenarios.filter(scenario => scenario.master === false && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+
+  // Category Order Stuff
+  if (!(masterScenario.categoryOrder && masterScenario.categoryOrder.length > 0)) {
+    // console.log("No categoryOrder array. Make it now")
+    masterScenario.categoryOrder = []
+    // If there isn't a defined order, initialize the categoryOrder in the order of how spaces appear in spaces array
+    let categories = [];
+    let counter = 0;
+    masterScenario.spaces.forEach(s => {
+      if (!categories.includes(s.category)) {
+        categories.push(s.category);
+        masterScenario.categoryOrder.push({category: s.category, order: counter});
+        counter += 1;
+      }
+    })
+    await masterScenario.save();
+  } else {
+    // console.log("We have categoryOrder object:")
+  }
+
+  // console.log("Category Order:")
+  // console.log(masterScenario.categoryOrder)
+
+  // Step 1: Create a category to order mapping
+  const categoryOrderMap = masterScenario.categoryOrder.reduce((acc, curr) => {
+    acc[curr.category] = curr.order;
+    return acc;
+  }, {});
+
+  // console.log("After reduce:")
+  // console.log(masterScenario.categoryOrder)
+
+  // Step 2: Sort the spaces based on the category order
+  const orderedSpaces = masterScenario.spaces.sort((a, b) => {
+    // Retrieve the order for each category from the mapping
+    const orderA = categoryOrderMap[a.category];
+    const orderB = categoryOrderMap[b.category];
+
+    // Compare the order numbers
+    return orderA - orderB;
+  });
+
+  // console.log("orderedSpaces:")
+  // const preview = orderedSpaces.slice(0,5);
+  // console.log(preview)
+
+  masterScenario.spaces = orderedSpaces;
+  // masterScenario.markModified("spaces");
+  await masterScenario.save();
+
+  const spaces = masterScenario.spaces;
+
+  // Attribute Stuff
+  let scenarioHasAttributes = masterScenario.attributes && masterScenario.attributes.length > 0;
+  let attributes = {};
+
+  // Create Attributes Object
+  if (masterScenario.attributes && masterScenario.attributes.length > 0) {
+    masterScenario.attributes.forEach(currentAttribute => {
+      // console.log("Current Attribute: ", currentAttribute)
+      if (! Object.keys(attributes).includes(currentAttribute.category)) {
+        attributes[currentAttribute.category] = [];
+      } 
+      attributes[currentAttribute.category].push(currentAttribute);
+      attributes[currentAttribute.category][attributes[currentAttribute.category].length - 1].associatedSpaces = []
+    })
+  }
+
+  // console.log("Attributes", attributes)
+
+  // Figure Out Associated Spaces
+  // spaces.forEach(space => {
+  //   // console.log(space.name)
+  //   if (space.attributes && space.attributes.length > 0) {
+  //     // console.log("Space has attributes")
+  //     space.attributes.forEach(spaceAttribute => {
+  //       // console.log(spaceAttribute)
+  //       // console.log("Current attribute: ", spaceAttribute.name);
+  //       attributes[spaceAttribute.category].forEach(existingAttribute => {
+  //         // If the attribute name is already contained within the category, consolidate qty, add to associated spaces
+  //         if (!(spaceAttribute._id.toString() === existingAttribute._id.toString())) {
+  //           // Create associated spaces array for the attribute
+  //           attributes[spaceAttribute.category][attributes[spaceAttribute.category].length - 1].associatedSpaces = []
+  //           // Add to associated spaces
+  //           attributes[spaceAttribute.category][attributes[spaceAttribute.category].length - 1].associatedSpaces.push({name: space.fullName, id: space._id})
+  //         } 
+  //       })
+  //     })
+  //   }
+  // })
+  // End Attribute Stuff
+
+
+  const turnedOnSpaces = spaces.filter((space) => {
+    return (space.onByDefault === true);
+  });
+
+  const turnedOffSpaces = spaces.filter((space) => {
+    return (space.onByDefault === false);
+  });
+
+  
+
+  const meetingRooms = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Enclosed' && space.onByDefault === true);
+  const openCollab = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Open' && space.onByDefault === true);
+
+  const numWorkstationsOn = spaces.filter(space => space.category === "Individual" && space.subcategory === "Workstation" && space.onByDefault === true).length
+  const numOfficesOn =  spaces.filter(space => space.category === "Individual" && space.subcategory === "Office" && space.onByDefault === true).length
+  const numMeetingRoomsOn =  spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Enclosed" && space.onByDefault === true).length
+  const numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Open" && space.onByDefault === true).length
+
+  
+
+  const programHelper = programFunctions.organizeSpaces(spaces);
+
+  // console.log("programHelper:")
+  // console.log(programHelper)
+
+  // console.log(masterScenario.categoryOrder)
+
+  // Render the assumptions EJS template and pass the spaces, project, and scenario to it
+  res.render("user/assumptions", {
+    spaces,
+    project: userMasterProject,
+    scenario: masterScenario,
+    highlightSpace,
+    presets,
+    projectId: userMasterProject._id,
+    scenarioId,
+    meetingRooms,
+    openCollab,
+    numWorkstationsOn,
+    numOfficesOn,
+    numMeetingRoomsOn,
+    numOpenCollabsOn,
+    programHelper,
+    turnedOnSpaces,
+    turnedOffSpaces,
+    scenarioHasAttributes,
+    attributes,
+    categoryColors: masterScenario.categoryColors,
+    categoryOrder: masterScenario.categoryOrder,
+    isDefault: true
+  });
+}));
+
+app.put("/user/scenarios/:scenarioId/updateCategoryOrder", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit update category order")
+  const {scenarioId} = req.params;
+  const { newOrder } = req.body;
+
+  console.log("hit update category order")
+  
+  const scenario = await Scenario.findById(scenarioId); // Ensure you have a way to identify the correct scenario.
+  
+  if (!scenario) {
+      return res.status(404).send({ message: 'Scenario not found' });
+  }
+
+  scenario.categoryOrder = newOrder; // Adjust this line based on how your model defines category order.
+  
+  // Category Order Stuff - Make sure the spaces array is ordered with latest order
+  if (!(scenario.categoryOrder && scenario.categoryOrder.length > 0)) {
+    // console.log("No categoryOrder array. Make it now")
+    scenario.categoryOrder = []
+    // If there isn't a defined order, initialize the categoryOrder in the order of how spaces appear in spaces array
+    let categories = [];
+    let counter = 0;
+    scenario.spaces.forEach(s => {
+      if (!categories.includes(s.category)) {
+        categories.push(s.category);
+        scenario.categoryOrder.push({category: s.category, order: counter});
+        counter += 1;
+      }
+    })
+    await scenario.save();
+  } else {
+    // console.log("We have categoryOrder object:")
+  }
+
+  // console.log("Category Order:")
+  // console.log(scenario.categoryOrder)
+
+  // Step 1: Create a category to order mapping
+  const categoryOrderMap = scenario.categoryOrder.reduce((acc, curr) => {
+    acc[curr.category] = curr.order;
+    return acc;
+  }, {});
+
+  // console.log("After reduce:")
+  // console.log(scenario.categoryOrder)
+
+  // Step 2: Sort the spaces based on the category order
+  const orderedSpaces = scenario.spaces.sort((a, b) => {
+    // Retrieve the order for each category from the mapping
+    const orderA = categoryOrderMap[a.category];
+    const orderB = categoryOrderMap[b.category];
+
+    // Compare the order numbers
+    return orderA - orderB;
+  });
+
+  // console.log("orderedSpaces:")
+  // const preview = orderedSpaces.slice(0,5);
+  // console.log(preview)
+
+  scenario.spaces = orderedSpaces;
+    
+  await scenario.save();
+
+  res.json({success: true})
+}));
+
+// ASSUMPTIONS
+app.get("/user/assumptions/:scenarioId/ajax", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+    const highlightSpace = req.query.highlightSpace;
+    const { scenarioId } = req.params;
+    // Fetch the default project
+    const scenario = await Scenario.findById(scenarioId)
+    const userId = req.user._id;
+    
+    // Fetch the default project
+    const defaultProject = await Project.findOne({ master: true, users: userId }).populate("scenarios");
+    const projectId = defaultProject._id;
+
+    if (!defaultProject) {
+      return res.status(404).send("No default project found.");
+    }
+
+    // Return the necessary data as JSON
+    res.json({
+      spaces: scenario.spaces,
+      project: defaultProject,
+      scenario: scenario
+      
+      // Add any other data needed for the client-side update
+    });
+}));
+
+// Save Default Assumptions NOT SPACES... that's seperate
+app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  if(!req.body.defaultWorkstation) throw new ExpressError('Invalid default workstation', 400);    
+  if(!req.body.defaultOffice) throw new ExpressError('Invalid default office', 400);    
+  if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);      
+  
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId)
+  const unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement;
+
+  if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
+    console.log("ASYNC PUT ASYNC ASYNC")
+  }
+
+  console.log("Scenario Body:")
+  console.log(req.body.scenario)
+  
+  // Extract and structure the data from req.body into the expected format
+  const {
+    defaultWorkstation,
+    defaultOffice
+  } = req.body;
+
+  
+  if (!req.body.scenario.designAssumptions) {
+    req.body.scenario.designAssumptions = {};
+  }
+
+  req.body.scenario.designAssumptions.unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement;
+  
+  // Ensure numFloors is set
+  if (req.body.scenario.designAssumptions.numFloors === undefined) {
+    req.body.scenario.designAssumptions.numFloors = 1;
+  }
+
+  // Update the properties of the space
+  Object.assign(scenario, req.body.scenario);
+
+  // Set default workstation and office
+  if (defaultWorkstation) {
+    const defaultWorkstationObj = scenario.spaces.id(defaultWorkstation);
+    if (!defaultWorkstationObj) {
+      return res.status(404).send("Default workstation not found.");
+    }
+    scenario.defaultSeating.defaultWorkstation = defaultWorkstationObj;
+  }
+
+  if (defaultOffice) {
+    const defaultOfficeObj = scenario.spaces.id(defaultOffice);
+    if (!defaultOfficeObj) {
+      return res.status(404).send("Default office not found.");
+    }
+    scenario.defaultSeating.defaultOffice = defaultOfficeObj;
+  }
+
+  // For updating composition of meeting rooms, if using target collab ratio
+    // Assuming 'space' is your object
+
+  // if (scenario.designAssumptions.collaborationAllocation === 'Target Collaboration Ratio') {
+  //   if(!req.body.spaces) throw new ExpressError('Invalid spaces', 400);  
+  //   const { spaces } = req.body;
+        
+  //   for (let spaceId in spaces) {
+  //     if (spaces.hasOwnProperty(spaceId)) {
+  //       const space = scenario.spaces.id(spaceId);
+  //       if (!space) {
+  //           return res.status(404).send("Space not found");
+  //       }
+
+  //       // Initialize alternativeAllocation if it doesn't exist in the space object
+  //       if (!space.alternativeAllocation) {
+  //           space.alternativeAllocation = {};
+  //           // Optionally set default values for space's alternativeAllocation
+  //       }
+
+  //       let allocation = spaces[spaceId].alternativeAllocation;
+  //       if (allocation && allocation.x) {
+  //           let xValue = allocation.x;
+  //           space.alternativeAllocation.x = xValue;
+  //           space.alternativeAllocation.allocationType = "Composition";
+  //           space.usePrimary = false; // Set usePrimary to false
+  //           console.log(`Space ID: ${spaceId}, X Value: ${xValue}`);
+  //       } else {
+  //           console.log(`Space ID: ${spaceId} does not have a valid 'x' allocation.`);
+  //       }
+  //     }
+  //   }
+  // }
+
+  await scenario.save();
+
+  // Check if the request is an AJAX request
+  if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
+    // Sending a JSON response for AJAX request
+    res.json({ success: true, message: 'Assumptions updated successfully.' });
+  } else {
+    console.log("NOT ASYNC REDIRECT TO DEFAULT ASSUMPTIONS")
+    // Redirecting for a regular form submission
+    if (unitOfMeasurement === 'Square Feet') {
+      return res.redirect(
+        `/user/assumptions/default/squareFeet`
+      );
+    }
+    if (project.unitOfMeasurement === 'Square Meters') {
+      return res.redirect(
+        `/user/assumptions/default/squareMeters`
+      );
+    }
+  }
+}));
+
+// Update individual seating compositions
+app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLoggedIn, verifyUser, async (req, res) => {
+  try {
+    console.log("Hit")
+    const { scenarioId } = req.params;
+    const { data } = req.body;
+
+    // Ensure we fetch the scenario first
+    const scenario = await Scenario.findById(scenarioId).populate("departments");;
+    if (!scenario) {
+      return res.status(404).send('Scenario not found');
+    }
+
+    const { dsr, percentAssigned, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating
+
+    // Process each data entry and update the appropriate space
+    for (let item of data) {
+      // Find the index of the space to be updated
+      const index = scenario.spaces.findIndex(space => space._id.toString() === item.spaceId);
+      if (index !== -1) { // Ensure that the space was found
+        if (item.type === 'assignedComposition') {
+          scenario.spaces[index].individualComposition.assignedComposition = item.value;
+        } else if (item.type === 'sharedComposition') {
+          scenario.spaces[index].individualComposition.sharedComposition = item.value;
+        }
+      }
+    }
+
+    const departments = scenario.departments;
+
+    if (departments) {
+      departments.forEach(department => {
+        if (department.individualWorkSeating.useDefault && department.individualWorkSeating.useDefault === true) {
+          if (scenario.designAssumptions.individualAllocation === "Advanced") {
+            const workstationsWithComposition = scenario.spaces.filter(s => s.subcategory === 'Workstation' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
+            const officesWithComposition = scenario.spaces.filter(s => s.subcategory === 'Office' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
+
+            // Set Department Seats
+            const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+            const assignedPopulation = department.planningHeadcount - sharingPopulation;
+
+            department.individualWorkSeating.dsr = dsr;
+            department.individualWorkSeating.percentAssigned = percentAssigned;
+
+            const assignedSeats = assignedPopulation;
+            const sharedSeats = Math.floor(sharingPopulation / dsr);
+
+            department.seats.offices.assigned = 0;
+            department.seats.workstations.assigned = 0;
+
+            department.seats.workstations.shared = 0;
+            department.seats.offices.shared = 0;
+    
+            department.seats.workstations.total = 0;  
+            department.seats.offices.total = 0;
+
+            workstationsWithComposition.forEach(space => {
+              const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
+              const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
+              
+              department.seats.workstations.assigned += assignedQty;
+              department.seats.workstations.shared += sharedQty;
+              department.seats.workstations.total += (assignedQty + sharedQty);  
+              
+              department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
+            })
+
+            officesWithComposition.forEach(space => {
+              const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
+              const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
+
+              department.seats.offices.assigned += assignedQty;
+              department.seats.offices.shared += sharedQty;
+              department.seats.offices.total += (assignedQty + sharedQty);
+
+              department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
+            })
+
+            department.save();
+          } else {
+            department.individualWorkSeating.dsr = dsr;
+            department.individualWorkSeating.percentAssigned = percentAssigned;
+            department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed;
+            department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed;
+            department.individualWorkSeating.defaultWorkstation = defaultWorkstation;
+            department.individualWorkSeating.defaultOffice = defaultOffice;
+    
+            // Set Department Seats
+            const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+            const assignedPopulation = department.planningHeadcount - sharingPopulation;
+    
+            const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
+            const assignedWorkstations = assignedPopulation - assignedOffices;
+    
+            department.seats.offices.assigned = assignedOffices
+            department.seats.workstations.assigned = assignedWorkstations
+    
+            const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
+            const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
+            const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
+            let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
+            const checkNumSharedSeats = sharedWorkstations + sharedOffices;
+            if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
+              sharedOffices = Math.floor(sharedOffices);
+            } else {
+              sharedOffices = Math.round(sharedOffices);
+            }
+    
+            department.seats.workstations.shared = sharedWorkstations;
+            department.seats.offices.shared = sharedOffices;
+    
+            department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
+            department.seats.offices.total = assignedOffices + sharedOffices;
+    
+            department.save();
+          }
+        } else {
+          // Fill in here the logic to get the workstation and office stuff manually
+          console.log(department.name, " doesn't use useDefault");
+        }
+      })
+    }
+
+    console.log(departments)
+
+    // Save the updated scenario
+    await scenario.save();
+    res.status(200).json({ message: 'Updated successfully' });
+  } catch (error) {
+    console.error('Error updating seating allocations:', error);
+    res.status(500).json({ message: 'Error updating assumptions' });
+  }
+});
+
+app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);    
+  if(!req.body.defaultWorkstation) throw new ExpressError('Invalid default workstation', 400);    
+  if(!req.body.defaultOffice) throw new ExpressError('Invalid default office', 400);   
+  
+  
+  const userId = req.user._id;
+  
+  const defaultProject = await Project.findOne({ name: "Default", users: userId }).populate("scenarios");
+
+  if (!defaultProject) {
+    return res.status(404).send("No default project found.");
+  }
+
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId)
+
+  if (!scenario) {
+    return res.status(404).send("No scenario found.");
+  }
+
+  // Ensure numFloors is set
+  if (!req.body.scenario.designAssumptions) {
+    console.log("NO DESIGN ASSUMPTIONS")
+    req.body.scenario.designAssumptions = {};
+  }
+  req.body.scenario.designAssumptions.unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement
+  if (req.body.scenario.designAssumptions.numFloors === undefined) {
+    req.body.scenario.designAssumptions.numFloors = 1;
+  }
+
+  // Update the properties of the space
+  Object.assign(scenario, req.body.scenario);
+
+  // Set default workstation and office
+  if (req.body.defaultWorkstation) {
+    const defaultWorkstation = scenario.spaces.id(req.body.defaultWorkstation);
+    if (!defaultWorkstation) {
+      return res.status(404).send("Default workstation not found.");
+    }
+    scenario.defaultSeating.defaultWorkstation = defaultWorkstation;
+  }
+
+  if (req.body.defaultOffice) {
+    const defaultOffice = scenario.spaces.id(req.body.defaultOffice);
+    if (!defaultOffice) {
+      return res.status(404).send("Default office not found.");
+    }
+    scenario.defaultSeating.defaultOffice = defaultOffice;
+  }
+
+  // For updating composition of meeting rooms, if using target collab ratio
+    // Assuming 'space' is your object
+  if (scenario.designAssumptions.collaborationAllocation === 'Target Collaboration Ratio') {
+    if(!req.body.spaces) throw new ExpressError('Invalid spaces', 400);  
+    const { spaces } = req.body;
+        
+    for (let spaceId in spaces) {
+      if (spaces.hasOwnProperty(spaceId)) {
+        const space = scenario.spaces.id(spaceId);
+        if (!space) {
+            return res.status(404).send("Space not found");
+        }
+
+        // Initialize alternativeAllocation if it doesn't exist in the space object
+        if (!space.alternativeAllocation) {
+            space.alternativeAllocation = {};
+            // Optionally set default values for space's alternativeAllocation
+        }
+
+        let allocation = spaces[spaceId].alternativeAllocation;
+        if (allocation && allocation.x) {
+            let xValue = allocation.x;
+            space.alternativeAllocation.x = xValue;
+            space.alternativeAllocation.allocationType = "Composition";
+            space.usePrimary = false; // Set usePrimary to false
+            console.log(`Space ID: ${spaceId}, X Value: ${xValue}`);
+        } else {
+            console.log(`Space ID: ${spaceId} does not have a valid 'x' allocation.`);
+        }
+      }
+    }
+  }
+
+  await scenario.save();
+
+  // Check if the request is an AJAX request
+  if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
+    // Sending a JSON response for AJAX request
+    res.json({ success: true, message: 'Assumptions updated successfully.' });
+  } else {
+    // Redirecting for a regular form submission
+    res.redirect(`/user/assumptions/presets/${scenarioId}`)
+  }
+
+}));
+
+// PRESETS
+
+// Preset Hub
+app.get("/user/assumptions/presets", isLoggedIn, catchAsync(async (req, res) => {
+    const userId = req.user._id;
+
+    console.log("hit presets")
+    const masterProject = await Project.findOne({ master: true, users: userId }).populate({
+      path: "scenarios",
+    });
+
+    if (!masterProject) {
+      return res.status(404).send("Master project not found.");
+    }
+
+    // Now 'masterProject.scenarios' contains all scenarios except the master scenario.
+    const presets = masterProject.scenarios;
+
+    let presetCategories = []
+    let noCategory = 0
+    presets.forEach(p => {
+      if (p.category && p.category.length > 0) {
+        if (!presetCategories.includes(p.category)) {
+          presetCategories.push(p.category)
+        }
+      } else {
+        if (noCategory === 0) {
+          presetCategories.push("No Category")
+        }
+        noCategory += 1
+      }
+    })
+
+    res.render("user/presets/index", { presets, presetCategories });
+}));
+
+// Details - Preset Page
+app.get("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const highlightSpace = req.query.highlightSpace
+  const { scenarioId } = req.params;
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  if(!scenario) {
+    req.flash('error', "Cannot find that preset");
+    return res.redirect(`/user/presets`);
+  }
+
+  let isDefault = false;
+  if (scenario.master === true) {
+    isDefault = true;
+  } 
+
+  // Step 2: Find the Default Project that references this master Scenario
+  const project = await Project.findOne({
+    scenarios: scenario._id,
+  }).populate("scenarios");
+  if (!project) {
+    console.error("No default project found for the master scenario.");
+    return res.status(404).send("No default project found for the master scenario.");
+  }
+
+  const unitOfMeasurement = project.unitOfMeasurement
+  
+  const presets = project.scenarios.filter(scenario => scenario.master === false && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+
+  const projectId = project._id;
+
+  // Category Order Stuff
+  if (!(scenario.categoryOrder && scenario.categoryOrder.length > 0)) {
+    console.log("No categoryOrder array. Make it now")
+    scenario.categoryOrder = []
+    // If there isn't a defined order, initialize the categoryOrder in the order of how spaces appear in spaces array
+    let categories = [];
+    let counter = 0;
+    scenario.spaces.forEach(s => {
+      if (!categories.includes(s.category)) {
+        categories.push(s.category);
+        scenario.categoryOrder.push({category: s.category, order: counter});
+        counter += 1;
+      }
+    })
+    await scenario.save();
+  } else {
+    console.log("We have categoryOrder object:")
+  }
+
+  console.log("Category Order:")
+  console.log(scenario.categoryOrder)
+
+  // Step 1: Create a category to order mapping
+  const categoryOrderMap = scenario.categoryOrder.reduce((acc, curr) => {
+    acc[curr.category] = curr.order;
+    return acc;
+  }, {});
+
+  console.log("After reduce:")
+  console.log(scenario.categoryOrder)
+
+  // Step 2: Sort the spaces based on the category order
+  const orderedSpaces = scenario.spaces.sort((a, b) => {
+    // Retrieve the order for each category from the mapping
+    const orderA = categoryOrderMap[a.category];
+    const orderB = categoryOrderMap[b.category];
+
+    // Compare the order numbers
+    return orderA - orderB;
+  });
+
+  console.log("orderedSpaces:")
+  const preview = orderedSpaces.slice(0,5);
+  console.log(preview)
+
+  scenario.spaces = orderedSpaces;
+  
+  await scenario.save();
+
+  const spaces = scenario.spaces;
+
+  // Attribute Stuff
+  let scenarioHasAttributes = scenario.attributes && scenario.attributes.length > 0;
+  let attributes = {};
+
+  // Create Attributes Object
+  if (scenario.attributes && scenario.attributes.length > 0) {
+    scenario.attributes.forEach(currentAttribute => {
+      console.log("Current Attribute: ", currentAttribute)
+      if (! Object.keys(attributes).includes(currentAttribute.category)) {
+        attributes[currentAttribute.category] = [];
+      } 
+      attributes[currentAttribute.category].push(currentAttribute);
+      attributes[currentAttribute.category][attributes[currentAttribute.category].length - 1].associatedSpaces = []
+    })
+  }
+
+  // console.log("Attributes", attributes)
+  // End Attribute Stuff
+
+  const turnedOnSpaces = spaces.filter((space) => {
+    return (space.onByDefault === true);
+  });
+
+  const turnedOffSpaces = spaces.filter((space) => {
+    return (space.onByDefault === false);
+  });
+
+  const meetingRooms = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Enclosed' && space.onByDefault === true);
+  const openCollab = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Open' && space.onByDefault === true);
+
+  const targetCollaborationRatio = scenario.designAssumptions.targetCollaborationRatio;
+  const percentEnclosedCollaboration = scenario.designAssumptions.percentEnclosedCollaboration;
+
+  const numWorkstationsOn = spaces.filter(space => space.category === "Individual" && space.subcategory === "Workstation" && space.onByDefault === true).length
+  const numOfficesOn =  spaces.filter(space => space.category === "Individual" && space.subcategory === "Office" && space.onByDefault === true).length
+  const numMeetingRoomsOn =  spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Enclosed" && space.onByDefault === true).length
+  const numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Open" && space.onByDefault === true).length
+
+  if (!(scenario.categoryOrder && scenario.categoryOrder.length > 0)) {
+    console.log("No categoryOrder array. Make it now")
+    scenario.categoryOrder = []
+    // If there isn't a defined order, initialize the categoryOrder in the order of how spaces appear in spaces array
+    let categories = [];
+    let counter = 0;
+    spaces.forEach(s => {
+      if (!categories.includes(s.category)) {
+        categories.push(s.category);
+        scenario.categoryOrder.push({category: s.category, order: counter});
+        counter += 1;
+      }
+    })
+
+    await scenario.save();
+  } 
+
+  const programHelper = programFunctions.organizeSpaces(spaces);
+
+  res.render("user/assumptions", {
+    targetCollaborationRatio,
+    percentEnclosedCollaboration,
+    scenarioId,
+    scenario,
+    project,
+    projectId,
+    scenarioId,
+    spaces,
+    highlightSpace,
+    meetingRooms,
+    openCollab,
+    numWorkstationsOn,
+    numOfficesOn,
+    numMeetingRoomsOn,
+    numOpenCollabsOn,
+    programHelper,
+    turnedOnSpaces,
+    turnedOffSpaces,
+    scenarioHasAttributes,
+    attributes,
+    categoryColors: scenario.categoryColors, 
+    categoryOrder: scenario.categoryOrder,
+    isDefault,
+    presets,
+    unitOfMeasurement
+  });
+
+}));
+
+// Create New Preset
+app.post("/user/assumptions/presets/new", isLoggedIn, catchAsync(async (req, res) => {
+  if(!req.body.unitOfMeasurement) throw new ExpressError('Invalid unit of measurement', 400);   
+  if(!req.body.presetName) throw new ExpressError('Invalid preset name', 400);  
+  const userId = req.user._id; 
+  const unitOfMeasurement = req.body.unitOfMeasurement;
+
+  const defaultProject = await Project.findOne({
+    master: true,
+    users: userId // Adjusted to match projects where the user is in the 'users' array
+  }).populate({
+    path: 'scenarios',
+    populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
+  });
+
+  if (!defaultProject) {
+    return res.status(404).send("Master project not found for the current user.");
+  }
+
+  // Find the master scenario related to the unit of measurement within the user's master project
+  const masterScenario = defaultProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+
+  if (!masterScenario) {
+    throw new Error('No default scenario found for the given unit of measurement.');
+  }
+
+  // Scenario
+  const newScenario = new Scenario();
+    
+
+  // const defaultSpaces = await scenarios.grabDefaultSpaces(unitOfMeasurement, userId);
+  // const defaultAssumptions = await scenarios.grabDefaultAssumptions(unitOfMeasurement, userId);
+  // const defaultSeating = await scenarios.grabDefaultSeating(unitOfMeasurement, userId);
+  // const attributes = await scenarios.grabAttributes(unitOfMeasurement, userId);
+  // const categoryColors = await scenarios.grabColors(unitOfMeasurement, userId);
+  // const categoryOrder = await scenarios.grabCategoryOrder(unitOfMeasurement, userId);
+
+  newScenario.name = req.body.presetName;
+  newScenario.spaces = masterScenario.spaces;
+  newScenario.designAssumptions = masterScenario.designAssumptions;
+  newScenario.designAssumptions.unitOfMeasurement = unitOfMeasurement;
+  newScenario.defaultSeating = masterScenario.defaultSeating;
+  newScenario.flow = "Headcount";
+  newScenario.description = "Description Here";
+  newScenario.attributes = masterScenario.attributes;
+  newScenario.categoryColors = masterScenario.categoryColors;
+  newScenario.categoryCategoryOrder = masterScenario.categoryOrder;
+
+  // Attribute Image Accounting:
+  if (newScenario.attributes.length > 0) {
+    for (const attribute of newScenario.attributes) {
+      if (attribute && attribute.images) {
+        for (const image of attribute.images) {
+          if (image.hash) {
+            await imageFunctions.incrementImageReference(image.hash);
+          }
+        }
+      }
+    }
+  }
+
+  defaultProject.scenarios.push(newScenario);
+
+  await newScenario.save();
+  await defaultProject.save();
+  req.flash('success', `${newScenario.name} successfully created.`)
+  res.redirect(`/user/assumptions/presets/${newScenario._id}`);
+
+}));
+
+app.put("/user/assumptions/:scenarioId/updateName", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+
+  const { presetName } = req.body;
+
+  scenario.name = presetName;
+
+  await scenario.save();
+
+  // Sending a JSON response for AJAX request
+   res.json({ success: true, message: 'Name updated successfully.' });
+}))
+
+app.put("/user/assumptions/presets/:scenarioId/updatePresetCategory", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+
+  const { presetCategory } = req.body;
+
+  scenario.category = presetCategory;
+
+  await scenario.save();
+
+  // Sending a JSON response for AJAX request
+   res.json({ success: true });
+}))
+
+app.put("/user/assumptions/presets/:newDefault/setDefault", isLoggedIn, catchAsync(async (req, res) => {
+  const { newDefault } = req.params;
+  const userId = req.user._id; 
+
+  // Assuming newDefault is an ID, you need to first fetch the Scenario to get its designAssumptions
+  const newDefaultScenario = await Scenario.findById(newDefault);
+  if (!newDefaultScenario) {
+    return res.status(404).send('New default scenario not found');
+  }
+
+  // Extracting unitOfMeasurement from newDefaultScenario's designAssumptions
+  const { unitOfMeasurement } = newDefaultScenario.designAssumptions;
+
+  // Find the old default scenario
+  const defaultProject = await Project.findOne({
+    master: true,
+    users: userId // Adjusted to match projects where the user is in the 'users' array
+  }).populate({
+    path: 'scenarios',
+    populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
+  });
+
+  if (!defaultProject) {
+    return res.status(404).send("Master project not found for the current user.");
+  }
+
+  // Find the master scenario related to the unit of measurement within the user's master project
+  const oldDefault = defaultProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+
+  if (!oldDefault) {
+    throw new Error('No default scenario found for the given unit of measurement.');
+  }
+
+  if (oldDefault) {
+    oldDefault.master = false;
+    await oldDefault.save();
+
+    newDefaultScenario.master = true;
+    await newDefaultScenario.save();
+  }
+
+  res.redirect("/user/assumptions/presets");
+}));
+
+app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (scenario.master === true ) {
+    res.redirect("/user/assumptions/presets");
+  }
+
+  // Image Accounting
+  if (scenario.attributes && scenario.attributes.length > 0) {
+    for (let attribute of scenario.attributes) {
+      if (attribute.images && attribute.images.length > 0) {
+        for (let image of attribute.images) {
+            if (image.hash) {
+                await imageFunctions.decrementImageReference(image.hash);
+            }
+        }
+      }
+    }
+  }
+  
+
+  await Scenario.findByIdAndDelete(scenarioId);
+  req.flash('success', `${scenario.name} successfully deleted.`)
+  res.redirect("/user/assumptions/presets");
+}))
+
+// Add Space to Assumptions / Scenario
+app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, verifyUser, validateSpace, catchAsync(async (req, res) => {
+    const { projectId, scenarioId } = req.params;
+    const scenario = await Scenario.findById(scenarioId);
+    const project = await Project.findById(projectId);
+
+    console.log("Hit space post route. body: ")
+    console.log(req.body)
+
+    if(!req.body.space) throw new ExpressError('Invalid space', 400);   
+
+    if(req.body.attribute && req.body.attribute[0].name.length>0) {
+      const {attribute} = req.body
+      req.body.space.attributes = [];
+      
+      attribute.forEach(a => {
+        req.body.space.attributes.push(a)
+      })
+    }
+
+    req.body.space.size.unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement
+    const newSpace = new Space(req.body.space);
+    const spaceId = newSpace._id;
+    
+    if (req.body.attributes) {
+      newSpace.attributes = []
+      req.body.attributes.forEach(attributeId => {
+        const attribute = scenario.attributes.id(attributeId)
+        newSpace.attributes.push(attribute)
+      })
+    }
+
+    if (req.body.attributes) {
+      newSpace.attributes = []
+
+      // Iterate through each ID provided in req.body.attributes
+      req.body.attributes.forEach(attributeId => {
+        // Assuming scenario.attributes.id() is a method to find an attribute by its ID
+        let attribute = scenario.attributes.id(attributeId);
+    
+        // Check if quantity for this attribute is provided
+        let quantity = req.body.attributeQuantities[attributeId] || 1;
+        console.log("Qty: ", quantity)
+    
+        // If attribute is found and quantity is provided, set the quantity and push to space.attributes
+        if (attribute && quantity) {
+          attribute.qty = quantity;
+          newSpace.attributes.push(attribute);
+        }
+      });
+    }
+
+    scenario.spaces.push(newSpace);
+
+    await scenario.save();
+    
+
+    if (project.master) {
+      if (scenario.master === true) {
+        if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') {
+          return res.redirect(
+            `/user/assumptions/default/squareFeet?highlightSpace=${spaceId}`
+          );
+        }
+        if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') {
+          return res.redirect(
+            `/user/assumptions/default/squareMeters?highlightSpace=${spaceId}`
+          );
+        }
+      }
+      return res.redirect(`/user/assumptions/presets/${scenarioId}?highlightSpace=${spaceId}`);
+    }
+
+    if (scenario.flow === "Headcount") {
+      return res.redirect(
+        `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions?highlightSpace=${spaceId}`
+      );
+    } else {
+      return res.redirect(
+        `/user/projects/${projectId}/scenarios/${scenarioId}/area?highlightSpace=${spaceId}`
+      );
+    }
+
+}));
+
+// Delete Space from Assumptions
+app.delete("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, catchAsync(spaceFunctions.deleteSpace));
+
+// Search Space Box
+app.get("/searchSpaces/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+    const { term } = req.query;
+    const regex = new RegExp(term, "i"); // 'i' makes it case insensitive
+    const { scenarioId } = req.params;
+
+    // Find the scenario
+    const scenario = await Scenario.findById(scenarioId);
+
+    // If no master scenario found, respond accordingly
+    if (!scenario) {
+      return res.json([]); // or you can send a message or error code
+    }
+
+    // Filter spaces in the master scenario based on the search term
+    const matchingSpaces = scenario.spaces.filter((space) =>
+      regex.test(space.name)
+    );
+
+    res.json(matchingSpaces);
+}));
+
+// Search Project Box
+app.get("/searchProjects", isLoggedIn, catchAsync(async (req, res) => {
+  console.log("Search Projects Hit")
+  const { term } = req.query;
+  const regex = new RegExp(term, "i"); // 'i' makes it case insensitive
+  
+  const id = res.locals.currentUser._id;
+  const user = await User.findById(id);
+
+  // console.log("currentUser: ", currentUser)
+
+  let showProjects;
+
+  if (user.admin === true) {
+      // If the user is an admin, fetch all projects where master is false
+      showProjects = await Project.find({ master: false }).populate("users");
+  } else {
+      // If the user is not an admin, populate their projects with master = false
+      await user.populate({
+          path: 'projects',
+          match: { master: false }
+      });
+      showProjects = user.projects;
+  }
+
+  console.log(showProjects)
+
+  // Filter spaces in the master scenario based on the search term
+  const matchingSpaces = showProjects.filter((project) =>
+    regex.test(project.name)
+  );
+
+  res.json(matchingSpaces);
+}));
+
+// GET Specific Space Details
+app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId, spaceId } = req.params;
+  let program;
+  if (req.query.program) {
+    program = req.query.program;
+  }
+
+  const project = await Project.findById(projectId);
+  if(!project) {
+    req.flash('error', "Cannot find that project");
+    return res.redirect(`/user/projects`);
+  }
+
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  const scenarioHasDepartments = scenario.departments.length > 0 ? true : false;
+
+  const spaces = scenario.spaces;
+
+  // let scenarioHasAttributes = false;
+  // let scenarioUniqueAttributeNames = []
+  // let scenarioUniqueAttributeCategories = []
+  
+  // spaces.forEach(space => {
+  //   if (space.attributes && space.attributes.length > 0) {
+  //     if (scenarioHasAttributes === false) {
+  //       scenarioHasAttributes = true;
+  //     }
+  //     space.attributes.forEach(attribute => {
+  //       if (! scenarioUniqueAttributeNames.includes(attribute.name)) {
+  //         scenarioUniqueAttributeNames.push(attribute.name)
+  //       }
+  //       if (! scenarioUniqueAttributeCategories.includes(attribute.category)) {
+  //         scenarioUniqueAttributeCategories.push(attribute.category)
+  //       }
+  //     })
+  //   }
+  // })
+
+  const categoryMap = {};
+  spaces.forEach(space => {
+    if (!categoryMap[space.category]) {
+      categoryMap[space.category] = new Set();
+    }
+    if (space.subcategory) {
+      categoryMap[space.category].add(space.subcategory);
+    }
+  });
+
+  for (const category in categoryMap) {
+    categoryMap[category] = Array.from(categoryMap[category]);
+  }
+
+  console.log(categoryMap)
+  
+  // Search for the space within the scenario's spaces array
+  const space = scenario.spaces.id(spaceId);
+
+  if(!space) {
+    req.flash('error', "Cannot find that space");
+    return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}`)
+  }
+
+  let numWorkstationsOn;
+  let numOfficesOn;
+
+  numWorkstationsOn = spaces.filter(space => space.category === "Individual" && space.subcategory === "Workstation" && space.onByDefault === true).length
+  numOfficesOn =  spaces.filter(space => space.category === "Individual" && space.subcategory === "Office" && space.onByDefault === true).length
+  const protect = (space.category === "Individual" && ((space.subcategory === "Workstation" && space.onByDefault === true && numWorkstationsOn === 1 ) || (space.subcategory === "Office" && space.onByDefault === true && numOfficesOn === 1)))
+
+  let spaceHasDepartments = false
+  let departmentsForSpace = []
+  if (space.usePrimary === true) {
+    console.log("SPECIFIC DEPARTMENT LENGTH: ", space.primaryAllocation.specificDepartments.length)
+    if (space.primaryAllocation.specificDepartments && space.primaryAllocation.specificDepartments.length > 0) {
+      
+      space.primaryAllocation.specificDepartments.forEach(department => {
+        console.log(department)
+        if (department !== undefined) {
+          spaceHasDepartments = true;
+          const foundDepartment = scenario.departments.find(dep => dep._id.toString() === department)
+          departmentsForSpace.push(foundDepartment);
+        }
+      })
+    }
+  } else {
+    console.log("SPECIFIC DEPARTMENT LENGTH: ", space.alternativeAllocation.specificDepartments.length)
+    if (space.alternativeAllocation.specificDepartments && space.alternativeAllocation.specificDepartments.length > 0) {
+      space.alternativeAllocation.specificDepartments.forEach(department => {
+        if (department !== undefined) {
+          spaceHasDepartments = true
+          const foundDepartment = scenario.departments.find(dep => dep._id.toString() === department)
+          departmentsForSpace.push(foundDepartment);
+        }
+      })
+    }
+  }
+
+  // let spaceHasAttributes = false;
+  // let spaceAttributes = {}
+  // if (space.attributes && space.attributes.length > 0) {
+  //   spaceHasAttributes = true;
+  //   spaceAttributes['all'] = []
+  //   space.attributes.forEach(attribute => {
+  //     if (attribute.category) {
+  //       console.log("Attribute has a category")
+  //       console.log(attribute.category)
+  //       if (! Object.keys(spaceAttributes).includes(attribute.category)) {
+  //         console.log("Creating new spaceAttribute category")
+  //         spaceAttributes[attribute.category] = [];
+  //       }
+  //       spaceAttributes[attribute.category].push(attribute)
+  //       spaceAttributes['all'].push(attribute)
+  //     }
+  //   })
+  // }
+
+  let linkedAttributes = []
+  let unlinkedAttributes = []
+  
+  
+  scenario.attributes.forEach(scenarioAttribute => {
+    console.log("Scenario attribute: ", scenarioAttribute.name, " id: ", scenarioAttribute._id)
+    if (space.attributes && space.attributes.length > 0) {
+      console.log("space has attributes")
+      let foundMatch = false;
+      space.attributes.forEach(thisSpaceAttribute => {
+        console.log("Currently looking at this attribute in space: ", thisSpaceAttribute.name, " id: ", thisSpaceAttribute._id)
+        if (thisSpaceAttribute._id.toString() === scenarioAttribute._id.toString()) {
+          console.log("Match")
+          linkedAttributes.push(thisSpaceAttribute);
+          foundMatch = true;
+        } 
+      })
+
+      if (foundMatch === false) {
+        unlinkedAttributes.push(scenarioAttribute);  
+      }
+    } else {
+      unlinkedAttributes.push(scenarioAttribute);
+    }
+  })
+
+  
+  if (spaceHasDepartments === true) {
+    console.log("DEPARTMENTS FOR SPACE")
+    console.log(departmentsForSpace)
+  }
+  
+  // console.log("SPACE ATTRIBUTES")
+  // console.log(spaceAttributes)
+
+  // Render the page
+  res.render("user/spaces/details", {
+    projectId,
+    space,
+    scenario,
+    scenarioId,
+    spaceId,
+    project,
+    spaces,
+    categoryMap,
+    scenarioHasDepartments,
+    spaceHasDepartments,
+    departmentsForSpace,
+    protect,
+    program,
+    linkedAttributes,
+    unlinkedAttributes
+  });
+
+}));
+
+// POST: Add a new attribute to a SPACE SPACE SPACE
+app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/newAttribute", isLoggedIn, verifyUser, catchAsync(async (req, res) => {  
+  
+  const { projectId, scenarioId, spaceId } = req.params;
+
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Check if the scenario exists
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  // Find the space within the scenario's spaces array
+  const space = scenario.spaces.id(spaceId);
+  if (!space) {
+    return res.status(404).send("Space not found");
+  }
+
+   // Push the attribute to the attributes array and capture the added attribute's id
+  const addedAttribute = space.attributes.push(req.body); // push returns the added element's _id in Mongoose
+  const newAttributeId = space.attributes[addedAttribute - 1]._id; // Getting the newly added attribute's _id
+
+   await scenario.save();
+
+  res.json({ status: "success",  attributeId: newAttributeId })
+}));
+
+// New Attribute Page
+app.get("/user/projects/:projectId/scenarios/:scenarioId/components/new", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+
+  const project = await Project.findById(projectId)
+  const scenario = await Scenario.findById(scenarioId)
+
+  const { attributes } = scenario;
+  let attributeCategories = []
+
+  if (attributes) {
+    attributes.forEach(a => {
+      
+      if (!attributeCategories.includes(a.category)) {
+        attributeCategories.push(a.category);
+      }
+    })
+  }
+
+  // console.log("Attribute Categories: ", attributeCategories)
+
+  res.render("user/attributes/new", { projectId, scenarioId, project, scenario, spaces: scenario.spaces, attributeCategories })
+}))
+
+// POST: Add a new attribute to a SCENARIO SCENARIO SCENARIO
+app.post("/user/projects/:projectId/scenarios/:scenarioId/components", isLoggedIn, verifyUser, upload.array('image'), imageFunctions.processUploadedImages, validateAttribute, catchAsync(async (req, res) => {
+  console.log("Hit post route for attributes for assumptions");
+  const { scenarioId, projectId } = req.params;
+
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Check if the scenario exists
+  if (!scenario) {
+      return res.status(404).send("Scenario not found");
+  }
+
+  const project = await Project.findById(projectId);
+
+  // Check if the project exists
+  if (!project) {
+      return res.status(404).send("Project not found");
+  }
+
+  const newAttribute = new Attribute(req.body.attribute);
+
+  // Save Images to attribute
+  newAttribute.images = req.body.image;
+
+  scenario.attributes.push(newAttribute);
+
+  const associatedSpacesInput = req.body.associatedSpaces || [];
+  const associatedSpaceIds = new Set(associatedSpacesInput.includes('none') ? [] : associatedSpacesInput.map(id => id.toString()));
+
+  // Iterate over each space to update its attributes
+  scenario.spaces.forEach(space => {
+      if (associatedSpaceIds.has(space._id.toString())) {
+          let componentWithQty = newAttribute;
+          componentWithQty.qty = req.body.attributeQuantities[space._id];
+          space.attributes.push(componentWithQty);
+      }
+  });
+
+  await scenario.save();
+
+  if (project.master) {
+      if (scenario.master === true) {
+          if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') {
+              return res.redirect(`/user/assumptions/default/squareFeet#attributes`);
+          }
+          if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') {
+              return res.redirect(`/user/assumptions/default/squareMeters#attributes`);
+          }
+      }
+      return res.redirect(`/user/assumptions/presets/${scenarioId}#attributes`);
+  } else {
+      if (scenario.flow === "Headcount") {
+          return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`);
+      } else {
+          return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/area`);
+      }
+  }
+}));
+
+
+
+// Old Saved for Backup
+// app.post("/user/projects/:projectId/scenarios/:scenarioId/components", isLoggedIn, verifyUser, upload.array('image'), validateAttribute,  catchAsync(async (req, res) => {  
+//   console.log("Hit post route for attributes for assumptions")
+//   const { scenarioId, projectId } = req.params;
+
+//   // Find the scenario by ID
+//   const scenario = await Scenario.findById(scenarioId);
+
+//   // Check if the scenario exists
+//   if (!scenario) {
+//     return res.status(404).send("Scenario not found");
+//   }
+
+//   const project = await Project.findById(projectId);
+
+//   // Check if the scenario exists
+//   if (!project) {
+//     return res.status(404).send("Project not found");
+//   }
+
+//   const newAttribute = new Attribute(req.body.attribute);
+
+//   // Save Images to attribute
+//   newAttribute.images = req.files.map(f => ({ url: f.path, filename: f.filename }))
+
+//   scenario.attributes.push(newAttribute);
+
+//   const associatedSpacesInput = req.body.associatedSpaces || [];
+//   const associatedSpaceIds = new Set(associatedSpacesInput.includes('none') ? [] : associatedSpacesInput.map(id => id.toString()));
+
+//   // Iterate over each space to update its attributes
+//   scenario.spaces.forEach(space => {
+//     if (associatedSpaceIds.has(space._id.toString())) {     
+//       let componentWithQty = newAttribute;
+//       componentWithQty.qty = req.body.attributeQuantities[space._id];
+//       space.attributes.push(componentWithQty);
+//     } 
+//   });
+  
+//   await scenario.save();
+
+//   if (project.master) {
+//     if (scenario.master === true) {
+//       if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') {
+//         return res.redirect(
+//           `/user/assumptions/default/squareFeet#attributes`
+//         );
+//       }
+//       if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') {
+//         return res.redirect(
+//           `/user/assumptions/default/squareMeters#attributes`
+//         );
+//       }
+//     }
+//     return res.redirect(`/user/assumptions/presets/${scenarioId}#attributes`);
+//   } else {
+//     if (scenario.flow === "Headcount") {
+//       return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`);
+//     } else {
+//       return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/area`);
+//     }
+//   }
+// }));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", isLoggedIn, verifyUser, upload.array('image'), imageFunctions.processUploadedImages, validateAttribute, catchAsync(async (req, res) => {
+  console.log("Hit put route for attributes for assumptions");
+  console.log("Body: ", req.body)
+  const { scenarioId, projectId, componentId } = req.params;
+
+  // Find the scenario by ID and populate spaces
+  const scenario = await Scenario.findById(scenarioId).populate('spaces');
+
+  // Check if the scenario exists
+  if (!scenario) {
+      return res.status(404).send("Scenario not found");
+  }
+
+  const project = await Project.findById(projectId);
+
+  // Check if the project exists
+  if (!project) {
+      return res.status(404).send("Project not found");
+  }
+
+  const component = scenario.attributes.id(componentId);
+
+  // Check if the component exists
+  if (!component) {
+      return res.status(404).send("Component not found");
+  }
+
+  // Update the component with new data
+  Object.assign(component, req.body.attribute);
+
+  // Handle image deletions
+  if (req.body.deleteImages) {
+    console.log("Body had deleteImages")
+      for (let hash of req.body.deleteImages) {
+          console.log(hash)
+          await imageFunctions.decrementImageReference(hash);
+          component.images = component.images.filter(img => img.hash !== hash);
+      }
+  }
+
+  // Add new images
+  if (req.body.image) {
+      component.images.push(...req.body.image);
+  }
+
+  // Handle the case where no spaces are associated or the field is missing
+  const associatedSpacesInput = req.body.associatedSpaces || [];
+  const associatedSpaceIds = new Set(associatedSpacesInput.includes('none') ? [] : associatedSpacesInput.map(id => id.toString()));
+  console.log("Associated space ids: ", associatedSpaceIds);
+
+  // Iterate over each space to update its attributes
+  scenario.spaces.forEach(space => {
+      const existingIndex = space.attributes.findIndex(attr => attr._id.equals(componentId));
+
+      if (associatedSpaceIds.has(space._id.toString())) {
+          // If the space should have the component and it's not already associated, add it
+          if (existingIndex === -1) {
+              let componentWithQty = component;
+              componentWithQty.qty = req.body.attributeQuantities[space._id];
+              space.attributes.push(componentWithQty);
+          } else {
+              let existingComponent = space.attributes.find(att => att._id.toString() === componentId);
+              existingComponent.qty = req.body.attributeQuantities[space._id];
+          }
+      } else {
+          // If the space should not have the component but it's currently associated, remove it
+          if (existingIndex !== -1) {
+              space.attributes.splice(existingIndex, 1);
+          }
+      }
+  });
+
+  // Save the scenario document to persist changes
+  await scenario.save();
+
+  // Redirect based on project and scenario conditions
+  if (project.master) {
+      if (scenario.master === true) {
+          const unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement;
+          if (unitOfMeasurement === 'Square Feet') {
+              return res.redirect(`/user/assumptions/default/squareFeet#attributes`);
+          }
+          if (unitOfMeasurement === 'Square Meters') {
+              return res.redirect(`/user/assumptions/default/squareMeters#attributes`);
+          }
+      }
+      return res.redirect(`/user/assumptions/presets/${scenarioId}#attributes`);
+  }
+  if (scenario.flow === "Headcount") {
+      return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`);
+  } else {
+      return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/area`);
+  }
+}));
+
+
+
+
+
+
+
+// app.put("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", isLoggedIn, verifyUser, validateAttribute, catchAsync(async (req, res) => {  
+//   console.log("Hit put route for attributes for assumptions");
+//   const { scenarioId, projectId, componentId } = req.params;
+
+//   // Find the scenario by ID and populate spaces
+//   const scenario = await Scenario.findById(scenarioId).populate('spaces');
+
+//   // Check if the scenario exists
+//   if (!scenario) {
+//     return res.status(404).send("Scenario not found");
+//   }
+
+//   const project = await Project.findById(projectId);
+
+//   // Check if the project exists
+//   if (!project) {
+//     return res.status(404).send("Project not found");
+//   }
+
+//   const component = scenario.attributes.id(componentId);
+
+//   // Check if the component exists
+//   if (!component) {
+//     return res.status(404).send("Component not found");
+//   }
+
+//   // Update the component with new data
+//   Object.assign(component, req.body.attribute);
+
+//   // Handle the case where no spaces are associated or the field is missing
+//   const associatedSpacesInput = req.body.associatedSpaces || [];
+//   const associatedSpaceIds = new Set(associatedSpacesInput.includes('none') ? [] : associatedSpacesInput.map(id => id.toString()));
+//   console.log("Associated space ids: ", associatedSpaceIds)
+
+//   // Iterate over each space to update its attributes
+//   scenario.spaces.forEach(space => {
+//     const existingIndex = space.attributes.findIndex(attr => attr._id.equals(componentId));
+
+//     if (associatedSpaceIds.has(space._id.toString())) {
+//       // If the space should have the component and it's not already associated, add it
+//       if (existingIndex === -1) {
+//         let componentWithQty = component;
+//         componentWithQty.qty = req.body.attributeQuantities[space._id];
+//         space.attributes.push(componentWithQty);
+//       } else {
+//         let existingComponent = space.attributes.find(att => att._id.toString() === componentId)
+//         existingComponent.qty = req.body.attributeQuantities[space._id];
+//       }
+//     } else {
+//       // If the space should not have the component but it's currently associated, remove it
+//       if (existingIndex !== -1) {
+//         space.attributes.splice(existingIndex, 1);
+//       }
+//     }
+//   });
+
+//   // Save the scenario document to persist changes
+//   await scenario.save();
+
+//   // Redirect based on project and scenario conditions
+//   if (project.master) {
+//     if (scenario.master === true) {
+//       const unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement;
+//       if (unitOfMeasurement === 'Square Feet') {
+//         return res.redirect(`/user/assumptions/default/squareFeet#attributes`);
+//       }
+//       if (unitOfMeasurement === 'Square Meters') {
+//         return res.redirect(`/user/assumptions/default/squareMeters#attributes`);
+//       }
+//     }
+//     return res.redirect(`/user/assumptions/presets/${scenarioId}#attributes`);
+//   }
+// }));
+
+
+// Component Edit Page
+app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId, componentId } = req.params;
+
+  const project = await Project.findById(projectId)
+  const scenario = await Scenario.findById(scenarioId)
+
+  const component = scenario.attributes.id(componentId);
+  // console.log("Opening edit page for: ", component.name)
+  // console.log("ID: ", component._id)
+
+  const { attributes } = scenario;
+  let attributeCategories = []
+
+  if (attributes) {
+    attributes.forEach(a => {
+      
+      if (!attributeCategories.includes(a.category)) {
+        attributeCategories.push(a.category);
+      }
+    })
+  }
+
+  let linkedSpaces = [];
+  
+  scenario.spaces.forEach(space => {
+    // console.log(space.name)
+    if (space.attributes && space.attributes.length > 0) {
+      space.attributes.forEach(spaceAttribute => {
+        // console.log(spaceAttribute.name, ", ", spaceAttribute._id)
+
+        if (spaceAttribute._id.toString() === component._id.toString()) {
+          console.log(spaceAttribute)
+          linkedSpaces.push(space);
+        } 
+      })
+    }
+  })
+
+  // console.log("Linked Spaces")
+  // console.log(linkedSpaces)
+
+  // console.log("Attribute Categories: ", attributeCategories)
+
+  res.render("user/attributes/details", { projectId, scenarioId, componentId, project, scenario, component, spaces: scenario.spaces, attributeCategories, linkedSpaces })
+}));
+
+// AJAX Component Get for Details Modal
+app.get("/user/projects/:projectId/scenarios/:scenarioId/attributes/:attributeId", catchAsync(async (req, res) => {
+  const { projectId, scenarioId, attributeId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
+  if (!scenario) {
+      return res.status(404).json({ message: "Scenario not found" });
+  }
+  const attribute = scenario.attributes.find(attr => attr._id.equals(attributeId));
+  if (!attribute) {
+      return res.status(404).json({ message: "Attribute not found" });
+  }
+  const linkedSpaces = scenario.spaces.filter(space => space.attributes.some(attr => attr.equals(attributeId)));
+  res.json({ ...attribute.toObject(), linkedSpaces });
+}));
+
+
+
+// Get Attribute Info From SCENARIO SCENARIO SCENARIO
+app.get("/api/scenarios/:scenarioId/attributes/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, attributeId } = req.params;
+
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Check if the scenario exists
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  const attribute = scenario.attributes.id(attributeId);
+  if (!attribute) {
+    return res.status(404).send("Attribute not found")
+  }
+
+  res.json({
+    name: attribute.name,
+    category: attribute.category,
+    price: attribute.price,
+    link: attribute.link,
+    notes: attribute.notes
+  })
+
+}));
+
+// Get Attribute Info From SPACE SPACE SPACE
+app.get("/api/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, spaceId, attributeId } = req.params;
+
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Check if the scenario exists
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  // Find the space within the scenario's spaces array
+  const space = scenario.spaces.id(spaceId);
+  if (!space) {
+    return res.status(404).send("Space not found");
+  }
+
+  const attribute = space.attributes.id(attributeId);
+  if (!attribute) {
+    return res.status(404).send("Attribute not found")
+  }
+
+  res.json({
+    name: attribute.name,
+    category: attribute.category,
+    qty: attribute.qty,
+    price: attribute.price,
+    link: attribute.link,
+    notes: attribute.notes
+  })
+
+}));
+
+// DELETE: Remove attribute from a space
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId/delete", isLoggedIn, verifyUser, catchAsync(async (req, res) => {  
+  console.log("Hit delete attribute route")
+  
+  const { scenarioId, spaceId, attributeId } = req.params;
+  
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Check if the scenario exists
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  // Find the space within the scenario's spaces array
+  const space = scenario.spaces.id(spaceId);
+  if (!space) {
+    return res.status(404).send("Space not found");
+  }
+
+  const attribute = space.attributes.id(attributeId);
+  if (!attribute) {
+    return res.status(404).send("Attribute not found")
+  }
+
+  // Find the index of the attribute to be removed
+  const attributeIndex = space.attributes.findIndex(attr => attr._id.toString() === attributeId);
+
+  // Check if the attribute exists
+  if (attributeIndex === -1) {
+    return res.status(404).send("Attribute not found");
+  }
+
+  // Remove the attribute from the array
+  space.attributes.splice(attributeIndex, 1);
+
+  await scenario.save();
+
+  res.json({ status: "success" })
+}));
+
+// DELETE: Remove attribute from a scenario
+app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, verifyUser, async (req, res) => {  
+  console.log("Hit delete attribute route");
+  
+  const { scenarioId, attributeId } = req.params;
+  
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Check if the scenario exists
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  // Find the attribute in the scenario's attributes array
+  const attribute = scenario.attributes.id(attributeId);
+
+  // Check if the attribute exists
+  if (!attribute) {
+    return res.status(404).send("Attribute not found");
+  }
+
+  // Handle image deletions
+  if (attribute.images && attribute.images.length > 0) {
+    for (let image of attribute.images) {
+        if (image.hash) {
+            await imageFunctions.decrementImageReference(image.hash);
+        }
+    }
+  }
+
+  // Remove the attribute from the scenario's attributes array
+  scenario.attributes = scenario.attributes.filter(attr => !attr._id.equals(attributeId));
+
+  // Iterate over each space and remove the attribute from its attributes array
+  scenario.spaces.forEach(space => {
+    space.attributes = space.attributes.filter(attr => !attr._id.equals(attributeId));
+  });
+
+  // Save the scenario to persist changes
+  await scenario.save();
+
+  res.json({ status: "success" });
+});
+
+
+
+// app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {  
+//   console.log("Hit delete attribute route");
+  
+//   const { scenarioId, attributeId } = req.params;
+  
+//   // Find the scenario by ID
+//   const scenario = await Scenario.findById(scenarioId);
+
+//   // Check if the scenario exists
+//   if (!scenario) {
+//     return res.status(404).send("Scenario not found");
+//   }
+
+//   // Remove the attribute from the scenario's attributes array
+//   scenario.attributes = scenario.attributes.filter(attr => !attr._id.equals(attributeId));
+
+//   // Iterate over each space and remove the attribute from its attributes array
+//   scenario.spaces.forEach(space => {
+//     space.attributes = space.attributes.filter(attr => !attr._id.equals(attributeId));
+//   });
+
+//   // Save the scenario to persist changes
+//   await scenario.save();
+
+//   const attribute = scenario.attributes.find(attr => attr._id.equals(attributeId))
+
+//   // Handle image deletions
+//   if (attribute && attribute.images) {
+//     console.log("Images to delete: ", attribute.images.length)
+//     for (let image of attribute.images) {
+//         if (image.hash) {
+//             await imageFunctions.decrementImageReference(image.hash);
+//         }
+//     }
+// }
+
+//   // Delete the attribute itself
+//   // await Attribute.findByIdAndDelete(attributeId);
+
+//   res.json({ status: "success" });
+// }));
+
+// PUT: Modify an existing attribute within a space
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId", isLoggedIn, verifyUser, validateAttribute, catchAsync(async (req, res) => {  
+  const { scenarioId, spaceId, attributeId } = req.params;
+  
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Check if the scenario exists
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  // Find the space within the scenario's spaces array
+  const space = scenario.spaces.id(spaceId);
+  if (!space) {
+    return res.status(404).send("Space not found");
+  }
+
+  const attribute = space.attributes.id(attributeId);
+  if (!attribute) {
+    return res.status(404).send("Attribute not found")
+  }
+  
+  Object.assign(attribute, req.body);
+
+  console.log("Updating space");
+  // Save the scenario document
+  await scenario.save();
+  res.json({ status: "success" })
+}));
+
+// Update a specific space
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, validateSpace, catchAsync(async (req, res) => {
+  console.log("Hit space put")
+  console.log(req.body)
+  
+  if(!req.body.space) throw new ExpressError('Invalid space', 400);
+  const { projectId, scenarioId, spaceId } = req.params;
+
+  let program;
+  if (req.query.program) {
+    program = req.query.program;
+  }
+
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+  const project = await Project.findById(projectId);
+  // Check if the scenario exists
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  // Find the space within the scenario's spaces array
+  const space = scenario.spaces.id(spaceId);
+  if (!space) {
+    return res.status(404).send("Space not found");
+  }
+
+  if (req.body.space.onByDefault === 'false') {
+    space.qty.initialQty = 0;
+    space.qty.escalations = 0;
+  }
+
+  if (space.usePrimary === true && space.primaryAllocation.specificDepartments) {
+    req.body.space.primaryAllocation.specificDepartments = space.primaryAllocation.specificDepartments
+  }
+
+  if (space.usePrimary === false && space.alternativeAllocation.specificDepartments) {
+    req.body.space.alternativeAllocation.specificDepartments = space.alternativeAllocation.specificDepartments
+  }
+
+  req.body.space.size.unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement
+  // Update the properties of the space
+  Object.assign(space, req.body.space);
+
+  if (req.body.attributes) {
+    // Clear space.attributes as a blank array
+    space.attributes = [];
+  
+    // Iterate through each ID provided in req.body.attributes
+    req.body.attributes.forEach(attributeId => {
+      // Assuming scenario.attributes.id() is a method to find an attribute by its ID
+      let attribute = scenario.attributes.id(attributeId);
+  
+      // Check if quantity for this attribute is provided
+      let quantity = req.body.attributeQuantities[attributeId] || 1;
+      console.log("Qty: ", quantity)
+  
+      // If attribute is found and quantity is provided, set the quantity and push to space.attributes
+      if (attribute && quantity) {
+        attribute.qty = quantity;
+        space.attributes.push(attribute);
+      }
+    });
+  } else {
+    space.attributes = [];
+  }
+  
+  
+  // if (req.body.attributes) {
+  //   space.attributes = req.body.attributes.map(attribute => {
+  //       const existingAttribute = scenario.attributes.id(attribute.id);
+  //       if (existingAttribute) {
+  //           existingAttribute.qty = attribute.qty; // Ensure attribute qty is updated based on input
+  //           return existingAttribute;
+  //       }
+  //   });
+  // }
+
+  console.log("Space attributes:")
+  console.log(space.attributes);
+  
+  await scenario.save();
+  
+  if (project.master) {
+    if (scenario.master === true) {
+      if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') {
+        return res.redirect(
+          `/user/assumptions/default/squareFeet?highlightSpace=${spaceId}`
+        );
+      }
+      if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') {
+        return res.redirect(
+          `/user/assumptions/default/squareMeters?highlightSpace=${spaceId}`
+        );
+      }
+    }
+    return res.redirect(`/user/assumptions/presets/${scenarioId}?highlightSpace=${spaceId}`);
+  }
+  
+  if (scenario.flow === "Headcount") {
+    if (program === 'headcount') {
+      return res.redirect(
+        `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`
+      );
+    } else {
+      return res.redirect(
+        `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions?highlightSpace=${spaceId}`
+      );
+    }
+    
+  } else {
+    if (program === 'area') {
+      return res.redirect(
+        `/user/projects/${projectId}/scenarios/${scenarioId}/area/program`
+      );
+    } else {
+      return res.redirect(
+        `/user/projects/${projectId}/scenarios/${scenarioId}/area?highlightSpace=${spaceId}`
+      );
+    }
+  }
+}));
+
+// Escalations to Program
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/escalations", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  if(!req.body.delta) throw new ExpressError('Invalid escalation delta', 400);     
+  const { scenarioId, spaceId } = req.params;
+  const { delta } = req.body; // expecting a 'delta' in the body which is either 1 or -1
+  console.log("DELTA: ", delta);
+
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Check if the scenario exists
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  // Find the space within the scenario's spaces array
+  const space = scenario.spaces.id(spaceId);
+  if (!space) {
+    return res.status(404).send("Space not found");
+  }
+
+  if (typeof delta !== "number" || (delta !== 1 && delta !== -1)) {
+    return res.status(400).send("Invalid delta value");
+  }
+
+  // Update the escalations for the space
+  // Make sure escalations field exists and is a number
+  space.qty.escalations = (space.qty.escalations || 0) + delta;
+
+  await scenario.save();
+
+  // Send back the updated space information
+  res.json({
+    success: true,
+    spaceId: spaceId,
+    escalations: space.escalations,
+    finalQty: space.initialQty + space.escalations,
+  });
+
+}));
+
+// Update Collaboration Composition for a space
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/collaborationAllocation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  if(!req.body.composition) throw new ExpressError('Invalid composition', 400);   
+  console.log("HIT COLLAB COMP ROUTE")
+  console.log(req.body)
+  const { projectId, scenarioId, spaceId } = req.params;
+      
+  // Find the scenario by ID
+  const scenario = await Scenario.findById(scenarioId);
+
+  // Check if the scenario exists
+  if (!scenario) {
+    return res.status(404).send("Scenario not found");
+  }
+
+  // Find the space within the scenario's spaces array
+  const space = scenario.spaces.id(spaceId);
+  if (!space) {
+    return res.status(404).send("Space not found");
+  }
+
+  if (!space.composition) {
+    space.composition = 0
+  }
+
+  space.composition = req.body.composition;
+  
+  // Save the updated scenario
+  await scenario.save();
+
+  // Send back the updated space information
+  res.json({
+    success: true,
+    projectId: projectId,
+    scenarioId: scenarioId,
+    spaceId: spaceId,
+  });
+
+}));
+
+// Toggle On-by-Default
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/toggleOnByDefault", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  
+  if (req.body.onByDefault === undefined) {
+    throw new ExpressError('Invalid on-by-default', 400);
+  }
+
+  const { projectId, scenarioId, spaceId } = req.params;
+  const { onByDefault } = req.body;
+
+  console.log(
+    `Received request with projectId: ${projectId}, scenarioId: ${scenarioId}, spaceId: ${spaceId}, onByDefault: ${onByDefault}`
+  );
+
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Master scenario not found" });
+  }
+
+  // Find the space within the scenario
+  const space = scenario.spaces.id(spaceId);
+  if (space) {
+    space.onByDefault = onByDefault;
+    await scenario.save();
+    res.json({ status: "success" });
+  } else {
+    res.json({ status: "error", message: "Space not found within the scenario" });
+  }
+
+}));
+
+app.all('*', (req, res, next) => {
+  next(new ExpressError('Page Not Found', 404))
+})
+
+app.use((err, req, res, next) => {
+  const { statusCode = 500 } = err;
+  if (!err.message) err.message = 'Sorry, something went wrong.'
+  res.status(statusCode).render('error', { err })
+})
+
+const port = process.env.PORT || 3000
+
+app.listen(port, () => {
+  console.log(`Serving on port ${port}`);
+});
+
+// May no longer be necessary
+
+// app.put(
+//   "/user/projects/:projectId/scenarios/:scenarioId/updatePlanningPopulation",
+//   async (req, res) => {
+//     try {
+//       console.log("UPDATE PLANNING POPULATION PUT ROUTE TRIGGERED")
+//       const { projectId, scenarioId } = req.params;
+//       const scenario = await Scenario.findById(scenarioId).populate("departments");
+//       let planningPopulation = 0;
+//       let currentPopulation = 0;
+//       for (const department of scenario.departments) {
+//         console.log("Adding ", department.planningHeadcount, "to planning pop");
+//         currentPopulation += department.currentHeadcount;
+//         planningPopulation += department.planningHeadcount;
+//         console.log("New planning pop: ", planningPopulation);
+//       }
+//       scenario.currentPopulation = currentPopulation;
+//       scenario.planningPopulation = planningPopulation;
+//       await scenario.save();
+//       // res.send({ message: 'Planning population updated successfully', planningPopulation });
+//       res.redirect(303, `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
+//     } catch (error) {
+//       console.error(error);
+//       res.status(500).send({ error: "Internal Server Error" });
+//     }
+//   }
+// );

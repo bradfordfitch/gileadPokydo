@@ -1,0 +1,789 @@
+const projectId = document.getElementById("data").getAttribute("data-project-id");
+const scenarioId = document.getElementById("data").getAttribute("data-scenario-id");
+const missingCollaborationData = document.getElementById("data").getAttribute("missingCollaborationData");
+const totalRentable = document.getElementById("data").getAttribute("totalRentable");
+const totalUsable = document.getElementById("data").getAttribute("totalUsable");
+
+const categoryColorsString = document.getElementById("data").getAttribute("categoryColors");
+let categoryColors = JSON.parse(categoryColorsString);
+
+const collaborationModal = document.getElementById('collaborationModal');
+const myCollaborationModal = new bootstrap.Modal(collaborationModal);
+
+// Used to prevent concurrent operations
+let operationInProgress = false;
+
+function beginOperation() {
+  if (operationInProgress) {
+    console.log('Please wait for the current operation to finish.');
+    return false;
+  } else {
+    operationInProgress = true;
+    // Usually, you would show some loading indicator to the user here.
+    return true;
+  }
+}
+
+function endOperation() {
+  operationInProgress = false;
+}
+
+// Financial Analysis Stuff
+document.addEventListener("DOMContentLoaded", () => {
+  const currencySymbol = document.getElementById('currency')
+  const insertCurrencySpots = document.querySelectorAll('.insertCurrency')
+
+  currencySymbol.addEventListener("input", () => {
+    const symbol = document.getElementById('currency').value
+    insertCurrencySpots.forEach(spot => {
+      spot.innerText = symbol
+    })
+  })
+})
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Input fields
+  const rentalRate = document.getElementById('rentalRate');
+  const leaseTerm = document.getElementById('leaseTerm');
+  const costToBuild = document.getElementById('costToBuild');
+  const costSpaceAttributes = document.getElementById('costSpaceAttributes');
+  const currencyInput = document.getElementById('currency');
+
+  // Currency symbols spans
+  const currencySymbols = document.querySelectorAll('.insertCurrency');
+
+  // Project data
+  const totalRentable = parseFloat(document.getElementById("data").getAttribute("totalRentable")) || 0;
+  const totalUsable = parseFloat(document.getElementById("data").getAttribute("totalUsable")) || 0;
+
+  // Result spans
+  const totalLeaseCostSpan = document.getElementById('totalLeaseCost');
+  const totalBuildOutCostSpan = document.getElementById('totalBuildOutCost');
+  const totalProjectCostSpan = document.getElementById('totalProjectCost');
+
+  // Helper functions
+  const formatNumber = (number) => Math.round(number).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const getCurrencySymbol = () => currencyInput.value || '$';
+  const updateCurrencySymbols = () => {
+    const symbol = getCurrencySymbol();
+    currencySymbols.forEach(span => span.textContent = symbol);
+  };
+
+  // Initialization
+  updateCurrencySymbols(); // Update currency symbols based on default value or user selection
+
+  // Event listener for currency change
+  currencyInput.addEventListener('input', () => {
+    saveCurrencySymbol(currencyInput.value)
+    updateCurrencySymbols();
+    calculateAllCosts(); // Recalculate all costs to update currency symbols
+  });
+
+  // Calculation functions
+  const calculateLeaseCost = () => {
+    if (rentalRate.value && leaseTerm.value) {
+      const leaseCost = parseFloat(rentalRate.value) * totalRentable * parseFloat(leaseTerm.value);
+      totalLeaseCostSpan.textContent = formatNumber(leaseCost);
+      return leaseCost;
+    } else {
+      totalLeaseCostSpan.textContent = '';
+      return 0;
+    }
+  };
+
+  const calculateBuildOutCost = () => {
+    if (costToBuild.value || costSpaceAttributes.value) {
+      const buildOutCost = (parseFloat(costToBuild.value) || 0) * totalUsable + (parseFloat(costSpaceAttributes.value) || 0);
+      totalBuildOutCostSpan.textContent = formatNumber(buildOutCost);
+      return buildOutCost;
+    } else {
+      totalBuildOutCostSpan.textContent = '';
+      return 0;
+    }
+  };
+
+  const calculateTotalProjectCost = () => {
+    const totalCost = calculateLeaseCost() + calculateBuildOutCost();
+    totalProjectCostSpan.textContent = formatNumber(totalCost);
+    return totalCost;
+  };
+
+  const calculateAllCosts = () => {
+    const totalCost = calculateTotalProjectCost();
+    saveTotalCost(totalCost); // Call the save function whenever the total cost changes
+  };
+
+  // Call all calculations on load to populate fields
+  calculateAllCosts();
+
+  function debounce(func, wait) {
+    let timeout;
+    
+    return function executedFunction(...args) {
+      const later = () => {
+        clearTimeout(timeout);
+        func(...args);
+      };
+      
+      clearTimeout(timeout);
+      timeout = setTimeout(later, wait);
+    };
+  }
+
+  // Create debounced versions of your event handler functions
+  const debouncedSaveRentalRate = debounce(async (rateValue) => {
+    await saveRentalRate(rateValue);
+    calculateAllCosts();
+  }, 250);
+
+  const debouncedSaveLeaseTerm = debounce(async (termValue) => {
+    await saveLeaseTerm(termValue);
+    calculateAllCosts();
+  }, 250);
+
+  const debouncedSaveCostToBuild = debounce(async (buildValue) => {
+    await saveCostToBuild(buildValue);
+    calculateAllCosts();
+  }, 250);
+
+  const debouncedCalculateAllCosts = debounce(async () => {
+    calculateAllCosts();
+  }, 250);
+
+  // Add the debounced functions as event listeners
+  rentalRate.addEventListener("input", () => {
+    debouncedSaveRentalRate(Number(rentalRate.value));
+  });
+    
+  leaseTerm.addEventListener("input", () => {
+    debouncedSaveLeaseTerm(Number(leaseTerm.value));
+  });
+    
+  costToBuild.addEventListener("input", () => {
+    debouncedSaveCostToBuild(Number(costToBuild.value));
+  });
+
+  costSpaceAttributes.addEventListener("input", () => {
+    debouncedCalculateAllCosts();
+  });
+});
+
+const saveCurrencySymbol = async (symbol) => {
+  showAlert('Saving currency..', 'primary', true);
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/saveCurrencySymbol`;
+
+  fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ symbol })
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    // Handle success
+    showAlert('Currency saved to scenario', 'success');
+  })
+  .catch(error => {
+    showAlert('Error saving currency to scenario', 'danger');
+  });
+}
+
+const saveRentalRate = async (rentalRate) => {
+  showAlert('Saving rental rate..', 'primary', true);
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/saveRentalRate`;
+
+  fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ rentalRate })
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    // Handle success
+    showAlert('Rental rate saved to scenario', 'success');
+  })
+  .catch(error => {
+    showAlert('Error saving rental rate to scenario', 'danger');
+  });
+}
+
+const saveLeaseTerm = async (leaseTerm) => {
+  showAlert('Saving lease term..', 'primary', true);
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/saveLeaseTerm`;
+
+  fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ leaseTerm })
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    // Handle success
+    showAlert('Lease term saved to scenario', 'success');
+  })
+  .catch(error => {
+    showAlert('Error saving lease term to scenario', 'danger');
+  });
+}
+
+const saveCostToBuild = async (costToBuild) => {
+  showAlert('Saving cost to build..', 'primary', true);
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/saveCostToBuild`;
+
+  fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ costToBuild })
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    // Handle success
+    showAlert('Cost to build saved to scenario', 'success');
+  })
+  .catch(error => {
+    showAlert('Error saving cost to build to scenario', 'danger');
+  });
+}
+
+const saveTotalCost = async (totalCost) => {
+  showAlert('Saving total cost..', 'primary', true);
+  
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/saveTotalCost`;
+
+  fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ totalCost })
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    // Handle success
+    showAlert('Total cost saved to scenario', 'success');
+  })
+  .catch(error => {
+    showAlert('Error saving total cost to scenario', 'danger');
+  });
+}
+
+
+// Breadcrumb/Sidebar Stuff
+const projectName = document.getElementById("data").getAttribute("projectName");
+const scenarioName = document.getElementById("data").getAttribute("scenarioName");
+const projectUrl = `/user/projects/${projectId}`
+const assumptionsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/area`
+const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/area/program`
+
+// Update Sidebar
+document.addEventListener('DOMContentLoaded', () => {
+  console.log("Project Name: ", projectName)
+  console.log("Scenario Name: ", scenarioName)
+  let projectNameSpan = document.getElementById("areaProjectName");
+  let scemarioNameSpan = document.getElementById("areaScenarioName");
+  
+  projectNameSpan.innerText = projectName.slice(0,12)
+  if (projectName.length > 12) {
+    projectNameSpan.innerHTML += '...'
+  }
+  scemarioNameSpan.innerText = scenarioName.slice(0,12);
+  if (scenarioName.length > 12) {
+    scemarioNameSpan.innerHTML += '...'
+  }
+
+  document.getElementById("areaCrumbProjectName").href = projectUrl
+  document.getElementById("areaCrumbDesignAssumptions").href = assumptionsUrl
+  document.getElementById("areaCrumbProgram").href = programUrl
+ 
+  document.getElementById("areaCrumbProgram").classList.add("fw-bolder")
+
+  document.querySelectorAll(".areaBreadcrumb").forEach(crumb => {
+    crumb.classList.remove('d-none')
+  })
+})
+
+// Fancy Nav Stuff
+document.addEventListener('DOMContentLoaded', function () {
+  const navLinks = document.querySelectorAll('.menu.nav-link');
+  let originalActiveLink = document.querySelector('.menu.nav-link.active');
+
+  // Function to update the original active link
+  function updateOriginalActiveLink() {
+      originalActiveLink = document.querySelector('.menu.nav-link.active');
+  }
+
+  navLinks.forEach(link => {
+      link.addEventListener('click', function() {
+          if (link !== originalActiveLink) {
+              // Update active link on click
+              originalActiveLink.classList.remove('active', 'hover-active');
+              link.classList.add('active');
+              updateOriginalActiveLink();
+          }
+      });
+
+      link.addEventListener('mouseenter', function() {
+          if (link !== originalActiveLink) {
+              link.classList.add('hover-active');
+              originalActiveLink.classList.add('nav-link-inactive');
+          }
+      });
+
+      link.addEventListener('mouseleave', function() {
+          link.classList.remove('hover-active');
+          originalActiveLink.classList.remove('nav-link-inactive');
+      });
+  });
+
+  // Update original active link on tab change
+  document.querySelector('.nav').addEventListener('shown.bs.tab', updateOriginalActiveLink);
+});
+
+// Escalation Buttons
+document.addEventListener("DOMContentLoaded", function() {
+  const qtyCells = document.querySelectorAll('.qty-cell');
+
+  qtyCells.forEach(qtyCell => {
+      qtyCell.addEventListener('mouseover', function() {
+          // Get the decrement and increment buttons
+          const decrement = qtyCell.querySelector('.decrement');
+          const increment = qtyCell.querySelector('.increment');
+
+          // Check if decrement's quantity attribute is not 1
+          if (decrement.getAttribute('space-quantity') !== "1") {
+              decrement.classList.remove('d-none');
+              
+          }
+
+          increment.classList.remove('d-none');
+      });
+
+      qtyCell.addEventListener('mouseout', function() {
+          // Get the decrement and increment buttons
+          const decrement = qtyCell.querySelector('.decrement');
+          const increment = qtyCell.querySelector('.increment');
+
+          // Add d-none class back to both buttons
+          decrement.classList.add('d-none');
+          increment.classList.add('d-none');
+      });
+  });
+});
+
+
+document.addEventListener('DOMContentLoaded', function () {
+  const navLinks = document.querySelectorAll('.secondMenu.nav-link');
+  let originalActiveLink = document.querySelector('.secondMenu.nav-link.active');
+
+  // Function to update the original active link
+  function updateOriginalActiveLink() {
+      originalActiveLink = document.querySelector('.secondMenu.nav-link.active');
+  }
+
+  navLinks.forEach(link => {
+      link.addEventListener('click', function() {
+          if (link !== originalActiveLink) {
+              // Update active link on click
+              originalActiveLink.classList.remove('active', 'hover-active');
+              link.classList.add('active');
+              updateOriginalActiveLink();
+          }
+      });
+
+      link.addEventListener('mouseenter', function() {
+          if (link !== originalActiveLink) {
+              link.classList.add('hover-active');
+              originalActiveLink.classList.add('nav-link-inactive');
+          }
+      });
+
+      link.addEventListener('mouseleave', function() {
+          link.classList.remove('hover-active');
+          originalActiveLink.classList.remove('nav-link-inactive');
+      });
+  });
+
+  // Update original active link on tab change
+  document.querySelector('.nav').addEventListener('shown.bs.tab', updateOriginalActiveLink);
+});
+
+// Color Category Total Headers
+document.addEventListener('DOMContentLoaded', () => {
+  letThereBeColor();
+})
+
+document.addEventListener('DOMContentLoaded', () => {
+  if(missingCollaborationData === 'true') {
+    console.log("yay")
+      myCollaborationModal.show()
+  }
+})
+
+// This function will be called when the user updates escalations.
+function updateEscalations(projectId, scenarioId, spaceId, delta) {
+  console.log("Hit update escalations")
+  showAlert('Saving current state...', 'primary', true);
+  if (!beginOperation()) {
+    // If beginOperation returns false, it means an operation is already in progress.
+    return;
+  }
+  // Here we construct the URL based on the IDs passed to the function.
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/escalations`;
+  
+  // Now we make the AJAX call to the PUT endpoint.
+  fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ delta: delta }),
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    // Here we trigger a page reload, which will re-fetch the updated information
+    // and re-render the page.
+    showAlert('Quantity updated', 'success');
+    window.location.reload();
+  })
+  .catch(error => {
+    // You might want to handle errors differently in production code.
+    console.error('There has been a problem with your fetch operation:', error);
+    showAlert('Error updating quantity', 'danger');
+  })
+  .finally(() => {
+    endOperation();
+  });
+}
+
+
+const letThereBeColor = () => {
+  const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"]; // Example hex codes
+  let backupColorIndex = 0; // Counter for backup colors
+  
+  const headers = document.querySelectorAll('.categoryTotals');
+  
+  headers.forEach(header => {
+    const spaceCategory = header.getAttribute('spaceCategory').replace(/-/g, ' '); // Retrieve the category name
+    
+    const categoryColorObject = categoryColors.find(cat => cat.category.replace(/\s+/g, '-') === spaceCategory);
+    // console.log("Category Color Object ", categoryColorObject)
+    let finalColor = '';
+
+    if (categoryColorObject && categoryColorObject.color) {
+      // If a specific color is set, apply it
+      const colorHex = categoryColorObject.color;
+      finalColor = colorHex;
+
+      header.style.backgroundColor = colorHex;
+      
+    } else {
+      // No specific color set, use the next backup color
+      const backupColor = backupColorClasses[backupColorIndex % backupColorClasses.length];
+      finalColor = backupColor;
+      
+      header.style.backgroundColor = backupColor;
+      
+      // Increment the counter for the next card
+      backupColorIndex++;
+    }
+
+    header.style.color = fontColorBasedOnBrightness(finalColor);
+  
+  });
+}
+
+function getBrightness(colorHex) {
+  // Remove the hash at the start if it's there
+  colorHex = colorHex.replace('#', '');
+
+  // Parse the r, g, b values
+  const r = parseInt(colorHex.substr(0, 2), 16);
+  const g = parseInt(colorHex.substr(2, 2), 16);
+  const b = parseInt(colorHex.substr(4, 2), 16);
+
+  // Calculate brightness using YIQ equation
+  return ((r * 299) + (g * 587) + (b * 114)) / 1000;
+}
+
+// Function to determine the font color based on the brightness
+function fontColorBasedOnBrightness(colorHex) {
+  // Dark background, return white; light background, return black
+  return getBrightness(colorHex) > 128 ? '#000000' : '#FFFFFF';
+}
+
+
+document.addEventListener("DOMContentLoaded", function() {
+  const categoryTotalsDataElement = document.getElementById('data');
+  const categoryTotals = JSON.parse(categoryTotalsDataElement.getAttribute('data-category-totals'));
+  console.log("Category Totals:");
+  console.log(categoryTotals);
+
+  const labels = Object.keys(categoryTotals);
+  const data = labels.map(label => categoryTotals[label].rentableArea);
+
+  // Assume categoryColors is defined somewhere in your script
+  // Similar to the letThereBeColor function
+  const backupColorClasses = [
+      '#007BFF', // Primary
+      '#6C757D', // Secondary
+      '#28A745', // Success
+      '#DC3545', // Danger
+      '#FFC107', // Warning
+      '#0dcaf0', // Info
+      '#F8F9FA', // Light
+      '#343A40', // Dark
+  ];
+  let backupColorIndex = 0;
+
+  const backgroundColors = labels.map(label => {
+      const categoryColorObject = categoryColors.find(cat => cat.category === label);
+      if (categoryColorObject && categoryColorObject.color) {
+          return categoryColorObject.color;
+      } else {
+          const backupColor = backupColorClasses[backupColorIndex % backupColorClasses.length];
+          backupColorIndex++;
+          return backupColor;
+      }
+  });
+
+  const totalRentableArea = data.reduce((acc, current) => acc + current, 0);
+
+  const chartData = {
+      labels: labels,
+      datasets: [{
+          data: data,
+          backgroundColor: backgroundColors,
+          hoverOffset: 4
+      }]
+  };
+
+  // Make sure Chart and ChartDataLabels are correctly registered
+  Chart.register(ChartDataLabels);
+
+  const options = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        datalabels: {
+            color: (context) => {
+                const backgroundColor = context.dataset.backgroundColor[context.dataIndex];
+                return fontColorBasedOnBrightness(backgroundColor);
+            },
+            textAlign: 'center',
+            display: (context) => {
+                const value = context.dataset.data[context.dataIndex];
+                const percentage = (value / totalRentableArea) * 100;
+                return percentage >= 2; // Only display if the percentage is 2 or higher
+            },
+            formatter: (value, context) => {
+                const percentage = Math.round((value / totalRentableArea) * 100) + '%';
+                return percentage;
+            },
+        },
+        legend: {
+            display: false // This will hide the legend
+        },
+        tooltip: {
+            callbacks: {
+                label: (tooltipItem) => {
+                    let label = tooltipItem.label;
+                    let value = tooltipItem.parsed;
+                    let percentage = ((value / totalRentableArea) * 100).toFixed(2) + '%';
+                    return `${label}: ${value} RSF (${percentage})`;
+                }
+            }
+        }
+      },
+      cutout: '50%',
+  };
+
+  // Initialize the chart
+  const ctx = document.getElementById('myDoughnutChart').getContext('2d');
+  const myDoughnutChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: chartData,
+      options: options,
+  });
+});
+
+    
+  // // FANCY HEADER
+  // document.addEventListener('DOMContentLoaded', function () {
+  //   var footer = document.querySelector('.custom-footer');
+  //   var kpiInfo = document.querySelector('.kpi-info');
+  //   var dropdownIcon = document.querySelector('.dropdown-icon i');
+  //   // Store the original height of the footer
+  //   var originalHeight = footer.offsetHeight + 'px';
+  
+  //   dropdownIcon.addEventListener('click', function () {
+  //     var isExpanded = kpiInfo.classList.contains('visible');
+  //     kpiInfo.classList.toggle('visible');
+  //     dropdownIcon.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(180deg)';
+  //     // Set the height to the original or expanded based on the current state
+  //     footer.style.height = isExpanded ? originalHeight : '200px';
+  //   });
+  // });
+  
+  // Refresh the page
+//   document.addEventListener('DOMContentLoaded', (event) => {
+//     if (!sessionStorage.getItem('reloaded')) {
+//       sessionStorage.setItem('reloaded', 'true');
+//       window.location.reload();
+//     } else {
+//       sessionStorage.removeItem('reloaded');
+//     }
+//   });
+  
+  // EXPORT DATA
+  document.querySelector('.exportData').addEventListener('click', function() {
+    getLatestFinancialInformation();  
+    
+    // Create a new workbook
+    let wb = XLSX.utils.book_new();
+
+    // Process each tab and add as a sheet
+    addSheetFromTable(wb, '#completeSpaceProgramTable', 'Space Program');
+    addSheetFromTable(wb, '#individualSeats', 'Individual Seats');
+    addSheetFromTable(wb, '#attributesTable', 'Space Components');
+    addSheetFromTable(wb, '#financialsTable', 'Financial Estimates');
+    
+
+    // Write the workbook
+    XLSX.writeFile(wb, `${projectName}_${scenarioName}_spaceProgram.xlsx`);
+  });
+  
+  function addSheetFromTable(workbook, selector, sheetName) {
+      // Collect rows from the table
+      let rows = document.querySelector(selector).querySelectorAll('table tr');
+  
+      // Array to store our data
+      let data = [];
+  
+      rows.forEach(row => {
+          let rowData = [];
+          row.querySelectorAll('td, th').forEach(cell => {
+              rowData.push(cell.innerText);
+          });
+          data.push(rowData);
+      });
+  
+      // Add the data to a new sheet in the workbook
+      let worksheet = XLSX.utils.aoa_to_sheet(data);
+      XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+  }
+
+  const getLatestFinancialInformation = () => {
+    document.getElementById("financialsCurrency").innerText = document.getElementById("currency").value;
+    document.getElementById("financialsLeaseCost").innerText = document.getElementById("totalLeaseCost").textContent;
+    document.getElementById("financialsRentalRate").innerText = document.getElementById("rentalRate").value;
+    document.getElementById("financialsLeaseTerm").innerText = document.getElementById("leaseTerm").value;
+    document.getElementById("financialsBuildOutCost").innerText = document.getElementById("totalBuildOutCost").textContent;
+    document.getElementById("financialsCostToBuild").innerText = document.getElementById("costToBuild").value;
+    document.getElementById("financialsSpaceComponentsCost").innerText = document.getElementById("costSpaceAttributes").value;
+    document.getElementById("financialsTotalCost").innerText = document.getElementById("totalProjectCost").textContent;
+  }
+  
+  
+
+
+
+// Space Quantity Escalations
+// function updateEscalations(projectId, scenarioId, spaceId, delta) {
+//     // Here we construct the URL based on the IDs passed to the function.
+//     const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/escalations`;
+    
+//     // Now we make the AJAX call to the PUT endpoint.
+//     fetch(url, {
+//       method: 'PUT',
+//       headers: {
+//         'Content-Type': 'application/json',
+//       },
+//       body: JSON.stringify({ delta: delta }),
+//     })
+//     .then(response => {
+//       if (!response.ok) {
+//         throw new Error('Network response was not ok');
+//       }
+//       // Trigger a page reload, which will re-fetch the updated information
+//       history.go(0);
+//       history.go(0);
+      
+//     })
+//     .catch(error => {
+//       console.error('There has been a problem with your fetch operation:', error);
+//     });
+// }
+
+document.querySelectorAll('.decrement').forEach(element => {
+    element.addEventListener('click', function() {
+        const spaceId = this.getAttribute('data-space-id');
+        updateEscalations(projectId, scenarioId, spaceId, -1);
+    });
+});
+
+document.querySelectorAll('.increment').forEach(element => {
+    element.addEventListener('click', function() {
+        const spaceId = this.getAttribute('data-space-id');
+        updateEscalations(projectId, scenarioId, spaceId, 1);
+    });
+});
+
+const showAlert = (message, type, isLoading = false) => {
+  const alertPlaceholder = document.getElementById('alertPlaceholder');
+  const alert = document.createElement('div');
+  alert.className = `alert alert-${type} alert-dismissible fade show`;
+  alert.role = 'alert';
+  if (isLoading) {
+      message += ` <div class="spinner-border spinner-border-sm" role="status"></div>`;
+  }
+  alert.innerHTML = `
+      ${message}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  `;
+
+  // Clear previous alerts
+  while (alertPlaceholder.firstChild) {
+      alertPlaceholder.removeChild(alertPlaceholder.firstChild);
+  }
+  alertPlaceholder.appendChild(alert);
+
+  if (!isLoading) {
+      setTimeout(() => {
+          alert.remove();
+      }, 3000);
+  }
+};

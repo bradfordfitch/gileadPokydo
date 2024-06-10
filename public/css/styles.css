@@ -1,0 +1,950 @@
+
+.accordion-collapse {
+  max-height: 800px; /* Adjusted to expand further */
+  overflow-y: auto;
+  overflow-x: hidden; /* Ensure no horizontal scrolling */
+}
+
+.btn.custom-toggle {
+  background-color: transparent !important;
+  color: #495057 !important;
+  border: 1px solid #ced4da !important;
+}
+
+.btn.custom-toggle.active,
+.btn.custom-toggle:active,
+.btn.custom-toggle:focus {
+  background-color: #007bff !important;
+  color: #fff !important;
+  box-shadow: none !important; /* To remove the default focus shadow */
+}
+
+/* @import "https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css"; */
+
+.newly-added {
+  background-color: yellow; /* Or any other color that suits your design */
+}
+
+.highlighted {
+  background-color: #dff0d8; /* or any color you prefer */
+}
+
+
+
+.scrollable-container {
+  overflow-y: auto;
+  max-height: 375px; /* Increased from 300px */
+}
+
+.percentage-input {
+  position: relative;
+}
+
+.percentage-input::after {
+  content: "%";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.highlight {
+  border: 2px solid red; /* Or any other styling you prefer */
+  transition: border 0.3s;
+}
+
+.btn-off:hover {
+  opacity: 0.3; /* Maintain the "turned off" appearance on hover */
+}
+
+/* Plus MInus EScalations on Program Page */
+
+/* Ensure the qty-cell itself is a flex container to horizontally center its content */
+.qty-cell {
+  display: flex;
+  justify-content: center; /* Center horizontally */
+  align-items: center; /* Center vertically */
+  position: relative; /* For absolute positioning of the hover group */
+}
+
+.qty-number {
+  display: inline-block;
+  margin: 0 10px; /* Adjust the space around the qty-number */
+  min-width: 30px; /* Match the button size or adjust as needed */
+  text-align: center;
+}
+
+.qty-hover-group {
+  display: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 50%; /* Make the hover group the full width of the cell */
+
+  justify-content: space-between; /* Distribute children (buttons) at the start and end of the container */
+}
+
+.qty-hover-group button {
+  min-width: 30px;
+  height: 30px;
+  margin: 0; /* Adjust if needed */
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qty-cell:hover .qty-hover-group {
+  display: flex;
+}
+
+/* Highlight Department Row */
+
+.highlighted {
+  background-color: rgba(111, 233, 178, 0.5); /* Bootstrap's success green with opacity */
+  animation: fadeoutHighlight 3s forwards; /* Adjust time as needed */
+}
+
+@keyframes fadeoutHighlight {
+  to {
+    background-color: transparent;
+  }
+}
+
+.vertical-hr {
+  border-left: 1px solid #333; /* Adjust color as needed */
+  height: 100%; /* This will make it stretch to the height of its container */
+  width: 0px; /* This ensures the line is thin */
+  left: auto;
+  right: auto;
+}
+
+/* .individual-seating {
+  background-color: #88d8f5;
+} */
+
+.border-left {
+  border-left: 1px solid gray; /* Adjust the color and width as needed */
+}
+
+.leftBorder {
+  border-left: 1px solid gray; /* Adjust the color and width as needed */
+  vertical-align: center;
+}
+
+
+#leftBorder {
+  border-left: solid;
+}
+
+#leftRightBorder {
+  border-left: solid;
+  border-right: solid;
+}
+
+.leftRightBorder {
+  border-left: solid;
+  border-right: solid;
+}
+
+#leftRightBottomBorder {
+  border-left: solid;
+  border-right: solid;
+  border-bottom: solid;
+}
+
+.leftRightBottomBorder {
+  border-left: solid !important;
+  border-right: solid !important;
+  border-bottom: solid !important;
+}
+
+#bottomBorder {
+  border-bottom: solid;
+}
+
+.bottomBorder {
+  border-bottom: solid !important;
+}
+
+#topBorder {
+  border-top: solid;
+}
+
+
+#halfP {
+  font-size: .75rem;
+}
+
+.twoThirdP {
+  font-size: .85rem;
+}
+
+.halfP {
+  font-size: .75rem;
+}
+
+.bigP {
+  font-size: 1.18rem;
+}
+
+@media (max-width: 600px) {
+  #halfP {
+    font-size: 0.6rem; /* smaller font size for small screens */
+  }
+}
+
+
+#pointNineRem {
+  font-size: .9rem;
+}
+
+#thinBorder {
+  border: 1px solid
+}
+
+#greyBorder {
+  border: grey
+}
+
+#p {
+  font-size: 1rem;
+}
+
+.fixed-bottom {
+  position: fixed; /* Fixes the position relative to the viewport */
+  bottom: 0;       /* Aligns the div to the bottom */
+  left: 50%;       /* Centers the div in the viewport */
+  width: 52%;      /* Ensures the div spans 60% of the width of the viewport */
+  z-index: 1000;   /* Ensures the div stays on top of other elements */
+  transform: translateX(-50%); /* Shifts the div back to center it properly */
+}
+
+
+
+
+
+
+.list-group-item:hover .additional-info {
+  visibility: visible; /* Visible on hover */
+  opacity: 1; /* Fully opaque */
+  max-height: 500px; /* Maximum height when expanded (adjust as needed) */
+}
+
+/* Hide the additional info by default */
+.additional-info {
+  visibility: hidden; /* Initially hidden */
+  opacity: 0; /* Fully transparent */
+  max-height: 0; /* Prevent it from taking up space */
+  overflow: hidden; /* Hide any overflow */
+  transition: opacity 0.4s linear, max-height 0.4s ease; /* Transition effect */
+}
+
+.shrinkBadge {
+    transform: scale(0.85);
+}
+
+/* Assymption Escalation Related */
+.badge-container {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+}
+
+
+
+.icon-left, .icon-right {
+  
+  display: none;
+  opacity: 0;
+  transition: visibility 0s, opacity 0.2s linear;
+  color: var(--bs-primary); /* This uses the CSS variable for Bootstrap's primary color */
+}
+
+
+
+.badge-container:hover .icon-left,
+.badge-container:hover .icon-right {
+  display: inline-block;
+  opacity: 1;
+}
+
+.qty-badge {
+  transition: transform 0.2s;
+}
+
+.badge-container:hover .qty-badge {
+  transform: scale(1.1); /* Optional: Scale up the badge on hover */
+}
+
+/* End of assumption escalation related */
+
+.grey-fill {
+  background-color: #f8f9fa; /* Replace with your chosen grey color */
+}
+
+.light-grey-fill {
+  background-color: #fcfcfc; /* Replace with your chosen grey color */
+}
+
+.cream-fill {
+  background-color: #FFFCF4
+}
+
+.greyOut {
+  background-color: #a3a3a3; /* Your chosen grey color */
+  color: #333;
+}
+
+/* Targeting input and slider inside elements with greyOut class */
+.greyOut input[type='number'],
+.greyOut .form-range,
+.greyOut .input-group-text {
+  background-color: #5e5e5e; /* Slightly lighter or darker grey for contrast */
+  color: #ccc; /* Lighter color for text */
+  border-color: #666; /* Grey border color */
+  opacity: 0.7; /* Optional: reduce opacity for a "disabled" look */
+}
+
+/* Further styling for the slider thumb and track */
+.greyOut .form-range::-webkit-slider-thumb {
+  background-color: #666;
+  border-color: #666;
+}
+
+.greyOut .form-range::-webkit-slider-runnable-track {
+  background-color: #747474;
+}
+
+.greyOut .form-range::-moz-range-thumb {
+  background-color: #666;
+  border-color: #666;
+}
+
+.greyOut .form-range::-moz-range-track {
+  background-color: #747474;
+}
+
+/************************ */
+
+
+.bg-primary {
+  background-color: #7AC8E5 !important;
+  border-color: #7AC8E5 !important;
+  color: black;
+}
+
+.bg-primary:hover {
+  background-color: #2aa3cf !important;
+  border-color: #2aa3cf !important;
+}
+
+.btn-primary {
+  background-color: #7AC8E5 !important;
+  border-color: #7AC8E5 !important;
+  color: black;
+  border-radius: 50px;
+  padding: 5px 15px;
+  flex-shrink: 0; /* Prevent button from shrinking */
+}
+
+.btn-light {
+  border-radius: 50px;
+  padding: 5px 15px;
+}
+
+.btn-warning {
+  color: black;
+  border-radius: 50px;
+  padding: 5px 15px;
+  flex-shrink: 0; /* Prevent button from shrinking */
+}
+
+.text-bg-primary {
+  background-color: #7AC8E5 !important;
+  border-color: #7AC8E5 !important;
+  color: black !important;
+}
+
+.btn-primary:hover {
+  background-color: #2aa3cf !important;
+  border-color: #2aa3cf !important;
+}
+
+.btn-outline-light {
+  color: white; /* Text color */
+  border-color: white; /* Border color */
+  background-color: transparent; /* Transparent background */
+  border-radius: 50px;
+  padding: 5px 15px;
+}
+
+.btn-outline-light:hover {
+  color: black; /* Text color on hover */
+  background-color: white; /* Background color on hover */
+  border-color: white; /* Border color remains the same */
+}
+
+
+.btn-success {
+  background-color: #34A853 !important;
+  border-color: #34A853 !important;
+  color: #FFFFFF;
+  border-radius: 50px;
+  padding: 5px 15px;
+  flex-shrink: 0; /* Prevent button from shrinking */
+}
+
+.text-bg-success {
+  background-color: #34A853 !important;
+  border-color: #34A853 !important;
+  color: #FFFFFF;
+}
+
+.btn-success:hover {
+  background-color: #2C8B46 !important;
+  border-color: #2C8B46 !important;
+}
+
+.btn-danger {
+  background-color: #E84855 !important;
+  border-color: #E84855 !important;
+  color: #FFFFFF;
+  border-radius: 50px;
+  padding: 5px 15px;
+  flex-shrink: 0; /* Prevent button from shrinking */
+}
+
+.btn-outline-danger {
+  border-radius: 50px;
+  padding: 5px 15px;
+  flex-shrink: 0; /* Prevent button from shrinking */
+}
+
+.text-bg-danger {
+  background-color: #E84855 !important;
+  border-color: #E84855 !important;
+  color: #FFFFFF;
+}
+
+.btn-danger:hover {
+  background-color: #D03648 !important;
+  border-color: #D03648 !important;
+}
+
+.btn-secondary {
+  background-color: #868E96 !important;
+  border-color: #868E96 !important;
+  color: #FFFFFF;
+  border-radius: 50px;
+  padding: 5px 15px;
+  flex-shrink: 0; /* Prevent button from shrinking */
+}
+
+.btn-outline-secondary {
+  border-radius: 50px;
+  padding: 5px 15px;
+  flex-shrink: 0; /* Prevent button from shrinking */
+}
+
+.btn-outline-secondary:hover {
+  background-color: #f1efef11;
+  color: #5e5e5e;
+}
+
+.bg-secondary {
+  background-color: #868E96 !important;
+  border-color: #868E96 !important;
+  color: #FFFFFF;
+  border-radius: 50px;
+  padding: 5px 15px;
+  flex-shrink: 0; /* Prevent button from shrinking */
+}
+
+.btn-secondary:hover {
+  background-color: #6C757D !important;
+  border-color: #6C757D !important;
+}
+
+.btn-light {
+  background-color: #F8F9FA !important;
+  border-color: #F8F9FA !important;
+  color: #343A40;
+}
+
+.btn-light:hover {
+  background-color: #E2E6EA !important;
+  border-color: #E2E6EA !important;
+}
+
+/*  */
+.btn-outline-primary {
+   /* Changes the text color */
+  border-color: #7AC8E5 !important; /* Changes the border color */
+}
+
+.btn-outline-primary:hover {
+  color: #fff !important; /* Optional: Changes the text color on hover */
+  background-color: #7AC8E5 !important; /* Changes the background color on hover */
+  border-color: #7AC8E5 !important; /* Keeps the border color consistent on hover */
+}
+
+.btn-outline-primary:focus, .btn-outline-primary.focus {
+  box-shadow: 0 0 0 0.25rem rgba(122, 200, 229, 0.5); /* Optional: Changes the box-shadow color on focus */
+}
+
+.btn-outline-primary:disabled, .btn-outline-primary.disabled {
+  color: #7AC8E5 !important; /* Optional: Changes the text color when disabled */
+  border-color: #7AC8E5 !important; /* Optional: Changes the border color when disabled */
+}
+
+.btn-outline-primary:active {
+  color: white !important; /* changes the text color */
+  background-color: #7AC8E5 !important; /* changes the background color */
+  border-color: #7AC8E5 !important; /* changes the border color */
+}
+
+.btn-check:active+.btn-outline-primary, 
+.btn-check:checked+.btn-outline-primary, 
+.btn-outline-primary.active, 
+.btn-outline-primary.dropdown-toggle.show, 
+.btn-outline-primary:active {
+    color: black;
+    background-color: #7AC8E5;
+    border-color: #7AC8E5;
+}
+
+.btn-check:not(active)+.btn-outline-primary, 
+.btn-check:not(checked)+.btn-outline-primary, 
+.btn-outline-primary:not(active) {
+    color: #2aa3cf
+}
+
+.nav-item a {
+  color: #2aa3cf
+}
+
+.btn.btn-outline-primary {
+  border-radius: 50px;
+}
+
+
+/*  */
+
+
+.scrollable-table {
+  overflow-x: auto; /* Enable horizontal scrolling */
+  min-width: 600px; /* Set the minimum width */
+  max-width: 100%; /* Set the maximum width */
+}
+
+
+.wide-column {
+  width: 30%; /* Adjust as needed */
+}
+
+.narrow-column {
+  width: 10%; /* Adjust as needed */
+}
+
+
+
+/* Playing Around with navbar */
+/* CSS for the Navbar */
+
+.navbar {
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 15px; /* Match the hr padding */
+  padding-right: 15px; /* Match the hr padding */
+}
+
+.navbar-brand {
+  flex-shrink: 0; /* Prevent logo from shrinking */
+}
+
+.navbar-toggler {
+  position: absolute;
+  right: 1rem;
+  top: 0.5rem;
+}
+
+.navbar-nav {
+  display: flex;
+  justify-content: center;
+  flex-grow: 1;
+}
+
+.navbar-nav .nav-link {
+  margin: 0 10px;
+}
+
+
+
+/* Custom horizontal rule styling */
+.navbar-divider {
+  border-top: 2px solid #000;
+  position: absolute;
+  top: 56px;
+  left: 15px; /* Give some space from the edge */
+  right: 15px; /* Give some space from the edge */
+  /* Hide hr by default to prevent it from showing in unwanted places */
+  display: none;
+}
+
+/* Show the hr only when it can be positioned correctly */
+@media (min-width: 1030px) {
+  .navbar-divider {
+    display: block;
+  }
+}
+
+/* Hide the hr when the navbar collapses into the hamburger menu */
+@media (max-width: 992px) {
+  .navbar-divider {
+    display: none;
+  }
+}
+
+/* This media query is adjusted to apply from 992px to prevent logo centering */
+@media (min-width: 992px) and (max-width: 1029px) {
+  .navbar-brand {
+    position: static;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .navbar {
+    justify-content: flex-start; /* Align items to the start, preventing center alignment */
+  }
+
+  .navbar-toggler {
+    position: absolute;
+    right: 0;
+  }
+}
+
+/* Adjustments for intermediate screen sizes */
+@media (min-width: 800px) and (max-width: 991px) {
+  .navbar-brand {
+    position: static; /* Use static positioning for the logo */
+  }
+
+  .navbar {
+    justify-content: flex-start; /* Align the logo to the left */
+  }
+
+  .navbar-toggler {
+    position: absolute;
+    right: 1rem;
+  }
+}
+
+/* Responsive adjustments for brand and login button placement */
+@media (min-width: 1030px) and (max-width: 1599px) {
+  .navbar {
+    justify-content: space-between;
+  }
+  .navbar-collapse {
+    justify-content: center;
+  }
+
+  .navbar-brand {
+    position: absolute;
+    left: calc((100% - 1025px) / 2);
+  }
+
+  .btn-primary.d-none.d-lg-block {
+    position: absolute;
+    right: calc((100% - 1025px) / 2);
+  }
+
+  .navbar-divider {
+    left: calc((100% - 1050px) / 2 + 15px);
+    right: calc((100% - 1050px) / 2 + 15px);
+  }
+}
+
+@media (min-width: 1600px) {
+  .container-fluid {
+    max-width: 1300px;
+    margin: auto; /* Center the container */
+  }
+
+  .navbar-brand {
+    position: absolute;
+    left: calc((100% - 1275px) / 2);
+  }
+
+  .btn-primary.d-none.d-lg-block {
+    position: absolute;
+    right: calc((100% - 1275px) / 2);
+  }
+
+  .navbar-divider {
+    left: calc((100% - 1300px) / 2 + 15px);
+    right: calc((100% - 1300px) / 2 + 15px);
+  }
+}
+
+
+/* FANCY BREADCRUMB */
+.custom-footer {
+  background-color: #7AC8E5; /* Footer background color */
+  border-radius: 50px; /* Roundness of the corners */
+  padding: 10px 30px; /* Padding inside the footer */
+  display: flex;
+  align-items: center;
+  justify-content: flex-start; /* Space out the elements */
+  color: #fff; /* Text color */
+  transition: height 0.5s ease; /* Animate height changes */
+  overflow: hidden; /* Hide the overflow */
+  flex-direction: column;
+  min-height: 60px;
+  height: auto;
+  
+}
+
+.footer-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between; /* Space out the icons and the breadcrumb */
+  top: 0; /* Align to the top */
+  width: 100%; /* Take full width of the parent */
+  z-index: 10; /* Keep it above the expanded content */
+}
+
+.footer-icon-pill {
+  background-color: #fff; /* Inverted color for the pill */
+  border-radius: 50%; /* Make it rounded */
+  width: 40px; /* Width of the pill */
+  height: 40px; /* Height of the pill */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.fa-compass {
+  color: #7AC8E5; /* Color of the icon */
+  font-size: 24px; /* Size of the icon */
+}
+
+.breadcrumb {
+  background-color: transparent; /* Remove default breadcrumb background */
+  padding: 0; /* Remove default padding */
+  margin: 0 10px; /* Adjust margin as needed */
+  list-style: none; /* Remove default list style */
+}
+
+.breadcrumb-nav {
+  display: flex;
+  align-items: center; /* Align items vertically */
+  flex-wrap: wrap; /* Allow items to wrap as needed */
+  justify-content: center;
+}
+
+.breadcrumb-nav h5 {
+  margin-bottom: 0; /* Remove bottom margin from h5 if not needed */
+  white-space: nowrap; /* Prevent "Navigation:" from wrapping */
+}
+
+@media (min-width: 768px) { /* Adjust based on Bootstrap's `sm` breakpoint */
+  .breadcrumb-nav {
+      display: flex !important; /* Override Bootstrap block display */
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+  }
+}
+
+.breadcrumb {
+  display: flex; /* Ensure list is also flex to align items */
+  padding-left: 0; /* Remove padding if list is not aligning properly */
+  list-style: none; /* Remove default list style */
+  margin-bottom: 0; /* Optional: Adjust as needed to align with "Navigation:" text */
+}
+
+
+
+.breadcrumb-item {
+  display: inline;
+  font-size: 14px; /* Adjust the font size as needed */
+}
+
+.breadcrumb-item a {
+  color: #7AC8E5; /* Color of the breadcrumb links */
+  text-decoration: none; /* Remove underline from links */
+}
+
+.breadcrumb-item+.breadcrumb-item::before {
+  content: ">";
+  padding: 0 5px; /* Adjust the spacing around the divider */
+  color: #7AC8E5; /* Color of the divider */
+}
+
+/* Show the custom divider */
+.breadcrumb-item:not(:first-child)::before {
+  display: inline-block;
+  content: ">";
+  padding-right: .5rem; /* Adjust the spacing to the right of the divider */
+  padding-left: .5rem; /* Adjust the spacing to the left of the divider */
+  color: #7AC8E5; /* Color of the divider */
+}
+
+/* Adjust the last breadcrumb item for active or strong state */
+.breadcrumb-item.active strong,
+.breadcrumb-item strong {
+  font-weight: 700; /* Bold the text */
+}
+
+.breadcrumb-item:not(.active):not(.noHover):hover {
+  text-decoration: underline;
+}
+
+.dropdown-icon {
+  cursor: pointer; /* Change cursor on hover */
+  transition: transform 0.5s ease; /* Smooth transition for rotation */
+}
+
+/* Larger size for the dropdown icon */
+.dropdown-icon i {
+  font-size: 24px; /* Smaller than the compass icon */
+
+}
+
+
+/* ... (rest of your CSS) ... */
+
+/* Media query for screens smaller than 1200 pixels */
+@media (max-width: 1199px) {
+  .footer-icon-pill, /* This selects the icons */
+  .footer-container h5, /* This selects the "Navigation" header */ 
+  .dropdown-icon i {
+    display: none; /* This hides the elements */
+  }
+}
+
+.textWhite {
+  color: white;
+  text-decoration-color: white;
+}
+
+.custom-link {
+  color: white; /* Set text color */
+  text-decoration-color: white; /* Set underline color */
+}
+
+.textBlack {
+  color: black;
+}
+
+#exportButton {
+  display: none; /* Hide the button initially */
+}
+.nav-link.active#spaceProgramTab + #exportButton {
+  display: block; /* Show the button when the Space Program tab is active */
+}
+
+
+.no-wrap {
+  flex-wrap: nowrap;
+}
+
+.dropdown-menu li {
+  position: relative;
+  }
+
+.dropdown-menu .dropdown-submenu {
+display: none;
+position: absolute;
+left: 100%;
+top: -7px;
+}
+
+.dropdown-menu .dropdown-submenu-left {
+right: 100%;
+left: auto;
+}
+
+.dropdown-menu > li:hover > .dropdown-submenu {
+display: block;
+}
+
+/* Home Page */
+.roundedRectangle {
+  border-radius: 15px;
+}
+
+
+/* Table Stuff */
+
+/* Override Bootstrap table background for all tables */
+
+
+tr:hover td {
+  background-color: #edebeba4 !important; /* Red color for high visibility */
+}
+
+
+.align-left {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  text-align: left;
+}
+
+
+#videoContainer {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: 400px; /* Larger width */
+  height: 225px; /* Adjusted height to maintain aspect ratio */
+  z-index: 1000; /* Ensures it stays on top */
+}
+
+#closeButton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  color: #fff; /* White text color for visibility */
+  background-color: #000; /* Black background for contrast */
+  width: 25px;
+  height: 25px;
+  border-radius: 50%; /* This will ensure the element is a circle */
+  font-size: 16px; /* Adjust the font size as needed */
+  line-height: 25px; /* Align the X vertically */
+  cursor: pointer;
+  box-sizing: border-box;
+  padding: 0;
+  border: none;
+  opacity: 0.7; /* Slightly see-through */
+}
+
+#closeButton:hover {
+  opacity: 1;
+}
+
+/* Add this CSS to your existing styles */
+.highlight-success {
+  background-color: #d4edda; /* Success green */
+  transition: background-color 1s ease-in-out;
+}
+
+#spinner-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(255, 255, 255, 0.8);
+  z-index: 1050;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}

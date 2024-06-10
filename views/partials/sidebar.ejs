@@ -1,0 +1,188 @@
+<style>
+    .theNav.nav-link.active {
+        color: #838586 !important; /* Ensures this color overrides other color declarations */
+    }
+
+    .theNav.nav-link {
+        color: white !important; /* Ensures this color overrides other color declarations */
+    } 
+
+    .nav-link.align-items-end {
+        margin-top: auto;
+    }
+
+    .sidebar {
+        position: fixed;
+        width: 225px;
+        height: 100vh;
+        left: -225px; /* Start off-screen */
+        transition: left 0.5s; /* Smooth slide animation */
+        z-index: 1050;
+    }
+
+    .sidebar.active {
+        left: 0 !important; /* Slide in */
+        
+    }
+
+    #helpButton {
+        text-align: left; /* Aligns text to the left */
+        display: flex; /* Makes the button's contents flex items */
+        align-items: center; /* Vertically centers the items, optional */
+        justify-content: flex-start; /* Aligns items to the start (left) */
+    }
+
+    a.disabled {
+        pointer-events: none; /* Disables click events */
+        color: grey; /* Changes color to grey to look disabled */
+        cursor: default; /* Shows default cursor instead of pointer */
+    }
+
+</style>
+
+<!-- Normal Navbar for Mobile! -->
+<nav class="navbar sticky-top navbar-expand-lg mt-2">
+    <a class="navbar-brand" href="/">
+        <img src="/visualAssets/pokydoLogo.svg" alt="Pokydo Logo" width="50" height="50">
+    </a>
+    <button class="navbar-toggler" type="button">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+</nav>
+
+
+
+<!-- Sidebar Structure -->
+<div class="collapse d-block sidebar " id="sidebar">
+    <div class="d-flex flex-column flex-shrink-0 p-3 bg-primary" style="width: 225px; height: 100vh; position: fixed;">
+        <a href="/" class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-white text-decoration-none">
+          <img src="/visualAssets/pokydoLogoInverted.svg" alt="Pokydo Logo" width="50" height="50">
+        </a>
+        <hr>
+        <ul class="nav nav-pills flex-column mb-auto" id="pillNav2" style="--bs-nav-link-color: var(--bs-white); --bs-nav-pills-link-active-color: var(--bs-primary); --bs-nav-pills-link-active-bg: var(--bs-white);">
+            
+            
+            <!-- <li class="nav-item" role="presentation">
+                <a href="/user/projects" class="nav-link ps-2 theNav text-white">
+                    <i class="bi bi-house me-2"></i>Home
+                </a>
+            </li> -->
+            <a href="#" class="nav-link ps-2 theNav text-white dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-sliders me-2"></i>Assumptions
+            </a>
+            <ul class="dropdown-menu text-small shadow">
+                <li><a class="dropdown-item " href="#">Default &raquo</a>
+                    <ul class="dropdown-menu dropdown-submenu">
+                        <li><a class="dropdown-item" href="/user/assumptions/default/squareFeet">Square Feet</a></li>
+                        <li><a class="dropdown-item" href="/user/assumptions/default/squareMeters">Square Meters</a></li>
+                    </ul>
+                </li>
+                <li><a class="dropdown-item" href="/user/assumptions/presets">Presets</a></li>
+            </ul>
+        
+            <li>
+                <a href="/user/projects" class="nav-link ps-2 theNav text-white">
+                    <i class="bi bi-building me-2"></i>Projects
+                </a>
+            </li>
+            
+            <hr class="my-2 d-none breadcrumb">
+            
+            <h6 class="text-white h6 d-none breadcrumb mx-0 pe-2 py-2 nav-link theNav" data-bs-toggle="collapse" href="#projectBreadcrumb" role="button" aria-expanded="false" aria-controls="projectBreadcrumb"><i class="bi bi-compass ms-2 me-2 mb-1"></i>Project Navigation</h6>
+            <div class="collapse show d-none breadcrumb px-0 mx-0 pe-0 align-items-center" id="projectBreadcrumb">
+                <li class="nav-item" role="presentation">
+                    <a id="crumbProjectName" href="" class="nav-link px-2 theNav text-white twoThirdP nav-link-custom">
+                        <span class="badge text-bg-light me-2">1</span>Project: <span id="projectName" class="">Test</span>
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a id="crumbScenarioName" href="" class="nav-link px-2 theNav text-white twoThirdP nav-link-custom disabled">
+                        <span class="badge text-bg-light me-2">2</span>Scenario: <span id="scenarioName" class="">Test</span>
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a id="crumbHeadcount" href="" class="nav-link px-2 theNav text-white twoThirdP">
+                        <span class="badge text-bg-light me-2">3</span>Headcount
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a id="crumbSeatAllocation" href="" class="nav-link px-2 theNav text-white twoThirdP">
+                        <span class="badge text-bg-light me-2">4</span>Seat Allocation
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a id="crumbDesignAssumptions" href="" class="nav-link px-2 me-0 theNav text-white twoThirdP">
+                        <span class="badge text-bg-light me-2">5</span>Design Assumptions
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a id="crumbProgram" href="" class="nav-link px-2 theNav text-white twoThirdP">
+                        <span class="badge text-bg-light me-2">6</span>Program
+                    </a>
+                </li>
+            </div>
+    
+            <hr class="my-2 d-none areaBreadcrumb">
+            <h6 class="text-white h6 areaBreadcrumb d-none mx-0 ps-0 pe-2 py-2 nav-link theNav" data-bs-toggle="collapse" href="#areaBreadcrumb" role="button" aria-expanded="false" aria-controls="areaBreadcrumb"><i class="bi bi-compass ms-2 me-2 mb-1"></i>Project Navigation</h6>
+            <div class="collapse show areaBreadcrumb d-none px-0 mx-0 pe-0 align-items-center" id="areaBreadcrumb">
+                <li class="nav-item" role="presentation">
+                    <a id="areaCrumbProjectName" href="" class="nav-link px-2 theNav text-white twoThirdP nav-link-custom">
+                        <span class="badge text-bg-light me-2">1</span>Project: <span id="areaProjectName" class="">Test</span>
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a  id="areaCrumbScenarioName" href="" class="nav-link px-2 theNav text-white twoThirdP nav-link-custom disabled">
+                        <span class="badge text-bg-light me-2">2</span>Scenario: <span id="areaScenarioName" class="">Test</span>
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a id="areaCrumbDesignAssumptions" href="" class="nav-link px-2 me-0 theNav text-white twoThirdP">
+                        <span class="badge text-bg-light me-2">3</span>Assumptions
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a id="areaCrumbProgram" href="" class="nav-link px-2 theNav text-white twoThirdP">
+                        <span class="badge text-bg-light me-2">4</span>Program
+                    </a>
+                </li>
+            </div>
+            
+            <hr class="my-2">
+            <button id="helpButton" class="nav-link ps-2 theNav text-white align-items-end">
+                <i class="bi bi-life-preserver me-2"></i>Help
+            </button>
+        </ul>
+        
+        <hr>
+        <% if (!currentUser) { %>
+          <div class="d-flex align-items-center text-white text-decoration-none">
+            <a href="/login" class="d-flex ps-2 align-items-center text-white text-decoration-none">
+              <strong>Log In</strong>
+            </a>
+          </div>
+        <% } else { %>
+          <div class="dropdown">
+            <a href="#" class="d-flex align-items-center text-white text-decoration-none dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+              <div class="rounded-circle me-2" style="width: 32px; height: 32px; background-color: #ffffff; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: bold; color: #7dc7e3;">
+                <%= currentUser.firstName ? currentUser.firstName[0] : '' %><%= currentUser.lastName ? currentUser.lastName[0] : '' %>
+              </div>
+              <strong><%= currentUser.firstName %></strong>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-dark text-small shadow">
+              <li><a class="dropdown-item" href="/user/settings">User Settings</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="/logout"><strong>Log Out</strong></a></li>
+            </ul>
+          </div>
+        <% } %>
+    </div>
+</div>
+
+
+
+  
+
+
+
+  
+<script src="/scripts/sidebar.js"></script> 

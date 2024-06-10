@@ -1,0 +1,131 @@
+
+
+<!-- Navbar -->
+<style>
+  .theNav.nav-link.active {
+  color: #838586 !important; /* Ensures this color overrides other color declarations */
+  font-weight: bold !important; /* Ensures boldness overrides other font-weight declarations */
+  }
+
+  .theNav.nav-link {
+    color: white !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .theNav.nav-link :hover {
+    font-weight: bold !important;
+    color: white !important; /* Ensures this color overrides other color declarations */
+  } 
+</style>
+
+
+<nav class="navbar navbar-expand-lg d-none" id="miniNav">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="/">
+      <img src="/visualAssets/pokydoLogo.svg" alt="Pokydo Logo" width="50" height="50">
+    </a>
+    <button class="navbar-toggler mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#navbarText" aria-controls="navbarText" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarText">
+      <ul class="navbar-nav ms-auto mb-2 mb-lg-0 text-end">
+        <li class="nav-item" >
+          <a class=" nav-link" href="/">Home</a>
+        </li>
+        <li class="nav-item">
+          <a class=" nav-link" href="/about">About</a>
+        </li>
+        <li class="nav-item">
+          <a class=" nav-link" href="/services">Services</a>
+        </li>
+        <li class="nav-item" >
+          <a class=" nav-link" href="/contact">Contact</a>
+        </li>
+        <% if (currentUser) {%>
+          <li class="nav-item" >
+            <a class="nav-link" href="/user/assumptions/presets">Presets</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="/user/projects">Projects</a>
+          </li>
+        <% } %>
+
+        <% if (!currentUser) {%>
+          <li class="nav-item">
+            <a href="/login" class="nav-link"><strong>Log In</strong></a>
+          </li>
+        <% } else { %>
+          <li class="nav-item">
+            <a href="/logout" class="nav-link"><strong>Log Out</strong></a>
+          </li>
+        <% } %>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<nav class="navbar sticky-top navbar-expand-lg mt-2" style="background-color: #ffffff;" id="fancyNav">
+    <!-- Logo on the left -->
+    <a class="navbar-brand" href="/">
+      <img src="/visualAssets/pokydoLogo.svg" alt="Pokydo Logo" width="50" height="50">
+    </a>
+    <!-- Toggler button for mobile view -->
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNavDropdown" aria-controls="navbarNavDropdown" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <!-- Navbar links -->
+    <div class="collapse navbar-collapse justify-content-center" id="navbarNavDropdown">
+      <ul class="nav nav-pills gap-2 p-1 small bg-primary rounded-5 shadow-sm" id="pillNav2" role="tablist" style="--bs-nav-link-color: var(--bs-white); --bs-nav-pills-link-active-color: var(--bs-primary); --bs-nav-pills-link-active-bg: var(--bs-white);">
+        <li class="nav-item" role="presentation">
+          <a class="theNav nav-link rounded-5" href="/">Home</a>
+        </li>
+        <li class="nav-item" role="presentation">
+          <a class="theNav nav-link rounded-5" href="/about">About</a>
+        </li>
+        <li class="nav-item" role="presentation">
+          <a class="theNav nav-link rounded-5" href="/services">Services</a>
+        </li>
+        <li class="nav-item" role="presentation">
+          <a class="theNav nav-link rounded-5" href="/contact">Contact</a>
+        </li>
+        <% if (currentUser) {%>
+        <li class="nav-item dropdown" role="presentation">
+          <a
+            class="theNav nav-link dropdown-toggle rounded-5"
+            href="#"
+            role="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false">
+            Assumptions
+          </a>
+          <ul class="dropdown-menu">
+            <li>
+              <a class="dropdown-item" href="#">Default &raquo</a>
+              <ul class="dropdown-menu dropdown-submenu">
+                <li>
+                  <a class="dropdown-item" href="/user/assumptions/default/squareFeet">Square Feet</a>
+                </li>
+                <li>
+                  <a class="dropdown-item" href="/user/assumptions/default/squareMeters">Square Meters</a>
+                </li>
+              </ul>
+            </li>
+            <li><a class="dropdown-item" href="/user/assumptions/presets">Presets</a></li>
+          </ul>
+        </li>
+        <li class="nav-item" role="presentation">
+          <a class="theNav nav-link rounded-5" href="/user/projects">Projects</a>
+        </li>
+        <% } %>
+      </ul>
+    </div>
+    <!-- Log in/out button -->
+    <% if (!currentUser) {%>
+      <a href="/login" class="btn btn-primary d-none d-lg-block"><strong>Log In</strong></a>
+    <% } else { %>
+      <a href="/logout" class="btn btn-primary d-none d-lg-block"><strong>Log Out</strong></a>
+    <% } %>
+
+</nav>
+
+<!-- End Navbar -->
+<script src="/scripts/navbar.js"></script> 

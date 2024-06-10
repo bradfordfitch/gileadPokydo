@@ -1,0 +1,257 @@
+<% layout('layouts/boilerplate') %>
+
+<style>
+  li:hover {
+    background-color: lightgray;
+  }
+
+  .list-group-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+  }
+  
+  .left-content {
+      display: flex;
+      align-items: center;
+  }
+
+
+  .quantity-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .change-qty {
+    cursor: pointer;
+    width: 20px;
+    height: 20px;
+    background: #f2f2f2;
+    border-radius: 4px;
+    padding: 8px;
+    border: 1px solid #ddd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none; /* prevent text selection */
+  }
+
+  .qty-input {
+    width: 35px; /* Adjust the width to your preference */
+    height: 20px;
+    font-size: 12px; /* Adjust the font size to your preference */
+    align-items: center;
+  }
+
+  .change-qty {
+    min-width: 20px; /* Adjust the min-width to keep the buttons small */
+  }
+
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* Firefox */
+  input[type=number] {
+    -moz-appearance: textfield;
+  }
+
+  .carousel-inner img {
+    max-height: 200px; /* Adjust the height as needed */
+    object-fit: cover;
+  }
+
+  .carousel-item {
+    position: relative;
+  }
+
+  .delete-icon {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    color: white;
+    background-color: rgba(0, 0, 0, 0.5);
+    padding: 5px;
+    border-radius: 50%;
+    cursor: pointer;
+    z-index: 10;
+  }
+
+  .carousel-control-prev-icon,
+  .carousel-control-next-icon {
+    background-color: rgba(0, 0, 0, 0.5);
+    padding: 10px;
+    border-radius: 50%;
+  }
+</style>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<div class="container">
+  <h1>Edit Space Component</h1>
+  <div class="card card-body">
+    <form
+      class="row g-3 mt-0 needs-validation d-grid"
+      id="editAttributeForm"
+      method="POST"
+      action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/components/<%= componentId %>?_method=PUT"
+      novalidate
+      enctype="multipart/form-data"
+      >
+      
+      <div class="row ">
+        <div class="col-12 col-lg-4  mb-3">
+          <input type="text" class="form-control attributeForm" id="attributeName" name="attribute[name]" placeholder="Name" value="<%= component.name %>"  required>
+        </div>
+        <div class="col-12 col-lg-4  mb-3">
+          <input type="text" class="form-control attributeForm" id="attributeCategory" name="attribute[category]" placeholder="Category" list="attributeCategoryList" value="<%= component.category %>" required>
+            <datalist id="attributeCategoryList">
+              <% for (const category of attributeCategories) { %>
+                <option value="<%= category %>" <%= component.category == category ? 'selected' : '' %>><%= category %></option>
+              <% } %>
+            </datalist>
+        </div>
+        <!-- <div class="col-6 col-xl-3">
+          <input type="hidden" min="1" class="form-control attributeForm" id="attributeQty" name="attribute[qty]" placeholder="Qty" value="<%= component.qty %>" required>
+        </div> -->
+        <div class="col-12 col-lg-4 mb-3">
+          <input type="number" min="1" class="form-control attributeForm" id="attributePrice" name="attribute[price]" placeholder="Unit Price" value="<%= component.price %>">
+        </div>
+      </div>
+      <div class="row">
+        <div class="col-12">
+          <input type="text" class="form-control attributeForm" id="attributeLink" name="attribute[link]" placeholder="Link" value="<%= component.link %>">
+        </div>
+        <div class="col-12 mt-3">
+          <textarea class="form-control attributeForm" id="attributeNotes" placeholder="Notes" name="attribute[notes]" rows="3"><%= component.notes %></textarea>
+        </div>
+      </div>
+      
+      <div class="col mb-2">
+        <a class="btn btn-outline-secondary" data-bs-toggle="collapse" href="#showAllSpaces" role="button" aria-expanded="<%= linkedSpaces.length ? 'true' : 'false' %>" aria-controls="showAllSpaces">
+          Link Component to Spaces
+        </a>
+
+        <a class="btn btn-outline-secondary ms-2" data-bs-toggle="collapse" href="#photos" role="button" aria-expanded="false" aria-controls="photos">
+          Images
+        </a>
+      </div>  
+
+      <div class="collapse" id="photos">
+        <div class="row">
+          <div class="col-12 col-md-6 col-lg-4">
+            <% if (component.images && component.images.length > 0) { %>
+              <div id="carouselExampleControls" class="carousel slide" data-bs-ride="carousel">
+                <div class="carousel-inner">
+                  <% component.images.forEach((image, index) => { %>
+                    <div class="carousel-item <%= index === 0 ? 'active' : '' %>">
+                      <img src="<%= image.url %>" class="d-block w-100" alt="<%= component.name %> Image">
+                      <div class="delete-icon" data-image-id="<%= image.hash %>"><i class="bi bi-trash3"></i></div>
+                    </div>
+                  <% }) %>
+                </div>
+                <button class="carousel-control-prev" type="button" data-bs-target="#carouselExampleControls" data-bs-slide="prev">
+                  <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                  <span class="visually-hidden">Previous</span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#carouselExampleControls" data-bs-slide="next">
+                  <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                  <span class="visually-hidden">Next</span>
+                </button>
+              </div>
+            <% } %>
+          </div>
+        </div>
+        
+        <h6 class="mt-2">Add Photos</h6>
+        <input type="file" name="image" class="" id="" multiple >
+        <!-- <input type="hidden" name="deleteImages" value="" id="deleteImages"> -->
+      </div>
+      
+      <div class="collapse <%= linkedSpaces.length ? 'show' : '' %>" id="showAllSpaces">
+        <div class="row">
+          <div class="col-lg-6 col-12">
+            <h5>Unlinked Spaces</h5>
+            <div class="card" style="max-height: 500px; overflow-y: auto;">
+              <ul class="list-group list-group-flush">
+                <% spaces.forEach(space => { %>
+                  <% if (!linkedSpaces.includes(space._id)) { %>
+                    <li class="list-group-item spaceListItem" spaceid="<%= space._id %>">
+                      <div>
+                          <div class="badge text-bg-secondary halfP"><%= space.category %></div>
+                          <div class="halfP"><%= space.fullName %></div>
+                      </div>
+                      <div class="quantity-controls d-none">
+                        <button type="button" class="btn change-qty minus">-</button>
+                        <input type="number" class="form-control qty-input text-center" name="attributeQuantities[<%= space._id %>]" min="1" value="1">
+                        <button type="button" class="btn change-qty plus">+</button>
+                      </div>
+                      <span class="badge text-bg-success align-items-end spaceListLinkButton" spaceid="<%= space._id %>">
+                          <i class="bi bi-link-45deg"></i>
+                      </span> 
+                    </li>   
+                  <% } %>
+                <% }) %>
+              </ul>
+            </div>
+          </div>
+          <div class="col-lg-6 col-12 mt-lg-0 mt-3">
+            <h5>Linked Spaces <span>(Qty of <u><%= component.name %></u>)</span></h5> 
+            <div class="card" style="max-height: 500px; overflow-y: auto;">
+              <ul class="list-group list-group-flush" id="associatedSpacesList">
+                <% linkedSpaces.forEach(space => { %>
+                  <% const qty = space.attributes.find(att => att._id.toString() === component._id.toString()).qty %>
+                  <li class="list-group-item spaceListItem" spaceid="<%= space._id %>">
+                    <div>
+                        <div class="badge text-bg-secondary halfP"><%= space.category %></div>
+                        <div class=" halfP"><%= space.fullName %></div>
+                    </div>
+                    <div class="quantity-controls">
+                      <button type="button" class="btn change-qty minus">-</button>
+                      <input type="number" class="form-control qty-input text-center" name="attributeQuantities[<%= space._id %>]" min="1" value="<%= qty %>">
+                      <button type="button" class="btn change-qty plus">+</button>
+                    </div>
+                    <span class="badge text-bg-success align-items-end spaceListLinkButton" spaceid="<%= space._id %>">
+                        <i class="bi bi-link-45deg"></i>
+                    </span> 
+                  </li>  
+                <% }) %>
+              </ul>
+            </div>          
+          </div>
+        </div>
+      </div>
+        
+    <div class="row my-3 mb-0">
+      <div class="col d-grid">
+        <a
+          class="btn btn-secondary "
+          <% if (project.master) { %>
+            <% if (scenario.master === true) { %>
+              <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') { %>
+                href="/user/assumptions/default/squareFeet#attributes"
+              <% } %>
+              <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') { %>
+                href="/user/assumptions/default/squareMeters#attributes"
+              <% } %>
+            <% } %>
+            href="/user/assumptions/presets/<%=scenarioId%>#attributes"
+          <% } %>
+          >Back
+        </a>
+      </div>
+      <div class="col d-grid"><button type="submit" class="btn btn-primary">Save Changes</button></div>
+      
+    </div>
+    </form>
+  </div>
+</div>
+
+<div id="data" style="display: none;" data-project-id="<%= projectId %>" data-scenario-id="<%= scenarioId %>"></div>
+
+<!-- Adjust your script paths as needed -->
+<script src="/scripts/user/attributes/details.js"></script>
+<script src="/js/preventDoubleClick.js"></script>

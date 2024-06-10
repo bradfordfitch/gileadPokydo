@@ -1,0 +1,183 @@
+<% layout('layouts/boilerplate') %>
+
+<style>
+    li:hover {
+      background-color: lightgray;
+    }
+  
+    .list-group-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .left-content {
+        display: flex;
+        align-items: center;
+    }
+
+    .rotate-icon {
+        display: inline-block; /* or 'block', depending on your layout */
+        transition: transform 0.3s ease;
+    }
+
+    .rotate {
+        transform: rotate(180deg);
+    }
+
+    .btn-outline-secondary:hover {
+        background-color: rgb(223, 223, 223);
+    }
+
+    .tableRow.dragging {
+    opacity: .5;
+    background-color: #e9ecef;
+  }
+  
+</style>
+
+<!-- Placeholder for the alert -->
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+
+
+<div class="mb-3" style="display: flex; justify-content: space-between; align-items: center;">
+    <h3 class="">
+        <a class="" href="/user/projects/<%= projectId %>" style="text-decoration: none;" >
+            <i class="bi bi-arrow-left-circle" style="color: black; text-decoration: none;"></i>
+        </a>
+        Side-by-Side Analysis
+    </h3>
+    <span>
+      <span class="btn btn-secondary btn-sm" id="toggleCurrentStateVisibility">
+        <i class="bi bi-eye-fill"></i> Current State
+      </span>
+    
+      <span class="btn btn-secondary btn-sm" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Click-and-drag rows to reorder">
+        <i class="bi bi-arrow-down-up"></i>
+         Reorder
+      </span>
+      <span class="btn btn-danger btn-sm" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Hover over measure name you want to remove and click red x">
+        <i class="bi bi-dash-circle"></i>
+         Measures
+      </span>
+      <span class="btn btn-success btn-sm" id="addNewMeasuresButton" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Click me to add more measures">
+        <i class="bi bi-plus-circle"></i> Measures
+      </span>
+    </span>
+    
+</div>
+
+
+<div class="table-responsive" style="max-height: 900px; overflow-y: auto;">
+  <table class="table">
+    <thead class="table-light">
+        <tr>
+            <th>Measure</th>
+            <th class="currentStateColumn text-center">Current State</th> <!-- Column to toggle visibility -->
+            <% scenarios.forEach(scenario => { %>
+                <th class="text-center"><%= scenario.name %></th>
+            <% }); %>
+        </tr>
+    </thead>
+    <tbody>
+        <% measureValues.forEach(({ measure, values }) => { %>
+        <tr class="tableRow" id="row-<%= measure.measureId %>" draggable="true">
+            <td class="measureName">
+                <%= measure.name %> <span class="badge text-bg-danger remove-btn d-none" measure-id="<%= measure.measureId %>"><i class="bi bi-x-circle"></i></span>
+            </td>
+            <td class="currentStateColumn text-center">
+                <% if(measure.currentState) { %>
+                    <span class="currentStateSpan " data-measure-id="<%= measure.measureId %>"><%= measure.currentState %></span>
+                <% } else { %>
+                    <input type="text" class="form-control text-center" name="currentState-<%= measure.measureId %>" placeholder="Enter current state">
+                <% } %>
+            </td>
+            <% values.forEach(value => { %>
+                <td class="text-center"><%= value %></td> <!-- Displaying scenario values -->
+            <% }); %>
+        </tr>
+        <% }); %>
+    </tbody>
+</table>
+</div>
+  
+
+  
+
+<div class="modal fade" id="selectRowCategoryModal">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        
+        <div class="modal-content">
+            <div class="modal-header text-white" style="background-color: #88d8f5;">
+                <h5 class="modal-title">Select Measures</h5>
+            </div>
+            <div class="modal-body">
+                
+                
+                <div class="row">
+                  <% let categories = {}; %>
+                  <% measures.forEach(measure => { %>
+                    <% if(!measure.isEnabled) { %>
+                      <% if(!categories[measure.category]) { categories[measure.category] = []; } %>
+                      <% categories[measure.category].push(measure); %>
+                    <% } %>
+                  <% }); %>
+                  
+                  <% Object.keys(categories).forEach((category, index) => { %>
+                    <% if(categories[category].length > 0) { %>
+                      <div class="col-4">
+                        <div class="d-grid gap-2">
+                            <a class="h5 btn btn-outline-secondary" style="text-decoration: none;" data-bs-toggle="collapse" href="#collapse<%= index %>" role="button" aria-expanded="false" aria-controls="collapse<%= index %>">
+                                <%= category %> <i class="bi bi-caret-down rotate-icon"></i>
+                            </a>
+                        </div>
+                        
+                        <div class="collapse" id="collapse<%= index %>">
+                          <div class="card" style="max-height: 250px; overflow-y: auto;">
+                            <ul class="list-group list-group-flush">
+                              <% categories[category].forEach(measure => { %>
+                                <li class="list-group-item attributeListItem" id="measure-<%= measure.measureId %>">
+                                  <div><%= measure.name %></div>
+                                  <span class="badge text-bg-success align-items-end" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Add as row to side-by-side">
+                                    <i class="bi bi-plus-circle"></i>
+                                  </span>
+                                </li>
+                              <% }); %>
+                            </ul>
+                          </div>
+                        </div>
+                      </div>
+                    <% } %>
+                  <% }); %>
+                </div>
+            </div>
+              
+              
+              
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-success btn-sm" rowNumber="1" id="addNewCategoryButton">Add</button>
+            </div>
+            
+        </div>
+    </div>
+</div>
+
+<form 
+    method="POST"
+    action="/user/projects/<%= projectId %>/addMeasures?_method=PUT"
+    id="addMeasureForm"
+    >
+</form>
+
+<div 
+  id="data" 
+  style="display: none;" 
+  project-id="<%= projectId %>" 
+  currency-symbol="<%= currencySymbol %>"
+  >
+</div>
+
+<script src="/scripts/user/project/sideBySide.js"></script>
+<script src="/js/preventDoubleClick.js"></script>

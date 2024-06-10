@@ -1,0 +1,593 @@
+<% layout('layouts/boilerplate') %>
+
+<style>
+  li:hover {
+    background-color: lightgray;
+  }
+
+  .list-group-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+  }
+  
+  .left-content {
+      display: flex;
+      align-items: center;
+  }
+
+
+  .quantity-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .change-qty {
+    cursor: pointer;
+    width: 20px;
+    height: 20px;
+    background: #f2f2f2;
+    border-radius: 4px;
+    padding: 8px;
+    border: 1px solid #ddd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none; /* prevent text selection */
+  }
+
+  .qty-input {
+    width: 35px; /* Adjust the width to your preference */
+    height: 20px;
+    font-size: 12px; /* Adjust the font size to your preference */
+    align-items: center;
+  }
+
+  .change-qty {
+    min-width: 20px; /* Adjust the min-width to keep the buttons small */
+  }
+
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* Firefox */
+  input[type=number] {
+    -moz-appearance: textfield;
+  }
+</style>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<div class="container">
+  <h1>New Space</h1>
+  <div class="card card-body">
+    <form
+      class="row g-3 mt-0 needs-validation d-grid"
+      id="newSpaceForm"
+      method="POST"
+      action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces"
+      novalidate>
+    <div class="row mb-2">
+      <div class="col-6">
+        <h5 class="mb-3">Basic Information</h5>
+      </div>
+      <div class="col-6">
+        <div class="row">
+          <div class="col-6 col-xl-8 text-start text-md-end mb-md-3 justify-content-center">
+            On by Default:
+          </div>
+          <div class="col-6 col-xl-4 mb-3">
+            <div class="form-group col ">
+              <div
+                class="btn-group btn-group-sm d-flex"
+                role="group"
+                aria-label="On By Default Radio Button Group">
+                
+                <input type="radio" class="btn-check form-control" name="space[onByDefault]"
+                id="btnradio5" value="true" autocomplete="off" checked />
+                <label class="btn btn-sm btn-outline-primary" for="btnradio5">On</label>
+        
+                <input type="radio" class="btn-check form-control" name="space[onByDefault]"
+                id="btnradio6" value="false" autocomplete="off" />
+                <label class="btn btn-sm btn-outline-primary" for="btnradio6">Off</label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6 col-xl-3 mb-3">
+        <label for="name" class="form-label">Name <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
+        <input
+          type="text"
+          class="form-control"
+          id="name"
+          name="space[name]"
+          required
+          />
+        <div class="invalid-feedback">Space must have a name</div>
+      </div>
+      <div class="col-md-6 col-xl-3 mb-3">
+        <label for="category" class="form-label">Category <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
+        <input type="text" class="form-control" id="category" name="space[category]" list="categoryList" required/>
+        <datalist id="categoryList">
+          <% for (const category in categoryMap) { %>
+            <option value="<%= category %>">
+          <% } %>
+        </datalist>
+        <div class="invalid-feedback">Space must have a category</div>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <label for="subcategory" class="form-label">Subcategory <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
+        <input type="text" class="form-control" id="subcategory" name="space[subcategory]" list="subcategoryList" />
+        <datalist id="subcategoryList">
+          
+        </datalist>
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <label for="style" class="form-label">Style <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
+        <input
+          type="text"
+          class="form-control"
+          id="style"
+          name="space[style]"
+          />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-12">
+        <label for="description" class="form-label mt-3">Description</label>
+        <textarea class="form-control" id="description" name="space[description]" rows="3"></textarea>
+      </div>
+    </div>
+
+    <hr class="mb-1">
+    
+    <h5 class="mb-3">Design Characteristics</h5>
+    <div class="row">
+      <!-- Open/Enclosed -->
+      <div class="col col-xl-3">
+        <label class="form-label" for="openEnclosed">Open or Enclosed <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
+        <div class="btn-group d-flex" role="group" id="openEnclosed" aria-label="Open/Enclosed Radio Button Group">
+          <input type="radio" class="btn-check form-control" name="space[openEnclosed]" id="openSpace"
+          value="Open" autocomplete="off" />
+          <label class="btn btn-outline-primary" for="openSpace">Open</label>
+  
+          <input type="radio" class="btn-check form-control" name="space[openEnclosed]" id="enclosedSpace"
+          value="Enclosed" autocomplete="off" checked/>
+          <label class="btn btn-outline-primary" for="enclosedSpace">Enclosed</label>
+        </div>
+      </div>
+      <!-- Num Seats -->
+      <div class="col col-xl-2">
+        <label for="seats" class="form-label">Seats </label>
+        <input
+          type="number"
+          class="form-control"
+          id="seats"
+          name="space[seats]"
+          min="0"
+            />
+      </div>
+      <!-- Size Card -->
+      <div class="col-12 pt-1">
+        <div class="row">
+          <div class="col-12 col-xl-8 card px-3 pt-3 pb-1 m-2">
+            <div class="row">
+              <div class="col-6" id="sizeTypeContainer">
+                <label class="form-label" for="sizeType">Size<span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
+                <div class="btn-group d-flex" role="group" id="sizeType" aria-label="Does space have a set, fixed size?">
+                  <input type="radio" class="btn-check form-control" name="space[size][fixed]" id="btnradioFixed" value="true" autocomplete="off" checked/>
+                  <label class="btn btn-outline-primary" for="btnradioFixed">Fixed</label>
+          
+                  <input type="radio" class="btn-check form-control" name="space[size][fixed]" id="btnradioVariable" value="false" autocomplete="off" />
+                  <label class="btn btn-outline-primary" for="btnradioVariable">Variable</label>
+                </div>
+              </div>
+              <div class="col-6 fixedSize">
+                <label for="fixedSize" class="form-label" id="fixedSizeLabel">Fixed Size</label><span class="ms-1 badge bg-primary rounded-pill shrinkBadge">Required</span>
+                <div class="input-group">
+                  <input
+                  type="number"
+                  class="form-control"
+                  step=<%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? '.1' : '.01' %> 
+                  id="fixedSize"
+                  name="space[size][size]" 
+                  aria-describedby="unitOfMeasurement" 
+                  min="0"
+                  />
+                  <span class="input-group-text" id="unitOfMeasurement"><%= scenario.shortGenericUnitOfMeasurement %></span>
+                </div>
+              </div>
+              <!-- If space size is variable -->
+              <!-- Allocation -->
+              <div class="col-12 variableSize mt-3 px-3">
+                <div class="row">
+                  <div class="col-12 card py-2">
+                    <div class="row">
+                      <div class="col-12">
+                        <label for="variableSizeX" class="form-label" id="sizeInputLabel">Variable Size</label><span class="ms-1 badge bg-primary rounded-pill shrinkBadge">Required</span>
+                      </div>
+                      <div class="col-md-4">
+                        <div class="input-group">
+                          <input
+                            type="number"
+                            class="form-control"
+                            id="variableSizeX"
+                            name="space[size][variableSize][x]"
+                            step=<%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? '.1' : '.01' %> 
+                            min="0"/>
+                          <span class="input-group-text" id="variableSizeXUnit"><%= scenario.shortGenericUnitOfMeasurement %></span>
+                        </div>
+                      </div>
+                      <div class="col-md-4">
+                        <div class="input-group " id="variableSizeYGroup">
+                          <span class="input-group-text" id="variableSizeYUnit">for every</span>
+                          <input
+                            type="number"
+                            class="form-control"
+                            id="variableSizeY"
+                            name="space[size][variableSize][y]"
+                            min="0"/>
+                        </div>
+                      </div>
+                      <div class="col-md-4">
+                        <select name="space[size][variableSize][allocationUnit]" id="variableSizeUnit" class="form-select" aria-label="Default select example">
+                          <option value="individual seats">individual seats</option>
+                          <option value="headcount">headcount</option>
+                          <option value="sharing population">sharing population</option>
+                          <option value="building">building</option>
+                          <option value="floors">floors</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="row mt-3 mb-2">
+              <div class="col-4 variableSize">
+                <label for="minSize" class="form-label" id="sizeInputLabel">Minimum Size</label><span class="ms-1 px-2 badge bg-secondary rounded-pill shrinkBadge">Optional</span>
+                <div class="input-group" id="minSizeGroup">
+                  <input
+                  type="number"
+                  class="form-control"
+                  id="minSize"
+                  name="space[size][min]" 
+                  aria-describedby="unitOfMeasurement" 
+                  min="0"/>
+                  <span class="input-group-text"><%= scenario.shortGenericUnitOfMeasurement %></span>
+                </div>
+              </div>
+              <div class="col-4 variableSize">
+                <label for="maxSize" class="form-label" id="sizeInputLabel">Maximum Size</label><span class="ms-1 px-2 badge bg-secondary rounded-pill shrinkBadge">Optional</span>
+                <div class="input-group" id="maxSizeGroup">
+                  <input
+                  type="number"
+                  class="form-control"
+                  id="maxSize"
+                  name="space[size][max]" 
+                  aria-describedby="unitOfMeasurement" 
+                  min="0"/>
+                  <span class="input-group-text"><%= scenario.shortGenericUnitOfMeasurement %></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Dimensions -->
+      <div class="col-6 xol-xl-4 card m-2 mt-1 px-3 pt-3 pb-1">
+        <label for="dimensionL" class="form-label">Dimensions <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
+        <div class="row">
+          <div class="col-6">
+            <div class="input-group" id="length">
+              <input
+              type="number"
+              class="form-control"
+              id="dimensionL"
+              name="space[size][dimensionL]" 
+              aria-describedby="length" 
+              min="0"
+              step=<%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? '.1' : '.01' %> 
+              />
+              <span class="input-group-text" id="unitOfMeasurement"><%= scenario.shortGenericUnitOfMeasurement %></span>
+            </div>
+            <label for="dimensionL" class="form-label">
+              Length
+            </label>
+          </div>
+          <div class="col-6">
+            <div class="input-group" id="width">
+              <input
+              type="number"
+              class="form-control"
+              id="dimensionW"
+              name="space[size][dimensionW]" 
+              aria-describedby="width" 
+              min="0"
+              step=<%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? '.1' : '.01' %> 
+              />
+              <span class="input-group-text" id="unitOfMeasurement"><%= scenario.shortGenericUnitOfMeasurement %></span>
+            </div>
+            <label for="dimensionW" class="form-label">
+              Width
+            </label>
+          </div>
+        </div>
+        
+      </div> 
+    </div>
+
+
+    <!-- Attributes -->
+    <p class="d-inline-flex gap-1 mt-2 mb-0">
+      <a class="btn btn-outline-secondary" id="collapseAddAttributeButton" data-bs-toggle="collapse" href="#addAttributes" role="button" aria-expanded="false" aria-controls="addAttributes">
+        Optional: Add Space Component
+      </a>
+    </p>
+    <div class="collapse mt-2" id="addAttributes">
+      <div class="row">
+        <div class="col-6">
+          <h5>Unlinked Components <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/components/new" class="badge text-bg-success align-items-end d-none" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Create a new space component" style="text-decoration: none;"><strong>+</strong></a> </h5>
+          <div class="card" style="max-height: 500px; overflow-y: auto;">
+            <ul class="list-group list-group-flush">
+              <% unlinkedAttributes.forEach(attribute => { %>
+                <li class="list-group-item attributeListItem" attributeid="<%= attribute._id %>">
+                  <div>
+                      <span class="badge text-bg-secondary"><%= attribute.category %></span>
+                      <span class="text-end halfP"><%= attribute.name %></span>
+                  </div>
+                  <div class="quantity-controls d-none">
+                    <button type="button" class="btn change-qty minus">-</button>
+                    <input type="number" class="form-control qty-input text-center" name="attributeQuantities[<%= attribute._id %>]" min="1" value="1">
+                    <button type="button" class="btn change-qty plus">+</button>
+                  </div>
+                  <span class="badge text-bg-success align-items-end attributeListLinkButton" attributeid="<%= attribute._id %>" >
+                      <i class="bi bi-link-45deg"></i>
+                  </span> 
+                </li>   
+              <% }) %>
+            </ul>
+          </div>
+        </div>
+        <div class="col-6">
+          <h5>Linked Components</h5>
+          <div class="card" style="max-height: 500px; overflow-y: auto;">
+            <ul class="list-group list-group-flush" id="associatedSpacesList">
+              
+            </ul>
+          </div>          
+        </div>
+      </div>   
+    </div>  
+
+
+
+    <hr class="mb-1 allocationRow">
+
+    <div class="row my-2 allocationRow">
+      <div class="col">
+        <h5 class="spaceAllocationHeader">Quantity of Space Allocation</h5>
+      </div>  
+      
+    </div>
+    
+    <div class="row allocationRow d-flex">
+      <!-- Primary Qty Allocation -->
+      <div class="col-lg-6 col-12 col-xl-4 allocationRow">
+        <div class="card p-2 me-0">
+          <div class="h6" id="primaryAllocationHeader">Primary Allocation</div>
+          <div class="row">
+            <div class="col-md-3">
+              <input
+                type="number"
+                class="form-control"
+                id="x"
+                name="space[primaryAllocation][x]"
+                min="1"
+                />
+              <label for="x" class="form-label">
+                X
+              </label>
+            </div>
+            <div class="col-md-3">
+              <input
+                type="number"
+                class="form-control"
+                id="y"
+                name="space[primaryAllocation][y]"
+                min="1"
+                  />
+              <label for="y" class="form-label">Y</label>
+            </div>
+    
+            <div class="col-md-6">
+              <select name=space[primaryAllocation][allocationUnit] id="unit" class="form-select" aria-label="Default select example">
+                <option value="individual seats">individual seats</option>
+                <option value="headcount">headcount</option>
+                <option value="sharing population">sharing population</option>
+                <option value="building">building</option>
+                <option value="floors">floors</option>
+                <% if (scenario.flow === "Headcount") { %>
+                  <option value="specific departments">specific departments*</option>
+                <% } %>
+              </select>
+              <label for="unit" class="form-label">Unit</label>
+            </div>
+            
+            <div id="primaryAllocationExplainer" class="fw-light text-wrap col-md-12">
+              Replace via script
+            </div>
+            <p class="d-inline-flex gap-1 mb-0 mt-2">
+              <a class="btn btn-outline-secondary" data-bs-toggle="collapse" href="#specifyRoundingPrimary" role="button" aria-expanded="false" aria-controls="specifyRoundingPrimary">
+                Optional: Rounding
+              </a>
+            </p>
+            <div class="collapse mt-2" id="specifyRoundingPrimary">
+                <div class="btn-group" role="group" aria-label="Specify how to round quantity">
+                  <input type="radio" value="Down" class="btn-check" name="space[primaryAllocation][round]" id="btnradio1" autocomplete="off">
+                  <label class="btn btn-outline-secondary" for="btnradio1">Down</label>
+                
+                  <input type="radio" value="Nearest" class="btn-check" name="space[primaryAllocation][round]" id="btnradio2" autocomplete="off" checked>
+                  <label class="btn btn-outline-secondary" for="btnradio2">Nearest Whole</label>
+                
+                  <input type="radio" value="Up" class="btn-check" name="space[primaryAllocation][round]" id="btnradio3" autocomplete="off">
+                  <label class="btn btn-outline-secondary" for="btnradio3">Up</label>
+                </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Alternative Qty Allocation -->
+      <div class="col-lg-6 col-12 col-xl-4 allocationRow">
+        <div class="card p-2 ">
+          <div class="h6">Alternative Allocation</div>
+          <div class="row">
+            <div class="col-md-3">
+              <input
+                type="number"
+                class="form-control"
+                id="alternativeX"
+                name="space[alternativeAllocation][x]"
+                min="1"
+                  />
+              <label for="alternativeX" class="form-label">
+                X
+              </label>
+            </div>
+            <div class="col-md-3">
+              <input
+                type="number"
+                class="form-control"
+                id="alternativeY"
+                name="space[alternativeAllocation][y]"
+                min="1"
+                />
+              <label for="alternativeY" class="form-label">Y</label>
+            </div>
+            <div class="col-md-6">
+              <select name=space[alternativeAllocation][allocationUnit] id="alternativeUnit" class="form-select" aria-label="Default select example">
+                <option value="individual seats">individual seats</option>
+                <option value="headcount">headcount</option>
+                <option value="sharing population">sharing population</option>
+                <option value="building">building</option>
+                <option value="floors">floors</option>
+                <% if (scenario.flow === "Headcount") { %>
+                  <option value="specific departments">specific departments*</option>
+                <% } %>
+              </select>
+              <label for="alternativeUnit" class="form-label">Unit</label>
+            </div>
+            <div id="alternativeAllocationExplainer" class="fw-light  col-md-12">
+              Alternative Allocation Explainer
+            </div>
+            <p class="d-inline-flex gap-1 mb-0 mt-2">
+              <a class="btn btn-outline-secondary" data-bs-toggle="collapse" href="#specifyRoundingAlternative" role="button" aria-expanded="false" aria-controls="specifyRoundingAlternative">
+                Optional: Rounding
+              </a>
+            </p>
+            <div class="collapse mt-2" id="specifyRoundingAlternative">
+                <div class="btn-group" role="group" aria-label="Specify how to round quantity">
+                  <input type="radio" value="Down" class="btn-check" name="space[alternativeAllocation][round]" id="btnradio1" autocomplete="off">
+                  <label class="btn btn-outline-secondary" for="btnradio1">Down</label>
+                
+                  <input type="radio" value="Nearest" class="btn-check" name="space[alternativeAllocation][round]" id="btnradio2" autocomplete="off" checked>
+                  <label class="btn btn-outline-secondary" for="btnradio2">Nearest Whole</label>
+                
+                  <input type="radio" value="Up" class="btn-check" name="space[alternativeAllocation][round]" id="btnradio3" autocomplete="off">
+                  <label class="btn btn-outline-secondary" for="btnradio3">Up</label>
+                </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Composition -->
+      <div class="col-lg-6 col-12 col-xl-4 d-flex" id="compositionCard">
+        <div class="card p-2">
+          <div class="h6">Collaboration Composition</div>
+          
+          
+          <div class="row">
+            <div class="col-5">
+              <div class="input-group">
+                <input 
+                type="number"
+                class="form-control"
+                id="composition"
+                name="space[composition]"
+                min="0"
+                max="100"
+                placeholder="Ex: 20"
+                aria-label="Composition Percentage"
+                aria-describedby="compPercent">
+                <span class="input-group-text" id="compPercent">%</span>
+              </div>
+            </div>
+            <div class="col-12 fw-light">
+              <span class="halfP">When allocating meeting space by a target collaboration ratio, percent of seats that will be this collaboration space.</span>
+            </div>
+          </div>
+          
+         
+          
+        </div>
+      </div>
+    </div>
+    
+    <div class="row my-3 mb-0">
+      <div class="col d-grid">
+        <a
+          class="btn btn-secondary "
+          <% if (project.master) { %>
+            <% if (scenario.master === true) { %>
+              <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') { %>
+                href="/user/assumptions/default/squareFeet"
+              <% } %>
+              <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') { %>
+                href="/user/assumptions/default/squareMeters"
+              <% } %>
+            <% } %>
+            href="/user/assumptions/presets/<%=scenarioId%>"
+          <% } %>
+          
+          <% if (scenario.flow === "Headcount") { %>
+            href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"
+          <% } else { %>
+            href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area"
+          <% } %>
+          >Back
+        </a>
+     </div>
+      <div class="col d-grid"><button type="submit" class="btn btn-primary " id="submitBtn" >Save</button></div>
+      
+    </div>
+    </form>
+  </div>
+</div>
+
+<div id="data-container"
+  data-unitOfMeasurement="<%= project.unitOfMeasurement %>"
+  categoryMap="<%= JSON.stringify(categoryMap) %>"
+  >
+</div>
+
+<script src="/scripts/user/spaces/new.js"></script>
+<script src="/js/preventDoubleClick.js"></script>
+
+<style>
+  .card-header {
+  display: flex; /* This makes it a flex container */
+  justify-content: space-between; /* This separates the title and the button */
+  align-items: center; /* This vertically centers the items in the container */
+}
+
+</style>

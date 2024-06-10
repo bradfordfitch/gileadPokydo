@@ -1,0 +1,1507 @@
+<% layout('/layouts/boilerplate') %>
+
+<style>
+  .list-group-item:hover {
+    background-color: lightgray;
+  }
+
+  .menu.nav-link :hover {
+    font-weight: bold !important;
+    color: white !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .custom-rounded {
+    border-top-left-radius: 33px;
+    border-top-right-radius: 33px;
+    background-color: aliceblue;
+  }
+
+  .menu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .menu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .menu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  .menu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  .accordion-item.dragging {
+    opacity: .5;
+    background-color: #e9ecef;
+  }
+
+  .scrollspy-example {
+    position: relative;
+    max-height: calc(60vh - 70px); /* Adjust if necessary for your header/footer */
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+        
+  .card-img-top {
+    height: 200px;
+    width: 100%;
+    object-fit: cover; /* This will ensure the image covers the entire area while maintaining its aspect ratio */
+    border-radius: 1%;
+  }
+
+  .card-placeholder {
+    height: 200px;
+    width: 100%;
+    background-color: #6c757d; /* Secondary color for the placeholder */
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1%;
+  }
+
+  .component-details-img {
+    height: 300px;
+    width: 100%;
+    object-fit: cover; /* This will ensure the image covers the entire area while maintaining its aspect ratio */
+  }
+
+  .linked-spaces {
+    max-height: 200px;
+    overflow-y: auto;
+  } 
+
+</style>
+
+<div 
+  id="data" 
+  style="display: none;" 
+  data-project-id="<%= projectId %>" 
+  data-scenario-id="<%= scenarioId %>" 
+  data-hightlight-space="<%= highlightSpace %>"
+  data-numMeetingRoomsOn="<%= numMeetingRoomsOn %>"
+  data-numOpenCollabsOn="<%= numOpenCollabsOn %>"
+  data-numWorkstationsOn="<%= numWorkstationsOn %>"
+  data-numOfficesOn="<%= numOfficesOn %>"
+  categoryColors="<%= JSON.stringify(categoryColors) %>"
+  scenarioId="<% scenarioId %>"
+  >
+</div>
+
+
+<%
+  // Get Unique Subcategories for Filter Buttons
+  function getUniqueSubcategories(spaces, category) {
+      const subCategories = new Set();
+      spaces.forEach(space => {
+        if (space.category === category && space.subcategory && space.subcategory.length > 0) {
+          subCategories.add(space.subcategory);
+        } 
+      });
+      return Array.from(subCategories);
+  }
+%>
+
+
+
+
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<div class="p-lg-3 p-1">
+  <h1 class="mb-2 scenarioName">Assumptions: <span><%= scenario.name %></span></h1>
+  <span class="btn btn-sm btn-outline-secondary me-2"><%= isDefault === true ? 'Default Assumptions' : 'Preset' %></span><span class="btn btn-sm btn-outline-secondary"><%= scenario.designAssumptions.unitOfMeasurement %></span>
+  <div class="row">
+    <div class="col-lg-9 align-items-center">
+      <h6 class="mt-2">
+        Every new scenario in <%= scenario.designAssumptions.unitOfMeasurement.toLowerCase() %> starts with these default assumptions.
+      </h6>
+    </div>
+    <% if (isDefault === true) { %>
+      <div class="col-lg-3" align="right">
+        <div class="btn-group mb-3" role="group">
+          <div class="btn-group" role="group">
+            <button type="button"  class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+              Presets
+            </button>
+            <ul class="dropdown-menu">
+              <% if (presets && presets.length > 0) {%>
+                <% for (const preset of presets) {%>
+                  <li><a class="dropdown-item" href="/user/assumptions/presets/<%= preset._id %>"><%= preset.name %></a></li>
+                <% } %>
+              <% } else { %>
+                <li><a class="dropdown-item" href="#">No Presets Yet</a></li>
+              <% } %>
+            </ul>
+          </div>
+          <button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#newPreset">+</button>
+        </div>
+        <div class="collapse" id="newPreset">
+          <div class="card card-body my-2">
+            <form method="POST" action="/user/assumptions/presets/new">
+              <div class="row g-3 align-items-center">
+                <div class="col-4">
+                  <label for="newPresetName" class="col-form-label">Preset Name</label>
+                </div>
+                <div class="col-8">
+                  <input type="text" id="newPresetName" name="presetName" class="form-control">
+                </div>
+              </div>
+              <div class="row mt-3">
+                <div class="col-4">
+                  <label class="form-label" for="unitofMeasurement">Unit</label>  
+                </div>
+                <div class="col-8">
+                  <div
+                  aria-label="Basic radio toggle button group"
+                  class="btn-group d-flex"
+                  role="group">
+                  <input
+                    autocomplete="off"
+                    checked
+                    class="btn-check"
+                    id="unitofMeasurement"
+                    name="unitOfMeasurement"
+                    type="radio"
+                    value="Square Feet" />
+                  <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurement">SF</label>
+                  <input
+                    autocomplete="off"
+                    class="btn-check"
+                    id="meters"
+                    name="unitOfMeasurement"
+                    type="radio"
+                    value="Square Meters" />
+                  <label class="btn btn-outline-primary flex-grow-1" for="meters">SqM</label>
+                </div>
+                </div>
+                
+              </div>
+              <div class="d-grid mt-3">
+                <button type="submit" class="btn btn-sm btn-success">Create Preset</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    <% } %>
+    
+  </div>
+
+
+
+<!-- Success Notification -->
+<div class="alert alert-success alert-dismissible fade show" role="alert" id="successAlert" style="display: none; position: fixed; top: 20px; right: 20px; z-index: 1050;">
+  Assumptions Successfully Saved
+  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+
+<div class="card custom-rounded">   
+  <ul class="nav nav-pills nav-fill gap-2 p-1 small bg-primary rounded-5 shadow-sm" id="myTabs" role="tablist" style="--bs-nav-link-color: var(--bs-white); --bs-nav-pills-link-active-color: var(--bs-primary); --bs-nav-pills-link-active-bg: var(--bs-white);">
+    <li class="nav-item">
+      <a
+        class="menu nav-link active rounded-5"
+        id="circulation-tab"
+        data-bs-toggle="tab"
+        href="#spaceLibrary"
+        >Space Library</a
+      >
+    </li>
+    <li class="nav-item">
+      <a
+        class="menu nav-link rounded-5"
+        id="attribute-tab"
+        data-bs-toggle="tab"
+        href="#attributes"
+        >Components</a
+      >
+    </li>
+    <li class="nav-item">
+      <a
+        class="menu nav-link rounded-5"
+        id="seatAllocation-tab"
+        data-bs-toggle="tab"
+        href="#seatAllocation"
+        >Individual Seating</a
+      >
+    </li>
+    <li class="nav-item">
+      <a
+        class="menu nav-link rounded-5"
+        id="collaborative-tab"
+        data-bs-toggle="tab"
+        href="#collaborative"
+        >Collaborative Seating</a
+      >
+    </li>
+    <li class="nav-item">
+      <a
+        class="menu nav-link rounded-5"
+        id="circulation-tab"
+        data-bs-toggle="tab"
+        href="#circulation"
+        >Circulation & Loss Factor</a
+      >
+    </li>
+  </ul>
+  
+
+  <div class="card-body tab-content">
+    <!-- Space Library -->
+    <div class="tab-pane fade show active" id="spaceLibrary">
+      <div class="row">
+        <div style="display: flex; align-items: center">
+          <h4>Space Library</h4>
+          <span class="dropend ms-3 mb-1">
+            <a
+              href="/user/projects/<%= project._id %>/scenarios/<%= scenario._id %>/spaces/new"
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              >+ New Space</a
+            >
+          </span>
+        </div>
+
+        <div class="mb-3 col-12 col-md-6 col-lg-6 col-xxl-3">
+          <input
+            type="text"
+            class="form-control"
+            id="searchForSpace"
+            placeholder="Search" />
+        </div>
+
+        <div class="accordion px-4">
+          <% programHelper.forEach((category) => { %> 
+          <div class="accordion-item row spaceCategories" space-category="<%= category.categoryName.replace(/\s+/g, '-') %>">
+            <h5 class="accordion-header align-items-center  px-0" draggable="true">
+              <button
+                class="accordion-button collapsed categoryButton"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#collapse-<%= category.categoryName.replace(/\s+/g, '-') %>"
+                aria-expanded="false"
+                aria-controls="collapse-<%= category.categoryName.replace(/\s+/g, '-') %>"
+                >
+                <h4 class="mb-0">
+                  <%= category.categoryName %>
+                  <span  class="btn btn-light btn-sm customizeColor ms-1" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Customize Color for <%= category.categoryName %> Category" type="button" spaceCategory="<%=category.categoryName.replace(/\s+/g, '-')%>" categoryColor="<%= category.color ? category.color : 'none' %>" >
+                    <i style="color: darkgrey;" class="fa-solid fa-palette" ></i>
+                  </span>
+                </h4>
+              </button>
+            </h5>
+            <div
+              id="collapse-<%= category.categoryName.replace(/\s+/g, '-') %>"
+              class="accordion-collapse collapse"
+              data-bs-parent="#accordionExample">
+              <div class="accordion-body">
+                <a class="btn btn-outline-secondary mb-0 h5" data-bs-toggle="collapse" href="#collapse-filters-<%= category.categoryName.replace(/\s+/g, '-') %>" role="button" aria-expanded="false" >
+                  Filters
+                </a>
+                <div class="collapse pt-2" id="collapse-filters-<%= category.categoryName.replace(/\s+/g, '-') %>">
+                  <div class="d-flex flex-wrap justify-content-start">
+                    <% if (Object.keys(category.subcategories).length > 0) { %>
+                      <div class="d-flex">
+                        <div class="card light-grey-fill p-2">
+                          <h6 class="mb-1">Subcategories</h6>
+                          <div class="hstack gap-2">
+                            <% Object.keys(category.subcategories).forEach(subcategory => { %>
+                              <div class="btn btn-sm btn-secondary filterSubcategory" category="<%= category.categoryName.replace(/\s+/g, '-') %>" subcategory="<%= subcategory.replace(/\s+/g, '-') %>" filterStatus="on">
+                                <%= subcategory %>
+                              </div>
+                            <% }) %>
+                            <% if (category.noSubcategory.length > 0) { %> 
+                              <div class="btn btn-sm btn-secondary filterSubcategory" category="<%= category.categoryName.replace(/\s+/g, '-') %>" subcategory="noSubcategory" filterStatus="on">No Subcategory</div>
+                            <% } %>
+                          </div>
+                        </div>  
+                      </div>
+                    <% } %>
+                    <!-- Add margin to the left of this div if subcategories exist, otherwise, it will be flush with the left side -->
+                    <div class="d-flex <%= Object.keys(category.subcategories).length > 0 ? 'ms-2' : '' %>">
+                      <div class="card light-grey-fill p-2">
+                        <h6 class="mb-1">On By Default</h6>
+                        <div class="hstack gap-2">
+                          <div class="btn btn-sm btn-secondary filterOnByDefault" category="<%= category.categoryName.replace(/\s+/g, '-') %>" filterStatus="on">On</div>
+                          <div class="btn btn-sm btn-outline-secondary filterOffByDefault" category="<%= category.categoryName.replace(/\s+/g, '-') %>" filterStatus="off">Off</div>
+                        </div>
+                      </div> 
+                    </div>
+                  </div>
+                </div>              
+                
+                <!-- Spaces List -->
+                <div class="row mt-3" id="turnedOnSpaces-<%= category.categoryName.replace(/\s+/g, '-') %>">
+                  <!-- No Subcategory Spaces  -->
+                  <% if (category.noSubcategory.length > 0) { %>
+                    <% category.noSubcategory.forEach((space) => { %>
+                      <div class="col-12 col-xl-6 space-card d-flex <%= space.onByDefault === false ? 'd-none' : '' %>" id="space-card-<%= space._id %>" category="<%= category.categoryName.replace(/\s+/g, '-') %>" onByDefault="<%= space.onByDefault %>" subcategory="noSubcategory" data-dimension="<%= space.size.dimension %>">
+                        <div class="card mb-3 position-relative flex-fill">
+                          <div class="card-header mb-0 <%= space.onByDefault === true ? '' : 'greyOut' %>">
+                            <div class="row">
+                              <div class="col-10 d-flex no-wrap align-items-center py-0">
+                                <div class="d-flex align-items-center">
+                                  <p class="m-0 h5">
+                                    <%= space.size && space.size.dimension || '' %> <%= space.style || '' %> <%= space.name || '' %>
+                                  </p>
+                                  <span class="badge ms-1 text-bg-secondary">
+                                    <% if (space.size.fixed === true) { %>
+                                      <%= space.size.size %> <%= space.size.unitOfMeasurement === "Square Feet" ? "SF" : "SqM" %>
+                                    <% } else { %>
+                                      Variable Size
+                                    <% } %>
+                                  </span>
+                                </div>
+                              </div>
+                              <div class="col-2 d-flex justify-content-end">
+                                <% if (!(space.category === "Individual") || (!((space.subcategory === "Workstation" && space.onByDefault === true && numWorkstationsOn === 1) || (space.subcategory === "Office" && space.onByDefault === true && numOfficesOn === 1)))) { %>
+                                  <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
+                                    <button type="button" class="btn-close" aria-label="Delete Space" data-bs-toggle="modal" data-bs-target="#deleteModal" data-space-id="<%= space._id %>" data-project-id="<%= project._id %>" data-scenario-id="<%= scenario._id %>"></button>
+                                  <% } %>
+                                <% } %>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="card-body pt-1 <%= space.onByDefault === true ? '' : 'greyOut' %>">
+                            <div class="row">
+                              <div class="col-12 mt-1 mb-2">
+                                <% if (space.size && space.size.dimensionL && space.size.dimensionW) { %>
+                                  <span
+                                    class="badge text-bg-light">
+                                    Dimension: <%= space.size.dimension %>
+                                  </span>
+                                <% } %>
+        
+                                <% if (space.style && space.style.trim() !== "") { %>
+                                  <span
+                                    class="badge text-bg-light">
+                                    Style: <%= space.style %>
+                                  </span>
+                                <% } %>
+
+                                <span class="badge text-bg-light">
+                                  Category: <%= space.category %>
+                                </span>
+        
+                                <% if (space.subcategory && space.subcategory.trim() !== "") { %>
+                                  <span
+                                    class="badge text-bg-light">
+                                    Subcategory: <%= space.subcategory %>
+                                  </span>
+                                <% } %>
+
+                                <% if (space.seats > 0) { %>
+                                  <span
+                                    class="badge text-bg-light">
+                                    <%= space.seats %> seats
+                                  </span>
+                                <% } %>
+
+                                <span class="badge text-bg-light">
+                                  <% if (space.openEnclosed === "Open") { %>
+                                    Open Circulation
+                                  <% } else { %>
+                                    Enclosed Circulation
+                                  <% } %>
+                                </span>
+                              </div>
+                              <% if (space.category !== "Individual") { %>
+                                <div class="col-12 mt-0 mb-1">
+                                  <% if (space.category === "Collaboration" && space.composition) { %>
+                                    <span class="badge text-bg-light collabComposition <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
+                                      <u><%= space.composition %>%</u> of <%= space.subcategory %> seats
+                                    </span>
+                                  <% } %>
+                                    <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
+                                      <u>Primary Qty Allocation:</u> <%= space.primaryAllocationDescription %>
+                                    </span>
+                                    <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
+                                      <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
+                                        <u>Alternative Qty Allocation:</u> <%= space.alternativeAllocationDescription %>
+                                      </span>
+                                    <% } %>
+                                </div>
+                              <% } %>
+                              <div class="col-12">
+                                <% if (space.description && space.description.length > 0) { %>
+                                  <hr class="my-1">
+                                  <strong id="halfP" style="font-size: .9rem;">Description:</strong>
+                                  <p class="card-text" style="font-size: .9rem;">
+                                    <%= space.description.substring(0, 100) %><%= space.description.length > 100 ? '...' : '' %>
+                                  </p>
+                                <% } %>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="card-footer <%= space.onByDefault === true ? '' : 'greyOut' %>">
+                            <a
+                            href="/user/projects/<%= project._id %>/scenarios/<%= scenario._id %>/spaces/<%= space._id %>"
+                            class="btn btn-primary"
+                            >View Details</a
+                            >
+                            <% if (!(space.category === "Individual") || (!((space.subcategory === "Workstation" && space.onByDefault === true && numWorkstationsOn === 1) || (space.subcategory === "Office" && space.onByDefault === true && numOfficesOn === 1)))) { %>
+                              <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
+                              <span
+                                class="form-check form-switch position-absolute bottom-0 end-0 me-3 mb-3 text-end">
+                                <!-- Switch at top-right -->
+                                <input class="form-check-input toggleOnByDefault removeSpace" type="checkbox" role="switch"
+                                  data-space-id="<%= space._id %>"
+                                  data-project-id="<%= project._id %>"
+                                  data-scenario-id="<%= scenario._id %>"
+                                  <%= space.onByDefault ? 'checked' : '' %>
+                                >
+                                  <label class="form-check-label small">On by Default</label>
+                              </span>
+                              <% } %>
+                            <% } %>
+                          </div>
+                        </div>
+                      </div>
+                    <% }) %>
+                  <% } %>
+                  <% if (Object.keys(category.subcategories).length > 0) { %>
+                    <% for (let subcategory in category.subcategories) { %>
+                      <% let allOff = true %>
+                      <% category.subcategories[subcategory].forEach(space => { %>
+                        <% if (space.onByDefault === true) { %>
+                          <% allOff = false %>
+                        <% } %>
+                      <% }) %>
+                      <h5 class="ms-2 subcategoryHeader <%= !allOff ? '' : 'd-none' %>" category="<%= category.categoryName.replace(/\s+/g, '-') %>" subcategory="<%= subcategory.replace(/\s+/g, '-') %>"><%=subcategory%></h5>
+                      <% category.subcategories[subcategory].forEach((space) => { %>
+                        <div class="col-12 col-xl-6 space-card d-flex <%= space.onByDefault === false ? 'd-none' : '' %>" id="space-card-<%= space._id %>" category="<%= category.categoryName.replace(/\s+/g, '-') %>" onByDefault="<%= space.onByDefault %>" subcategory="<%= space.subcategory.replace(/\s+/g, '-') %>" data-dimension="<%= space.size.dimension %>">
+                          <div class="card mb-3 position-relative flex-fill">
+                            <div class="card-header mb-0 <%= space.onByDefault === true ? '' : 'greyOut' %>">
+                              <div class="row">
+                                <div class="col-10 d-flex no-wrap align-items-center py-0">
+                                  <div class="d-flex align-items-center">
+                                    <p class="m-0 h5">
+                                      <%= space.size && space.size.dimension|| '' %> <%= space.style || '' %> <%= space.name || '' %>
+                                    </p>
+                                    <span class="badge ms-1 text-bg-secondary">
+                                      <% if (space.size.fixed === true) { %>
+                                        <%= space.size.size %> <%= space.size.unitOfMeasurement === "Square Feet" ? "SF" : "SqM" %>
+                                      <% } else { %>
+                                        Variable Size
+                                      <% } %>
+                                    </span>
+                                  </div>
+                                </div>
+                                <div class="col-2 d-flex justify-content-end">
+                                  <% if (!(space.category === "Individual") || (!((space.subcategory === "Workstation" && space.onByDefault === true && numWorkstationsOn === 1) || (space.subcategory === "Office" && space.onByDefault === true && numOfficesOn === 1)))) { %>
+                                    <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
+                                      <button type="button" class="btn-close" aria-label="Delete Space" data-bs-toggle="modal" data-bs-target="#deleteModal" data-space-id="<%= space._id %>" data-project-id="<%= project._id %>" data-scenario-id="<%= scenario._id %>"></button>
+                                    <% } %>
+                                  <% } %>
+                                </div>
+                              </div>
+                            </div>
+                            <div class="card-body pt-1 <%= space.onByDefault === true ? '' : 'greyOut' %>">
+                              <div class="row">
+                                <div class="col-12 mt-1 mb-2">
+                                    <% if (space.size && space.size.dimensionL && space.size.dimensionW) { %>
+                                      <span
+                                        class="badge text-bg-light">
+                                        Dimension: <%= space.size.dimension %>
+                                      </span>
+                                    <% } %>
+            
+                                    <% if (space.style && space.style.trim() !== "") { %>
+                                      <span
+                                        class="badge text-bg-light">
+                                        Style: <%= space.style %>
+                                      </span>
+                                    <% } %>
+
+                                    <span class="badge text-bg-light">
+                                      Category: <%= space.category %>
+                                    </span>
+            
+                                    <% if (space.subcategory && space.subcategory.trim() !== "") { %>
+                                      <span
+                                        class="badge text-bg-light">
+                                        Subcategory: <%= space.subcategory %>
+                                      </span>
+                                    <% } %>
+
+                                    <% if (space.seats > 0) { %>
+                                      <span
+                                        class="badge text-bg-light">
+                                        <%= space.seats %> seats
+                                      </span>
+                                    <% } %>
+
+                                    <span class="badge text-bg-light">
+                                      <% if (space.openEnclosed === "Open") { %>
+                                        Open Circulation
+                                      <% } else { %>
+                                        Enclosed Circulation
+                                      <% } %>
+                                    </span>
+                                </div>
+                                <% if (space.category !== "Individual") { %>
+                                  <div class="col-12 mt-0 mb-1">
+                                    <% if (space.category === "Collaboration" && space.composition) { %>
+                                      <span class="badge text-bg-light collabComposition <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
+                                        <u><%= space.composition %>%</u> of <%= space.subcategory %> seats
+                                      </span>
+                                    <% } %>
+                                      <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
+                                        <u>Primary Qty Allocation:</u> <%= space.primaryAllocationDescription %>
+                                      </span>
+                                      <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
+                                        <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
+                                          <u>Alternative Qty Allocation:</u> <%= space.alternativeAllocationDescription %>
+                                        </span>
+                                      <% } %>
+                                  </div>
+                                <% } %>
+                                <div class="col-12">
+                                  <% if (space.description && space.description.length > 0) { %>
+                                    <hr class="my-1">
+                                    <strong id="halfP" style="font-size: .9rem;">Description:</strong>
+                                    <p class="card-text" style="font-size: .9rem;">
+                                      <%= space.description.substring(0, 100) %><%= space.description.length > 100 ? '...' : '' %>
+                                    </p>
+                                  <% } %>
+                                </div>
+                              </div>
+                              
+                            </div>
+                            <div class="card-footer <%= space.onByDefault === true ? '' : 'greyOut' %>">
+                              <a
+                                href="/user/projects/<%= project._id %>/scenarios/<%= scenario._id %>/spaces/<%= space._id %>"
+                                class="btn btn-primary"
+                                >View Details</a
+                              >
+                              <% if (!(space.category === "Individual") || (!((space.subcategory === "Workstation" && space.onByDefault === true && numWorkstationsOn === 1) || (space.subcategory === "Office" && space.onByDefault === true && numOfficesOn === 1)))) { %>
+                                <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
+                                <span
+                                  class="form-check form-switch position-absolute bottom-0 end-0 me-3 mb-3 text-end">
+                                  <!-- Switch at top-right -->
+                                  <input class="form-check-input toggleOnByDefault removeSpace" type="checkbox" role="switch"
+                                    data-space-id="<%= space._id %>"
+                                    data-project-id="<%= project._id %>"
+                                    data-scenario-id="<%= scenario._id %>"
+                                    <%= space.onByDefault ? 'checked' : '' %>
+                                  >
+                                    <label class="form-check-label small">On by Default</label>
+                                </span>
+                                <% } %>
+                              <% } %>
+                            </div>
+                          </div>
+                        </div>
+                      <% }) %>
+                    <% } %>
+                  <% } %>
+                </div>           
+              </div>
+            </div>
+          </div>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+
+    <form class="mainForm" data-scenario-id="<%= scenarioId %>" method="POST" action=""></form>
+    <!-- Attributes -->
+    
+    <div class="tab-pane fade show" id="attributes">
+      <div class="row">
+        <div class="mb-3" style="display: flex; align-items: center">
+          <h4>Space Components</h4>
+          <span class="dropend ms-3 mb-1">
+            <a
+              href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/components/new"
+              id="newAttribute"
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              >
+              + New Component
+            </a>
+          </span>
+        </div>
+
+        
+          <!-- <div class="mb-3 col-4 pe-3">
+            <input
+              type="text"
+              class="form-control"
+              id="searchForComponent"
+              placeholder="Search" />
+          </div> -->
+
+          <div class="row">
+            <div class="col-4 col-xl-3">
+              <div class="card card-body" style="background-color: #f5f8fa;">
+                <h5>Categories</h5>
+                <nav id="attributeNav" class="nav nav-pills flex-column h-100">
+                  <% const categories = Object.keys(attributes); %>
+                  <% categories.forEach(category => { %>
+                    <a class="nav-link" href="#<%= category.replace(/\s+/g, '-') %>"><%= category %></a>
+                  <% }) %>
+                </nav>
+              </div>
+            </div>
+          
+            <div class="col-8 col-xl-9">
+              <div id="mainAttributeCardContainer" data-bs-spy="scroll" data-bs-target="#attributeNav" data-bs-offset="0" class="scrollspy-example h-100 " tabindex="0">
+                <% for (let category in attributes) { %>
+                  <div id="<%= category.replace(/\s+/g, '-') %>" class="pb-4 pe-2" categoryCount="<%= attributes[category].length %>">
+                    <h4><%= category %></h4>
+                    <% const attributeCategoryArray = attributes[category] %>
+                    <div id="attributeContainer-<%= category.replace(/\s+/g, '-') %>" class="row">
+                      <% attributeCategoryArray.forEach(attribute => { %>
+                        <div class="col-xxl-4 col-lg-6 col-12 mb-3" id="attributeCard-<%= attribute._id %>">
+                          <div class="card h-100">
+                            <div class="card-header" style="background-color: #88d8f5;">
+                              <div class="row">
+                                <div class="col-10"><%= attribute.name %></div>
+                                <div class="col-2 d-flex justify-content-end">
+                                  <button type="button" class="btn-close xButtonAttribute" aria-label="Close" data-bs-toggle="modal" data-bs-target="#deleteAttributeModal" attributeId="<%= attribute._id %>" attributeCategory="<%= attribute.category.replace(/\s+/g, '-')  %>"></button>
+                                </div>
+                              </div>
+                            </div>
+                            <% if (attribute.images && attribute.images.length > 0) { %>
+                              <img src="<%= attribute.images[0].url %>" class="card-img-top" alt="<%= attribute.name %> Image">
+                            <% } else { %>
+                              <div class="card-img-top bg-secondary text-white d-flex align-items-center justify-content-center" style="height: 200px; border-radius: 1%">
+                                <span><%= attribute.name %></span>
+                              </div>
+                            <% } %>
+                            
+                            <div class="card-body py-1 d-flex flex-column">
+                              <div class="mb-2">
+                                <% if (attribute.price) { %>
+                                  <span class="badge text-bg-secondary">
+                                    <% if (project.currency) { %>
+                                      <%= project.currency %>
+                                    <% } else { %>
+                                      <i class="bi bi-cash me-1"></i>
+                                    <% } %>
+                                    <%= attribute.price.toLocaleString("en-US") %></span>
+                                <% } %>
+                                <% if (attribute.link) { %>
+                                  <a class="badge text-bg-secondary" href="<%= attribute.link.startsWith('http://') || attribute.link.startsWith('https://') ? attribute.link : 'https://' + attribute.link %>"><i class="bi bi-globe me-1"></i>Site</a>
+                                <% } %>
+                                <span class="badge text-bg-secondary moreDetails" attribute-id="<%= attribute._id %>" data-bs-toggle="tooltip" title="More Details."><i class="bi bi-arrows-angle-expand"></i></span>
+                                <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/components/<%= attribute._id %>" class="badge text-bg-secondary editAttribute" attributeId="<%= attribute._id %>"><i class="bi bi-pencil me-0" data-bs-toggle="tooltip" title="Edit component."></i></a>
+                              </div>
+                              
+                            </div>
+                          </div>
+                        </div>
+                      <% }) %>
+                      
+                    </div>
+                  </div>
+                <% } %>
+              </div>
+            </div>
+            
+          </div>
+          
+          
+          
+          
+       
+        
+      </div>
+    </div>
+
+
+   
+    
+    
+
+    <!-- Collaborative Seating -->
+    <div class="tab-pane fade" id="collaborative" style="overflow-x: auto; min-height: 350px; max-height: 600px;">
+              <div style="min-width: 1400px;">
+                <h5 class="card-title">How will you be allocating collaboration space?</h5>
+                <div
+                  aria-label="Basic radio toggle button group"
+                  class="btn-group d-flex col-xl-4 col-6  mb-2 p-2"
+                  role="group"
+                  id="toggleButtonGroup">
+                  <input
+                    autocomplete="off"
+                    checked=""
+                    class="btn-check scenario-setting"
+                    id="btnradio1"
+                    name="scenario[designAssumptions][collaborationAllocation]"
+                    type="radio"
+                    value="Allocation Ratio"
+                    <%= scenario.designAssumptions.collaborationAllocation === "Allocation Ratio" ? "checked" : "" %>
+                    />
+                  <label class="btn btn-outline-primary flex-grow-1 px-5" for="btnradio1">
+                    Allocation Ratio
+                  </label>
+                  <input
+                    autocomplete="off"
+                    class="btn-check scenario-setting"
+                    id="btnradio2"
+                    name="scenario[designAssumptions][collaborationAllocation]"
+                    
+                    type="radio"
+                    value="Target Collaboration Ratio" 
+                    <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? "checked" : "" %>
+                    />
+                  <label class="btn btn-outline-primary flex-grow-1" for="btnradio2">
+                    Target Collaboration Ratio
+                  </label>
+                </div>
+                
+                <% const meetingRooms = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Enclosed' && space.onByDefault === true)%>
+                <% const openCollab = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Open' && space.onByDefault === true)%>
+
+                <div id="contentToHide" class="row">
+                    <div class="col-12">
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="row">
+                                    <label class="col-12 h5 form-label " for="targetCollaborationRatio">Target Collaboration Ratio</label>                                  
+                                    <div class="col-lg-4 col-xxl-3">
+                                        <div class="input-group">
+                                            <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".05" type="number" value="<%= scenario.designAssumptions.targetCollaborationRatio ? scenario.designAssumptions.targetCollaborationRatio : 0.8 %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                            <span class="input-group-text" id="basic-addon2">: 1.00</span>
+                                        </div>    
+                                    </div>
+                                </div>
+                                <div class="row mt-3">
+                                    <label class="h5" for="percentEnclosedCollaborationNumber">What percent of collaboration <u>seats</u> will be for meeting rooms (vs. open collaboration)?</label>
+                                    <div class="col-lg-4 col-xxl-3">
+                                      <div class="input-group">
+                                        <input
+                                          type="number"
+                                          id="percentEnclosedCollaborationNumber"
+                                          class="form-control scenario-setting"
+                                          aria-describedby="percentEnclosedCollaborationNumber"
+                                          name="scenario[designAssumptions][percentEnclosedCollaboration]"
+                                          min="0"
+                                          max="100"
+                                          step="5"
+                                          value="<%= scenario.designAssumptions.percentEnclosedCollaboration %>"
+                                          aria-describedby="collabRatioLabel"
+                                          />
+                                        <span class="input-group-text" id="percentMeetingEnclosed" >%</span>
+                                      </div>
+                                    </div>
+                                </div>
+                            </div>  
+                        </div>
+                    </div> 
+                
+                    <div class="col-12">
+                        <div class="row">
+                            <div class="col-12">
+                                <h5 class="mb-0 mt-2">Composition of Collaboration Space <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="Only necessary if you're allocating collaboration space by a target collaboration ratio, these settings specify the composition (i.e., mix) of collaboration seats."></i></h5> 
+                            </div>   
+                        </div> 
+                    </div>
+
+                    <% let missingMeetingRoomData = false %>
+                    <% let meetingRoomCompositionTotal = 0 %>
+                    <% for(let i = 0; i < meetingRooms.length; i++) { %>
+                        <% if (!(meetingRooms[i].composition && meetingRooms[i].composition >= 0)) { %>
+                        <% missingMeetingRoomData = true %>
+                        <% } else { %>
+                        <% const c = meetingRooms[i].composition %>
+                        <% meetingRoomCompositionTotal += c %>
+                        <% } %>
+                    <% } %>
+
+                    <div class="col-12">
+                        <div class="card px-2 mt-2">
+                            <h6 class="mb-0 mt-2">Meeting Rooms:</h6>
+                            <div class="row">
+                                <div class="col-12 table-responsive">
+                                    <table class="table table-borderless" id="meetingRoomsTable">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col"></th>
+                                                <th class="mb-0 pb-0 lead fs-6 text-center" scope="col" colspan="<%= meetingRooms.length %>>">Showing all meeting rooms that are currently turned on in your <u>space library</u>. <div id="warningMeetingRoomComps" class="btn btn-danger btn-md my-1 py-1 <%= missingMeetingRoomData === true ? 'd-block' : 'd-none' %>">Some of your meeting rooms are missing composition info.</div></th>
+                                            </tr>
+                                            <tr>
+                                                <th class="py-0" scope="col"></th>
+                                                <% for(let i = 0; i < meetingRooms.length; i++) {%>
+                                                    <% const missing = !(meetingRooms[i].composition > 0 && meetingRooms[i].composition != null) %>
+                                                    <th id="" class="py-0 text-center bottomBorder" scope="col "><a class="h6" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= meetingRooms[i]._id %>"><%= meetingRooms[i].fullName%> </a> <div id="p" class="lead">(<%= meetingRooms[i].seats%> seats per room)</div> <%- missing === true ? "<div id='missingCompWarning-" + meetingRooms[i]._id + "' class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '' %> </th>
+                                                <% } %>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <th class="col-xl-3 col-lg-4 col-md-6" scope="row">% Share of Meeting Room Seats <div class='btn btn-danger btn-md my-1 py-1 <%= (missingMeetingRoomData === false && meetingRoomCompositionTotal != 100) ? 'd-block' : 'd-none' %>' id='warningMeetingRoomCompTotal'>Composition of meeting rooms does not add up to 100%.</div></th>
+                                                <% for(let i = 0; i < meetingRooms.length; i++) { %>
+                                                    <% if (meetingRooms[i].composition && meetingRooms[i].composition > 0) { %>
+                                                      <td class="table-active pb-1 leftRightBottomBorder">
+                                                      <div class="input-group">
+                                                          <input id="meetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= Math.round(meetingRooms[i].composition) %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                                          <span class="input-group-text" id="basic-addon2">%</span>
+                                                      </div>  
+                                                      <p id="meetingRoomExplainer<%= i %>" class="halfP my-0 text-center"><%= Math.round(meetingRooms[i].composition) %>% of <u>meeting room seats</u> will be a <%= meetingRooms[i].fullName %></p>
+                                                      </td>
+                                                      <% } else {%>
+                                                        <td class="table-active pb-1 leftRightBottomBorder">
+                                                        <div class="input-group">
+                                                            <input id="missingMeetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= meetingRooms.length > 0 ? Math.round(100 / meetingRooms.length) : 0 %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                                            <span class="input-group-text" id="basic-addon2">%</span>
+                                                        </div>
+                                                        <p id="meetingRoomExplainer<%= i %>" class="my-0 text-center halfP">Missing composition. Currently using a placeholder.</p>
+                                                        </td>    
+                                                    <% } %>
+                                                <% } %>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>      
+                        </div>
+                    </div>    
+
+                    <hr class="my-1">
+
+                    <% let missingOpenCollabData = false %>
+                    <% let openCollabCompositionTotal = 0 %>
+                    <% for(let i = 0; i < openCollab.length; i++) {%>
+                        <% if (!(openCollab[i].composition && openCollab[i].composition >= 0)) { %>
+                        <% missingOpenCollabData = true %>
+                        <% } else { %>
+                        <% const c = openCollab[i].composition %>
+                        <% openCollabCompositionTotal += c %>
+                        <% } %>
+                    <% } %>
+
+                    <div class="col-12">
+                        <div class="card px-2 mt-2">
+                            <h6 class="mb-0 mt-2">Open Collaboration:</h6>
+                            <div class="row">
+                                <div class="col-12 table-responsive">
+                                    <table class="table table-borderless" id="openCollabTable">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col"></th>
+                                                <th class="mb-0 pb-0 lead fs-6 text-center" scope="col" colspan="<%= openCollab.length %>>">Showing all open collaborations space that is currently turned on in your <u>space library</u>. <div id="warningOpenCollabComps" class="btn btn-danger btn-md my-1 py-1 <%= missingOpenCollabData === true ? 'd-block' : 'd-none' %>">Some of your open collaboration is missing info.</div></th>
+                                            </tr>
+                                            <tr>
+                                                <th class="py-0" scope="col"></th>
+                                                <% for(let i = 0; i < openCollab.length; i++) {%>
+                                                    <% const missing = !(openCollab[i].composition > 0 && openCollab[i].composition != null) %>
+                                                    <th id="bottomBorder" class="py-0 text-center" scope="col "> <a class="h6" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= openCollab[i]._id %>"><%= openCollab[i].fullName%></a> <div id="p" class="lead">(<%= openCollab[i].seats%> seats per room)</div> <%- missing === true ? "<div id='missingCompWarning-" + openCollab[i]._id + "' class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '' %></th>
+                                                <% } %>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <th class="col-xl-3 col-lg-4 col-md-6" scope="row">% Share of Open Collaboration Seats<div class='btn btn-danger btn-md my-1 py-1 <%= (missingOpenCollabData === false && openCollabCompositionTotal != 100) ? 'd-block' : 'd-none' %>' id='warningOpenCollabCompTotal'>Composition of open collaboration does not add up to 100%.</div></th>
+                                                <% for(let i = 0; i < openCollab.length; i++) { %>  
+                                                  <% if (openCollab[i].composition && openCollab[i].composition > 0) { %>
+                                                    <td class="table-active pb-1 leftRightBottomBorder">
+                                                        <div class="input-group">
+                                                        <input type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= Math.round(openCollab[i].composition)  %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                                                        <span class="input-group-text" id="basic-addon2">%</span>
+                                                        </div>
+                                                        <p id="openCollabExplainer<%= i %>" class="my-0 halfP text-center"><%= Math.round(openCollab[i].composition) %>% of <u>open collaboration seats</u> will be a <%= openCollab[i].fullName %></p>
+                                                    </td>  
+                                                  <% } else { %>
+                                                      <td class="table-active pb-1 leftRightBottomBorder">
+                                                          <div class="input-group">
+                                                          <input type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= openCollab.length > 0 ? Math.round(100 / openCollab.length) : 0 %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                                                          <span class="input-group-text" id="basic-addon2">%</span>
+                                                          </div>  
+                                                          <p id="openCollabExplainer<%= i %>" class="my-0 halfP text-center">Missing composition. Currently using a placeholder.</p>
+                                                      </td>
+                                                  <% } %>
+                                                <% } %>
+                                                  
+                                            </tr>
+                                            
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+              </div>
+            </div>
+
+    <!-- Circulation -->
+    <div class="tab-pane fade" id="circulation">
+      <!-- Mini Cards for Circ and Loss -->
+      <div class="row my-1">
+        <!-- Open Circulation -->
+        <div class="col-lg-4">
+          <div class="card p-2">
+            <label class="h5" for="openCirc">Open Circulation</label>
+            <div class="col-12 col-sm-4">
+              <div class="input-group ">
+                <input
+                  type="number"
+                  id="openCircNumber"
+                  class="form-control scenario-setting"
+                  aria-describedby="openCircLabel"
+                  name="scenario[designAssumptions][openCirculation]"
+                  min="0"
+                  max="60"
+                  step="5"
+                  value="<%= scenario.designAssumptions.openCirculation %>"
+                />
+                <span class="input-group-text" id="openCircLabel">%</span>
+              </div> 
+            </div>
+            
+            <input
+              type="range"
+              id="openCircSlider"
+              class="form-range scenario-setting"
+              min="0"
+              max="60"
+              step="5"
+              value="<%= scenario.designAssumptions.openCirculation %>"
+              />
+          </div>
+          <div id="openCircHelp" class="form-text">Typical Range: 35-55%</div>
+        </div>
+
+        <!-- Enclosed Circulation -->
+        <div class="col-lg-4">
+          <div class="card p-2">
+            <label class="h5" for="enclosedCirc">Enclosed Circulation</label>
+            <div class="col-12 col-sm-4">
+              <div class="input-group">
+                  <input
+                    type="number"
+                    id="enclosedCircNumber"
+                    class="form-control scenario-setting"
+                    aria-describedby="encCircHelp"
+                    name="scenario[designAssumptions][enclosedCirculation]"
+                    min="0"
+                    max="60"
+                    step="5"
+                    value="<%= scenario.designAssumptions.enclosedCirculation %>"
+                    />
+                  <span class="input-group-text" id="encCircHelp">%</span>
+              </div>
+            </div>
+            
+            <input
+              type="range"
+              id="enclosedCircSlider"
+              class="form-range scenario-setting"
+              min="0"
+              max="60"
+              step="5"
+              value="<%= scenario.designAssumptions.enclosedCirculation %>"
+              />
+          </div>
+          <div id="encCircHelp" class="form-text">Typical Range: 25-45%</div>
+        </div>
+
+        <!-- Loss Factor -->
+        <div class="col-lg-4">
+          <div class="card p-2">
+            <label class="h5" for="lossFactor">Loss Factor</label>
+            <div class="col-12 col-sm-4">
+              <div class="input-group">
+                <input
+                  type="number"
+                  id="lossFactorNumber"
+                  class="form-control scenario-setting"
+                  aria-describedby="lossFactorHelp"
+                  name="scenario[designAssumptions][lossFactor]"
+                  min="0"
+                  max="60"
+                  step="5"
+                  value="<%= scenario.designAssumptions.lossFactor %>"
+                  />
+                <span class="input-group-text" id="lossFactorHelp">%</span>
+              </div>
+            </div>
+            
+            <input
+              type="range"
+              id="lossFactorSlider"
+              class="form-range scenario-setting"
+              min="0"
+              max="60"
+              step="5"
+              value="<%= scenario.designAssumptions.lossFactor %>"
+              />
+          </div>
+          <div id="lossFactorHelp" class="form-text">
+            Loss factor varies by building type.
+          </div>
+        </div>
+      </div>
+    </div>
+    
+
+    
+    <!-- Seat Allocation -->
+    <div class="tab-pane fade" id="seatAllocation">
+      
+      <div class="card card-body pb-1 m-1 mb-3">
+        <h4 class="card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></h4>
+        <div
+          aria-label="Basic radio toggle button group"
+          class="btn-group d-flex col-xl-4 col-6  mb-2 p-2"
+          role="group"
+          id="individualSeatingAllocationMethod">
+          <input
+            class="btn-check scenario-setting"
+            id="individualStandard"
+            name="scenario[designAssumptions][individualAllocation]"
+            type="radio"
+            value="Standard"
+            <%= scenario.designAssumptions.individualAllocation === "Standard" ? "checked" : "" %>
+            />
+          <label class="btn btn-outline-primary flex-grow-1" for="individualStandard">
+            Standard
+          </label>
+          <input
+            class="btn-check scenario-setting"
+            id="individualAdvanced"
+            name="scenario[designAssumptions][individualAllocation]"
+            type="radio"
+            value="Advanced" 
+            <%= scenario.designAssumptions.individualAllocation === "Advanced" ? "checked" : "" %>
+            />
+          <label class="btn btn-outline-primary flex-grow-1" for="individualAdvanced">
+            Advanced
+          </label>
+        </div>
+      </div>
+      <div id="standardSeatingAllocationSection" >
+        <div class="card card-body pb-1 m-1 mb-2 hideIfAdvanced <%= scenario.designAssumptions.individualAllocation === "Standard" ? "" : "d-none" %>">
+          <div class="row">
+            <h4 class="card-title">Set a Default Workstation & Office</h4>
+            <!-- Default Workstation Dropdown -->
+            <div class="mb-3 col-12 col-md-6 col-xl-4">
+              <label for="defaultWorkstation" class="form-label"
+                >Default Workstation</label
+              >
+              <select
+                class="form-select scenario-setting"
+                id="defaultWorkstation"
+                name="defaultWorkstation">
+                <% spaces.filter(function(space) { return space.subcategory ===
+                'Workstation'; }).forEach(function(space) { %>
+                  <option value="<%= space._id %>" <%= space._id.toString() === scenario.defaultSeating.defaultWorkstation._id.toString() ? 'selected' : '' %>><%= space.fullName %></option>
+                <% }) %>
+              </select>
+            </div>
+    
+            <!-- Default Office Dropdown -->
+            <div class="mb-3 col-12 col-md-6 col-xl-4">
+              <label for="defaultOffice" class="form-label">Default Office</label>
+              <select class="form-select scenario-setting" id="defaultOffice" name="defaultOffice">
+                <% spaces.filter(function(space) { return space.subcategory ===
+                'Office'; }).forEach(function(space) { %>
+                  <option value="<%= space._id %>" <%= space._id.toString() === scenario.defaultSeating.defaultOffice._id.toString() ? 'selected' : '' %>><%= space.fullName %></option>
+                <% }) %>
+              </select>
+            </div>
+          </div>
+        </div>
+        
+        <div class="row my-1">
+          <!-- Seat Assignment -->
+          <div class="col-lg-6 col-12 pe-lg-1 d-flex mb-1 pe-xl-3">
+            <div class="card card-body m-1 flex-fill">
+              <h4 class="mb-0">Seat Assignment</h4>
+              <p class="lead">
+                What portion of population needs an assigned seat?
+              </p>
+              <div class="row">
+                <div class="col-xl-3">
+                  <div class="input-group">
+                    <input type="number" name="scenario[defaultSeating][percentAssigned]" class="form-control scenario-setting" id="seatAssignmentInput" value="<%= scenario.defaultSeating.percentAssigned %>" min="0" max="100" aria-label="Seat assignment percentage">
+                    <span class="input-group-text">%</span>
+                  </div>
+                </div>
+              </div>
+              <input
+                type="range"
+                id="seatAssignmentSlider"
+                class="form-range mt-1 scenario-setting"
+                min="0"
+                max="100"
+                step="5"
+                value="<%= scenario.defaultSeating.percentAssigned %>" />
+              <div class="row">
+                <div class="col-4 ">
+                  <strong>0% Assigned</strong>
+                  <p class="my-0">100% Shared</p>
+                </div>
+                <div class="col-4"></div>
+                <div align="right" class="col-4">
+                  <strong>100% Assigned</strong>
+                  <p class="text-end my-0">No Sharing</p>  
+                </div>
+                
+              </div>
+            </div>
+          </div>
+          
+          <!-- Level of Sharing -->
+          <div class="col-lg-6 col-12 ps-lg-0 d-flex mb-1 ps-xl-2">
+            <div class="card card-body m-1 levelOfSharing flex-fill">
+              <div class="row">
+                <div class="col-12">
+                  <h4 class="mb-0">Level of Sharing</h4>
+                  <p class="lead d-flex align-items-center">
+                    Specify a Desk Sharing Ratio (DSR)
+                  </p>
+                  <div class="row">
+                    <div class="col-xl-4">
+                      <div class="input-group">
+                        <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= scenario.defaultSeating.dsr %>" step="0.01" min="1" aria-label="Level of sharing">
+                        <span class="input-group-text">: 1.00</span>
+                      </div>
+                    </div>
+                    <div class="col-xl-8 d-flex align-items-end pb-1">
+                      <span id="sharingRatioText" class="fw-light"><%= scenario.defaultSeating.dsr %> people for every 1 individual seat (workstations + offices)</span>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    id="levelOfSharingSlider"
+                    class="form-range mt-1 scenario-setting"
+                    min="1"
+                    max="3"
+                    step="0.01"
+                    value="<%= scenario.defaultSeating.dsr %>" />
+                  <div class="row">
+                    <div class="col-4" >
+                      <strong>No Sharing</strong>
+                      <p class="my-0">1.00 : 1.00</p>
+                    </div>
+                    <div class="col-4"></div>
+                    <div class="col-4" align="right">
+                      <strong>High Sharing</strong>
+                      <p class="text-end my-0">3.00 : 1.00</p>
+                    </div>
+                  </div>
+                </div>
+              </div> 
+            </div> 
+          </div>  
+            
+          <!-- Seating Mix -->
+          <div class="col-12 hideIfAdvanced <%= scenario.designAssumptions.individualAllocation === "Standard" ? "" : "d-none" %>">
+            <div class="card card-body pb-1 m-1 ">
+              <div class="row d-grid">
+                <div class="col-12">
+                  <h4 class="mb-0 mt-1">Offices : Workstations</h4>
+                  <p class="lead">What will the mix of workstations and offices be?</p>
+                </div>
+                <div class="row">
+                  <!-- Assigned Population -->
+                  <div class="col-lg-6 flex-fill">
+                    <div class="row">
+                      <div class="col-12 mt-1"><strong>Assigned Population:</strong></div>
+                      <div class="col-6 col-xl-5 col-xxl-4">
+                        <div class="input-group mt-2">
+                          <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][assignedPercentEnclosed]" value="<%= scenario.defaultSeating.assignedPercentEnclosed %>" id="assignedPopulationInput" min="0" max="100">
+                          <span class="input-group-text">% Offices</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="col-12 mt-2 mb-0">
+                      <input
+                        type="range"
+                        id="assignedPopulationSlider"
+                        class="form-range scenario-setting"
+                        min="0"
+                        max="100"
+                        step="5"
+                        value="<%= scenario.defaultSeating.assignedPercentEnclosed %>" />
+                      <div class="row mt-0">
+                        <div class="col">
+                          <strong>0% Offices</strong>
+                          <p class="fw-light">100% Workstations</p>
+                        </div>
+                        <div class="col-2"></div>
+                        <div align="right" class="col">
+                          <strong>100% Offices</strong>
+                          <p class="fw-light">0% Workstations</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+  
+                  <!-- Sharing Population % Enclosed -->
+                  <div class="col-lg-6 flex-fill" id="sharingPopulationSection">
+                    <div class="row">
+                      <div class="col-12 mt-1"><strong>Sharing Population:</strong></div>
+                      <div class="col-6 col-xl-5 col-xxl-4">
+                          <div class="input-group mt-2">
+                            <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][sharedPercentEnclosed]" id="sharingPopulationInput" value="<%= scenario.defaultSeating.sharedPercentEnclosed %>" min="0" max="100" >
+                            <span class="input-group-text">% Offices</span>
+                          </div>
+                      </div>
+                    </div> 
+                    <div class="col-12 mt-2 mb-0">
+                      <input
+                        type="range"
+                        id="sharingPopulationSlider"
+                        class="form-range mb-0 scenario-setting"
+                        min="0"
+                        max="100"
+                        step="5"
+                        value="<%= scenario.defaultSeating.sharedPercentEnclosed %>" />
+                      <div class="row mt-0">
+                        <div class="col">
+                          <strong>0% Offices</strong>
+                          <p class="fw-light">100% Workstations</p>
+                        </div>
+                        <div class="col-2"></div>
+                        <div align="right" class="col">
+                          <strong>100% Offices</strong>
+                          <p class="fw-light">0% Workstations</p>
+                        </div> 
+                      </div>  
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="advancedSeatingAllocationSection" class="mt-xl-3 <%= scenario.designAssumptions.individualAllocation === "Standard" ? "d-none" : "" %>">
+        
+        <div class="row">
+          <div class="col-xl-6 col-12">
+            <div class="text-bg-primary ps-4 pb-1 mb-2" style="border-radius: 30px;">
+              <h3 class=" mb-0 pt-2 mt-3 mt-xl-0 me-xl-1" >Assigned Population</h3>   
+              <p class="mb-2">Workstations and offices within assigned population must combine to a total of 100% <span id="assignedPopulationAdvancedSeatingPercentTotal"></span></p>  
+            </div>  
+            <div class="row">
+              <div class="col-xl-6 col-12 pe-0">
+                <div class="card card-body pb-1 m-1 mb-2">
+                  <h4 >Workstations</h4>
+                  <% const numWorkstations = spaces.filter(space => space.subcategory === 'Workstation').length %> 
+                  <% let counter = 0 %>
+                  <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
+                    <span class="fw-bold"><%= space.fullName %></span>
+                    <div class="col-xxl-6 col-12">
+                      <span class="input-group">
+                        <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedAssignedWorkstation-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                        <span class="input-group-text" id="advancedAssignedWorkstationLabel-<%= space._id %>">%</span>
+                      </span>  
+                    </div>
+                    
+                    <% counter += 1 %>
+
+                    <% if (counter !== numWorkstations) { %>
+                      <hr>
+                    <% } else { %>
+                      <br>
+                    <% } %>
+                  <% }) %>
+                </div>
+              </div>  
+              <div class="col-lg-6 col-12 ps-1">
+                <div class="card card-body pb-1 m-1 mb-2">
+                  <h4>Offices</h4>
+                  <% const numOffices = spaces.filter(space => space.subcategory === 'Office').length %> 
+                  <% counter = 0 %>
+                  <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
+                    <span class="fw-bold"><%= space.fullName %></span>
+                    <div class="col-xxl-6 col-12">
+                      <span class="input-group">
+                        <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedOfficeLabel-<%= space._id %>" id="advancedAssignedOffice-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                        <span class="input-group-text" id="advancedAssignedOfficeLabel-<%= space._id %>">%</span>
+                      </span>  
+                    </div>
+                    
+                    <% counter += 1 %>
+
+                    <% if (counter !== numOffices) { %>
+                      <hr>
+                    <% } else { %>
+                      <br>
+                    <% } %>
+                    
+                  <% }) %>
+                </div>
+              </div>  
+            </div>
+            
+          </div>  
+          <div class="col-xl-6 col-12">
+            <div class="text-bg-primary ps-4 pb-1 mb-2" style="border-radius: 30px;">
+              <h3 class=" mb-0 pt-2 mt-3 mt-xl-0 me-xl-1" >Sharing Population</h3>   
+              <p class="mb-2">Workstations and offices within sharing population must combine to a total of 100% <span id="sharingPopulationAdvancedSeatingPercentTotal"></span></p>  
+            </div>
+            
+            <div class="row">
+              <div class="col-lg-6 col-12 pe-0">
+                <div class="card card-body pb-1 m-1 mb-2">
+                  <h4><u>Workstations</u></h4>
+                  <% counter = 0 %>
+                  <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
+                    <span class="fw-bold"><%= space.fullName %></span>
+                    <div class="col-xxl-6 col-12">
+                      <span class="input-group">
+                        <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedSharedWorkstation-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                        <span class="input-group-text" id="advancedSharedWorkstationLabel-<%= space._id %>">%</span>
+                      </span>
+                    </div>
+                    
+                    <% counter += 1 %>
+
+                    <% if (counter !== numWorkstations) { %>
+                      <hr>
+                    <% } else { %>
+                      <br>
+                    <% } %>
+
+                  <% }) %>
+                </div>
+              </div>  
+              <div class="col-lg-6 col-12 ps-1">
+                <div class="card card-body pb-1 m-1 mb-2">
+                  <h4><u>Offices</u></h4>
+                  <% counter = 0 %>
+                  <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
+                    <span class="fw-bold"><%= space.fullName %></span>
+                    <div class="col-xxl-6 col-12">
+                      <span class="input-group">
+                        <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedSharedOfficeLabel-<%= space._id %>" id="advancedSharedOffice-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                        <span class="input-group-text" id="advancedSharedOfficeLabel-<%= space._id %>">%</span>
+                      </span>  
+                    </div>
+                    
+                    <% counter += 1 %>
+
+                    <% if (counter !== numOffices) { %>
+                      <hr>
+                    <% } else { %>
+                      <br>
+                    <% } %>
+
+                  <% }) %>
+                </div>
+              </div>  
+            </div>
+          </div>
+        </div>
+        
+      </div>
+      
+    </div>
+  </div>
+</div>
+</div>
+  
+<!-- Close: Main Card -->  
+
+<!-- Delete SPACE Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deleteModalLabel">Confirm Deletion</h5>
+      </div>
+      <div class="modal-body">Are you sure you want to delete this space? After deletion, it will be permanently gone from this assumption set.</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-danger" id="deleteSpaceButton">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Attribute Confirmation Modal -->
+<div class="modal fade" id="deleteAttributeModal" tabindex="-1" aria-labelledby="deleteAttributeModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deleteAttributeModalLabel">Confirm Deletion</h5>
+      </div>
+      <div class="modal-body">Are you sure you want to delete this attribute? After deletion, it will be permanently gone from this assumption set.</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-danger" id="deleteAttributeButton">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Update Scenario Name Modal -->
+<div class="modal fade" id="updateScenarioNameModal">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h2 class="modal-title">Rename Assumptions</h2>
+      </div>
+      <div class="modal-body">
+          <input type="text" class="form-control" id="newName" placeholder="Enter new name">
+          <div id="error-message" style="color: red; display: none;">Please enter a name.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success" id="confirmUpdateScenarioButton" disabled>Update</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Customize Category Color -->
+<div class="modal fade" id="customizeColorModal">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title text-center">Customize Category Color: <u id="modalHeaderCategory"></u></h5>
+      </div>
+      <div class="modal-body d-flex justify-content-center" id="colorModalBody">
+        <input data-jscolor="{}" id="colorValue">
+
+      </div>
+      <div class="modal-footer justify-content-center">
+        <button type="button" class="btn btn-success" id="updateColor">Update Color</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Component Details Modal -->
+<div class="modal fade" id="componentDetailsModal">
+  <div class="modal-dialog modal-dialog-centered modal-xl">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #8bd7f3;">
+        <h5 class="modal-title" id="componentModalTitle">Component Name</h5>
+        <span class="badge bg-secondary ms-2" id="componentCategory">Category</span>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="componentModalBody">
+        <!-- Modal body content will be populated dynamically -->
+      </div>
+      
+    </div>
+  </div>
+</div>
+
+
+
+
+<script src="/scripts/user/assumptions.js"></script>
+<script src="/scripts/searchLogic.js"></script>
+<script src="/js/preventDoubleClick.js"></script>

@@ -1,0 +1,83 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-2">
+    <div class="row justify-content-center">
+      <div class="card px-4 pt-2 col-md-6">
+        <h1>Create New User</h1>
+        <form action="/admin/newUser" method="POST" class="my-2 needs-validation" novalidate oninput='confirmPassword.setCustomValidity(confirmPassword.value != password.value ? "Passwords do not match." : "")'>
+          
+          <div class="row">
+            <!-- First Name -->
+            <div class="col-md-6 col-12 mt-4">
+              <label for="firstName" class="form-label">First Name</label>
+              <input
+                type="text"
+                class="form-control"
+                name="user[firstName]"
+                id="firstName"
+                placeholder="Enter first name"
+                required />
+              <div class="invalid-feedback">Please provide a first name.</div>
+            </div>
+
+            <!-- Last Name -->
+            <div class="col-md-6 col-12 mt-4">
+              <label for="lastName" class="form-label">Last Name</label>
+              <input
+                type="text"
+                class="form-control"
+                name="user[lastName]"
+                id="lastName"
+                placeholder="Enter last name"
+                required />
+              <div class="invalid-feedback">Please provide a last name.</div>
+            </div>
+          </div>
+
+          <!-- Email -->
+          <div class="col-12 mt-4">
+            <label for="email" class="form-label">Email</label>
+            <input
+              type="email"
+              class="form-control"
+              name="user[email]"
+              id="email"
+              placeholder="Enter email address"
+              required />
+            <div class="invalid-feedback">Please provide a valid email address.</div>
+          </div>
+
+          <!-- Password -->
+          <div class="col-12 mt-4">
+            <label for="password" class="form-label">Password</label>
+            <input
+              type="password"
+              class="form-control"
+              name="user[password]"
+              id="password"
+              placeholder="Enter password"
+              required />
+            <div class="invalid-feedback">Please provide a password.</div>
+          </div>
+
+          <!-- Confirm Password -->
+          <div class="col-12 mt-4">
+            <label for="confirmPassword" class="form-label">Confirm Password</label>
+            <input
+              type="password"
+              class="form-control"
+              name="confirmPassword"
+              id="confirmPassword"
+              placeholder="Confirm password"
+              required />
+            <div class="invalid-feedback">Passwords do not match.</div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="col-12 mt-4 mb-2">
+            <button type="submit" class="btn btn-primary">Create User</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>

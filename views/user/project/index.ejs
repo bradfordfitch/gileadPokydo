@@ -1,0 +1,216 @@
+<% layout('layouts/boilerplate') %>
+
+<style>
+/* Ensures that the card body takes up all available space, pushing the footer down */
+.card-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Fixes the footer to the bottom of the card */
+.card-footer {
+  margin-top: auto;
+}
+</style>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+<div id="mobileAlertPlaceholder" style="position: fixed; top: 60px; left: 50%; z-index: 1050; transform: translateX(-50%); z-index: 1050; width: 90%; max-width: 500px; padding: 10px; box-sizing: border-box; text-align: center;"></div>
+
+<div class="container d-none">
+    <a class="h2" style="text-decoration: none;" data-bs-toggle="collapse" href="#noteToTesters" role="button" aria-expanded="false" aria-controls="noteToTesters">
+      New Features to Try <i class="bi bi-caret-down"></i>
+    </a>
+    <div class="collapse mt-2" id="noteToTesters">
+      <ul>
+        
+      </ul>
+      
+      <hr>
+      <h6>Thank you for beta testing. Remember, you can report bugs or suggest features on this <a target="_blank" href="https://forms.gle/QQEPytP9B7x9FCZA8">form</a>.</h6>
+      <hr>
+    </div>
+</div>
+
+
+<div class="container mt-5">
+  <!-- Page Heading -->
+  <h1>My Projects</h1>
+  <div class="d-flex justify-content-between align-items-center my-2">
+    
+
+   
+    
+    <span>
+      <button id="filterButtonPlanning" filterStatus="true" class="btn btn-secondary btn-sm">Planning</button>
+      <button id="filterButtonConstruction" filterStatus="false" class="ms-2 btn btn-outline-secondary btn-sm">Construction</button>
+      <button id="filterButtonCompleted" filterStatus="false" class="ms-2 btn btn-outline-secondary btn-sm">Completed</button>
+    </span>
+    
+    <a href="/user/projects/new" class="btn btn-success"><i class="bi bi-building-add"></i>Create Project</a>
+  </div>
+
+
+  
+    <div class="col-xxl-4 col-md-6 col-12 mb-3 pe-3">
+      <input
+        type="text"
+        class="form-control"
+        id="searchForProject"
+        placeholder="Search Projects" />
+    </div>  
+    
+  
+  
+ 
+
+  <div class="row">
+    <% for (let project of projects) { %>
+      <div class="col-xxl-4 col-md-6 col-12 mb-3 projects <%= project.phase === 'planning' ? '' : 'd-none' %>" projectPhase="<%= project.phase %>" projectId="<%= project._id %>">
+        <div class="card h-100 grey-fill shadow-sm">
+          <div class="card-body card-content pb-1">
+            <div class="row">
+              <div class="col-md-9">
+                <div class="row">
+                  <div class="col-12 pe-0">
+                    <h5 class="card-title mb-0 pb-0"><%= project.name %></h5>
+                  </div>
+                  <div class="col-12">
+                    <p class="card-text">
+                      <small class="text-muted">
+                        <%= project.location && project.location.city ? project.location.city+"," : '' %>
+                        
+                        <%= project.location && project.location.state ? project.location.state : '' %>
+                      </small>
+                    </p>
+                    <!-- < if (isAdmin === true) { %> -->
+                      <!-- <span class="btn btn-sm btn-outline-secondary"><%= project.users[0].firstName %> <%= project.users[0].lastName %></span> -->
+                    <!-- < } %> -->
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="row">
+                  <div class="col-12 ps-0 d-flex justify-content-end">
+                    <!-- Close button -->
+                    <% if (project.users[0].toString() === userId) { %>
+                      <button class="btn-close" data-bs-toggle="modal" data-bs-target="#deleteModal<%= project._id %>"></button>
+                    <% } %>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <% if (project.description && project.description.length > 0) { %>
+              <hr class="my-1">
+              <strong>Description:</strong>
+              <p class="card-text">
+                <%= project.description.substring(0, 80) %><%= project.description.length > 80 ? '...' : '' %>
+              </p>
+            <% } %>
+          </div>
+          <div class="mt-2 card-footer bg-transparent border-top-0 d-flex justify-content-between">
+              <span>
+                <span class="dropdown">
+                  <button class="btn btn-sm btn-outline-secondary dropdown-toggle phaseButtonTop" type="button" data-bs-toggle="dropdown" aria-expanded="false" projectId="<%= project._id %>">
+                      <%= project.phase.charAt(0).toUpperCase() + project.phase.slice(1) %>
+                  </button>
+                  <ul class="dropdown-menu">
+                      <li><button class="dropdown-item phaseButton" type="button" projectId="<%= project._id %>" value="planning">Planning</button></li>
+                      <li><button class="dropdown-item phaseButton" type="button" projectId="<%= project._id %>" value="construction">Construction</button></li>
+                      <li><button class="dropdown-item phaseButton" type="button" projectId="<%= project._id %>" value="completed">Completed</button></li>
+                  </ul>
+                </span>
+
+                <% if (project.users[0].toString() === userId) { %>
+                  <!-- <span
+                  class="btn btn-outline-secondary shareProject"
+                  data-bs-toggle="tooltip" 
+                  data-bs-placement="bottom" 
+                  title="Share project with another Pokydo user"
+                  project-id="<%= project._id %>"
+                  >
+                    <i class="fa-solid fa-arrow-up-from-bracket"></i>
+                  </span> -->
+                <% } %>
+                
+              </span>
+            
+              
+              
+             
+                
+              
+              <a href="/user/projects/<%= project._id %>" class="btn btn-primary">
+                  View Details
+              </a>
+          </div>
+        
+        
+        </div>
+
+        <!-- Delete Confirmation Modal -->
+        <div class="modal fade" id="deleteModal<%= project._id %>" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">Confirm Deletion</h5>
+              </div>
+              <div class="modal-body">
+                Are you sure you want to delete this project?
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form action="/user/projects/<%= project._id %>?_method=DELETE" method="POST">
+                  <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+
+       
+        
+      </div>
+    <% } %>
+  </div>
+</div>
+
+ <!-- Share Project Modal -->
+ <div class="modal fade" id="shareProjectModal" project-id="">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h2 class="modal-title">Share Project</h2>
+      </div>
+
+      <div class="modal-body">
+
+        <form 
+        id="shareProjectForm"
+        class="needs-validation"
+        method="POST"
+        action=''
+        novalidate>
+
+        <p class="text-center">Please provide the email address of the user you want to share access of this project to:</p>
+          <input type="email" name="email" class="form-control" id="email" placeholder="Email Address" required>
+          <div class="invalid-feedback" >Please enter a valid email address.</div>
+
+        
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-success">Share Project</button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+<script src="/scripts/user/project/index.js"></script>  
+<script src="/scripts/mobileDisclaimer.js"></script>  
+<script src="/js/preventDoubleClick.js"></script>

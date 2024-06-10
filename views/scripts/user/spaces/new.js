@@ -1,0 +1,558 @@
+const unitOfMeasurement = document.getElementById("data-container").getAttribute("data-unitOfMeasurement");
+
+const categoryMapString = document.getElementById("data-container").getAttribute("categoryMap");
+const categoryMap = JSON.parse(categoryMapString);
+
+const spaceName = document.getElementById('name')
+
+// Primary Allocation
+const primaryXInput = document.getElementById("x");
+const primaryYInput = document.getElementById("y");
+const primaryUnitInput = document.getElementById("unit");
+const primaryAllocationExplainer = document.getElementById("primaryAllocationExplainer");
+
+// Alternative Allocation
+const alternativeXInput = document.getElementById("alternativeX");
+const alternativeYInput = document.getElementById("alternativeY");
+const alternativeUnitInput = document.getElementById("alternativeUnit");
+const alternativeAllocationExplainer = document.getElementById("alternativeAllocationExplainer");
+
+const sizeType = document.getElementById("sizeType");
+const fixedSize = document.getElementById("fixedSize");
+const fixedSizeContainer = document.querySelector(".fixedSize");
+const variableSize = document.querySelectorAll(".variableSize");
+
+const attributeContainer = document.getElementById("attributeContainer");
+const addAnotherAttribute = document.getElementById("addAnotherAttribute");
+
+const collapseAddAttributeButton = document.getElementById("collapseAddAttributeButton")
+
+// Hiding Space Allocation For Individual Spaces
+const category = document.getElementById("category");
+const subcategory = document.getElementById('subcategory')
+const spaceAllocationHeader = document.querySelector('.spaceAllocationHeader')
+const allocationRow = document.querySelectorAll('.allocationRow')
+const subcategoryList = document.getElementById('subcategoryList');
+
+const fixedSizeInput = document.getElementById('fixedSize');
+const variableSizeX = document.getElementById('variableSizeX')
+const variableSizeY = document.getElementById('variableSizeY')
+const variableSizeUnit = document.getElementById('variableSizeUnit')
+
+const fixedSizeRadio = document.getElementById('btnradioFixed');
+const variableSizeRadio = document.getElementById('btnradioVariable');
+
+let attributeCounter = 0;
+
+let attributeButtonClicked = false;
+
+let operationInProgress = false;
+
+function beginOperation() {
+  if (operationInProgress) {
+    console.log('Please wait for the current operation to finish.');
+    return false;
+  } else {
+    operationInProgress = true;
+    // Usually, you would show some loading indicator to the user here.
+    return true;
+  }
+}
+
+function endOperation() {
+  operationInProgress = false;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const numberInputs = document.querySelectorAll("input[type='number']")
+
+  numberInputs.forEach(input => {
+    input.addEventListener("input", () => {
+      let value = parseFloat(input.value);
+      if (value < 0) {
+        input.value = 1;
+        showAlert("Cannot be below zero.", 'warning')
+      }
+    })
+  })
+})
+
+document.addEventListener("DOMContentLoaded", () => {
+  function validateInput(event) {
+    const input = event.target;
+    console.log("heyoo");
+
+    // Regular expression to allow only specific characters
+    const allowedChars = /^[a-zA-Z0-9 \-]*$/;
+
+    // Checking after updating the input might not catch the last character in time, so use a timeout
+    setTimeout(() => {
+        if (!allowedChars.test(input.value)) {
+            const forMessage = input.value
+            // Correct the value by removing any character not allowed
+            input.value = input.value.replace(/[^a-zA-Z0-9 \-]/g, '');
+            showAlert(`Special characters like ${forMessage} are not allowed.`, 'danger');
+        }
+    }, 0);
+  }
+
+  document.getElementById("name").addEventListener("input", validateInput);
+  document.getElementById("category").addEventListener("input", validateInput);
+  document.getElementById("subcategory").addEventListener("input", validateInput);
+})
+
+// Made this so that if you click the button it creates an attribute form the FIRST time but not every time
+
+
+ // Function to toggle the 'required' attribute
+ function toggleRequiredAttribute() {
+  if (variableSizeRadio.checked) {
+    console.log("Variable")
+    // If the variable size is selected, remove the 'required' attribute
+    fixedSizeInput.removeAttribute('required');
+    variableSizeX.setAttribute('required', 'required');
+    variableSizeY.setAttribute('required', 'required');
+    variableSizeUnit.setAttribute('required', 'required');
+  } else {
+    console.log("Fixed")
+    // If the fixed size is selected, add the 'required' attribute
+    fixedSizeInput.setAttribute('required', 'required');
+    console.log("fixed size input required")
+    variableSizeX.removeAttribute('required');
+    variableSizeY.removeAttribute('required');
+    variableSizeUnit.removeAttribute('required');
+  }
+}
+
+// Fixed Size Only Required Fixed Size Radio checked
+document.addEventListener('DOMContentLoaded', function() {
+  // Initial check in case the variable size is selected by default
+  toggleRequiredAttribute();
+
+  // Add event listeners to both radio buttons to handle changes
+  fixedSizeRadio.addEventListener('change', toggleRequiredAttribute);
+  variableSizeRadio.addEventListener('change', toggleRequiredAttribute);
+});
+
+// Function to update the subcategory datalist based on the selected category
+function updateSubcategoryList() {
+  const selectedCategory = category.value;
+  const subcategories = categoryMap[selectedCategory] || [];
+
+  // Clear current options
+  subcategoryList.innerHTML = '';
+
+  // Add new options
+  subcategories.forEach(subcat => {
+    const option = document.createElement('option');
+    option.value = subcat;
+    subcategoryList.appendChild(option);
+  });
+
+  // Clear the current value in the subcategory input
+  subcategory.value = '';
+}
+
+
+// const addNewAttributeForm = (counter) => {
+//   console.log("Adding another attribute.")
+//   // addAnotherAttribute.remove();
+
+//   let attributeCard = document.createElement('div')
+//   attributeCard.className = 'card mb-2'
+//   attributeCard.setAttribute('id', `attribute-${attributeContainer}`)
+
+//   attributeCard.innerHTML = `
+//     <div class="card-header">
+//       Add Attribute
+//       <button type="button" class="btn-close" data-remove-id="attribute-${attributeCounter}" aria-label="Close" style="align-items: end;"></button>
+//     </div>
+//     <div class="card-body pb-2">
+//       <div class="row mb-3">
+//         <div class="col-6">
+//           <input type="text" class="form-control" name="attribute[${attributeCounter}][name]" placeholder="Name" required>
+//         </div>
+//         <div class="col-6">
+//           <input type="text" class="form-control" name="attribute[${attributeCounter}][category]" placeholder="Category" required>
+//         </div>
+//       </div>
+//       <div class="row">
+//         <div class="col-3">
+//           <input type="text" class="form-control" name="attribute[${attributeCounter}][qty]" placeholder="Qty">
+//         </div>
+//         <div class="col-3">
+//           <input type="text" class="form-control" name="attribute[${attributeCounter}][price]" placeholder="Unit Price">
+//         </div>
+//         <div class="col-6">
+//           <input type="text" class="form-control" name="attribute[${attributeCounter}][link]" placeholder="Link">
+//         </div>
+//         <div class="col-12">
+//           <label for="attribute-0-description" class="form-label mt-3">Notes</label>
+//           <textarea class="form-control" id="attribute-${attributeCounter}-description" name="attribute[${attributeCounter}][notes]" rows="3"></textarea>
+//         </div>
+//       </div>
+//     </div>
+//   `
+
+//   attributeContainer.appendChild(attributeCard)  
+
+//   attributeCounter += 1;
+
+//   const closeButton = attributeCard.querySelector(`button[data-remove-id="attribute-${attributeCounter-1}"]`);
+//   closeButton.addEventListener('click', function() {
+//     // This function will remove the card when the close button is clicked
+//     attributeCard.remove();
+//   });
+// }
+
+// // Add inputs for another attribute when button is clicked
+// addAnotherAttribute.addEventListener("click", () => addNewAttributeForm(attributeCounter));
+
+
+const displaySize = () => {
+    // Check which radio button is checked
+    const isFixedSize = document.getElementById("btnradioFixed").checked;
+    
+    if (isFixedSize) {
+        // Hide variable size elements and show fixed size element
+        variableSize.forEach(element => element.style.display = 'none'); // Hides all elements with class 'variableSize'
+        fixedSizeContainer.style.display = ''; // Shows the element with id 'fixedSize'
+    } else {
+        // Hide fixed size element and show variable size elements
+        fixedSizeContainer.style.display = 'none'; // Hides the element with id 'fixedSize'
+        variableSize.forEach(element => element.style.display = ''); // Shows all elements with class 'variableSize'
+    }
+};
+
+// Attach event listeners to the radio buttons to call displaySize when their state changes
+document.getElementById("btnradioFixed").addEventListener('change', displaySize);
+document.getElementById("btnradioVariable").addEventListener('change', displaySize);
+
+// Call displaySize initially in case the page is loaded with a selection already made (for example, "Fixed" is checked by default)
+displaySize();
+
+// Function to generate explainer text based on allocation type and values
+const generateExplainerText = (xValue, yValue, unitValue, spaceName) => {
+  if (xValue.length===0) {
+    xValue = "X"
+  }
+  if (yValue.length===0) {
+    yValue = "Y"
+  }
+  return `${xValue} ${spaceName} for every ${yValue} ${unitValue}`;
+};
+
+const updateExplainerTexts = () => {
+  
+  primaryAllocationExplainer.textContent = generateExplainerText(primaryXInput.value, primaryYInput.value, primaryUnitInput.value, spaceName.value);
+  alternativeAllocationExplainer.textContent = generateExplainerText(alternativeXInput.value, alternativeYInput.value, alternativeUnitInput.value, spaceName.value);
+
+};
+
+
+
+const toggleSpaceAllocationVisibility = () => {
+  console.log("HIT HIDE ALLOCATION")
+  const isIndividual = category.value.toLowerCase().includes('individual');
+  spaceAllocationHeader.style.display = isIndividual ? 'none' : '';
+  allocationRow.forEach(element => {
+    element.style.display = isIndividual ? 'none' : '';
+  })
+  
+};
+    
+const compositionCard = document.getElementById("compositionCard"); // Corrected method call
+  
+function showComposition() {
+  // Corrected comparison operator
+  if (category.value === "Collaboration") {
+    // Assuming you want to modify compositionCard's classes based on your logic,
+    // but your current logic modifies the category element itself, which might not be what you intended.
+    compositionCard.classList.add('d-block');
+    compositionCard.classList.remove('d-none');
+  } else {
+    compositionCard.classList.add('d-none');
+    compositionCard.classList.remove('d-block');
+  }
+}
+
+const seatsInput = document.getElementById('seats');
+const seatsLabel = document.querySelector('label[for="seats"]');
+    
+// Function to toggle 'required' on seats input and label
+const toggleSeatsRequirement = (isRequirement) => {
+  if (isRequirement) {
+    seatsInput.setAttribute('required', 'required');
+    if (!seatsLabel.querySelector('.shrinkBadge')) {
+      const requiredBadge = document.createElement('span');
+      requiredBadge.classList.add('ms-1', 'badge', 'bg-primary', 'rounded-pill', 'shrinkBadge');
+      requiredBadge.textContent = 'Required';
+      seatsLabel.appendChild(requiredBadge);
+    }
+  } else {
+    seatsInput.removeAttribute('required');
+    const requiredBadge = seatsLabel.querySelector('.shrinkBadge');
+    if (requiredBadge) {
+      seatsLabel.removeChild(requiredBadge);
+    }
+  }
+};
+
+const primaryAllocationFields = {
+  x: document.getElementById('x'),
+  y: document.getElementById('y'),
+  allocationUnit: document.getElementById('unit')
+};
+
+// Function to add or remove the 'required' attribute and badge
+const toggleRequired = (element, isRequired) => {
+  const label = document.querySelector(`label[for="${element.id}"]`);
+  if (isRequired) {
+    element.setAttribute('required', 'required');
+    // if (!label.querySelector('.shrinkBadge')) {
+    //   const requiredBadge = document.createElement('span');
+    //   requiredBadge.classList.add('ms-1', 'badge', 'bg-primary', 'rounded-pill', 'shrinkBadge');
+    //   requiredBadge.textContent = 'Required';
+    //   label.appendChild(requiredBadge);
+    // }
+  } else {
+    element.removeAttribute('required');
+    // const requiredBadge = label.querySelector('.shrinkBadge');
+    // if (requiredBadge) {
+    //   label.removeChild(requiredBadge);
+    // }
+  }
+};
+
+document.addEventListener("DOMContentLoaded", (event) => {
+    console.log("Page loaded, script loaded");
+    const form = document.getElementById("newSpaceForm");
+    const submitBtn = document.getElementById("submitBtn");
+
+    // When 'Optional: Add Attribute' is clicked for the first time, it creates an attribute
+   
+
+    // Event listeners for input changes
+    primaryXInput.addEventListener("input", updateExplainerTexts);
+    primaryYInput.addEventListener("input", updateExplainerTexts);
+    primaryUnitInput.addEventListener("input", updateExplainerTexts);
+
+    alternativeXInput.addEventListener("input", updateExplainerTexts);
+    alternativeYInput.addEventListener("input", updateExplainerTexts);
+    alternativeUnitInput.addEventListener("input", updateExplainerTexts);
+
+    spaceName.addEventListener("input", updateExplainerTexts)
+
+    // Initialize explainer texts on page load
+    updateExplainerTexts();
+
+    // Your existing form and radio button listeners...
+    form.addEventListener("change", () => {
+      console.log("Something changed.");
+      submitBtn.disabled = false;
+    });
+
+    const onByDefaultRadios = document.querySelectorAll('input[name="space[onByDefault]"]');
+    onByDefaultRadios.forEach(radio => {
+      radio.addEventListener('change', () => {
+        submitBtn.disabled = false;
+      });
+    });
+
+    // Hide allocation if the category is individual space
+    category.addEventListener('input', toggleSpaceAllocationVisibility);
+
+    showComposition();
+
+    category.addEventListener("change", showComposition);
+    category.addEventListener("input", showComposition);
+
+    
+
+    category.addEventListener('input', function(e) {
+      const categoryValue = e.target.value.toLowerCase();
+      const isIndividualOrCollaboration = categoryValue === 'individual' || categoryValue === 'collaboration';
+      toggleSeatsRequirement(isIndividualOrCollaboration);
+      if (isIndividualOrCollaboration) {
+        sizeTypeContainer.classList.add('d-none')
+        toggleRequired(primaryXInput, false)  
+        toggleRequired(primaryYInput, false)
+        toggleRequired(primaryUnitInput, false)
+      } else {
+        sizeTypeContainer.classList.remove('d-none')
+        toggleRequired(primaryXInput, true)  
+        toggleRequired(primaryYInput, true)
+        toggleRequired(primaryUnitInput, true)
+      }
+
+      if (categoryValue === 'individual') {
+        seatsInput.value = 1
+      }
+    });
+
+    subcategory.addEventListener('input', (e) => {
+      const subcategoryValue = e.target.value.toLowerCase();
+
+      if (subcategoryValue === "workstation") {
+        const open = document.getElementById('openSpace')
+        open.checked = true
+      }
+    })
+
+    // Scripts for adding contextual subccategory dropdown
+    category.addEventListener('change', updateSubcategoryList);
+
+    // Initialize subcategory list with the first category's subcategories
+    updateSubcategoryList();
+
+
+    // Initialize on page load based on the current category value
+    const initialCategoryValue = category.value.toLowerCase();
+    toggleSeatsRequirement(initialCategoryValue === 'individual' || initialCategoryValue === 'collaboration');
+
+    // Event listeners
+    // category.addEventListener('input', updatePrimaryAllocationRequirements);
+
+    // Initialize on page load
+    // updatePrimaryAllocationRequirements();
+
+});
+
+
+// Latest Attribute Stuff:
+document.addEventListener("DOMContentLoaded", () => {
+  initializeComponentLists();
+  setupFormSubmission();
+
+  document.querySelectorAll('.change-qty').forEach(button => {
+    button.addEventListener('click', function() {
+      const input = this.parentNode.querySelector('.qty-input');
+      let currentValue = parseInt(input.value) || 0;
+      if (this.classList.contains('minus')) {
+        currentValue = currentValue > 1 ? currentValue - 1 : 1;
+      } else if (this.classList.contains('plus')) {
+        currentValue += 1;
+      }
+      input.value = currentValue;
+    });
+  });
+});
+
+function initializeComponentLists() {
+  // Record the original index of each component in the unlinked list
+  document.querySelectorAll('.col-6:first-child .list-group .attributeListItem').forEach((item, index) => {
+      item.setAttribute('data-original-index', index);
+  });
+
+  document.querySelectorAll(".attributeListLinkButton").forEach(button => {
+      button.addEventListener('click', handleComponentToggle);
+  });
+}
+
+function handleComponentToggle(event) {
+  beginOperation();
+  const button = event.target.closest('.attributeListLinkButton');
+  const componentListItem = button.closest('.attributeListItem');
+  const componentId = componentListItem.getAttribute('attributeid');
+  console.log(componentId)
+  const isLinked = button.classList.contains('text-bg-danger');
+
+  if (isLinked) {
+    moveComponentToList(componentListItem, '.col-6:first-child .list-group', componentId); // Move to the original position in the unlinked list
+    updateButtonToLink(button);
+    const quantityInput = componentListItem.querySelector(".quantity-controls")
+    quantityInput.classList.add("d-none")
+  } else {
+    document.querySelector('#associatedSpacesList').appendChild(componentListItem); // Move to the bottom of the linked list
+    updateButtonToUnlink(button);
+    const quantityInput = componentListItem.querySelector(".quantity-controls")
+    quantityInput.classList.remove("d-none")
+  }
+
+  updateHiddenInputs();
+  endOperation();
+}
+
+function moveComponentToList(componentListItem, targetListSelector, componentId) {
+  const targetList = document.querySelector(targetListSelector);
+  const originalIndex = parseInt(componentListItem.getAttribute('data-original-index'), 10);
+
+  if (targetListSelector.includes('first-child')) {
+      // Moving back to unlinked list, so place it according to its original index
+      const existingItems = Array.from(targetList.querySelectorAll('.attributeListItem'));
+      const correctPosition = existingItems.findIndex(item => parseInt(item.getAttribute('data-original-index'), 10) > originalIndex);
+      
+      if (correctPosition === -1) {
+          // Append to the end if no suitable position is found
+          targetList.appendChild(componentListItem);
+      } else {
+          // Insert before the item that now occupies its original position
+          targetList.insertBefore(componentListItem, existingItems[correctPosition]);
+      }
+  } else {
+      // Moving to the linked list, so just append
+      targetList.appendChild(componentListItem);
+  }
+
+  updateHiddenInputs(); // Ensure the hidden inputs reflect current state after moving
+}
+
+function updateButtonToLink(button) {
+  button.classList.replace('text-bg-danger', 'text-bg-success');
+  button.querySelector('i').classList.replace('bi-x-lg', 'bi-link-45deg');
+  // button.setAttribute('data-bs-title', 'Link component to your space');
+}
+
+function updateButtonToUnlink(button) {
+  button.classList.replace('text-bg-success', 'text-bg-danger');
+  button.querySelector('i').classList.replace('bi-link-45deg', 'bi-x-lg');
+  // button.setAttribute('data-bs-title', 'Unlink component from your space');
+}
+
+function updateHiddenInputs() {
+  const form = document.querySelector('form');
+  // Remove existing hidden inputs for attributes
+  document.querySelectorAll('input[name="attributes[]"]').forEach(input => input.remove());
+
+  // Add new hidden inputs for linked components
+  document.querySelectorAll('#associatedSpacesList .attributeListItem').forEach(item => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'attributes[]';
+      input.value = item.getAttribute('attributeid');
+      form.appendChild(input);
+  });
+}
+
+function setupFormSubmission() {
+  const form = document.querySelector('form');
+  form.addEventListener('submit', updateHiddenInputs);
+}
+
+
+
+const showAlert = (message, type, isLoading = false) => {
+  const alertPlaceholder = document.getElementById('alertPlaceholder');
+  const alert = document.createElement('div');
+  alert.className = `alert alert-${type} alert-dismissible fade show`;
+  alert.role = 'alert';
+  if (isLoading) {
+      message += ` <div class="spinner-border spinner-border-sm" role="status"></div>`;
+  }
+  alert.innerHTML = `
+      ${message}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  `;
+
+  // Clear previous alerts
+  while (alertPlaceholder.firstChild) {
+      alertPlaceholder.removeChild(alertPlaceholder.firstChild);
+  }
+  alertPlaceholder.appendChild(alert);
+
+  if (!isLoading) {
+      setTimeout(() => {
+          alert.remove();
+      }, 3000);
+  }
+};

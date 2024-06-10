@@ -1,0 +1,325 @@
+<% layout('layouts/boilerplate') %>
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="card px-4 pt-2 col-md-10 col-xl-8 col-12">
+      <h1><a class="me-3" href="/user/projects/<%= projectId %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Edit Project</h1>
+      <form
+        action="/user/projects/<%= projectId %>?_method=PUT"
+        method="POST"
+        class="my-2 row needs-validation"
+        novalidate>
+        <!-- Project Name -->
+        <div class="col-lg-8 col-12 pe-4">
+          <label for="projectName" class="form-label">Project Name</label>
+          <input
+            type="text"
+            class="form-control"
+            name="project[name]"
+            id="projectName"
+            placeholder="Enter project name"
+            value="<%= project.name %>"
+            required />
+          <div class="invalid-feedback">Please provide a project name.</div>
+        </div>
+
+        <div class="row">
+          
+
+          <div class="col-md-4 col-12 mt-4">
+            <label class="form-label" for="unitofMeasurement">Unit of Measurement</label>
+            <div aria-label="Basic radio toggle button group" class="btn-group d-flex" role="group">
+              <input
+                autocomplete="off"
+                <%= project.unitOfMeasurement === 'Square Feet' ? 'checked' : '' %>
+                checked
+                class="btn-check"
+                id="unitofMeasurementSF" 
+                name="project[unitOfMeasurement]"
+                type="radio"
+                value="Square Feet" />
+              <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurementSF">SF</label>
+              <input
+                autocomplete="off"
+                class="btn-check"
+                id="unitofMeasurementSqM" 
+                <%= project.unitOfMeasurement === 'Square Meters' ? 'checked' : '' %>
+                name="project[unitOfMeasurement]"
+                type="radio"
+                value="Square Meters" />
+              <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurementSqM">SqM</label>
+            </div>
+          </div>
+          
+          <!-- Planning Date -->
+          <div class="col-md-4 col-12 mt-4">
+            <!-- Planning Date -->
+            <label for="projectDatePlanning" class="form-label">Move-In, Day One Date</label>
+            <% 
+              let datePlanningValue = '';
+              if (project.datePlanning) {
+                  const offsetDate = new Date(project.datePlanning.getTime() + project.datePlanning.getTimezoneOffset() * 60000);
+                  const year = offsetDate.getFullYear();
+                  const month = ('0' + (offsetDate.getMonth() + 1)).slice(-2); // add 1 because months are 0-indexed
+                  const day = ('0' + offsetDate.getDate()).slice(-2);
+                  datePlanningValue = `${year}-${month}-${day}`;
+              }
+            %>
+            <input
+              type="date"
+              class="form-control"
+              name="project[datePlanning]"
+              id="projectDatePlanning"
+              value="<%= datePlanningValue %>"
+              required />
+            <div class="invalid-feedback">Please provide a planning date.</div>
+          </div>
+
+          <!-- Currency -->
+          <div class="col-md-4 col-12 mt-4">
+            <label for="projectCurrency" class="form-label">Currency Symbol</label>
+            <input
+              type="text"
+              class="form-control"
+              name="project[currency]"
+              id="projectCurrency"
+              list="currencyList"
+              value="<%= project.currency ? project.currency : '' %>"
+              />
+              <datalist id="currencyList">
+                <option value="$">USD</option>
+                <option value="€">EUR</option>
+                <option value="¥">JPY / CNY</option>
+                <option value="£">GBP</option>
+                <option value="A$">AUD</option>
+                <option value="C$">CAD</option>
+                <option value="CHF">CHF</option>
+                <option value="kr">SEK</option>
+                <option value="NZ$">NZD</option>
+            </datalist>
+          </div>
+        </div>
+
+        
+
+        
+        
+
+        <!-- Description Textarea -->
+        <div class="col-12 mt-4">
+          <label for="projectDescription" class="form-label">Description</label>
+          <textarea
+            class="form-control"
+            name="project[description]"
+            id="projectDescription"
+            rows="3"
+            placeholder="Enter project description"
+            ><%= project.description %></textarea>
+          <div class="invalid-feedback">Please provide a project description.</div>
+        </div>
+
+        <h4 class="mt-4">Location Info</h4>
+
+        <!-- Address Line 1 -->
+        <div class="col-12 mt-1">
+          <label for="addressLine1" class="form-label">Address Line 1</label>
+          <input
+            type="text"
+            class="form-control"
+            name="project[location][addressLine1]"
+            id="addressLine1"
+            placeholder="1234 Main St"
+            value="<%= project.location.addressLine1 %>"
+             />
+          <div class="invalid-feedback">Please provide an address.</div>
+        </div>
+
+        <!-- Address Line 2 -->
+        <div class="col-12 mt-4">
+          <label for="addressLine2" class="form-label">Address Line 2</label>
+          <input
+            type="text"
+            class="form-control"
+            name="project[location][addressLine2]"
+            id="addressLine2"
+            value="<%= project.location.addressLine2 %>"
+            placeholder="Suite, floor, etc." />
+        </div>
+
+        <!-- City -->
+        <div class="col-md-4 mt-4">
+          <label for="city" class="form-label">City</label>
+          <input
+            type="text"
+            class="form-control"
+            name="project[location][city]"
+            id="city"
+            value="<%= project.location.city %>"
+             />
+          <div class="invalid-feedback">Please provide a valid city.</div>
+        </div>
+
+        <!-- State Dropdown -->
+        <div class="col-md-4 mt-4">
+          <label for="state" class="form-label">State/Province</label>
+          <input type="text" class="form-control" id="state" name="project[location][state]" value="<%= project.location.state && project.location.state.length > 0 ? project.location.state : '' %>" list="stateList" />
+          <datalist id="stateList">
+              <option value="Alabama">
+              <option value="Alabama">
+              <option value="Alaska">
+              <option value="Arizona">
+              <option value="Arkansas">
+              <option value="California">
+              <option value="Colorado">
+              <option value="Connecticut">
+              <option value="Delaware">
+              <option value="Florida">
+              <option value="Georgia">
+              <option value="Hawaii">
+              <option value="Idaho">
+              <option value="Illinois">
+              <option value="Indiana">
+              <option value="Iowa">
+              <option value="Kansas">
+              <option value="Kentucky">
+              <option value="Louisiana">
+              <option value="Maine">
+              <option value="Maryland">
+              <option value="Massachusetts">
+              <option value="Michigan">
+              <option value="Minnesota">
+              <option value="Mississippi">
+              <option value="Missouri">
+              <option value="Montana">
+              <option value="Nebraska">
+              <option value="Nevada">
+              <option value="New">
+              <option value="New">
+              <option value="New">
+              <option value="New">
+              <option value="North">
+              <option value="North">
+              <option value="Ohio">
+              <option value="Oklahoma">
+              <option value="Oregon">
+              <option value="Pennsylvania">
+              <option value="Rhode">
+              <option value="South">
+              <option value="South">
+              <option value="Tennessee">
+              <option value="Texas">
+              <option value="Utah">
+              <option value="Vermont">
+              <option value="Virginia">
+              <option value="Washington">
+              <option value="West">
+              <option value="Wisconsin">
+              <option value="Wyoming">
+          </datalist>
+        </div>
+
+        <!-- Zip -->
+        <div class="col-md-4 mt-4">
+          <label for="zip" class="form-label">Zip</label>
+          <input
+            type="text"
+            class="form-control"
+            name="project[location][zip]"
+            id="zip"
+            value="<%= project.location.zip %>"
+             />
+          <div class="invalid-feedback">Please provide a valid zip.</div>
+        </div>
+
+        <!-- Country -->
+        <div class="col-12 mt-4">
+          <label for="country" class="form-label">Country</label>
+          <input
+            type="text"
+            class="form-control"
+            name="project[location][country]"
+            id="country"
+            value="<%= project.location.country %>"
+             />
+          <div class="invalid-feedback">Please provide a valid country.</div>
+        </div>
+
+        <div class="col-12 my-3">
+          <a class="btn btn-outline-secondary mt-2 px-4 col-12" data-bs-toggle="collapse" href="#existingSpaceInfo" role="button" aria-expanded="false" aria-controls="existingSpaceInfo">
+            Optional: Add Existing Space Info
+          </a>
+          <div class="collapse" id="existingSpaceInfo">
+            <h6 class="mt-2 text-center">All this information is optional and used as a baseline for comparison with scenarios you create.</h6>
+            <div class="row">
+              <!-- Lease Expiration Date -->
+                <% 
+                let dateLeaseExpiration = '';
+                if (project.currentLeaseExpiration) {
+                    const offsetDate = new Date(project.currentLeaseExpiration.getTime() + project.currentLeaseExpiration.getTimezoneOffset() * 60000);
+                    const year = offsetDate.getFullYear();
+                    const month = ('0' + (offsetDate.getMonth() + 1)).slice(-2); // add 1 because months are 0-indexed
+                    const day = ('0' + offsetDate.getDate()).slice(-2);
+                    dateLeaseExpiration = `${year}-${month}-${day}`;
+                }
+              %>
+              <div class="col-md-6 col-lg-4 col-12 mt-3">
+                <label for="projectLeaseExpiration" class="form-label">Current Lease Expiration</label>
+                <input
+                  type="date"
+                  class="form-control"
+                  name="project[currentLeaseExpiration]"
+                  id="projectLeaseExpiration"
+                  value="<%= dateLeaseExpiration ? dateLeaseExpiration : '' %>"
+                  />
+                <div class="invalid-feedback">Please provide a valid date.</div>
+              </div>
+              <!-- Existing RSF -->
+              <div class="col-md-6 col-lg-4 col-12 mt-3">
+                <label for="currentRentable" class="form-label" id="currentRentableLabel">Existing Space</label>
+                <div class="input-group">
+                  <input
+                  type="number"
+                  class="form-control"
+                  step=1
+                  id="currentRentable"
+                  name="project[currentRentable]" 
+                  aria-describedby="spanCurrentRentable" 
+                  min="0"
+                  value="<%= project.currentRentable ? project.currentRentable : '' %>"
+                  />
+                  <span class="input-group-text" id="spanCurrentRentable"><%= project.shortRentableUnitOfMeasurement %></span>
+                </div>
+              </div>
+              <!-- # of Floors -->
+              <div class="col-md-6 col-lg-4 col-12 mt-3">
+                <label for="currentNumFloors" class="form-label" id="currentNumFloorsLabel"># of Floors</label>
+                <div class="input-group">
+                  <input
+                  type="number"
+                  class="form-control"
+                  step=1
+                  id="currentNumFloors"
+                  name="project[currentNumFloors]" 
+                  aria-describedby="spanCurrentNumFloors" 
+                  min="0"
+                  value="<%= project.currentNumFloors ? project.currentNumFloors : '' %>"
+                  />
+                  <span class="input-group-text" id="spanCurrentNumFloors">floors</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="col-12 mt-3 mb-2">
+            <div class="row">
+                <div class="col-6 d-grid px-1"><a href="/user/projects/<%= projectId %>" class="btn btn-secondary">Cancel</a></div>
+                <div class="col-6 d-grid px-1"><button type="submit" class="btn btn-success">Save Changes</button></div>
+            </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="/js/preventDoubleClick.js"></script>

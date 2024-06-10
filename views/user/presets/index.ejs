@@ -1,0 +1,478 @@
+<% layout('/layouts/boilerplate') %>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+<div id="mobileAlertPlaceholder" style="position: fixed; top: 60px; left: 50%; z-index: 1050; transform: translateX(-50%); z-index: 1050; width: 90%; max-width: 500px; padding: 10px; box-sizing: border-box; text-align: center;"></div>
+
+<div class="container">
+  <h1>Assumption Presets
+    <span>
+      <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#newPreset">
+        +
+      </button>
+    </span>
+  </h1>
+  <div class="collapse" id="newPreset">
+    <div class="row">
+      <div class="col-xl-8">
+        <div class="card card-body my-2">
+          <form method="POST" action="/user/assumptions/presets/new">
+            <div class="row g-3 align-items-center">
+              <div class="col-4">
+                <label for="newPresetName" class="col-form-label">Preset Name</label>
+              </div>
+              <div class="col-8">
+                <input type="text" id="newPresetName" name="presetName" class="form-control">
+              </div>
+            </div>
+            <div class="row mt-3">
+              <div class="col-4">
+                <label class="form-label" for="unitofMeasurement">Unit</label>  
+              </div>
+              <div class="col-8">
+                <div
+                aria-label="Basic radio toggle button group"
+                class="btn-group d-flex"
+                role="group">
+                <input
+                  autocomplete="off"
+                  checked
+                  class="btn-check"
+                  id="unitofMeasurement"
+                  name="unitOfMeasurement"
+                  type="radio"
+                  value="Square Feet" />
+                <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurement">SF</label>
+                <input
+                  autocomplete="off"
+                  class="btn-check"
+                  id="meters"
+                  name="unitOfMeasurement"
+                  type="radio"
+                  value="Square Meters" />
+                <label class="btn btn-outline-primary flex-grow-1" for="meters">SqM</label>
+                </div>
+              </div>
+            </div>
+            <div class="d-grid mt-3">
+              <button type="submit" class="btn btn-sm btn-success">Create Preset</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="lead mb-3">Create your own assumption presets for future space planning.</p>
+
+  <h6>Filter:</h6>
+  <div class="row mb-3">
+    <div class="col-lg-3 col-6 d-grid ps-2">
+      <button type="button" id="filterImperial" class="btn btn-secondary btn-sm">Imperial: Square Feet</button>
+    </div>
+    <div class="col-lg-3 col-6 d-grid px-1">
+      <button type="button" id="filterMetric" class="btn btn-secondary btn-sm">Metric: Square Meters</button>
+    </div>
+  </div>
+
+  <h3 class="mb-0">Default Assumptions:</h3>
+  <div class="row">
+    <% for (const preset of presets) {%>
+      <% if (preset.master === true) { %>
+        <div class="col-md-6 col-xl-4 col-12 my-3 mb-sm-0 <%= preset.designAssumptions.unitOfMeasurement === "Square Meters" ? "sqm" : "sf" %>">
+          <div class="card">
+            <div class="card-header pb-1">
+              <div class="row align-items-center">
+                <div class="col-12 pe-0">
+                  <strong>Preset<span class="btn btn-sm btn-secondary px-2 py-0 mb-1 ms-2"> <%= preset.designAssumptions.unitOfMeasurement %></span><%- preset.master === true ? '<span class="btn btn-sm btn-secondary px-2 py-0 mb-1 ms-2">Default</span>' : '' %></strong>
+                </div>
+                
+              </div>
+            </div>
+    
+            <div class="card-body pt-2 ">
+              <h3 class="card-title m-0 p-0"><%= preset.name %></h3>
+              
+              <ul class="list-group list-group-flush">
+                <hr class="my-2" />
+                <h5 class="individual-seating">Individual Seating</h5>
+                <% if (preset.designAssumptions.individualAllocation === "Standard") { %>
+                  <p class="my-0 fs-6">
+                    <%= preset.defaultSeating.defaultWorkstation.fullName %>
+                  </p>
+                  <p class="my-0 fs-6"><%= preset.defaultSeating.defaultOffice.fullName %></p>
+                  <hr class="my-2" />
+                  <% if (preset.defaultSeating.percentAssigned === 100) {%>
+                  <p class="m-0">100% assigned</p>
+                  <% } else {%>
+                    <div class="chart-container" id="chartContainer<%= preset._id %>" data-assigned="<%= preset.defaultSeating.percentAssigned %>"></div>
+                    <div class="row mt-2">
+                      <div class="col my-1 pe-0" >                      
+                        <% if (preset.defaultSeating.percentAssigned > 0) {%> 
+                          <p class="fw-bold text-center"><%= preset.defaultSeating.percentAssigned %>% Assigned Seats</p>
+                          <p class="text-center"><%= preset.defaultSeating.assignedPercentEnclosed %>% Off | <%= 100 - preset.defaultSeating.assignedPercentEnclosed %>% Wks</p>
+                        <% } %>
+                      </div>
+                      <div class="col-1 px-0">
+                        <hr class="vertical-hr m-0 mx-auto" />
+                      </div>
+                      <div class="col my-1 ps-0">
+                        <% if (preset.defaultSeating.percentAssigned < 100) {%> 
+                          <p class="fw-bold text-center"><%= 100 - preset.defaultSeating.percentAssigned %>% Shared Seats</p>
+                          <p class="text-center"><%= preset.defaultSeating.sharedPercentEnclosed %>% Off | <%= 100 - preset.defaultSeating.sharedPercentEnclosed %>% Wks</p>
+                          <% const dsr = preset.defaultSeating.dsr %> 
+                          <% const digits = dsr.toString().length %>
+                          <p class="mt-2 text-center"><%= preset.defaultSeating.dsr %> : 1<%= digits === 1 ? '' : '.'+'0'.repeat(digits-2) %></p>
+                          <p class="text-center">Sharing Ratio</p>
+                        <% } %>
+                      </div>
+                    </div>
+                  <% } %>
+                <% } else { %>
+                  <% let percentAssigned = 0 %> 
+                  <% let percentShared = 0 %>
+                  <% let assignedPercentEnclosed = 0 %>
+                  <% let sharedPercentEnclosed = 0 %>
+                  <% const workstations = preset.spaces.filter(space => space.category === "Individual" && space.openEnclosed === "Open" && (space.individualComposition.assignedComposition > 0 || space.individualComposition.sharedComposition)) %>
+                  <% workstations.forEach(space => { %>
+                    <p class="my-0 fs-6"><%= space.fullName %></p>
+                  <% }) %>
+                  <% const offices = preset.spaces.filter(space => space.category === "Individual" && space.openEnclosed === "Enclosed" && (space.individualComposition.assignedComposition > 0 || space.individualComposition.sharedComposition)) %>
+                  <% offices.forEach(space => { %>
+                    <p class="my-0 fs-6"><%= space.fullName %></p>
+                    
+                    <% assignedPercentEnclosed += space.individualComposition.assignedComposition %>
+                    <% sharedPercentEnclosed += space.individualComposition.sharedComposition %>
+                  <% }) %>
+                  <hr class="my-2" />
+                  <% if (preset.defaultSeating.percentAssigned === 100) {%>
+                    <p class="m-0">100% assigned</p>
+                    <% } else { %>
+                      <div class="chart-container" id="chartContainer<%= preset._id %>" data-assigned="<%= percentAssigned %>"></div>
+                      <div class="row mt-2">
+                        <div class="col my-1 pe-0" >                      
+                          <% if (preset.defaultSeating.percentAssigned > 0) {%> 
+                            <p class="fw-bold text-center"><%= preset.defaultSeating.percentAssigned %>% Assigned Seats</p>
+                            <p class="text-center"><%= assignedPercentEnclosed %>% Off | <%= 100 - assignedPercentEnclosed %>% Wks</p>
+                          <% } %>
+                        </div>
+                        <div class="col-1 px-0">
+                          <hr class="vertical-hr m-0 mx-auto" />
+                        </div>
+                        <div class="col my-1 ps-0">
+                          <% if (preset.defaultSeating.percentAssigned < 100) {%> 
+                            <p class="fw-bold text-center"><%= 100 - preset.defaultSeating.percentAssigned %>% Shared Seats</p>
+                            <p class="text-center"><%= sharedPercentEnclosed %>% Off | <%= 100 - sharedPercentEnclosed %>% Wks</p>
+                            <% const dsr = preset.defaultSeating.dsr %> 
+                            <% const digits = dsr.toString().length %>
+                            <p class="mt-2 text-center"><%= preset.defaultSeating.dsr %> : 1<%= digits === 1 ? '' : '.'+'0'.repeat(digits-2) %></p>
+                            <p class="text-center">Sharing Ratio</p>
+                          <% } %>
+                        </div>
+                      </div>
+                    <% } %>
+                  
+                <% } %>
+                
+                <hr class="my-2" />
+
+                <h5 class="individual-seating">Collaborative Seating</h5>
+
+                <% if (preset.designAssumptions.collaborationAllocation === "Allocation Ratio") { %>
+                  <p>Using Standard Allocation Ratios</p>
+                <% } else { %>
+                  <p>Target Collaboration Ratio: <%= preset.designAssumptions.targetCollaborationRatio %> : 1.00</p>
+                  <p><%= preset.designAssumptions.percentEnclosedCollaboration %>% Meeting Room Seats</p>
+                  <p><%= 100 - preset.designAssumptions.percentEnclosedCollaboration %>% Open Collab Seats</p>
+                <% } %>
+
+                <hr class="my-2" />
+
+                <p class="d-inline-flex gap-1">
+                  <button
+                    class="btn btn-sm btn-outline-secondary mt-2"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#circulationLoss"
+                    aria-expanded="false"
+                    aria-controls="circulationLoss">
+                    Circulation & Loss Factor
+                  </button>
+                </p>
+                <div class="collapse mt-1" id="circulationLoss">
+                  <p>
+                    <strong>Open Circulation:</strong> <%=
+                    preset.designAssumptions.openCirculation %>%
+                  </p>
+                  <p>
+                    <strong>Enclosed Circulation:</strong> <%=
+                    preset.designAssumptions.enclosedCirculation %>%
+                  </p>
+                  <p>
+                    <strong>Loss Factor:</strong> <%= preset.designAssumptions.lossFactor %>%
+                  </p>
+                </div>
+              </ul>
+              <div class="row mt-3 mb-0">
+                <div class="col-xl-6 col-12 mb-3 d-grid"><a href='/user/assumptions/presets/<%= preset._id %>' class="btn btn-primary">View</a></div>
+              </div>
+              
+
+              
+            </div>
+          </div>
+        </div>  
+      <% } %>
+    <% } %>
+  </div>
+
+  
+
+
+  <% if (presetCategories.length > 1) { %>
+    <hr>
+    
+    <button class="btn btn-md btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#presetFilterCollapse">
+      Filter by Category
+    </button>  
+    
+    <div class="collapse mt-2" id="presetFilterCollapse" style="overflow-x: auto;">
+      <% presetCategories.forEach(category => { %>
+        <span class="btn btn-md btn-secondary me-1 presetFilter" preset-category="<%= category.replace(/\s+/g, '-') %>" filter-on="true"><%= category %></span>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <div class="row">
+    <% for (const preset of presets) {%>
+      <% if (preset.master === false) { %>
+        <div preset-category="<%= preset.category && preset.category.length > 0 ? `${preset.category.replace(/\s+/g, '-')}` :  'none' %>" class="filterablePreset col-md-6 col-xl-4 col-12 my-3 mb-sm-0 <%= preset.designAssumptions.unitOfMeasurement === "Square Meters" ? "sqm" : "sf" %>" >
+          <div class="card">
+            <div class="card-header pb-1">
+              <div class="row align-items-center">
+                <div class="col-9 pe-0">
+                  <strong>Preset<span class="btn btn-sm btn-secondary px-2 py-0 mb-1 ms-2"> <%= preset.designAssumptions.unitOfMeasurement %></span><%- preset.master === true ? '<span class="btn btn-sm btn-secondary px-2 py-0 mb-1 ms-2">Default</span>' : '' %> <%- preset.category && preset.category.length > 0 ? `<span class="btn btn-sm btn-secondary px-2 py-0 mb-1 ms-0 presetCategory" preset-category="${preset.category.replace(/\s+/g, '-')}" scenario-id="${preset._id}">${preset.category}</span>` : `<span class="btn btn-sm btn-secondary px-2 py-0 mb-1 ms-0 presetCategory" scenario-id="${preset._id}" preset-category="none" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Assign to a preset category">+</span>` %></strong>
+                </div>
+                <div class="col-3 d-flex justify-content-end">
+                    <button
+                      class="btn-close"
+                      data-bs-toggle="modal"
+                      aria-label="Close"
+                      data-bs-target="#deleteModal<%= preset._id %>"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-body pt-2 ">
+              <h3 class="card-title m-0 p-0"><%= preset.name %></h3>
+              
+              <ul class="list-group list-group-flush">
+                <hr class="my-2" />
+                <h5 class="individual-seating">Individual Seating</h5>
+                <% if (preset.designAssumptions.individualAllocation === "Standard") { %>
+                  <p class="my-0 fs-6">
+                    <%= preset.defaultSeating.defaultWorkstation.fullName %>
+                  </p>
+                  <p class="my-0 fs-6"><%= preset.defaultSeating.defaultOffice.fullName %></p>
+                  <hr class="my-2" />
+                  <% if (preset.defaultSeating.percentAssigned === 100) {%>
+                  <p class="m-0">100% assigned</p>
+                  <% } else {%>
+                    <div class="chart-container" id="chartContainer<%= preset._id %>" data-assigned="<%= preset.defaultSeating.percentAssigned %>"></div>
+                    <div class="row mt-2">
+                      <div class="col my-1 pe-0" >                      
+                        <% if (preset.defaultSeating.percentAssigned > 0) {%> 
+                          <p class="fw-bold text-center"><%= preset.defaultSeating.percentAssigned %>% Assigned Seats</p>
+                          <p class="text-center"><%= preset.defaultSeating.assignedPercentEnclosed %>% Off | <%= 100 - preset.defaultSeating.assignedPercentEnclosed %>% Wks</p>
+                        <% } %>
+                      </div>
+                      <div class="col-1 px-0">
+                        <hr class="vertical-hr m-0 mx-auto" />
+                      </div>
+                      <div class="col my-1 ps-0">
+                        <% if (preset.defaultSeating.percentAssigned < 100) {%> 
+                          <p class="fw-bold text-center"><%= 100 - preset.defaultSeating.percentAssigned %>% Shared Seats</p>
+                          <p class="text-center"><%= preset.defaultSeating.sharedPercentEnclosed %>% Off | <%= 100 - preset.defaultSeating.sharedPercentEnclosed %>% Wks</p>
+                          <% const dsr = preset.defaultSeating.dsr %> 
+                          <% const digits = dsr.toString().length %>
+                          <p class="mt-2 text-center"><%= preset.defaultSeating.dsr %> : 1<%= digits === 1 ? '' : '.'+'0'.repeat(digits-2) %></p>
+                          <p class="text-center">Sharing Ratio</p>
+                        <% } %>
+                      </div>
+                    </div>
+                  <% } %>
+                <% } else { %>
+                  <% let percentAssigned = 0 %> 
+                  <% let percentShared = 0 %>
+                  <% let assignedPercentEnclosed = 0 %>
+                  <% let sharedPercentEnclosed = 0 %>
+                  <% const workstations = preset.spaces.filter(space => space.category === "Individual" && space.openEnclosed === "Open" && (space.individualComposition.assignedComposition > 0 || space.individualComposition.sharedComposition)) %>
+                  <% workstations.forEach(space => { %>
+                    <p class="my-0 fs-6"><%= space.fullName %></p>
+                  <% }) %>
+                  <% const offices = preset.spaces.filter(space => space.category === "Individual" && space.openEnclosed === "Enclosed" && (space.individualComposition.assignedComposition > 0 || space.individualComposition.sharedComposition)) %>
+                  <% offices.forEach(space => { %>
+                    <p class="my-0 fs-6"><%= space.fullName %></p>
+                    
+                    <% assignedPercentEnclosed += space.individualComposition.assignedComposition %>
+                    <% sharedPercentEnclosed += space.individualComposition.sharedComposition %>
+                  <% }) %>
+                  <hr class="my-2" />
+                  <% if (preset.defaultSeating.percentAssigned === 100) {%>
+                    <p class="m-0">100% assigned</p>
+                    <% } else { %>
+                      <div class="chart-container" id="chartContainer<%= preset._id %>" data-assigned="<%= percentAssigned %>"></div>
+                      <div class="row mt-2">
+                        <div class="col my-1 pe-0" >                      
+                          <% if (preset.defaultSeating.percentAssigned > 0) {%> 
+                            <p class="fw-bold text-center"><%= preset.defaultSeating.percentAssigned %>% Assigned Seats</p>
+                            <p class="text-center"><%= assignedPercentEnclosed %>% Off | <%= 100 - assignedPercentEnclosed %>% Wks</p>
+                          <% } %>
+                        </div>
+                        <div class="col-1 px-0">
+                          <hr class="vertical-hr m-0 mx-auto" />
+                        </div>
+                        <div class="col my-1 ps-0">
+                          <% if (preset.defaultSeating.percentAssigned < 100) {%> 
+                            <p class="fw-bold text-center"><%= 100 - preset.defaultSeating.percentAssigned %>% Shared Seats</p>
+                            <p class="text-center"><%= sharedPercentEnclosed %>% Off | <%= 100 - sharedPercentEnclosed %>% Wks</p>
+                            <% const dsr = preset.defaultSeating.dsr %> 
+                            <% const digits = dsr.toString().length %>
+                            <p class="mt-2 text-center"><%= preset.defaultSeating.dsr %> : 1<%= digits === 1 ? '' : '.'+'0'.repeat(digits-2) %></p>
+                            <p class="text-center">Sharing Ratio</p>
+                          <% } %>
+                        </div>
+                      </div>
+                    <% } %>
+                  
+                <% } %>
+                
+                <hr class="my-2" />
+
+                <h5 class="individual-seating">Collaborative Seating</h5>
+
+                <% if (preset.designAssumptions.collaborationAllocation === "Allocation Ratio") { %>
+                  <p>Using Standard Allocation Ratios</p>
+                <% } else { %>
+                  <p>Target Collaboration Ratio: <%= preset.designAssumptions.targetCollaborationRatio %> : 1.00</p>
+                  <p><%= preset.designAssumptions.percentEnclosedCollaboration %>% Meeting Room Seats</p>
+                  <p><%= 100 - preset.designAssumptions.percentEnclosedCollaboration %>% Open Collab Seats</p>
+                <% } %>
+
+                <hr class="my-2" />
+
+                <p class="d-inline-flex gap-1">
+                  <button
+                    class="btn btn-sm btn-outline-secondary mt-2"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#circulationLoss"
+                    aria-expanded="false"
+                    aria-controls="circulationLoss">
+                    Circulation & Loss Factor
+                  </button>
+                </p>
+                <div class="collapse mt-1" id="circulationLoss">
+                  <p>
+                    <strong>Open Circulation:</strong> <%=
+                    preset.designAssumptions.openCirculation %>%
+                  </p>
+                  <p>
+                    <strong>Enclosed Circulation:</strong> <%=
+                    preset.designAssumptions.enclosedCirculation %>%
+                  </p>
+                  <p>
+                    <strong>Loss Factor:</strong> <%= preset.designAssumptions.lossFactor %>%
+                  </p>
+                </div>
+              </ul>
+              <div class="row mt-3 mb-0">
+                <div class="col-xl-6 col-12 mb-3 d-grid"><a href='/user/assumptions/presets/<%= preset._id %>' class="btn btn-primary">View</a></div>
+                <% if (preset.master !== true) { %>
+                  <div class="col-xl-6 col-12">
+                    <form
+                      action="/user/assumptions/presets/<%= preset._id %>/setDefault?_method=PUT"
+                      method="POST"
+                      class="d-grid">
+                      <button type="submit" class="btn btn-secondary">Set as Default</button>
+                    </form>
+                  </div>
+                <% } %>
+              </div>
+              <div class="horizontalBarChartTest" id="chartContainer<%= preset._id %>"></div>
+
+              
+            </div>
+          </div>
+        </div>
+
+        <!-- Delete Confirmation Modal -->
+        <div
+          class="modal fade"
+          id="deleteModal<%= preset._id %>"
+          tabindex="-1"
+          aria-labelledby="deleteModalLabel"
+          aria-hidden="true">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">Confirm Deletion</h5>
+              </div>
+              <div class="modal-body">Are you sure you want to delete this preset?</div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                  Cancel
+                </button>
+                <form
+                  action="/user/assumptions/presets/<%= preset._id %>?_method=DELETE"
+                  method="POST">
+                  <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      <% } %>
+    <% } %>
+  </div>
+</div>
+
+
+
+<style>
+  p {
+    margin: 0;
+  }
+
+
+
+</style>
+
+
+
+<!-- Preset Category Modal -->
+<div class="modal fade" id="presetCategoryModal">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h2 class="modal-title">Preset Category</h2>
+      </div>
+      <div class="modal-body">   
+          <input type="text" class="form-control" id="presetCategoryField" placeholder="Enter new name" list="categoryList">
+          <datalist id="categoryList">
+            <% presetCategories.forEach(category => { %>
+              <% console.log(category) %>
+              <% if (!(category === "No Category")) { %>
+                <option value="<%= category %>">
+              <% } %>
+            <% }) %>
+          </datalist>
+      </div>
+      <div class="modal-footer">        
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success" id="confirmUpdatePresetCategoryButton">Update</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/scripts/user/presets/index.js"></script>
+<script src="/scripts/mobileDisclaimer.js"></script>  
