@@ -135,7 +135,6 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
           department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
         });
 
-        await department.save();
       } else {
         department.individualWorkSeating.dsr = dsr;
         department.individualWorkSeating.percentAssigned = percentAssigned;
@@ -169,14 +168,16 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
 
         department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
         department.seats.offices.total = assignedOffices + sharedOffices;
-
-        await department.save();
       }
+
+      // Save each department after modifications are complete
+      await department.save();
     } else {
       console.log(department.name, " doesn't use useDefault");
     }
   }
 }
+
 
 
 // module.exports.setupDepartmentSeats = async (departments, scenario) => {

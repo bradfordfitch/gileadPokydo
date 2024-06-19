@@ -1683,7 +1683,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn,
         comboMombo;
 
       // Added this Sat 5.18.24 because if someone adds a department, then you need to potentially run the advanced seating calcs here
-      departments.setupDepartmentSeats(scenario.departments, scenario)
+      await departments.setupDepartmentSeats(scenario.departments, scenario)
       spaceFunctions.calcIndividualSpaceQty(scenario);
 
       // scenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
@@ -2228,7 +2228,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     })
 
     spaceFunctions.calcIndividualSpaceQty(scenario);
-    departments.setupDepartmentSeats(scenario.departments, scenario)
+    await departments.setupDepartmentSeats(scenario.departments, scenario)
 
     
     
@@ -2632,7 +2632,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", isLog
       }
     })
 
-    departments.setupDepartmentSeats(scenario.departments, scenario)
+    await departments.setupDepartmentSeats(scenario.departments, scenario)
 
     spaceFunctions.calcIndividualSpaceQty(scenario);
 
@@ -3013,7 +3013,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isL
     return res.redirect(`/user/projects/${projectId}`);
   }
 
-  departments.setupDepartmentSeats(scenario.departments, scenario)
+  await departments.setupDepartmentSeats(scenario.departments, scenario)
   const { spaces } = scenario;
 
   // Make sure you have latest headcount info prior to subsequent calculations
