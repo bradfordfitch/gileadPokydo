@@ -30,7 +30,7 @@
       <% let scenariosWithHeadcount = [] %>
       <% for (const existingScenario of project.scenarios) {%>
         <% if (existingScenario.departments.length > 0) {%>
-          <% scenariosWithHeadcount.push(existingScenario) %>
+          <% scenariosWithHeadcount.push(existingScenario.name) %>
         <% } %>
       <% } %>
       <% if (scenariosWithHeadcount.length > 0) { %>
@@ -48,10 +48,10 @@
                   <div class="row">
                     <div class="col-4">
                       <select name="scenarioToCopy" class="form-select mb-2" aria-label="Select scenario to copy">
-                        <option selected><%= scenariosWithHeadcount[0].name %></option>
+                        <option selected><%= scenariosWithHeadcount[0] %></option>
                         <% if (scenariosWithHeadcount.length > 1) { %>
                           <% for (let s = 1; s < scenariosWithHeadcount.length; s++) {%>
-                          <option value="<%= scenariosWithHeadcount[s].name %>">scenariosWithHeadcount[s].name</option>  
+                          <option value="<%= scenariosWithHeadcount[s] %>"><%=scenariosWithHeadcount[s]%></option>  
                           <% } %>
                         <% } %>
                       </select>

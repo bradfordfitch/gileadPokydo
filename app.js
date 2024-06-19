@@ -1723,128 +1723,222 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn,
   }
 ));
 
+
+// Route for 'copying' over headcount from another scenario
 app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", upload.none(), isLoggedIn, verifyUser, catchAsync(async (req, res) => {
-  if(!req.body.scenarioToCopy) throw new ExpressError('Issue with the scenario you are trying to copy', 400); 
+  if (!req.body.scenarioToCopy) throw new ExpressError('Issue with the scenario you are trying to copy', 400);
   console.log("********");
   console.log("********");
-  console.log("Post route running to create department");
+  console.log("Post route running to populate headcount from another scenario");
   const { projectId, scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
-  const project = await Project.findById(projectId)
-  .populate({
+  const project = await Project.findById(projectId).populate({
     path: 'scenarios', // Populate scenarios in the project
     populate: {
       path: 'departments', // Further populate departments in each scenario
       model: 'Department' // Specify the model for departments
     }
-  })
+  });
 
   const scenarioToCopy = project.scenarios.find(s => s.name === req.body.scenarioToCopy);
-  const departmentsToCopy = scenarioToCopy.departments
-  scenario.departments = departmentsToCopy
+  if (!scenarioToCopy) {
+    req.flash('error', 'Scenario to copy not found');
+    return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
+  }
 
-  scenario.save()
-  res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`)
+  const departmentsToCopy = scenarioToCopy.departments;
 
+  // Create new department objects based on the data from the scenario to copy
+  const newDepartments = await Promise.all(departmentsToCopy.map(async (dept) => {
+    const newDepartment = new Department({
+      name: dept.name,
+      role: dept.role,
+      currentHeadcount: dept.currentHeadcount,
+      planningHeadcount: dept.planningHeadcount,
+      plusMinus: dept.plusMinus,
+      individualWorkSeating: {
+        ...dept.individualWorkSeating
+      },
+      seats: {
+        workstations: { ...dept.seats.workstations },
+        offices: { ...dept.seats.offices }
+      },
+      growth: {
+        typeOfGrowth: dept.growth?.typeOfGrowth || 'No Growth',
+        growthRate: dept.growth?.growthRate || 0
+      }
+    });
+    await newDepartment.save();
+    return newDepartment;
+  }));
+
+  // Add the new departments to the scenario
+  scenario.departments = newDepartments;
+
+  await scenario.save();
+  res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
 }));
+
+
+// app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", upload.none(), isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+//   if(!req.body.scenarioToCopy) throw new ExpressError('Issue with the scenario you are trying to copy', 400); 
+//   console.log("********");
+//   console.log("********");
+//   console.log("Post route running to create department");
+//   const { projectId, scenarioId } = req.params;
+//   const scenario = await Scenario.findById(scenarioId);
+//   const project = await Project.findById(projectId)
+//   .populate({
+//     path: 'scenarios', // Populate scenarios in the project
+//     populate: {
+//       path: 'departments', // Further populate departments in each scenario
+//       model: 'Department' // Specify the model for departments
+//     }
+//   })
+
+//   const scenarioToCopy = project.scenarios.find(s => s.name === req.body.scenarioToCopy);
+//   const departmentsToCopy = scenarioToCopy.departments
+//   scenario.departments = departmentsToCopy
+
+//   scenario.save()
+//   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`)
+
+// }));
 
 
 // Add Department to Scenario
 app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
-  
-  // if(!req.body.department) throw new ExpressError('Invalid department', 400);
-  console.log("********");
-  console.log("********");
   console.log("Post route running to create department");
   const { projectId, scenarioId } = req.params;
-  const scenario = await Scenario.findById(scenarioId);
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
   const project = await Project.findById(projectId);
 
+  if (!project || !scenario) {
+    req.flash('error', "Cannot find the project or scenario");
+    return res.redirect(`/user/projects`);
+  }
+
   const { datePlanning, dateCreated } = project;
-  // console.log("Date Created:", dateCreated);
-  // console.log("Planning Date:", datePlanning);
   const timeHorizon = projects.getYearDifference(dateCreated, datePlanning);
-  // console.log("Time Horizon:", timeHorizon);
 
   const { department } = req.body;
   department.individualWorkSeating = {};
   department.seats = {};
-  department.seats.workstations = {}
-  department.seats.offices = {}
-  console.log("Department before calculations:", department);
-
-  // Calculate planningHeadcount and plusMinus here
+  department.seats.workstations = {};
+  department.seats.offices = {};
+  
   department.planningHeadcount = projects.calcGrowth(department, timeHorizon);
-  console.log(department.planningHeadcount);
   department.plusMinus = projects.calcPlusMinus(department, timeHorizon);
 
-  const defaultSeating = scenario.defaultSeating;
-  const {
-    dsr,
-    percentAssigned,
-    assignedPercentEnclosed,
-    sharedPercentEnclosed,
-    defaultWorkstation,
-    defaultOffice,
-  } = defaultSeating;
-
   department.individualWorkSeating.useDefault = true;
-  department.individualWorkSeating.dsr = dsr;
-  department.individualWorkSeating.percentAssigned = percentAssigned;
-  department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed,
-  department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed,
-  department.individualWorkSeating.defaultWorkstation = defaultWorkstation,
-  department.individualWorkSeating.defaultOffice = defaultOffice;
-    
-  // Set Department Seats
-  const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-  const assignedPopulation = department.planningHeadcount - sharingPopulation;
   
-  const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
-  const assignedWorkstations = assignedPopulation - assignedOffices;
-  
-  department.seats.offices.assigned = assignedOffices
-  department.seats.workstations.assigned = assignedWorkstations
-
-  const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
-  const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
-  const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
-  let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
-  const checkNumSharedSeats = sharedWorkstations + sharedOffices;
-  if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
-    sharedOffices = Math.floor(sharedOffices);
-  } else {
-    sharedOffices = Math.round(sharedOffices);
-  }
-
-  department.seats.workstations.shared = sharedWorkstations;
-  department.seats.offices.shared = sharedOffices;
-
-  department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
-  department.seats.offices.total = assignedOffices + sharedOffices;
-
-  // Do we need to calculate the areas part of the object rn?
-  scenario.summaryStats.workstations.assigned += assignedWorkstations;
-  scenario.summaryStats.workstations.shared += sharedWorkstations;
-  scenario.summaryStats.workstations.all += assignedWorkstations + sharedWorkstations;
-
-  scenario.summaryStats.offices.assigned += assignedOffices;
-  scenario.summaryStats.offices.shared += sharedOffices;
-  scenario.summaryStats.offices.all += assignedOffices + sharedOffices;
-
   const newDepartment = new Department(department);
-
   await newDepartment.save();
 
   scenario.departments.push(newDepartment);
   await scenario.save();
 
-  // Redirect to the page, you might want to pass any necessary data as query parameters
+  // Use the setupDepartmentSeats controller function
+  await departments.setupDepartmentSeats([newDepartment], scenario);
+
   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount?highlighted=${newDepartment._id}`);
 }));
 
+// app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
+  
+//   // if(!req.body.department) throw new ExpressError('Invalid department', 400);
+//   console.log("********");
+//   console.log("********");
+//   console.log("Post route running to create department");
+//   const { projectId, scenarioId } = req.params;
+//   const scenario = await Scenario.findById(scenarioId);
+//   const project = await Project.findById(projectId);
+
+//   const { datePlanning, dateCreated } = project;
+//   // console.log("Date Created:", dateCreated);
+//   // console.log("Planning Date:", datePlanning);
+//   const timeHorizon = projects.getYearDifference(dateCreated, datePlanning);
+//   // console.log("Time Horizon:", timeHorizon);
+
+//   const { department } = req.body;
+//   department.individualWorkSeating = {};
+//   department.seats = {};
+//   department.seats.workstations = {}
+//   department.seats.offices = {}
+//   console.log("Department before calculations:", department);
+
+//   // Calculate planningHeadcount and plusMinus here
+//   department.planningHeadcount = projects.calcGrowth(department, timeHorizon);
+//   console.log(department.planningHeadcount);
+//   department.plusMinus = projects.calcPlusMinus(department, timeHorizon);
+
+//   const defaultSeating = scenario.defaultSeating;
+//   const {
+//     dsr,
+//     percentAssigned,
+//     assignedPercentEnclosed,
+//     sharedPercentEnclosed,
+//     defaultWorkstation,
+//     defaultOffice,
+//   } = defaultSeating;
+
+//   department.individualWorkSeating.useDefault = true;
+//   department.individualWorkSeating.dsr = dsr;
+//   department.individualWorkSeating.percentAssigned = percentAssigned;
+//   department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed,
+//   department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed,
+//   department.individualWorkSeating.defaultWorkstation = defaultWorkstation,
+//   department.individualWorkSeating.defaultOffice = defaultOffice;
+    
+//   // Set Department Seats
+//   const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+//   const assignedPopulation = department.planningHeadcount - sharingPopulation;
+  
+//   const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
+//   const assignedWorkstations = assignedPopulation - assignedOffices;
+  
+//   department.seats.offices.assigned = assignedOffices
+//   department.seats.workstations.assigned = assignedWorkstations
+
+//   const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
+//   const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
+//   const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
+//   let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
+//   const checkNumSharedSeats = sharedWorkstations + sharedOffices;
+//   if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
+//     sharedOffices = Math.floor(sharedOffices);
+//   } else {
+//     sharedOffices = Math.round(sharedOffices);
+//   }
+
+//   department.seats.workstations.shared = sharedWorkstations;
+//   department.seats.offices.shared = sharedOffices;
+
+//   department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
+//   department.seats.offices.total = assignedOffices + sharedOffices;
+
+//   // Do we need to calculate the areas part of the object rn?
+//   scenario.summaryStats.workstations.assigned += assignedWorkstations;
+//   scenario.summaryStats.workstations.shared += sharedWorkstations;
+//   scenario.summaryStats.workstations.all += assignedWorkstations + sharedWorkstations;
+
+//   scenario.summaryStats.offices.assigned += assignedOffices;
+//   scenario.summaryStats.offices.shared += sharedOffices;
+//   scenario.summaryStats.offices.all += assignedOffices + sharedOffices;
+
+//   const newDepartment = new Department(department);
+
+//   await newDepartment.save();
+
+//   scenario.departments.push(newDepartment);
+//   await scenario.save();
+
+//   // Redirect to the page, you might want to pass any necessary data as query parameters
+//   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount?highlighted=${newDepartment._id}`);
+// }));
+
 // Update Department
-app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.department) throw new ExpressError('Invalid department', 400);  
   console.log("Body: ",req.body);
   const { scenarioId, projectId } = req.params;
@@ -1898,7 +1992,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn,
   } else {
     res.status(404).send("Department not found");
   }
-});
+}));
 
 app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, departmentId } = req.params;
@@ -2061,7 +2155,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/special
 }));
 
 // ASSUMPTIONS via Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, verifyUser, async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
     // console.log("HIT THE GET ROUTE FOR ASSUMPTIONS")
     // console.log("**********************")
     const { projectId, scenarioId } = req.params;
@@ -2226,7 +2320,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
       spacesThatNeedMoreInfo,
       categoryColors: scenario.categoryColors
     });
-});
+}));
 
 app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
@@ -2525,7 +2619,6 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", isLog
       return res.redirect(`/user/projects/${projectId}`);
     }
 
-    
 
     let hasRogueDepartments = false;
 
@@ -3196,10 +3289,10 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isL
     }
   });
 
-  console.log("departmentsData: ", departmentsData)
-  console.log("Roles: ", departmentsData['Planning Population']['roles'])
-  console.log("Workstations: ", departmentsData['Planning Population']['roles']['No Role']['workstations'])
-  console.log("Offices: ", departmentsData['Planning Population']['roles']['No Role']['offices'])
+  // console.log("departmentsData: ", departmentsData)
+  // console.log("Roles: ", departmentsData['Planning Population']['roles'])
+  // console.log("Workstations: ", departmentsData['Planning Population']['roles']['No Role']['workstations'])
+  // console.log("Offices: ", departmentsData['Planning Population']['roles']['No Role']['offices'])
   
   // End Department Summary
  
@@ -3346,7 +3439,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/saveTotalCost", isLogge
   res.json({ success: true });
 }))
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", isLoggedIn, verifyUser, async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const project = await Project.findById(projectId);
   if(!project) {
@@ -3566,7 +3659,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", isLogged
   await scenario.save();
 
   res.render("user/scenario/area/program", { project, projectId, scenario, scenarioId, spaces, turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff, scenarioHasAttributes, attributes, missingCollaborationData, categoryColors: scenario.categoryColors, totalAttributeCost, combinedWorkstations, combinedOffices });
-});
+}));
 
 // Seat Allocation for Headcount Route BY DEPARTMENT
 app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -3805,7 +3898,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", i
 }));
 
 // AREA
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, verifyUser, async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("*****************")
   console.log("*****************")
   console.log("*****************")
@@ -3875,7 +3968,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, veri
   const updatedScenario = await Scenario.findById(scenarioId);
 
   res.render("user/scenario/area/assumptions", { project, projectId, scenario: updatedScenario, scenarioId, spaces, turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff, usingSpecialtyAllocation, specialtyAllocationSpaces, categoryColors: scenario.categoryColors, categoryOrder: scenario.categoryOrder });
-});
+}));
 
 // 2.9.24 AJAX GET FOR AREA ASSUMPTIONS
 app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -4556,7 +4649,7 @@ app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsyn
 }));
 
 // Update individual seating compositions
-app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLoggedIn, verifyUser, async (req, res) => {
+app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   try {
     console.log("Hit")
     const { scenarioId } = req.params;
@@ -4687,7 +4780,7 @@ app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLogge
     console.error('Error updating seating allocations:', error);
     res.status(500).json({ message: 'Error updating assumptions' });
   }
-});
+}));
 
 app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);    

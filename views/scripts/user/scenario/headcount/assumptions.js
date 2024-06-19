@@ -1,3 +1,5 @@
+// const { name } = require("ejs");
+
 const projectId = document.getElementById("data").getAttribute("data-project-id");
 const scenarioId = document.getElementById("data").getAttribute("data-scenario-id");
 
@@ -282,6 +284,36 @@ const prepareModal = async () => {
   spacesThatNeedMoreInfo.forEach(space => {
     createSpecialtySpaceFormCard(space, departments)
   })
+
+  saveSpecialtySpacesButton.addEventListener("click", async () => {
+    showAlert('Assigning departments to specialty space...', 'primary', true);
+    myModal.hide();
+    // Use the correct class selector with a dot prefix
+    document.querySelectorAll(".specialtySpaceCard").forEach(async (space) => {
+      const spaceId = space.getAttribute('spaceId');
+      // Find the select element within the current space card
+      const selectElement = space.querySelector('select');
+      const selectedOptions = Array.from(selectElement.selectedOptions);
+  
+      const departmentIds = selectedOptions.map(option => option.value);
+      await assignDepartmentsToSpecialtySpace(departmentIds, spaceId);
+      await displaySpace(spaceId);
+    });
+    
+    showAlert('Departments assigned to specialty spaces successfully', 'success');
+  });
+}
+
+const refillSpecialtyModal = async (spaceInfo) => {
+  const departments = await getDepartments(scenarioId);
+
+  specialtySpaceModalBody.innerHTML = ""
+
+  const blurbOne = document.createElement('p')
+  blurbOne.innerHTML = "The space you just turned on is designated for specific departments. <br><strong>Please specify which department(s) those are.</strong>"
+
+  createSpecialtySpaceFormCard(spaceInfo, departments)
+  
 
   saveSpecialtySpacesButton.addEventListener("click", async () => {
     showAlert('Assigning departments to specialty space...', 'primary', true);
@@ -1085,11 +1117,6 @@ function updateOpenCollabTable(openCollab, target) {
 //////////////////////////////////////////
 
 
-
-
-
-
-
 document.addEventListener('DOMContentLoaded', () => {
   // Select the radio buttons
   const allocationRatioRadio = document.getElementById('btnradio1');
@@ -1583,6 +1610,20 @@ function toggleOnByDefault(spaceId) {
         turnedOffCategories.remove();
         categoryRow.appendChild(turnedOffCategories)
       }
+
+      console.log("Use Primary: ", space.usePrimary)
+      console.log("Primary Allocation Unit: ", space.primaryAllocation.allocationUnit)
+      if ((space.usePrimary === true && space.primaryAllocation.allocationUnit === "specific departments") || (space.usePrimary === false && space.alternativeAllocation.allocationUnit === "specific departments")) {
+        const spaceInfo = {
+          id: space._id,
+          name: space.name,
+          description: space.specialtySpaceDescription 
+        }
+        
+        refillSpecialtyModal(spaceInfo)
+        myModal.show()
+      }
+
     } else {
       // If all spaces are turned off, we need to add the category to the turned off spaces collapse containers
       if (categorySpaces.allOff === true) {

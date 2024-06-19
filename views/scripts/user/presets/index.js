@@ -60,8 +60,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const sharedPercent = 100 - assignedPercent;
     
         const data = [
-            { value: assignedPercent, color: '#e6e6e6', textColor: '#000', label: 'Assigned' },
-            { value: sharedPercent, color: '#7dc7e3', textColor: '#000', label: 'Shared' }
+            { value: assignedPercent, color: '#e6e6e6', textColor: '#000', label: `${assignedPercent < 20 ? 'Asgd' : 'Assigned' }` },
+            { value: sharedPercent, color: '#7dc7e3', textColor: '#000', label: `${sharedPercent < 20 ? 'Shrd' : 'Shared' }` }
         ];
     
         createHorizontalBarChart(container.id, data, { width: '100%', height: '40px', showValues: true, unit: '%', darkTextColor: '#000', lightTextColor: '#000' });
