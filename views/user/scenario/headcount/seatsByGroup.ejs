@@ -346,7 +346,7 @@
               <% counter += 1 %>
               <li class="list-group-item d-flex justify-content-between align-items-center py-3" departmentId="<%= department._id %>">
                 <div class="ms-2 me-auto">
-                  <div class="fw-bold"><%= department.name %> <span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: <%= department.planningHeadcount %>"><i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> <%= department.planningHeadcount.toLocaleString("en-US") %></span></div>
+                  <div class="fw-bold"><%= department.name %> <%= department.role && department.role.length > 0 ? `${' - ' + department.role}` : '' %> <span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: <%= department.planningHeadcount %>"><i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> <%= department.planningHeadcount.toLocaleString("en-US") %></span></div>
                   
                   <% if (department.individualWorkSeating.percentAssigned > 0 ) {%>
                     <span class="badge text-bg-light rounded-pill">
@@ -382,7 +382,7 @@
               <% counter += 1 %>
               <li class="list-group-item d-flex justify-content-between align-items-start py-3" departmentId="<%= department._id %>">
                 <div class="ms-2 me-auto">
-                  <div class="fw-bold"><%= department.name %> <span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: <%= department.planningHeadcount %>"><i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> <%= department.planningHeadcount.toLocaleString("en-US") %></span></div>
+                  <div class="fw-bold"><%= department.name %> <%= department.role && department.role.length > 0 ? `${' - ' + department.role}` : '' %><span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: <%= department.planningHeadcount %>"><i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> <%= department.planningHeadcount.toLocaleString("en-US") %></span></div>
                   <!-- Content for list item -->
                   <span class="badge text-bg-light rounded-pill">
                     <%= department.individualWorkSeating.percentAssigned > 0 ? `${department.individualWorkSeating.percentAssigned}% assigned | ${department.seats.workstations.assigned} wks | ${department.seats.offices.assigned} off` : '' %>

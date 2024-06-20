@@ -683,7 +683,12 @@ const createNewDepartmentListItem = (id, department) => {
     departmentListItem.setAttribute('departmentId', id);
     departmentListItem.innerHTML = `
         <div class="ms-2 me-auto">
-            <div class="fw-bold">${department.name} <span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: ${department.planningHeadcount}"><i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> ${department.planningHeadcount.toLocaleString("en-US")}</span></div>
+            <div class="fw-bold">
+                ${department.name} ${department.role && department.role.length > 0 ? ` - ${department.role}` : ''}
+                <span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: ${department.planningHeadcount}">
+                    <i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> ${department.planningHeadcount.toLocaleString("en-US")}
+                </span>
+            </div>
             <!-- Content for list item -->
             <span class="badge text-bg-light rounded-pill">
                 ${department.individualWorkSeating.percentAssigned > 0 ? `${department.individualWorkSeating.percentAssigned}% assigned | ${department.seats.workstations.assigned} wks | ${department.seats.offices.assigned} off` : ''}
@@ -692,7 +697,9 @@ const createNewDepartmentListItem = (id, department) => {
                 ${(100 - department.individualWorkSeating.percentAssigned) > 0 ? `${100 - department.individualWorkSeating.percentAssigned}% shared | ${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off` : ''}
             </span>
         </div>
-        <span class="btn btn-sm btn-success customizeButton" departmentName="${name.replace(/\s+/g, '-')}" departmentId="${id}" data-bs-toggle="tooltip" title="Customize Seat Assumptions for ${name}">Customize <i class="fa-regular fa-pen-to-square" ></i></span>
+        <span class="btn btn-sm btn-success customizeButton" departmentName="${department.name.replace(/\s+/g, '-')}" departmentId="${department.id}" data-bs-toggle="tooltip" title="Customize Seat Assumptions for ${department.name}">
+            Customize <i class="fa-regular fa-pen-to-square"></i>
+        </span>
     `
 
     // console.log("useDefault: ", useDefault)
