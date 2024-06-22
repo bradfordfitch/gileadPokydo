@@ -1257,7 +1257,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/toggleFavorite", isLogg
 }));
 
 // Create New Scenario
-app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, async (req, res) => {
   if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);
   if(!req.body.assumptions) throw new ExpressError('Invalid assumptions', 400);
   
@@ -1345,6 +1345,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     attributes = defaultScenario.attributes;
     categoryColors = defaultScenario.categoryColors;
     categoryOrder = defaultScenario.categoryOrder;
+    financials = defaultScenario.financials;
 
     // originalAssumptions = defaultScenario._id
 
@@ -1369,6 +1370,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     attributes = foundPreset.attributes;
     categoryColors = foundPreset.categoryColors;
     categoryOrder = foundPreset.categoryOrder;
+    financials = foundPreset.financials;
     
   } else if (source === "scenario") {
     const selectedScenario = project.scenarios.find(s => s.name === name);
@@ -1376,11 +1378,24 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
 
     assumptions = selectedScenario.designAssumptions;
     spaces = selectedScenario.spaces;
+    
+    // 
+    spaces.forEach(space => {
+        if (space.primaryAllocation.specificDepartments) {
+          space.primaryAllocation.specificDepartments = []
+        }         
+      
+        if (space.alternativeAllocation.specificDepartments) {
+          space.alternativeAllocation.specificDepartments = []
+        }  
+    })
+
     seating = selectedScenario.defaultSeating;
     originalAssumptions = selectedScenario._id;
     attributes = selectedScenario.attributes;
     categoryColors = selectedScenario.categoryColors;
     categoryOrder = selectedScenario.categoryOrder;
+    financials = selectedScenario.financials;
 
   } else {
     res.status(500).send("Something went wrong.");
@@ -1395,6 +1410,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   newScenario.attributes = attributes;
   newScenario.categoryColors = categoryColors;
   newScenario.categoryOrder = categoryOrder;
+  newScenario.financials = financials;
 
   // Attribute Image Accounting:
   if (attributes.length > 0) {
@@ -1409,7 +1425,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     }
   }
     
-  // If scenario.flow === headcount && overallPopulation, create a department called 'Planning Population'
+  // If scenario.flow === headcount && using a lump sum population, create a department called 'Planning Population'
   if (scenario.flow === "Headcount" && req.body.populationType === "single") {
     const defaultSeating = newScenario.defaultSeating;
     const {
@@ -1454,31 +1470,31 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     }
       
     // Set Department Seats
-    const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-    const assignedPopulation = department.planningHeadcount - sharingPopulation;
+    // const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+    // const assignedPopulation = department.planningHeadcount - sharingPopulation;
     
-    const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
-    const assignedWorkstations = assignedPopulation - assignedOffices;
+    // const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
+    // const assignedWorkstations = assignedPopulation - assignedOffices;
     
-    department.seats.offices.assigned = assignedOffices
-    department.seats.workstations.assigned = assignedWorkstations
+    // department.seats.offices.assigned = assignedOffices
+    // department.seats.workstations.assigned = assignedWorkstations
 
-    const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
-    const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
-    const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
-    let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
-    const checkNumSharedSeats = sharedWorkstations + sharedOffices;
-    if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
-      sharedOffices = Math.floor(sharedOffices);
-    } else {
-      sharedOffices = Math.round(sharedOffices);
-    }
+    // const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
+    // const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
+    // const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
+    // let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
+    // const checkNumSharedSeats = sharedWorkstations + sharedOffices;
+    // if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
+    //   sharedOffices = Math.floor(sharedOffices);
+    // } else {
+    //   sharedOffices = Math.round(sharedOffices);
+    // }
 
-    department.seats.workstations.shared = sharedWorkstations;
-    department.seats.offices.shared = sharedOffices;
+    // department.seats.workstations.shared = sharedWorkstations;
+    // department.seats.offices.shared = sharedOffices;
 
-    department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
-    department.seats.offices.total = assignedOffices + sharedOffices;
+    // department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
+    // department.seats.offices.total = assignedOffices + sharedOffices;
 
     // Do we need to calculate the areas part of the object rn?
     newScenario.planningPopulation = req.body.lumpPopulation
@@ -1488,8 +1504,12 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     await newDepartment.save();
 
     newScenario.departments.push(newDepartment);
+
+    await newScenario.save();
+
+    await departments.setupDepartmentSeats([newDepartment], newScenario);
     
-    const { spaces, departments } = newScenario;   
+    const { spaces } = newScenario;   
     
     // Get Initial Quantities
     await spaceFunctions.getInitialQty(spaces, newScenario);
@@ -1519,7 +1539,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     const comboMombo = await programFunctions.calcAreas(
       spacesWithQty,
       newScenario,
-      departments
+      newScenario.departments
     );
 
     const { categoryTotals, individualQty, individualArea, workstations, offices, collaboration } =
@@ -1553,7 +1573,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     return res.redirect(`/user/projects/${projectId}/scenarios/${newScenario._id}/headcount/seats`);
   }
   res.redirect(`/user/projects/${projectId}/scenarios/${newScenario._id}/${urlFlow}`);
-}));
+});
 
 app.put("/user/projects/:projectId/scenarios/:scenarioId/resetToOriginal", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;   

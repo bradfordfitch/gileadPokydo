@@ -900,7 +900,7 @@
             <datalist id="currencyList">
                 <option value="$" <%= project.currency === "$" ? 'selected' : '' %>>USD</option>
                 <option value="€" <%= project.currency === "€" ? 'selected' : '' %>>EUR</option>
-                <option value="¥" <%= project.currencyl === "¥" ? 'selected' : '' %>>JPY / CNY</option>
+                <option value="¥" <%= project.currency === "¥" ? 'selected' : '' %>>JPY / CNY</option>
                 <option value="£" <%= project.currency === "£" ? 'selected' : '' %>>GBP</option>
                 <option value="A$" <%= project.currency === "A$" ? 'selected' : '' %>>AUD</option>
                 <option value="C$" <%= project.currency === "C$" ? 'selected' : '' %>>CAD</option>
@@ -966,16 +966,15 @@
                 <div class="input-group mb-2">
                   <span class="input-group-text insertCurrency" id="spaceAttributeCurrencyLabel">$</span>
                   <input
-                  type="number"
-                  class="form-control"
-                  step="1" 
-                  id="costSpaceAttributes"
-                  aria-describedby="spaceAttributeCurrencyLabel" 
-                  min="0"
-                  value="<%= totalAttributeCost %>"
+                    type="text"
+                    class="form-control"
+                    id="costSpaceAttributes"
+                    aria-describedby="spaceAttributeCurrencyLabel"
+                    min="0"
+                    value="<%= totalAttributeCost %>"
                   />
-                  
                 </div>
+
               </div>
             </div>
             <div class="col-xl-4 col-12 mb-3 d-flex">

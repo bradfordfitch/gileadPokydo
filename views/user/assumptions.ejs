@@ -247,6 +247,15 @@
     <li class="nav-item">
       <a
         class="menu nav-link rounded-5"
+        id="collaborative-tab"
+        data-bs-toggle="tab"
+        href="#financials"
+        >Financial Assumptions</a
+      >
+    </li>
+    <li class="nav-item">
+      <a
+        class="menu nav-link rounded-5"
         id="circulation-tab"
         data-bs-toggle="tab"
         href="#circulation"
@@ -937,6 +946,83 @@
 
               </div>
             </div>
+
+
+    <div class="tab-pane fade" id="financials">
+      <div class="col-xl-1 col-md-2 col-3 mb-3">
+        <label for="currency" class="form-label h6">Currency</label>
+        <input
+        type="text" 
+        class="form-control scenario-setting" 
+        id="currencySymbol" 
+        value="<%= scenario.financials.currencySymbol ? scenario.financials.currencySymbol : '' %>" 
+        name="scenario[financials][currencySymbol]"
+        list="currencyList"
+        />
+        <datalist id="currencyList">
+            <option value="$" <%= scenario.financials.currencySymbol === "$" ? 'selected' : '' %>>USD</option>
+            <option value="€" <%= scenario.financials.currencySymbol === "€" ? 'selected' : '' %>>EUR</option>
+            <option value="¥" <%= scenario.financials.currencySymbol === "¥" ? 'selected' : '' %>>JPY / CNY</option>
+            <option value="£" <%= scenario.financials.currencySymbol === "£" ? 'selected' : '' %>>GBP</option>
+            <option value="A$" <%= scenario.financials.currencySymbol === "A$" ? 'selected' : '' %>>AUD</option>
+            <option value="C$" <%= scenario.financials.currencySymbol === "C$" ? 'selected' : '' %>>CAD</option>
+            <option value="CHF" <%= scenario.financials.currencySymbol === "CHF" ? 'selected' : '' %>>CHF</option>
+            <option value="kr" <%= scenario.financials.currencySymbol === "kr" ? 'selected' : '' %>>SEK</option>
+            <option value="NZ$" <%= scenario.financials.currencySymbol === "Z$" ? 'selected' : '' %>>NZD</option>
+        </datalist>
+      </div>
+
+      <div class="row">
+        <div class="col-4">
+          <label for="rentalRate" class="form-label h6" id="leaseTermLabel">Rental Rate</label>
+          <div class="input-group mb-2">
+            <input
+            type="number"
+            class="form-control scenario-setting"
+            step="1" 
+            id="rentalRate"
+            aria-describedby="rentalRateCurrencyLabel" 
+            min="0"
+            name="scenario[financials][rentalRate]"
+            value="<%= (scenario.financials.rentalRate && scenario.financials.rentalRate > 0) ? scenario.financials.rentalRate : '' %>"
+            />
+            <span class="input-group-text" id="rentalRateCurrencyLabel"><%= scenario.financials.currencySymbol ? scenario.financials.currencySymbol : '' %>/<%= project.shortRentableUnitOfMeasurement %></span>
+          </div>
+        </div>
+        <div class="col-4">
+          <label for="leaseTerm" class="form-label h6" id="leaseTermLabel">Lease Term</label>
+          <div class="input-group mb-2">
+            <input
+            type="number"
+            class="form-control scenario-setting"
+            step="1" 
+            id="leaseTerm"
+            aria-describedby="years" 
+            min="0"
+            name="scenario[financials][leaseTerm]"
+            value="<%= (scenario.financials.leaseTerm && scenario.financials.leaseTerm > 0) ? scenario.financials.leaseTerm : '' %>"
+            />
+            <span class="input-group-text" id="years">years</span>
+          </div>
+        </div>
+        <div class="col-4">
+          <label for="rentalRate" class="form-label h6" id="leaseTermLabel">Cost to Build</label>
+          <div class="input-group mb-2">
+            <input
+            type="number"
+            class="form-control scenario-setting"
+            step="1" 
+            id="costToBuild" 
+            aria-describedby="costToBuildLabel" 
+            min="0"
+            name="scenario[financials][costToBuild]"
+            value="<%= (scenario.financials.costToBuild && scenario.financials.costToBuild > 0) ? scenario.financials.costToBuild : '' %>"
+            />
+            <span class="input-group-text" id="costToBuildLabel"><%= scenario.financials.currencySymbol ? scenario.financials.currencySymbol : '' %>/<%= project.shortUsableUnitOfMeasurement %></span>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Circulation -->
     <div class="tab-pane fade" id="circulation">

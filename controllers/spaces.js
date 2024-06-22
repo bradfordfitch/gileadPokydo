@@ -161,7 +161,9 @@ const getAllocationUnitValue = (space, scenario) => {
               const { specificDepartments } = space.primaryAllocation
               specificDepartments.forEach(departmentId => {
                 const department = scenario.departments.find(dept => dept.id === departmentId);
-                specificDepartmentsTotal += department.planningHeadcount
+                if (department) {
+                  specificDepartmentsTotal += department.planningHeadcount
+                }
               })
             }
           }         
@@ -171,7 +173,9 @@ const getAllocationUnitValue = (space, scenario) => {
               const { specificDepartments } = space.alternativeAllocation
               specificDepartments.forEach(departmentId => {
                 const department = scenario.departments.find(dept => dept.id === departmentId);
-                specificDepartmentsTotal += department.planningHeadcount
+                if (department) {
+                  specificDepartmentsTotal += department.planningHeadcount
+                }
               })
             }
           }  

@@ -72,6 +72,8 @@ document.addEventListener("DOMContentLoaded", function() {
 });
 
 // Financial Analysis Stuff
+
+
 document.addEventListener("DOMContentLoaded", () => {
   const currencySymbol = document.getElementById('currency')
   const insertCurrencySpots = document.querySelectorAll('.insertCurrency')
@@ -85,6 +87,16 @@ document.addEventListener("DOMContentLoaded", () => {
 })
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Function to format number with commas
+  const formatNumberWithCommas = (number) => {
+    return number.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  };
+
+  // Function to parse a formatted number string back to a number
+  const parseFormattedNumber = (formattedNumber) => {
+    return parseFloat(formattedNumber.replace(/,/g, ''));
+  };
+
   // Input fields
   const rentalRate = document.getElementById('rentalRate');
   const leaseTerm = document.getElementById('leaseTerm');
@@ -105,12 +117,30 @@ document.addEventListener('DOMContentLoaded', () => {
   const totalProjectCostSpan = document.getElementById('totalProjectCost');
 
   // Helper functions
-  const formatNumber = (number) => Math.round(number).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const getCurrencySymbol = () => currencyInput.value || '$';
   const updateCurrencySymbols = () => {
     const symbol = getCurrencySymbol();
     currencySymbols.forEach(span => span.textContent = symbol);
   };
+
+  // Format the initial value
+  costSpaceAttributes.value = formatNumberWithCommas(costSpaceAttributes.value);
+
+  // Event listener to format input value on input
+  costSpaceAttributes.addEventListener('input', (e) => {
+    const value = e.target.value.replace(/,/g, ''); // Remove existing commas
+    if (!isNaN(value) && value !== '') {
+      e.target.value = formatNumberWithCommas(value);
+    }
+  });
+
+  // Event listener to reformat value on blur
+  costSpaceAttributes.addEventListener('blur', (e) => {
+    const value = e.target.value.replace(/,/g, ''); // Remove existing commas
+    if (!isNaN(value) && value !== '') {
+      e.target.value = formatNumberWithCommas(value);
+    }
+  });
 
   // Initialization
   updateCurrencySymbols(); // Update currency symbols based on default value or user selection
@@ -124,9 +154,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Calculation functions
   const calculateLeaseCost = () => {
-    if (rentalRate.value && leaseTerm.value) {
-      const leaseCost = parseFloat(rentalRate.value) * totalRentable * parseFloat(leaseTerm.value);
-      totalLeaseCostSpan.textContent = formatNumber(leaseCost);
+    const rentalRateValue = parseFormattedNumber(rentalRate.value);
+    const leaseTermValue = parseFormattedNumber(leaseTerm.value);
+    if (rentalRateValue && leaseTermValue) {
+      const leaseCost = rentalRateValue * totalRentable * leaseTermValue;
+      totalLeaseCostSpan.textContent = formatNumberWithCommas(leaseCost);
       return leaseCost;
     } else {
       totalLeaseCostSpan.textContent = '';
@@ -135,9 +167,11 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const calculateBuildOutCost = () => {
-    if (costToBuild.value || costSpaceAttributes.value) {
-      const buildOutCost = (parseFloat(costToBuild.value) || 0) * totalUsable + (parseFloat(costSpaceAttributes.value) || 0);
-      totalBuildOutCostSpan.textContent = formatNumber(buildOutCost);
+    const costToBuildValue = parseFormattedNumber(costToBuild.value);
+    const costSpaceAttributesValue = parseFormattedNumber(costSpaceAttributes.value);
+    if (costToBuildValue || costSpaceAttributesValue) {
+      const buildOutCost = (costToBuildValue || 0) * totalUsable + (costSpaceAttributesValue || 0);
+      totalBuildOutCostSpan.textContent = formatNumberWithCommas(buildOutCost);
       return buildOutCost;
     } else {
       totalBuildOutCostSpan.textContent = '';
@@ -147,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const calculateTotalProjectCost = () => {
     const totalCost = calculateLeaseCost() + calculateBuildOutCost();
-    totalProjectCostSpan.textContent = formatNumber(totalCost);
+    totalProjectCostSpan.textContent = formatNumberWithCommas(totalCost);
     return totalCost;
   };
 
@@ -156,13 +190,8 @@ document.addEventListener('DOMContentLoaded', () => {
     saveTotalCost(totalCost); // Call the save function whenever the total cost changes
   };
 
-  // Call all calculations on load to populate fields
+  // Initial calculations
   calculateAllCosts();
-
-  // Add event listeners for input fields to trigger recalculations
-  // [rentalRate, leaseTerm, costToBuild, costSpaceAttributes].forEach(input => {
-  //   input.addEventListener('input', calculateAllCosts);
-  // });
 
   function debounce(func, wait) {
     let timeout;
@@ -200,22 +229,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Add the debounced functions as event listeners
   rentalRate.addEventListener("input", () => {
-    debouncedSaveRentalRate(Number(rentalRate.value));
+    debouncedSaveRentalRate(parseFormattedNumber(rentalRate.value));
   });
-    
+
   leaseTerm.addEventListener("input", () => {
-    debouncedSaveLeaseTerm(Number(leaseTerm.value));
+    debouncedSaveLeaseTerm(parseFormattedNumber(leaseTerm.value));
   });
-    
+
   costToBuild.addEventListener("input", () => {
-    debouncedSaveCostToBuild(Number(costToBuild.value));
+    debouncedSaveCostToBuild(parseFormattedNumber(costToBuild.value));
   });
 
   costSpaceAttributes.addEventListener("input", () => {
-    debouncedCalculateAllCosts();
+    const parsedValue = parseFormattedNumber(costSpaceAttributes.value);
+    debouncedCalculateAllCosts(parsedValue);
   });
-
 });
+
+
+
 
 const saveCurrencySymbol = async (symbol) => {
   showAlert('Saving currency..', 'primary', true);
@@ -896,3 +928,7 @@ document.querySelectorAll('.increment').forEach(element => {
         updateEscalations(projectId, scenarioId, spaceId, 1);
     });
 });
+
+/////////////////////////////
+
+

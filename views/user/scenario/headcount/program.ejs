@@ -102,7 +102,7 @@
     white-space: nowrap; /* Ensures text stays in a single line */
     overflow: hidden; /* Prevents text from spilling out */
     text-overflow: ellipsis; /* Adds an ellipsis if the text overflows */
-    font-size: calc(1vw + 10px); /* Responsive font size, adjust as needed */
+    font-size: calc(1vw + 5px); /* Responsive font size, adjust as needed */
     max-width: 100%; /* Ensures the text doesn't exceed the container width */
   }
  
@@ -289,7 +289,7 @@
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center pb-2 h-100">
-                      <h2><%= project.currentRentable ? `${(project.currentRentable-Math.round(scenario.totalArea.rentable)).toLocaleString("en-US")} (${Math.round((project.currentRentable-scenario.totalArea.rentable) / project.currentRentable * 100)}%)` : '' %></h2>
+                      <h2 class="responsive-text"><%= project.currentRentable ? `${(project.currentRentable-Math.round(scenario.totalArea.rentable)).toLocaleString("en-US")} (${Math.round((project.currentRentable-scenario.totalArea.rentable) / project.currentRentable * 100)}%)` : '' %></h2>
                       <h5 class="text-center">Space Savings</h5>
                     </div>
                   </div>
@@ -566,16 +566,15 @@
                 <div class="input-group mb-2">
                   <span class="input-group-text insertCurrency" id="spaceAttributeCurrencyLabel">$</span>
                   <input
-                  type="number"
-                  class="form-control"
-                  step="1" 
-                  id="costSpaceAttributes"
-                  aria-describedby="spaceAttributeCurrencyLabel" 
-                  min="0"
-                  value="<%= totalAttributeCost %>"
+                    type="text"
+                    class="form-control"
+                    id="costSpaceAttributes"
+                    aria-describedby="spaceAttributeCurrencyLabel"
+                    min="0"
+                    value="<%= totalAttributeCost %>"
                   />
-                  
                 </div>
+                
               </div>
             </div>
             <div class="col-xl-4 col-12 mb-3 d-flex">

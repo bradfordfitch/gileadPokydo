@@ -605,6 +605,12 @@ function prepareDataForSubmission() {
                 dsr: document.getElementById('levelOfSharingInput').value,
                 assignedPercentEnclosed: document.getElementById('assignedPopulationInput').value,
                 sharedPercentEnclosed: document.getElementById('sharingPopulationInput').value
+            },
+            financials: {
+              rentalRate: document.getElementById('rentalRate').value,
+              leaseTerm: document.getElementById('leaseTerm').value,
+              costToBuild: document.getElementById('costToBuild').value,
+              currencySymbol: document.getElementById('currencySymbol').value
             }
         },
     };
