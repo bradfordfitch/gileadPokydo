@@ -179,200 +179,199 @@
                   data-bs-target="#deleteModal<%= scenario._id %>"
                   aria-label="Delete">
               </button>
-           </div>
-        </div>
-        
-        <h6 class="card-subtitle mb-2 text-body-secondary">
-          <div class="row">
-            <div class="col-6 pe-0 ">
-              <% if (scenario.flow === "Headcount") { %>
-                <%= scenario.totalArea.rentable.toLocaleString("en-US")%> <%= project.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM" %>
-              <% } else { %>
-                <%= Math.round(scenario.dynamicArea).toLocaleString("en-US") %> <%= project.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM" %>
-              <% } %>
             </div>
-            <div class="col-6 ps-0" style="text-align: end;" >
-              
-              <i class="halfP me-1 <%= scenario.flow === 'Area' ? 'fa-solid fa-ruler' : 'fa-solid fa-person' %>"
-                data-bs-toggle="tooltip" 
-                data-bs-placement="bottom" 
-                title="Input Method: <%= scenario.flow === 'Area' ? 'Area' : 'Headcount' %>">
-             </i>
-              <% if (scenario.dateCreated) { %>
-                <span class="btn btn-sm btn-outline-secondary m-0 px-2 py-0 "  data-bs-toggle="tooltip" data-bs-placement="bottom" title="Scenario Created: <%= new Date(scenario.dateCreated.getTime() + scenario.dateCreated.getTimezoneOffset() * 60000).toLocaleDateString('en-US', { year: '2-digit', month: 'numeric', day: 'numeric' }) %>"><i class="fa-regular fa-calendar me-1 halfP"></i><span class="halfP"><%= new Date(scenario.dateCreated.getTime() + scenario.dateCreated.getTimezoneOffset() * 60000).toLocaleDateString('en-US', { year: '2-digit', month: 'numeric', day: 'numeric' }) %></span></span>
+          </div>
+        
+          <h6 class="card-subtitle mb-2 text-body-secondary">
+            <div class="row">
+              <div class="col-6 pe-0 ">
+                <% if (scenario.flow === "Headcount") { %>
+                  <%= scenario.totalArea.rentable.toLocaleString("en-US")%> <%= project.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM" %>
+                <% } else { %>
+                  <%= Math.round(scenario.dynamicArea).toLocaleString("en-US") %> <%= project.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM" %>
+                <% } %>
+              </div>
+              <div class="col-6 ps-0" style="text-align: end;" >
                 
-              <% } %>
+                <i class="halfP me-1 <%= scenario.flow === 'Area' ? 'fa-solid fa-ruler' : 'fa-solid fa-person' %>"
+                  data-bs-toggle="tooltip" 
+                  data-bs-placement="bottom" 
+                  title="Input Method: <%= scenario.flow === 'Area' ? 'Area' : 'Headcount' %>">
+              </i>
+                <% if (scenario.dateCreated) { %>
+                  <span class="btn btn-sm btn-outline-secondary m-0 px-2 py-0 "  data-bs-toggle="tooltip" data-bs-placement="bottom" title="Scenario Created: <%= new Date(scenario.dateCreated.getTime() + scenario.dateCreated.getTimezoneOffset() * 60000).toLocaleDateString('en-US', { year: '2-digit', month: 'numeric', day: 'numeric' }) %>"><i class="fa-regular fa-calendar me-1 halfP"></i><span class="halfP"><%= new Date(scenario.dateCreated.getTime() + scenario.dateCreated.getTimezoneOffset() * 60000).toLocaleDateString('en-US', { year: '2-digit', month: 'numeric', day: 'numeric' }) %></span></span>
+                  
+                <% } %>
+              </div>
             </div>
-          </div>
-        </h6>
-        <hr class="mb-2 mt-0" />
+          </h6>
 
-        <h5>Individual Seating</h5>
+          <hr class="mb-2 mt-0" />
+
+          <h5>Individual Seating</h5>
           
-        <div class="row">
-          <div class="col-6 pe-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <% if (scenario.flow === "Headcount") { %>
-                  <%= scenario.planningPopulation.toLocaleString("en-US") %>
-                <% } else { %>
-                  <%= scenario.dynamicHeadcount.toLocaleString("en-US") %>
-                <% } %>
-              </h6>
-              <p class="lead m-0 fs-6">People</p>
+          <div class="row">
+            <div class="col-6 pe-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <% if (scenario.flow === "Headcount") { %>
+                    <%= scenario.planningPopulation.toLocaleString("en-US") %>
+                  <% } else { %>
+                    <%= scenario.dynamicHeadcount.toLocaleString("en-US") %>
+                  <% } %>
+                </h6>
+                <p class="lead m-0 fs-6">People</p>
+              </div>
+            </div>
+            <div class="col-6 ps-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <% if (scenario.flow === "Headcount") { %>
+                    <%= (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all).toLocaleString("en-US") %>
+                  <% } else { %>
+                    <%= scenario.dynamicSeats.toLocaleString("en-US") %>
+                  <% } %>
+                </h6>
+                <p class="lead m-0 fs-6">Seats</p>
+              </div>
+            </div>
+            <div class="col-6 pe-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <% if (scenario.flow === "Headcount") { %>
+                    <%= (scenario.planningPopulation/(scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %>
+                  <% } else { %>
+                    <%= (scenario.dynamicHeadcount/scenario.dynamicSeats).toFixed(2) %>
+                  <% } %>
+                </h6>
+                <p class="lead m-0 fs-6">Sharing Ratio</p>
+              </div>
+            </div>
+            <div class="col-6 ps-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <% if (scenario.flow === "Headcount") { %>
+                    <%= Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.planningPopulation * 100) %>%
+                  <% } else { %>
+                    <%= Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.dynamicHeadcount * 100) %>% 
+                  <% } %>
+                </h6>
+                <p class="lead m-0 fs-6">Assigned</p>
+              </div>
             </div>
           </div>
-          <div class="col-6 ps-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <% if (scenario.flow === "Headcount") { %>
-                  <%= (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all).toLocaleString("en-US") %>
-                <% } else { %>
-                  <%= scenario.dynamicSeats.toLocaleString("en-US") %>
-                <% } %>
-              </h6>
-              <p class="lead m-0 fs-6">Seats</p>
+          <h6 class="card-title">Workstations</h6>
+          <div class="row">
+            <div class="col-6 pe-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= scenario.summaryStats.workstations.assigned %>
+                </h6>
+                <p class="lead m-0 fs-6">Assigned</p>
+              </div>
+            </div>
+            <div class="col-6 ps-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= scenario.summaryStats.workstations.shared %>
+                </h6>
+                <p class="lead m-0 fs-6">Shared</p>
+              </div>
             </div>
           </div>
-          <div class="col-6 pe-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <% if (scenario.flow === "Headcount") { %>
-                  <%= (scenario.planningPopulation/(scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %>
-                <% } else { %>
-                  <%= (scenario.dynamicHeadcount/scenario.dynamicSeats).toFixed(2) %>
-                <% } %>
-              </h6>
-              <p class="lead m-0 fs-6">Sharing Ratio</p>
+          <h6 class="card-title">Offices</h6>
+          <div class="row">
+            <div class="col-6 pe-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= scenario.summaryStats.offices.assigned %>
+                </h6>
+                <p class="lead m-0 fs-6">Assigned</p>
+              </div>
+            </div>
+            <div class="col-6 ps-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= scenario.summaryStats.offices.shared %>
+                </h6>
+                <p class="lead m-0 fs-6">Shared</p>
+              </div>
             </div>
           </div>
-          <div class="col-6 ps-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <% if (scenario.flow === "Headcount") { %>
-                  <%= Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.planningPopulation * 100) %>%
-                <% } else { %>
-                  <%= Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.dynamicHeadcount * 100) %>% 
-                <% } %>
-              </h6>
-              <p class="lead m-0 fs-6">Assigned</p>
-            </div>
-          </div>
-        </div>
-        <h6 class="card-title">Workstations</h6>
-        <div class="row">
-          <div class="col-6 pe-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= scenario.summaryStats.workstations.assigned %>
-              </h6>
-              <p class="lead m-0 fs-6">Assigned</p>
-            </div>
-          </div>
-          <div class="col-6 ps-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= scenario.summaryStats.workstations.shared %>
-              </h6>
-              <p class="lead m-0 fs-6">Shared</p>
-            </div>
-          </div>
-        </div>
-        <h6 class="card-title">Offices</h6>
-        <div class="row">
-          <div class="col-6 pe-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= scenario.summaryStats.offices.assigned %>
-              </h6>
-              <p class="lead m-0 fs-6">Assigned</p>
-            </div>
-          </div>
-          <div class="col-6 ps-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= scenario.summaryStats.offices.shared %>
-              </h6>
-              <p class="lead m-0 fs-6">Shared</p>
-            </div>
-          </div>
-        </div>
 
-        <hr class="mb-2 mt-2" />
+          <hr class="mb-2 mt-2" />
 
-        <h5>Collaborative Seating</h5>
+          <h5>Collaborative Seating</h5>
 
-        <div class="row">
-          <div class="col-6 pe-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= scenario.summaryStats.meetingRooms.settings + scenario.summaryStats.openCollabs.settings %>
-              </h6>
-              <p class="lead m-0 fs-6">Spaces</p>
+          <div class="row">
+            <div class="col-6 pe-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= scenario.summaryStats.meetingRooms.settings + scenario.summaryStats.openCollabs.settings %>
+                </h6>
+                <p class="lead m-0 fs-6">Spaces</p>
+              </div>
+            </div>
+            <div class="col-6 ps-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= ((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %> : 1.00
+                </h6>
+                <p class="lead halfp m-0 fs-6">Collab Ratio</p>
+              </div>
             </div>
           </div>
-          <div class="col-6 ps-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= ((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %> : 1.00
-              </h6>
-              <p class="lead halfp m-0 fs-6">Collab Ratio</p>
-            </div>
-          </div>
-        </div>
 
-        <h6 class="card-title">Meeting Rooms</h6>
-        <div class="row">
-          <div class="col-6 pe-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= scenario.summaryStats.meetingRooms.settings %>
-              </h6>
-              <p class="lead m-0 fs-6">Rooms</p>
+          <h6 class="card-title">Meeting Rooms</h6>
+          <div class="row">
+            <div class="col-6 pe-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= scenario.summaryStats.meetingRooms.settings %>
+                </h6>
+                <p class="lead m-0 fs-6">Rooms</p>
+              </div>
+            </div>
+            <div class="col-6 ps-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= scenario.summaryStats.meetingRooms.seats %>
+                </h6>
+                <p class="lead m-0 fs-6">Seats</p>
+              </div>
             </div>
           </div>
-          <div class="col-6 ps-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= scenario.summaryStats.meetingRooms.seats %>
-              </h6>
-              <p class="lead m-0 fs-6">Seats</p>
+          <h6 class="card-title">Open Collaboration</h6>
+          <div class="row">
+            <div class="col-6 pe-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= scenario.summaryStats.openCollabs.settings %>
+                </h6>
+                <p class="lead m-0 fs-6">Settings</p>
+              </div>
+            </div>
+            <div class="col-6 ps-1">
+              <div class="card p-2 light-grey-fill mb-2 text-center">
+                <h6 class="card-title m-0">
+                  <%= scenario.summaryStats.openCollabs.seats %>
+                </h6>
+                <p class="lead m-0 fs-6">Seats</p>
+              </div>
             </div>
           </div>
-        </div>
-        <h6 class="card-title">Open Collaboration</h6>
-        <div class="row">
-          <div class="col-6 pe-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= scenario.summaryStats.openCollabs.settings %>
-              </h6>
-              <p class="lead m-0 fs-6">Settings</p>
-            </div>
-          </div>
-          <div class="col-6 ps-1">
-            <div class="card p-2 light-grey-fill mb-2 text-center">
-              <h6 class="card-title m-0">
-                <%= scenario.summaryStats.openCollabs.seats %>
-              </h6>
-              <p class="lead m-0 fs-6">Seats</p>
-            </div>
-          </div>
-        </div>
 
-        
-        
-            <div class="btn-group mt-2">
+          <div class="d-flex justify-content-between mt-2">
+            <div class="btn-group">
               <a
-                type="button "
+                type="button"
                 <% if (scenario.flow === "Headcount") { %>
                   href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount/program"
                 <% } else { %>
                   href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/area/program"
                 <% } %>
                 class="btn btn-primary pe-2"
-                >View Program</a
-              >
+              >View Program</a>
               <button
                 type="button"
                 class="btn btn-primary dropdown-toggle dropdown-toggle-split ps-2"
@@ -380,57 +379,53 @@
                 aria-expanded="false">
                 <span class="visually-hidden">Toggle Dropdown</span>
               </button>
-              <% if (scenario.flow === "Headcount") {%>
+              <% if (scenario.flow === "Headcount") { %>
                 <ul class="dropdown-menu">
                   <li>
                     <a
                       class="dropdown-item"
                       href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount"
-                      >Headcount</a
-                    >
+                    >Headcount</a>
                   </li>
                   <li>
                     <a
                       class="dropdown-item"
                       href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount/seats"
-                      >Seat Allocation</a
-                    >
+                    >Seat Allocation</a>
                   </li>
                   <li>
                     <a
                       class="dropdown-item"
                       href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount/assumptions"
-                      >Design Assumptions</a
-                    >
+                    >Design Assumptions</a>
                   </li>
                 </ul>
               <% } %>
-              <% if (scenario.flow === "Area") {%>
+              <% if (scenario.flow === "Area") { %>
                 <ul class="dropdown-menu">
                   <li>
                     <a
                       class="dropdown-item"
                       href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/area"
-                      >Assumptions</a
-                    >
+                    >Assumptions</a>
                   </li>
                   <li>
                     <a
                       class="dropdown-item"
                       href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/area/program"
-                      >Program</a
-                    >
+                    >Program</a>
                   </li>
                 </ul>
               <% } %>
             </div>
-        
-          
-        
-          
-
-          
-
+            <i 
+              class="fa-solid fa-arrow-up-from-bracket align-self-center shareAccessButton"
+              scenario-id="<%= scenario._id %>" 
+              data-bs-toggle="tooltip" 
+              data-bs-placement="bottom" 
+              title="Share Program Externally">
+            </i>
+          </div>
         </div>
       </div>
     </div>
@@ -665,6 +660,35 @@
     </div>
   </div>
 </div>
+
+<!-- Share Access to Designer Modal -->
+<!-- Share Access to Designer Modal -->
+<div class="modal fade" id="shareAccessToScenarioModal" scenario-id="">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h2 class="modal-title">Share Access to Space Program</h2>
+      </div>
+      <div id="shareAccessToScenarioForm">
+        <div class="modal-body">
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" name="sharingEnabled" type="checkbox" role="switch" id="shareAccessRadio">
+            <label class="form-check-label" for="shareAccessRadio">Share Access to Program</label>
+          </div>
+          <input type="text" name="password" class="form-control mb-3 d-none" id="sharingPassword" placeholder="Enter a password">
+          <button type="button" class="btn btn-primary btn-sm" id="copyShareLink" link="">Share Link<i class="ms-2 fa-regular fa-copy"></i></button>
+          <div class="btn btn-success btn-sm d-none" id="successAlertCopyShareLink">Link Copied to Clipboard</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-success" id="updateSharingAccess" disabled>Update Sharing</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
 
 <script src="/scripts/user/project/details.js"></script>
   

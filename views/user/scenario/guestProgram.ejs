@@ -1,0 +1,444 @@
+<% layout('layouts/homePage') %>
+
+
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<div id="program" class="p-lg-3 p-1 d-none container">
+  <h1 id="name"></h1>
+  <div class="row">
+    <h1 class="mb-3"></h1>
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <h4>
+        <span id="totalRentable"></span> <span class="shortRentableUnitOfMeasurement"></span> | <span id="totalUsable"></span> <span class="shortUsableUnitOfMeasurement"></span> | <span id="totalNet"></span> <span class="shortNetUnitOfMeasurement"></span>
+      </h4>
+      <span class="h4" id="numFloors"></span>
+    </div>
+  </div>
+  
+  <div class="row">
+    <div class="col-xxl-6">
+      <div class="card card-body grey-fill mb-3 ">
+        <div class="row">
+          <div class="col-12">
+            <div class="row">
+              <div class="col-6" id="categoryTotalContainer">
+                <h4>Category Totals</h4>
+              </div>
+              <div class="col-6 mt-3 mb-0">
+                <canvas class="p-0 m-0" id="myDoughnutChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xxl-6 d-grid">
+      <div class="card custom-rounded mb-3">
+        
+        <ul class="nav nav-pills nav-fill gap-2 p-1 small bg-primary rounded-5 shadow-sm responsive-nav-2" id="kpis" role="tablist" style="--bs-nav-link-color: var(--bs-white); --bs-nav-pills-link-active-color: var(--bs-primary); --bs-nav-pills-link-active-bg: var(--bs-white);">
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5 active" aria-current="true" href="#efficiency" data-bs-toggle="tab">Efficiency</a>
+          </li>
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5" href="#seats" data-bs-toggle="tab">Individual Seats</a>
+          </li>
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5" href="#collaboration" data-bs-toggle="tab">Collaboration Seats</a>
+          </li>
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5" href="#factors" data-bs-toggle="tab">Design Factors</a>
+          </li>
+        </ul>
+        <div class="card-body ">
+          <div class="tab-content ">
+            <!-- Ensure these tab-pane elements are direct children of the element with the "tab-content" class -->
+            <div class="tab-pane fade show active " id="efficiency">
+              <div class="col text-center">
+                <div class="row mb-3">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100">
+                      <h2 id="planningPopulation"></h2>
+                      <h5>Population</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 text-center">
+                      <h2 id="individualSeats"></h2>
+                      <h5 class="text-center">Individual Seats</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center pb-2 text-center h-100">
+                      <h2 class="mb-1" id="sharingRatioEntirePopulation"></h2>
+                      <h5 class="text-center mb-0">Sharing Ratio</h5>
+                      <p id="halfP" class="mb-0">Entire Population</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 text-center">
+                      <h2 id="rsfPerEmployee"></h2>
+                      <h5>RSF/Employee</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 text-center">
+                      <h2 id="rsfPerSeat"></h2>
+                      <h5>RSF/Seat</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 text-center">
+                      <h2 class="mb-1" id="sharingRatioSharingPop"></h2>
+                      <h5 class="text-center mb-0">Sharing Ratio</h5>
+                      <p id="halfP" class="mb-0">Sharing Population Only</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="seats">
+              <div class="col">
+                <div class="row mb-3">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="assignedWorkstations"></h2>
+                      <h5 class="text-center mb-0">Assigned Workstations</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="assignedOffices"></h2>
+                      <h5 class="text-center mb-0">Assigned Offices</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="assignedSeats"></h2>
+                      <h5 class="text-center mb-0">Assigned Seats</h5>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="sharedWorkstations"></h2>
+                      <h5 class="text-center mb-0">Shared Workstations</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="sharedOffices"></h2>
+                      <h5 class="text-center mb-0">Shared Offices</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="sharedSeats"></h2>
+                      <h5 class="text-center mb-0">Shared Seats</h5>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="collaboration">
+              <div class="col">
+                <div class="row h-100 mb-3">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="meetingRooms"></h2>
+                      <h5 class="text-center mb-0">Meeting Rooms</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="meetingRoomSeats"></h2>
+                      <h5 class="text-center mb-0">Total Seats</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-2">
+                      <h2 class="mb-1" id="collaborationRatioMeetingRooms"></h2>
+                      <h5 class="text-center mb-0">Collaboration Ratio</h5>
+                      <p id="halfP" class="text-center mb-0">Exl. Open Collaboration</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div class="row h-100">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="openSettings"></h2>
+                      <h5 class="text-center mb-0">Open Settings</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="openCollabSeats"></h2>
+                      <h5 class="text-center mb-0">Total Seats</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-2">
+                      <h2 class="mb-1" id="collaborationRatioAll"></h2>
+                      <h5 class="text-center mb-0">Collaboration Ratio</h5>
+                      <p id="halfP" class="text-center mb-0">Inc. Open Collaboration</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="factors">
+              <div class="col">
+                <div class="row h-100">
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="openCirculation"></h2>
+                      <h5 class="text-center mb-0">Open Circulation</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1" id="enclosedCirculation"></h2>
+                      <h5 class="text-center mb-0">Enclosed Circulation</h5>
+                    </div>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-2">
+                      <h2 class="mb-1" id="lossFactor"></h2>
+                      <h5 class="text-center mb-0">Loss Factor</h5>
+                    </div>
+                  </div>
+                </div>
+              </div>            
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="card mb-3 custom-rounded">
+    <ul class="nav nav-pills nav-fill gap-0 p-1 small bg-primary rounded-5 shadow-sm responsive-nav" id="bottomNav" role="tablist" style="--bs-nav-link-color: var(--bs-white); --bs-nav-pills-link-active-color: var(--bs-primary); --bs-nav-pills-link-active-bg: var(--bs-white);">
+      <li class="nav-item">
+        <a class="secondMenu nav-link rounded-5 active" aria-current="true" href="#spaceProgram" data-bs-toggle="tab">Space Program</a>
+      </li>
+      <li class="nav-item">
+        <a class="secondMenu nav-link rounded-5" aria-current="true" href="#attributes" data-bs-toggle="tab">Space Components</a>
+      </li>
+      <li class="nav-item d-none" id="departmentBreakdownNav">
+        <a class="secondMenu nav-link rounded-5" href="#departmentBreakdown" data-bs-toggle="tab">Department Breakdown</a>
+      </li>
+    </ul>
+    <div class="card-body" style="overflow-y: auto; max-height: 450px">
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="spaceProgram">
+              
+        </div>
+  
+        <div class="tab-pane fade" id="attributes">
+          
+        </div>
+  
+        <div class="tab-pane fade" id="departmentBreakdown">
+          <!-- <table class="table departmentSummary">
+            <thead>
+              <tr>
+                <th></th>
+                <th></th>
+                <th colspan="3">Workstations</th>
+                <th></th>
+                <th colspan="3">Offices</th>
+              </tr>
+              <tr>
+                <th scope="col">Department</th>
+                <th scope="col" class="text-center">Headcount</th>
+                <th scope="col" class="table-group-divider">Type</th>
+                <th scope="col" class="text-center table-group-divider">Assigned</th>
+                <th scope="col" class="text-center table-group-divider">Shared</th>
+                <th></th>
+                <th scope="col" class="table-group-divider">Type</th>
+                <th scope="col" class="text-center table-group-divider">Assigned</th>
+                <th scope="col" class="text-center table-group-divider">Shared</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+            </tbody>
+          </table> -->
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="loginModal">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h2 class="modal-title">Login</h2>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" for="password">Password</label>
+          <input class="form-control" type="password" id="password" name="password" />
+          <p id="passwordMessage" class="btn btn-sm btn-danger d-none mt-2"></p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-success" id="loginButton">Login</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div 
+id="data" 
+style="display: none;" 
+scenario-id="<%= scenarioId %>" 
+flow="<%= flow %>"
+>
+</div>
+
+<style>
+  /* Nav Stuff */
+  .list-group-item:hover {
+    background-color: lightgray;
+  }
+
+  .menu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .secondMenu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .custom-rounded {
+    border-top-left-radius: 33px;
+    border-top-right-radius: 33px;
+    background-color: aliceblue;
+  }
+
+  .menu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+  .secondMenu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .menu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .secondMenu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .menu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .secondMenu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  .menu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  .secondMenu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  /* Table Stuff */
+  .table {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  /* If Bootstrap uses more specific selectors, you might need to match them */
+  .table thead th {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .table tbody tr {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .table td {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+  
+  /* Text Wrap */
+  /* h2 {
+    white-space: nowrap;
+    font-size: clamp(16px, 4vw, 24); /* Adjust min, preferable, and max sizes
+    */
+
+  .card h2 {
+    white-space: nowrap; /* Ensures text stays in a single line */
+    overflow: hidden; /* Prevents text from spilling out */
+    text-overflow: ellipsis; /* Adds an ellipsis if the text overflows */
+    font-size: calc(1vw + 5px); /* Responsive font size, adjust as needed */
+    max-width: 100%; /* Ensures the text doesn't exceed the container width */
+  }
+  
+
+  /* Smaller font size for medium screens */
+  @media (max-width: 1100px) {
+    .responsive-nav .nav-link {
+      font-size: 0.7rem; /* Adjust this size as needed */
+    }
+  }
+
+  /* Even smaller font size for small screens */
+  @media (max-width: 576px) {
+    .responsive-nav .nav-link {
+      font-size: 0.3rem; /* Adjust this size as needed */
+    }
+  }
+
+  
+  /* Make sure the the navs stay on one row */
+  @media (min-width: 1415px) and (max-width: 1590px) {
+    .responsive-nav-2 .nav-link {
+      font-size: 0.7rem; /* Adjust this size as needed */
+    }
+  }
+
+  @media (min-width: 1400px) and (max-width: 1414px) {
+    .responsive-nav-2 .nav-link {
+      font-size: 0.65rem; /* Adjust this size as needed */
+    }
+  }
+
+
+
+</style>
+
+<script src="/scripts/user/scenario/guestProgram.js"></script>

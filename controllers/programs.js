@@ -371,7 +371,7 @@ module.exports.calcAreas = async (spaces, scenario, departments) => {
   // Fill with individual
   const individualSpace = await calcIndividualSpace(departments, scenario);
 
-  console.log("individualSpace:", individualSpace)
+  // console.log("individualSpace:", individualSpace)
   
   if (!comboMombo.categoryTotals["Individual"]) {
     comboMombo.categoryTotals["Individual"] = {
@@ -462,8 +462,8 @@ module.exports.calcAreas = async (spaces, scenario, departments) => {
 
 
 const calcIndividualSpace = async (departments, scenario) => {
-  console.log("Hit calc individual space");
-  console.log("Scenario Design Assumptions: ", scenario.designAssumptions)
+  // console.log("Hit calc individual space");
+  // console.log("Scenario Design Assumptions: ", scenario.designAssumptions)
   const { openCirculation, enclosedCirculation, lossFactor, individualAllocation } = scenario.designAssumptions;
 
   let individualSpace = {
@@ -583,20 +583,20 @@ const calcIndividualSpace = async (departments, scenario) => {
   };
 
   for (const department of departments) {
-    console.log("*******************************");
-    console.log("Department name: ", department.name);
+    // console.log("*******************************");
+    // console.log("Department name: ", department.name);
 
     if (individualAllocation === "Standard") {
-      console.log("Individual Allocation: Standard");
+      // console.log("Individual Allocation: Standard");
       const workstationKey = department.individualWorkSeating.defaultWorkstation._id.toString();
       const officeKey = department.individualWorkSeating.defaultOffice._id.toString();
       processDepartment(department, workstationKey, officeKey);
     } else if (individualAllocation === "Advanced") {
-      console.log("Individual Allocation: Advanced");
+      // console.log("Individual Allocation: Advanced");
       if (department.individualWorkSeating.useDefault === true) {
-        console.log("Individual Space Object before:", individualSpace);
-        console.log("Workstations", department.individualWorkSeating.workstations);
-        console.log("Offices", department.individualWorkSeating.offices);
+        // console.log("Individual Space Object before:", individualSpace);
+        // console.log("Workstations", department.individualWorkSeating.workstations);
+        // console.log("Offices", department.individualWorkSeating.offices);
   
         for (const ws of department.individualWorkSeating.workstations) {
           const workstationKey = ws.object._id.toString();
@@ -624,7 +624,7 @@ const calcIndividualSpace = async (departments, scenario) => {
           individualSpace.offices[officeKey].qty += off.totalQty;
         }
   
-        console.log("Individual Space Object after:", individualSpace);
+        // console.log("Individual Space Object after:", individualSpace);
   
         // Calculate areas based on the advanced allocation
         const netAssignedWorkstation = department.individualWorkSeating.workstations.reduce((acc, ws) => acc + (ws.assignedQty * ws.object.size.size), 0);
@@ -694,7 +694,7 @@ const calcIndividualSpace = async (departments, scenario) => {
     await department.save();
   }
 
-  console.log("Very end", individualSpace);
+  // console.log("Very end", individualSpace);
 
   scenario.markModified("departments");
   return individualSpace;
@@ -739,3 +739,130 @@ const getRentableIndividual = (usableArea, lossFactor) => {
   return rentable;
 }
 
+// For guest program, if you don't want to save 
+const getIndividualSpace = (departments) => {
+  let individualObject = {
+    netArea: 0,
+    usableArea: 0,
+    rentableArea: 0
+  }
+
+  for (let department of departments) {
+    individualObject.netArea += department.area.total.net
+    individualObject.usableArea += department.area.total.usable
+    individualObject.rentableArea += department.area.total.rentable
+  }
+
+  return individualObject
+}
+
+module.exports.getRSFByCategory = (spaces, departments) => {
+  let categoryTotals = {};
+  categoryTotals["Individual"] = getIndividualSpace(departments);
+
+  const filteredSpaces = spaces.filter((space) => {
+    return space.finalQty > 0 && space.category !== 'Individual';
+  });
+  
+  for (let space of filteredSpaces) {
+    // Initialize category total if it does not exist
+    if (!categoryTotals[space.category]) {
+      categoryTotals[space.category] = {
+        netArea: 0,
+        usableArea: 0,
+        rentableArea: 0
+      };
+    }
+    
+    // Update the category totals
+    categoryTotals[space.category].netArea += space.netArea;
+    categoryTotals[space.category].usableArea += space.usableArea;
+    categoryTotals[space.category].rentableArea += space.rentableArea;
+  }
+
+  return categoryTotals;
+}
+
+// const getIndividualSpaceQuantities = (departments) => {
+//   let seatObject = {}
+//   for (let department of departments) {
+    
+//   }
+// }
+
+module.exports.calcWorkstationOfficeObjects = (departments, scenario) => {
+  const { individualAllocation } = scenario.designAssumptions;
+
+  let individualSpace = {
+    workstations: {},
+    offices: {}
+  };
+
+  const processDepartment = (department, workstationKey, officeKey) => {
+    const { defaultWorkstation, defaultOffice } = department.individualWorkSeating;
+
+    // Process workstations
+    if (!(workstationKey in individualSpace.workstations)) {
+      individualSpace.workstations[workstationKey] = {
+        name: defaultWorkstation.fullName,
+        size: defaultWorkstation.size.size,
+        id: workstationKey,
+        qty: 0
+      };
+    }
+    individualSpace.workstations[workstationKey].qty += department.seats.workstations.total;
+
+    // Process offices
+    if (!(officeKey in individualSpace.offices)) {
+      individualSpace.offices[officeKey] = {
+        name: defaultOffice.fullName,
+        size: defaultOffice.size.size,
+        id: officeKey,
+        qty: 0
+      };
+    }
+    individualSpace.offices[officeKey].qty += department.seats.offices.total;
+  };
+
+  for (const department of departments) {
+    if (individualAllocation === "Standard") {
+      const workstationKey = department.individualWorkSeating.defaultWorkstation._id.toString();
+      const officeKey = department.individualWorkSeating.defaultOffice._id.toString();
+      processDepartment(department, workstationKey, officeKey);
+    } else if (individualAllocation === "Advanced") {
+      if (department.individualWorkSeating.useDefault === true) {
+        for (const ws of department.individualWorkSeating.workstations) {
+          const workstationKey = ws.object._id.toString();
+          if (!(workstationKey in individualSpace.workstations)) {
+            individualSpace.workstations[workstationKey] = {
+              name: ws.object.fullName,
+              size: ws.object.size.size,
+              id: workstationKey,
+              qty: 0
+            };
+          }
+          individualSpace.workstations[workstationKey].qty += ws.totalQty;
+        }
+
+        for (const off of department.individualWorkSeating.offices) {
+          const officeKey = off.object._id.toString();
+          if (!(officeKey in individualSpace.offices)) {
+            individualSpace.offices[officeKey] = {
+              name: off.object.fullName,
+              size: off.object.size.size,
+              id: officeKey,
+              qty: 0
+            };
+          }
+          individualSpace.offices[officeKey].qty += off.totalQty;
+        }
+      } else {
+        const workstationKey = department.individualWorkSeating.defaultWorkstation._id.toString();
+        const officeKey = department.individualWorkSeating.defaultOffice._id.toString();
+        processDepartment(department, workstationKey, officeKey);
+      }
+    }
+  }
+
+  return individualSpace;
+};

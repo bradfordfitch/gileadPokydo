@@ -6,6 +6,10 @@ const myNewScenarioModal = new bootstrap.Modal(newScenarioModal);
 
 const updateScenarioNameModal = document.getElementById("updateScenarioNameModal");
 const myUpdateScenarioNameModal = new bootstrap.Modal(updateScenarioNameModal);
+
+// const shareAccessToScenarioModal = document.getElementById("shareAccessToScenarioModal");
+// const myShareAccessToScenarioModal = new bootstrap.Modal(shareAccessToScenarioModal);
+
 let currentUpdateFunction = null; // Store the current update function
 
 const targetArea = document.getElementById('targetArea');
@@ -23,6 +27,143 @@ const targetArea = document.getElementById('targetArea');
 //     });
 
 // });
+
+const shareAccessToScenarioModal = document.getElementById("shareAccessToScenarioModal");
+const myShareAccessToScenarioModal = new bootstrap.Modal(shareAccessToScenarioModal);
+const shareAccessToScenarioForm = document.getElementById("shareAccessToScenarioForm");
+const updateSharingAccessButton = document.getElementById("updateSharingAccess");
+const sharingPasswordInput = document.getElementById("sharingPassword");
+const shareAccessRadio = document.getElementById("shareAccessRadio");
+const copyShareLink = document.getElementById("copyShareLink");
+const successAlertCopyShareLink = document.getElementById("successAlertCopyShareLink");
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".shareAccessButton").forEach(button => {
+      button.addEventListener("click", () => {
+        const scenarioId = button.getAttribute("scenario-id");
+        shareAccessToScenarioModal.setAttribute("scenario-id", scenarioId);
+
+        fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/checkAccessStatus`, {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
+            }
+        })
+        .then(response => {
+          if (!response.ok) {
+            throw new Error('Network response was not ok');
+          }
+          return response.json();
+        })
+        .then(data => {
+            const currentAccessStatus = data.accessStatus
+            const hasPassword = data.hasPassword
+
+            // console.log("Current Access Status: ", data.accessStatus)
+            // console.log("Has Password: ", data.hasPassword)
+
+            sharingPasswordInput.value = ''
+
+            copyShareLink.link = `www.pokydo.com/user/projects/${projectId}/scenarios/${scenarioId}/guestProgram`
+
+            if (currentAccessStatus === true) {
+                shareAccessRadio.checked = true;
+                sharingPasswordInput.classList.remove("d-none")
+                updateSharingAccessButton.disabled = true
+                copyShareLink.classList.remove("d-none")
+
+                if (hasPassword === true) {
+                    sharingPasswordInput.placeholder = "Update Password"
+                }
+            } else {
+                shareAccessRadio.checked = false;
+                sharingPasswordInput.classList.add("d-none")
+                updateSharingAccessButton.disabled = false
+                copyShareLink.classList.add("d-none")
+
+                sharingPasswordInput.placeholder = "Create Password"
+            }
+        })
+        
+
+        myShareAccessToScenarioModal.show();
+      });
+    });
+
+    shareAccessRadio.addEventListener("change", () => {
+        const status = shareAccessRadio.checked
+
+        if (status === false) {
+            updateSharingAccessButton.disabled = false
+            sharingPasswordInput.classList.add("d-none")
+            copyShareLink.classList.add("d-none")
+        } else {
+            sharingPasswordInput.classList.remove("d-none")
+            copyShareLink.classList.remove("d-none")
+            updateSharingAccessButton.value = ''
+            updateSharingAccessButton.disabled = true;
+        }
+    })
+  
+    // Enable/Disable the Update Sharing button based on password input
+    sharingPasswordInput.addEventListener("input", () => {
+      if (sharingPasswordInput.value.length >= 5) {
+        updateSharingAccessButton.disabled = false;
+      } else {
+        updateSharingAccessButton.disabled = true;
+      }
+    });
+
+    copyShareLink.addEventListener('click', function() {
+        // Use the Clipboard API to copy the link to the clipboard
+        navigator.clipboard.writeText(copyShareLink.link).then(function() {
+            // Show the success alert by removing the d-none class
+            successAlertCopyShareLink.classList.remove('d-none');
+    
+            // After 5 seconds, hide the success alert by adding the d-none class back
+            setTimeout(function() {
+                successAlertCopyShareLink.classList.add('d-none');
+            }, 5000);
+        }).catch(function(error) {
+            console.error('Error copying text: ', error);
+        });
+    });
+  
+    // Handle Update Sharing button click
+    updateSharingAccessButton.addEventListener("click", async () => {
+      const scenarioId = shareAccessToScenarioModal.getAttribute("scenario-id");
+      const sharingEnabled = shareAccessRadio.checked;
+      const password = sharingPasswordInput.value;
+  
+      myShareAccessToScenarioModal.hide();
+      showAlert('Updating sharing permissions...', 'primary', true);
+      try {
+        updateSharingAccessButton.disabled = true; // Disable the button to prevent double click
+  
+        const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/shareAccess`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ sharingEnabled, password })
+        });
+  
+        if (response.ok) {
+          const result = await response.json();
+          showAlert('Sharing Permissions Saved', 'success');
+          myShareAccessToScenarioModal.hide();
+        } else {
+            showAlert('Error saving sharing permissions', 'danger');
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        showAlert('Error saving sharing permissions', 'danger');
+      } finally {
+        updateSharingAccessButton.disabled = false; // Re-enable the button
+      }
+    });
+  });
+
 
 document.addEventListener("DOMContentLoaded", () => {
     const newNameInput = document.getElementById('newName');

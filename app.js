@@ -68,6 +68,34 @@ db.once("open", () => {
   console.log("Database connected");
 });
 
+// JWT
+const jwt = require('jsonwebtoken');
+const JWT_SECRET = process.env.JWT_SECRET;
+
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (token == null) {
+    console.error('Token is null');
+    return res.sendStatus(401);
+  }
+
+  console.log(`Received Token for Verification: ${token}`);
+
+  jwt.verify(token, JWT_SECRET, (err, user) => {
+    if (err) {
+      console.error('Token verification failed:', err);
+      return res.sendStatus(403);
+    }
+    req.user = user;
+    next();
+  });
+};
+
+
+
+
 // Email API
 const sgMail = require('@sendgrid/mail');
 sgMail.setApiKey(process.env.SENDGRID_API_KEY);
@@ -201,10 +229,12 @@ passport.authenticate('local', {
   failureRedirect: '/login'
 })
 
-
-
 passport.serializeUser(User.serializeUser());
 passport.deserializeUser(User.deserializeUser());
+
+// For Guest Access to Scenario Programs
+const bcrypt = require('bcrypt');
+const SALT_ROUNDS = 10;
 
 app.use((req, res, next) => {
   res.locals.currentUser = req.user;
@@ -954,10 +984,421 @@ app.delete("/user/projects/:projectId/scenarios/:scenarioId", isLoggedIn, verify
   res.redirect(`/user/projects/${projectId}`);
 }));
 
-// New Project Page
-app.get("/user/projects/new", isLoggedIn, catchAsync(async (req, res) => {
-  res.render("user/project/new");
+
+// Checks what the current access settings are when you click the share button so that it can update the share modal, contextual to settings
+app.get("/user/projects/:projectId/scenarios/:scenarioId/checkAccessStatus", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+
+  try {
+    const scenario = await Scenario.findById(scenarioId);
+    if (!scenario) {
+      return res.status(404).json({ message: "Scenario not found" });
+    }
+
+    let accessStatus = false;
+    let hasPassword = false
+
+    if (scenario.sharing.sharingEnabled) {
+      accessStatus = scenario.sharing.sharingEnabled
+    }
+
+    if (scenario.sharing.password && scenario.sharing.password.length > 0) {
+      hasPassword = true;
+    }
+    
+    res.json({accessStatus: accessStatus, hasPassword: hasPassword});
+  } catch (error) {
+    res.status(500).json({ message: "An error occurred", error });
+  }
+
 }));
+
+// Update share access
+app.put("/user/projects/:projectId/scenarios/:scenarioId/shareAccess", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit share access")
+  const { projectId, scenarioId } = req.params;
+  const { sharingEnabled, password } = req.body;
+
+  try {
+    const scenario = await Scenario.findById(scenarioId);
+    if (!scenario) {
+      return res.status(404).json({ message: "Scenario not found" });
+    }
+
+    scenario.sharing.sharingEnabled = sharingEnabled === true;
+    
+    if (sharingEnabled === true && password) {
+      const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
+      scenario.sharing.password = hashedPassword;
+    } else {
+      scenario.sharing.password = null;
+    }
+
+    await scenario.save();
+    res.status(200).json({ message: "Sharing settings updated" });
+  } catch (error) {
+    res.status(500).json({ message: "An error occurred", error });
+  }
+}));
+
+app.get("/user/projects/:projectId/scenarios/:scenarioId/guestProgram", catchAsync(async (req, res) => {
+  
+  try {
+    const { scenarioId } = req.params;
+  
+    const scenario = await Scenario.findById(scenarioId)
+  
+    if (!scenario) {
+      req.flash('error', 'This scenario does not exist.');
+      return res.redirect('/')
+    }
+  
+    if (scenario.sharing.sharingEnabled === false) {
+      req.flash('error', 'This scenario does not allow sharing. Please contact the scenario owner to adjust the settings and for the password.');
+      return res.redirect('/'); // Redirect to a user-specific or home page
+    }
+  
+    res.render("user/scenario/guestProgram", {scenarioId, flow: scenario.flow})
+  } catch {
+    req.flash('error', 'This scenario does not exist.');
+    return res.redirect('/');
+  }
+  
+}));
+
+app.post("/api/scenarios/:scenarioId/guestProgramLogin", catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  const { password } = req.body;
+
+  try {
+    console.log(`Received login request for scenarioId: ${scenarioId}`);
+
+    const scenario = await Scenario.findById(scenarioId);
+    if (!scenario) {
+      console.error(`Scenario with ID ${scenarioId} not found`);
+      return res.status(404).json({ message: "Scenario not found" });
+    }
+
+    if (!scenario.sharing.sharingEnabled) {
+      console.error(`Sharing is disabled for scenario ID ${scenarioId}`);
+      return res.status(403).json({ message: "Sharing is disabled for this scenario." });
+    }
+
+    const isMatch = await bcrypt.compare(password, scenario.sharing.password);
+    if (!isMatch) {
+      console.error(`Invalid password for scenario ID ${scenarioId}`);
+      return res.status(401).json({ message: "Invalid password." });
+    }
+
+    const token = jwt.sign({ scenarioId }, JWT_SECRET, { expiresIn: '1h' });
+
+    console.log(`Login successful for scenario ID ${scenarioId}`);
+    console.log(`Generated Token: ${token}`);
+    res.status(200).json({ message: "Login successful", token });
+  } catch (error) {
+    console.error(`An error occurred during login for scenario ID ${scenarioId}:`, error);
+    res.status(500).json({ message: "An error occurred", error });
+  }
+}));
+
+
+
+
+// app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, catchAsync(async (req, res) => {
+//   console.log("Hit retrieve guest program");
+  
+//   const { scenarioId } = req.params;
+
+//   try {
+//     const scenario = await Scenario.findById(scenarioId);
+//     if (!scenario) {
+//       return res.status(404).json({ message: "Scenario not found" });
+//     }
+
+//     // Return the program data
+//     res.status(200).json({ program: scenario.name });
+//   } catch (error) {
+//     res.status(500).json({ message: "An error occurred", error });
+//   }
+// }));
+
+app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, catchAsync(async (req, res) => {
+  console.log("Hit retrieve guest program")
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  if (!scenario) {
+    return res.status(404).json({ error: "Cannot find that scenario" });
+  }
+
+  console.log("Found scenario!")
+
+  // const project = await Project.findById(scenario.projectId);
+  // if (!project) {
+  //   return res.status(404).json({ error: "Cannot find the project for this scenario" });
+  // }
+
+  const categoryTotals = programFunctions.getRSFByCategory(scenario.spaces, scenario.departments)
+
+  // console.log("Category Totals: ", categoryTotals)
+  
+  const spacesWithQty = scenario.spaces.filter(space => {
+    return (space.finalQty > 0);
+  })
+
+  let scenarioHasAttributes = false;
+  let attributes = {};
+
+  let meetingRooms = 0;
+  let meetingRoomSeats = 0;
+  let openCollab = 0;
+  let openCollabSeats = 0;
+  
+  let totalRSF = 0;
+
+  spacesWithQty.forEach(space => {
+    totalRSF += space.rentableArea;
+
+    // Attribute Portion
+    if (space.attributes && space.attributes.length > 0) {
+      if (!scenarioHasAttributes) {
+        scenarioHasAttributes = true;
+      }
+      space.attributes.forEach(currentAttribute => {
+        // Use an object map instead of a list for easier look-ups
+        if (!attributes[currentAttribute.category]) {
+          attributes[currentAttribute.category] = { totalCost: 0, map: {} };
+        }
+  
+        const attributeKey = currentAttribute._id.toString();
+        const existingAttribute = attributes[currentAttribute.category].map[attributeKey];
+  
+        if (existingAttribute) {
+          // Update existing attribute
+          existingAttribute.qty += currentAttribute.qty * space.finalQty; // Adjust qty based on space.finalQty
+          existingAttribute.associatedSpaces.push({name: space.fullName, id: space._id, qty: currentAttribute.qty * space.finalQty});
+        } else {
+          // Create a new attribute entry
+          attributes[currentAttribute.category].map[attributeKey] = {
+            name: currentAttribute.name,
+            qty: currentAttribute.qty * space.finalQty,
+            price: currentAttribute.price,
+            link: currentAttribute.link,
+            notes: currentAttribute.notes,
+            category: currentAttribute.category,
+            id: attributeKey,
+            images: currentAttribute.images,
+            associatedSpaces: [{name: space.fullName, id: space._id, qty: currentAttribute.qty * space.finalQty}]
+          };
+        }
+      });
+    }
+
+    // // Collaboration Portion
+    // if (space.category === "Collaboration") {
+    //   if (space.openEnclosed === "Enclosed") {
+    //     meetingRooms += space.finalQty
+    //     meetingRoomSeats += (space.finalQty * space.seats)
+    //   } else {
+    //     openCollab += space.finalQty
+    //     openCollabSeats += (space.finalQty * space.seats)
+    //   }
+    // }
+  })
+
+  console.log(attributes)
+
+  let planningPopulation = 0;
+  let sharingPopulation = 0;
+
+  if (scenario.flow === 'Headcount') {
+    planningPopulation = scenario.planningPopulation;
+    scenario.departments.forEach(department => sharingPopulation += department.sharingPopulation)
+  } else {
+    planningPopulation = scenario.dynamicHeadcount;
+    sharingPopulation = scenario.dynamicHeadcount - scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned
+  }
+  
+
+  let kpis = {
+    designFactors: {
+      openCirculation: scenario.designAssumptions.openCirculation,
+      enclosedCirculation: scenario.designAssumptions.enclosedCirculation,
+      lossFactor: scenario.designAssumptions.lossFactor
+    },
+    efficiency: {
+      population: planningPopulation,
+      individualSeats: (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all),
+      sharingRatioEntirePopulation: Math.round(planningPopulation / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * 100) / 100,
+      rsfPerEmployee: Math.round(totalRSF / planningPopulation),
+      rsfPerSeat:  Math.round(totalRSF /  (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)),
+      sharingRatioSharingPopulation: Math.round(sharingPopulation / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * 100) / 100
+    },
+    individualSeats: {
+      assignedWorkstations: scenario.summaryStats.workstations.assigned,
+      assignedOffices: scenario.summaryStats.offices.assigned,
+      assignedSeats: scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned,
+      sharedWorkstations: scenario.summaryStats.workstations.shared,
+      sharedOffices: scenario.summaryStats.offices.shared,
+      sharedSeats: scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared
+    },
+    collaborationSeats: {
+      meetingRooms: scenario.summaryStats.meetingRooms.settings,
+      meetingRoomSeats: scenario.summaryStats.meetingRooms.seats,
+      collaborationRatioEnclosed: Math.round(scenario.summaryStats.meetingRooms.seats / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * 100) / 100,
+      openCollab: scenario.summaryStats.openCollabs.settings,
+      openCollabSeats: scenario.summaryStats.openCollabs.seats,
+      collaborationRatioAll: Math.round((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * 100) / 100
+    }
+  };
+
+  // console.log("KPI's:")
+  // console.log(kpis)
+
+  let departmentsData = {};
+
+  // Departments Data
+  if (scenario.flow === 'Headcount') {
+    // Department Summary
+    // Using this to organize departments a bit when user uses multiple roles
+    // for the same department name
+
+    scenario.departments.forEach(dept => {
+      let deptName = dept.name;
+      let roleName = dept.role || 'No Role';
+    
+      if (!departmentsData[deptName]) {
+        departmentsData[deptName] = {
+          totalHeadcount: 0,
+          assignedWorkstations: 0,
+          sharedWorkstations: 0,
+          assignedOffices: 0,
+          sharedOffices: 0,
+          roles: {}
+        };
+      }
+    
+      if (!departmentsData[deptName].roles[roleName]) {
+        departmentsData[deptName].roles[roleName] = {
+          headcount: 0,
+          workstations: [],
+          offices: [],
+          qtyAssignedWorkstations: 0,
+          qtySharedWorkstations: 0,
+          qtyAssignedOffices: 0,
+          qtySharedOffices: 0
+        };
+      }
+    
+      let roleData = departmentsData[deptName].roles[roleName];
+      roleData.headcount += dept.planningHeadcount;
+    
+      if (scenario.designAssumptions.individualAllocation === 'Standard') {
+        roleData.workstations.push({
+          name: dept.individualWorkSeating.defaultWorkstation.fullName,
+          assignedQty: dept.seats.workstations.assigned,
+          sharedQty: dept.seats.workstations.shared
+        });
+    
+        roleData.offices.push({
+          name: dept.individualWorkSeating.defaultOffice.fullName,
+          assignedQty: dept.seats.offices.assigned,
+          sharedQty: dept.seats.offices.shared
+        });
+    
+        roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+        roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+        roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+        roleData.qtySharedOffices += dept.seats.offices.shared;
+    
+        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+        departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+        departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+        departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+        departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+    
+      } else if (scenario.designAssumptions.individualAllocation === 'Advanced') {
+        if (dept.individualWorkSeating.useDefault === true) {
+          dept.individualWorkSeating.workstations.forEach(ws => {
+            roleData.workstations.push({
+              name: ws.object.fullName,
+              assignedQty: ws.assignedQty,
+              sharedQty: ws.sharedQty
+            });
+    
+            roleData.qtyAssignedWorkstations += ws.assignedQty;
+            roleData.qtySharedWorkstations += ws.sharedQty;
+    
+            departmentsData[deptName].assignedWorkstations += ws.assignedQty;
+            departmentsData[deptName].sharedWorkstations += ws.sharedQty;
+          });
+    
+          dept.individualWorkSeating.offices.forEach(off => {
+            roleData.offices.push({
+              name: off.object.fullName,
+              assignedQty: off.assignedQty,
+              sharedQty: off.sharedQty
+            });
+    
+            roleData.qtyAssignedOffices += off.assignedQty;
+            roleData.qtySharedOffices += off.sharedQty;
+    
+            departmentsData[deptName].assignedOffices += off.assignedQty;
+            departmentsData[deptName].sharedOffices += off.sharedQty;
+          });
+    
+          departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+        } else {
+          roleData.workstations.push({
+            name: dept.individualWorkSeating.defaultWorkstation.fullName,
+            assignedQty: dept.seats.workstations.assigned,
+            sharedQty: dept.seats.workstations.shared
+          });
+    
+          roleData.offices.push({
+            name: dept.individualWorkSeating.defaultOffice.fullName,
+            assignedQty: dept.seats.offices.assigned,
+            sharedQty: dept.seats.offices.shared
+          });
+    
+          roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+          roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+          roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+          roleData.qtySharedOffices += dept.seats.offices.shared;
+    
+          departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+          departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+          departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+          departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+          departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+        }
+      }
+    });
+  }
+  
+  const programHelper = programFunctions.organizeSpaces(spacesWithQty);
+
+  // Get Workstations and Offices Objects
+  const individualSpace = programFunctions.calcWorkstationOfficeObjects(scenario.departments, scenario)
+
+  // console.log("Departments Data: ", departmentsData)
+  
+  res.json({
+    totalArea: scenario.totalArea,
+    categoryTotals,
+    name: scenario.name,
+    programHelper,
+    attributes,
+    scenarioHasAttributes: scenarioHasAttributes,
+    departmentsData: departmentsData,
+    kpis,
+    unitOfMeasurement: scenario.designAssumptions.unitOfMeasurement,
+    numFloors: scenario.designAssumptions.numFloors,
+    categoryColors: scenario.categoryColors, 
+    workstations: individualSpace.workstations,
+    offices: individualSpace.offices
+  });
+}));
+
 
 // app.get("/user/projects/:projectId", async (req, res) => {
 //   const { projectId } = req.params;

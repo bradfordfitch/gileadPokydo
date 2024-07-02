@@ -192,7 +192,7 @@
                   <div class="col-6">
                       <h4>Category Totals</h4>
                       <% for (let category in categoryTotals) { %>
-                        <div spaceCategory="<%= category.replace(/\s+/g, '-')%>" class="categoryTotals py-1 px-3"><%= category %>: <%= categoryTotals[category].rentableArea.toLocaleString("en-US") %> RSF</div>
+                        <div spaceCategory="<%= category.replace(/\s+/g, '-')%>" class="categoryTotals py-1 px-3"><%= category %>: <%= categoryTotals[category].rentableArea.toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %></div>
                       <% } %>
                   </div>
                   <div class="col-6 mt-3 mb-0">

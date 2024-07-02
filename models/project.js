@@ -588,7 +588,11 @@ const scenarioSchema = new Schema({
       totalCost: { type: Number, default: 0 },
       currencySymbol: { type: String, default: '$' }
     },
-    category: { type: String }
+    category: { type: String },
+    sharing: {
+      sharingEnabled: { type: Boolean, default: false },
+      password:  { type: String }
+    }
   },
   opts
 );
