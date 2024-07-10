@@ -261,13 +261,39 @@ app.use((req, res, next) => {
 // JOI VALIDATION for Initial Creation of Objects
 /////////////////////////////////////////////////
 
-const { validateProject, validateScenario, validateSpace, validateDepartment, validateUser, validateAttribute } = require('./utils/joiValidation.js');
+const { validateProject, validateScenario, validateSpace, validateDepartment, validateUser, validateEditedUser, validateAttribute } = require('./utils/joiValidation.js');
 
 /////////////////////////////////////////////////
 // AUTHORIZATION MIDDLEWARE
 /////////////////////////////////////////////////
 
 // Verify a user has access to a specific project
+// const verifyUser = async (req, res, next) => {
+//   if (!req.user.status === 'Active') {
+//     req.flash('error', 'Your account exists but is no longer active. If you believe this is in error, please contact Pokydo support.');
+//     return res.redirect('/'); // Redirect to a user-specific or home page
+//   }
+
+//   let project;
+//   const { projectId, scenarioId } = req.params;
+
+//   if (projectId) {
+//     // Find project by projectId
+//     project = await Project.findById(projectId);
+//   } else if (scenarioId) {
+//     // Assuming there is no direct reference from scenario to project in your schema
+//     // Find the project by looking for one that has this scenarioId in its scenarios array
+//     project = await Project.findOne({ scenarios: scenarioId });
+//   }
+
+//   if (project && (project.users.includes(req.user._id))) {
+//     next(); // User has access
+//   } else {
+//     req.flash('error', 'You do not have access to this project.');
+//     return res.redirect('/user/projects');
+//   }
+// };
+
 const verifyUser = async (req, res, next) => {
   if (!req.user.status === 'Active') {
     req.flash('error', 'Your account exists but is no longer active. If you believe this is in error, please contact Pokydo support.');
@@ -279,18 +305,32 @@ const verifyUser = async (req, res, next) => {
 
   if (projectId) {
     // Find project by projectId
-    project = await Project.findById(projectId);
+    project = await Project.findById(projectId).populate('users');
   } else if (scenarioId) {
-    // Assuming there is no direct reference from scenario to project in your schema
     // Find the project by looking for one that has this scenarioId in its scenarios array
-    project = await Project.findOne({ scenarios: scenarioId });
+    project = await Project.findOne({ scenarios: scenarioId }).populate('users');
   }
 
-  if (project && (project.users.includes(req.user._id))) {
+  if (!project) {
+    req.flash('error', 'Project not found.');
+    return res.redirect('/user/projects');
+  }
+
+  // Check if the user is associated with the project
+  const isUserAssociated = project.users.some(projectUser => projectUser._id.equals(req.user._id));
+  
+  // Check if the user is an owner and their company matches the project company
+  let isOwnerInCompany = false;
+  if (req.user.owner) {
+    const userCompany = req.user.company;
+    isOwnerInCompany = project.users.some(projectUser => projectUser.company === userCompany);
+  }
+
+  if (isUserAssociated || (req.user.owner && isOwnerInCompany)) {
     next(); // User has access
   } else {
     req.flash('error', 'You do not have access to this project.');
-    return res.redirect('/user');
+    return res.redirect('/user/projects');
   }
 };
 
@@ -643,11 +683,34 @@ app.get("/privacyPolicy", (req, res) => {
 // Admin ROUTES
 ////////////////
 
+// app.get("/admin", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+//   const users = await User.find({}).populate({
+//       path: 'projects',
+//       populate: { path: 'scenarios' }
+//   });
+
+//   for (let user of users) {
+//       // Count projects where master is false
+//       user.totalNonMasterProjects = user.projects.filter(project => !project.master).length;
+
+//       // Sum scenarios in projects where master is true
+//       user.totalMasterScenarios = user.projects.reduce((total, project) => {
+//           return project.master ? total + project.scenarios.length : total;
+//       }, 0);
+//   }
+
+//   res.render('admin/index', { users });
+// }));
 app.get("/admin", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   const users = await User.find({}).populate({
       path: 'projects',
       populate: { path: 'scenarios' }
   });
+
+  const uniqueProjectsCountByCompany = await User.getUniqueNonMasterProjectsCountByCompany();
+
+  // Object to store the number of users per company
+  const userCountByCompany = {};
 
   for (let user of users) {
       // Count projects where master is false
@@ -657,10 +720,22 @@ app.get("/admin", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
       user.totalMasterScenarios = user.projects.reduce((total, project) => {
           return project.master ? total + project.scenarios.length : total;
       }, 0);
+
+      // Assign the unique projects count for the user's company
+      user.uniqueProjectsCount = uniqueProjectsCountByCompany[user.company] || 0;
+
+      // Count the number of users per company
+      if (!userCountByCompany[user.company]) {
+          userCountByCompany[user.company] = 0;
+      }
+      userCountByCompany[user.company]++;
   }
 
-  res.render('admin/index', { users });
+  res.render('admin/index', { users, userCountByCompany });
 }));
+
+
+
 
 // Delete User
 app.delete("/user/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
@@ -705,7 +780,56 @@ app.delete("/user/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => 
 
 // New User Page
 app.get("/admin/newUser", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
-  res.render('admin/newUser');
+   // Fetch all users
+   const users = await User.find({});
+
+   // Extract company names
+   const companyNames = users.map(user => user.company);
+
+   // Get unique company names
+   const uniqueCompanyNames = [...new Set(companyNames)];
+  
+  res.render('admin/newUser', {uniqueCompanyNames});
+}))
+
+app.get("/admin/editUser/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const { userId } = req.params;
+  const user = await User.findById(userId)
+
+  // Fetch all users, get company names, spread into array unique company names
+  const users = await User.find({});
+  const companyNames = users.map(user => user.company);
+  const uniqueCompanyNames = [...new Set(companyNames)];
+ 
+ res.render('admin/editUser', {user, uniqueCompanyNames});
+}))
+
+app.put("/admin/editUser/:userId", isLoggedIn, isAdmin, validateEditedUser, catchAsync(async (req, res) => {
+  if (!req.body.user) throw new ExpressError('Invalid user settings', 400);
+
+  const { userId } = req.params;
+  const user = await User.findById(userId);
+  if (!user) {
+      req.flash('error', 'User not found');
+      return res.redirect('/admin');
+  }
+
+  const newUserSettings = req.body.user;
+
+  // Update user settings
+  user.firstName = newUserSettings.firstName;
+  user.lastName = newUserSettings.lastName;
+  user.email = newUserSettings.email;
+  user.status = newUserSettings.status;
+  user.owner = newUserSettings.owner;
+  user.company = newUserSettings.company;
+  user.hasProjectCap = newUserSettings.hasProjectCap;
+  user.projectCap = newUserSettings.projectCap;
+
+  await user.save();
+ 
+  req.flash('success', `Successfully updated ${user.fullName}'s settings.`);
+  res.redirect('/admin');
 }))
 
 // Create User 
@@ -810,32 +934,123 @@ app.get("/user/settings", isLoggedIn, catchAsync(async (req, res) => {
 }));
 
 // /USER/PROJECTS
+// app.get("/user/projects", isLoggedIn, catchAsync(async (req, res) => {
+//   const id = res.locals.currentUser._id;
+
+//   console.log(id.toString())
+//   const user = await User.findById(id);
+
+//   // console.log("currentUser: ", currentUser)
+
+//   let showProjects;
+//   let isAdmin;
+
+//    // if (user.admin) {
+//   //     // If the user is an admin, fetch all projects where master is false
+//   //     showProjects = await Project.find({ master: false }).populate("users");
+//   //     isAdmin = true;
+//   // } else {
+//       // If the user is not an admin, populate their projects with master = false
+//       await user.populate({
+//           path: 'projects',
+//           match: { master: false }
+//       });
+//       showProjects = user.projects;
+//       isAdmin = false;
+//   // }
+
+//   res.render("user/project/index", { projects: showProjects, userId: id.toString(), user });
+// }));
+
 app.get("/user/projects", isLoggedIn, catchAsync(async (req, res) => {
   const id = res.locals.currentUser._id;
 
-  console.log(id.toString())
   const user = await User.findById(id);
 
-  // console.log("currentUser: ", currentUser)
-
   let showProjects;
-  let isAdmin;
 
-   // if (user.admin) {
-  //     // If the user is an admin, fetch all projects where master is false
-  //     showProjects = await Project.find({ master: false }).populate("users");
-  //     isAdmin = true;
-  // } else {
-      // If the user is not an admin, populate their projects with master = false
+  if (user.owner) {
+      // If the user is an owner, fetch all projects where master is false for their company
+      const companyUsers = await User.find({ company: user.company });
+      const companyProjectIds = new Set(companyUsers.flatMap(companyUser => companyUser.projects));
+      showProjects = await Project.find({ _id: { $in: Array.from(companyProjectIds) }, master: false });
+  } else {
+      // If the user is not an owner, populate their projects with master = false
       await user.populate({
           path: 'projects',
           match: { master: false }
       });
       showProjects = user.projects;
-      isAdmin = false;
-  // }
+  }
 
-  res.render("user/project/index", { projects: showProjects, isAdmin, userId: id.toString(), user });
+  res.render("user/project/index", { projects: showProjects, userId: id.toString(), user });
+}));
+
+app.get("/user/projects/:projectId/getUserDetails", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId } = req.params;
+
+  try {
+      const project = await Project.findById(projectId);
+      if (!project) {
+          return res.status(404).json({ message: "Project not found" });
+      }
+
+      // Find User
+      const userId = res.locals.currentUser._id;
+      const user = await User.findById(userId);
+      const companyUsers = await User.find({ company: user.company });
+
+      let usersAssociatedWithProject = [];
+      let usersNotAssociatedWithProject = [];
+
+      for (let companyUser of companyUsers) {
+          if (companyUser.projects.includes(projectId) || companyUser.owner) {
+              usersAssociatedWithProject.push(companyUser);
+          } else {
+              usersNotAssociatedWithProject.push(companyUser);
+          }
+      }
+
+      res.json({
+          usersAssociatedWithProject,
+          usersNotAssociatedWithProject
+      });
+  } catch (error) {
+      res.status(500).json({ message: "An error occurred", error });
+  }
+}));
+
+app.put("/user/projects/:projectId/updateProjectAccess", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId } = req.params;
+  const { userIds = [] } = req.body; // Extract userIds from req.body, default to an empty array if not present
+
+  const project = await Project.findById(projectId);
+  if (!project) {
+      req.flash('error', 'Project not found.');
+      return res.redirect('/user/projects');
+  }
+
+  // Find all users in the company
+  const companyUsers = await User.find({ company: req.user.company });
+
+  // Update project's users array
+  project.users = userIds;
+  await project.save();
+
+  // Add the project to the users' projects array and remove from those not associated
+  for (let companyUser of companyUsers) {
+      if (userIds.includes(companyUser._id.toString())) {
+          if (!companyUser.projects.includes(projectId)) {
+              companyUser.projects.push(projectId);
+          }
+      } else {
+          companyUser.projects = companyUser.projects.filter(projId => projId.toString() !== projectId);
+      }
+      await companyUser.save();
+  }
+
+  req.flash('success', 'Successfully updated project access');
+  res.redirect("/user/projects");
 }));
 
 app.put("/user/projects/:projectId/updateStatus", isLoggedIn, verifyUser, catchAsync(async (req, res) => {

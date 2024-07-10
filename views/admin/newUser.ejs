@@ -47,6 +47,128 @@
             <div class="invalid-feedback">Please provide a valid email address.</div>
           </div>
 
+          <div class="row">
+            <!-- User Status -->
+            <div
+              aria-label="User Status"
+              class="btn-group col-xl-4 col-12 mt-2 p-2"
+              role="group"
+              id="statusButtonGroup">
+              <input
+                class="btn-check"
+                id="statusActive"
+                name="user[status]"
+                type="radio"
+                value="Active"
+                checked />
+              <label class="btn btn-outline-primary flex-grow-1" for="statusActive">
+                Active
+              </label>
+              <input
+                class="btn-check"
+                id="statusFrozen"
+                name="user[status]"
+                type="radio"
+                value="Frozen" />
+              <label class="btn btn-outline-primary flex-grow-1" for="statusFrozen">
+                Frozen
+              </label>
+            </div>
+          
+            <!-- Team Owner -->
+            <div
+              aria-label="Team Owner"
+              class="btn-group col-xl-4 col-12 mt-2 p-2"
+              role="group"
+              id="teamOwnerButtonGroup">
+              <input
+                class="btn-check"
+                id="ownerNo"
+                name="user[owner]"
+                type="radio"
+                value="false"
+                checked />
+              <label class="btn btn-outline-primary flex-grow-1" for="ownerNo">
+                Basic User
+              </label>
+              <input
+                class="btn-check"
+                id="ownerYes"
+                name="user[owner]"
+                type="radio"
+                value="true" />
+              <label class="btn btn-outline-primary flex-grow-1" for="ownerYes">
+                Owner
+              </label>
+            </div>
+          
+            <!-- Project Cap -->
+            <div
+              aria-label="Project Cap"
+              class="btn-group col-xl-4 col-12 mt-2 p-2"
+              role="group"
+              id="projectCapButtonGroup">
+              <input
+                class="btn-check"
+                id="projectCapYes"
+                name="user[hasProjectCap]"
+                type="radio"
+                value="true"
+                checked />
+              <label class="btn btn-outline-primary flex-grow-1" for="projectCapYes">
+                Capped
+              </label>
+              <input
+                class="btn-check"
+                id="projectCapNo"
+                name="user[hasProjectCap]"
+                type="radio"
+                value="false" />
+              <label class="btn btn-outline-primary flex-grow-1" for="projectCapNo">
+                Unlimited
+              </label>
+            </div>
+          </div>
+          
+          <div class="row">
+            <!-- Company -->
+            <div class="col-lg-6 col-12 mt-4">
+              <label for="company" class="form-label">Company</label>
+              <input
+                  type="text"
+                  class="form-control"
+                  name="user[company]"
+                  id="company"
+                  list="company-options"
+                  placeholder="Company Name"
+                  required />
+              <div class="invalid-feedback">Must have a company name</div>
+            </div>
+
+            <!-- Project Cap Amount -->
+            <div class="col-lg-6 col-12 mt-4">
+              <label for="projectCap" class="form-label">Project Cap Amount</label>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                class="form-control"
+                name="user[projectCap]"
+                id="projectCap"
+                value="10"
+                />
+              <div class="invalid-feedback">Provide a valid number of projects</div>
+            </div>
+
+            
+          </div>
+          
+          <datalist id="company-options">
+              <% uniqueCompanyNames.forEach(function(company) { %>
+                  <option value="<%= company %>"></option>
+              <% }); %>
+          </datalist>
+
           <!-- Password -->
           <div class="col-12 mt-4">
             <label for="password" class="form-label">Password</label>
@@ -80,4 +202,4 @@
         </form>
       </div>
     </div>
-  </div>
+</div>

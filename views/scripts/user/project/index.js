@@ -1,32 +1,60 @@
 const shareProjectModal = document.getElementById("shareProjectModal");
 const myShareProjectModal = new bootstrap.Modal(shareProjectModal);
+let projectId;
 
 document.addEventListener("DOMContentLoaded", () => {
-    const form = document.getElementById("shareProjectForm");
-    const emailInput = document.getElementById("email");  
-    let formUrl;
-
     document.querySelectorAll(".shareProject").forEach(project => {
-        project.addEventListener("click", () => {
-            const projectId = project.getAttribute("project-id")
-            console.log("Length of emailInput: ", emailInput.value.length)
-            if (emailInput.value.length > 0) {
-                formUrl = `/user/projects/${projectId}/inviteUser/${emailInput.value}?_method=PUT`
-                form.setAttribute("action", formUrl);
-            }
-            
-            myShareProjectModal.show();
+        project.addEventListener("click", async () => {
+            const projectId = project.getAttribute("project-id");
+            shareProjectModal.setAttribute("project-id", projectId);
 
-            document.getElementById("email").addEventListener("input", (event) => {
-                let emailAddress = event.target.value;
-                formUrl = `/user/projects/${projectId}/inviteUser/${emailAddress}?_method=PUT`;
-                console.log(formUrl);
-                form.setAttribute("action", formUrl);
-            })
-            
+            // Set form action
+            const form = shareProjectModal.querySelector("#editSpaceForm");
+            form.setAttribute("action", `/user/projects/${projectId}/updateProjectAccess?_method=PUT`);
+
+            // Clear the modal body
+            const modalBody = shareProjectModal.querySelector(".modal-body");
+            modalBody.innerHTML = "";
+
+            try {
+                // Fetch user details
+                const response = await fetch(`/user/projects/${projectId}/getUserDetails`);
+                const data = await response.json();
+                
+                // Create checkboxes for users associated with the project
+                data.usersAssociatedWithProject.forEach(user => {
+                    const disabled = user.owner ? 'disabled' : '';
+                    const checked = 'checked';
+                    modalBody.innerHTML += `
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="userIds[]" value="${user._id}" id="user-${user._id}" ${checked} ${disabled}>
+                            <label class="form-check-label" for="user-${user._id}">
+                                ${user.fullName}
+                            </label>
+                        </div>
+                    `;
+                });
+
+                // Create checkboxes for users not associated with the project
+                data.usersNotAssociatedWithProject.forEach(user => {
+                    const disabled = user.owner ? 'disabled' : '';
+                    modalBody.innerHTML += `
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="userIds[]" value="${user._id}" id="user-${user._id}" ${disabled}>
+                            <label class="form-check-label" for="user-${user._id}">
+                                ${user.fullName}
+                            </label>
+                        </div>
+                    `;
+                });
+
+                myShareProjectModal.show();
+            } catch (error) {
+                console.error("An error occurred while fetching user details:", error);
+            }
         });
-    })
-})
+    });
+});
 
 
 document.addEventListener("DOMContentLoaded", () => {

@@ -39,6 +39,18 @@ const UserSchema = new Schema({
         required: true,
         default: "Active"
     },
+    company: {
+        type: String,
+        default: "Beta Test"  
+    },
+    hasProjectCap: {
+        type: Boolean,
+        default: true 
+    },
+    projectCap: {
+        type: Number,
+        default: 10
+    },
     resetPasswordToken: String,
     resetPasswordExpires: Date
 }, opts);
@@ -46,6 +58,32 @@ const UserSchema = new Schema({
 UserSchema.virtual("fullName").get(function () {
     return this.firstName + " " + this.lastName; 
 })
+
+// Static method to get unique non-master projects count for each company
+UserSchema.statics.getUniqueNonMasterProjectsCountByCompany = async function() {
+    const users = await this.find({}).populate({
+        path: 'projects',
+        match: { master: false } // Only include projects where master is false
+    });
+
+    const companyProjects = {};
+
+    users.forEach(user => {
+        if (!companyProjects[user.company]) {
+            companyProjects[user.company] = new Set();
+        }
+        user.projects.forEach(project => {
+            companyProjects[user.company].add(project.toString());
+        });
+    });
+
+    // Convert the sets to the counts of unique projects
+    for (let company in companyProjects) {
+        companyProjects[company] = companyProjects[company].size;
+    }
+
+    return companyProjects;
+};
 
 const AccountSchema = new Schema({
     name: {

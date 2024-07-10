@@ -1,4 +1,4 @@
-const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema, attributeSchema } = require('../schemas')
+const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema, editUserSchema, attributeSchema } = require('../schemas')
 const ExpressError = require('../utils/fixExpressError.js');
 
 //// PROJECT
@@ -61,6 +61,18 @@ const validateProject = (req, res, next) => {
     }
   }
 
+  //// EDIT User
+  const validateEditedUser = (req, res, next) => {
+    const { error } = editUserSchema.validate(req.body);
+  
+    if (error) {
+      const msg = error.details.map(el => el.message).join(',')
+      throw new ExpressError(msg, 400) 
+    } else {
+      next();
+    }
+  }
+
   //// Attribute
   const validateAttribute = (req, res, next) => {
     const { error } = attributeSchema.validate(req.body);
@@ -79,5 +91,6 @@ const validateProject = (req, res, next) => {
     validateSpace,
     validateDepartment,
     validateUser,
+    validateEditedUser,
     validateAttribute
 };

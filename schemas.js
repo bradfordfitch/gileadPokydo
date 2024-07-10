@@ -122,14 +122,50 @@ module.exports.departmentSchema = Joi.object({
     })
 });
 
+// module.exports.userSchema = Joi.object({
+//     user: Joi.object({
+//         firstName: Joi.string().required().max(40).escapeHTML(), 
+//         lastName: Joi.string().required().max(40).escapeHTML(), 
+//         email: Joi.string().email().required().escapeHTML(),
+//         password: Joi.string().pattern(new RegExp('^[a-zA-Z0-9!@#$%^&*()_+\\-=\\[\\]{};\'"\\:,.<>?\\/~`|\\\\]{3,30}$'))
+//     }),
+//     confirmPassword: Joi.string().required()
+// });
+
 module.exports.userSchema = Joi.object({
     user: Joi.object({
-        firstName: Joi.string().required().max(40).escapeHTML(), 
-        lastName: Joi.string().required().max(40).escapeHTML(), 
+        firstName: Joi.string().required().max(40).escapeHTML(),
+        lastName: Joi.string().required().max(40).escapeHTML(),
         email: Joi.string().email().required().escapeHTML(),
-        password: Joi.string().pattern(new RegExp('^[a-zA-Z0-9!@#$%^&*()_+\\-=\\[\\]{};\'"\\:,.<>?\\/~`|\\\\]{3,30}$'))
+        password: Joi.string().pattern(new RegExp('^[a-zA-Z0-9!@#$%^&*()_+\\-=\\[\\]{};\'"\\:,.<>?\\/~`|\\\\]{3,30}$')),
+        admin: Joi.boolean().default(false),
+        owner: Joi.boolean().default(false),
+        projects: Joi.array().items(Joi.string().pattern(new RegExp('^[a-fA-F0-9]{24}$'))).default([]), // Assuming ObjectId is a 24 character hex string
+        status: Joi.string().valid("Active", "Frozen").required().default("Active"),
+        company: Joi.string().default("Beta Test"),
+        hasProjectCap: Joi.boolean().default(true),
+        projectCap: Joi.number().integer().default(10),
+        resetPasswordToken: Joi.string().optional(),
+        resetPasswordExpires: Joi.date().optional()
     }),
     confirmPassword: Joi.string().required()
+});
+
+module.exports.editUserSchema = Joi.object({
+    user: Joi.object({
+        firstName: Joi.string().required().max(40).escapeHTML(),
+        lastName: Joi.string().required().max(40).escapeHTML(),
+        email: Joi.string().email().required().escapeHTML(),
+        admin: Joi.boolean().default(false),
+        owner: Joi.boolean().default(false),
+        projects: Joi.array().items(Joi.string().pattern(new RegExp('^[a-fA-F0-9]{24}$'))).default([]), // Assuming ObjectId is a 24 character hex string
+        status: Joi.string().valid("Active", "Frozen").required().default("Active"),
+        company: Joi.string().default("Beta Test"),
+        hasProjectCap: Joi.boolean().default(true),
+        projectCap: Joi.number().integer().default(10),
+        resetPasswordToken: Joi.string().optional(),
+        resetPasswordExpires: Joi.date().optional()
+    })
 });
 
 
