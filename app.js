@@ -1066,6 +1066,11 @@ app.put("/user/projects/:projectId/updateStatus", isLoggedIn, verifyUser, catchA
   res.json({ status: "success" });
 }));
 
+// New Project Page
+app.get("/user/projects/new", isLoggedIn, catchAsync(async (req, res) => {
+  res.render("user/project/new");
+}));
+
 // Create new project
 app.post("/user/projects", isLoggedIn, validateProject, catchAsync(async (req, res) => {
   if(!req.body.project) throw new ExpressError('Invalid project', 400);
