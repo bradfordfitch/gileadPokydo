@@ -4,7 +4,7 @@
 
 <div class="col-xl-4 offset-xl-4 col-md-6 offset-md-3 col-10 offset-1">
   <h1 class="mb-3">Login</h1>
-  <form action="/login" method="POST" class="needs-validation" novalidate>
+  <form id="loginForm" class="needs-validation" novalidate>
     <div class="mb-3">
       <label class="form-label" for="username">Email</label>
       <input class="form-control" type="text" id="username" name="username" required />
@@ -14,7 +14,7 @@
       <label class="form-label" for="password">Password</label>
       <input class="form-control" type="password" id="password" name="password" required />
     </div>
-    <button class="btn btn-success">Login</button>
+    <button type="submit" class="btn btn-success">Login</button>
     <button type="button" class="btn btn-link" id="triggerResetPasswordModal" data-toggle="modal" data-target="#resetPasswordModal">
       Forgot Password?
     </button>
@@ -47,12 +47,39 @@
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
         <button type="submit" class="btn btn-success">Send Reset Link</button>
       </div>
-
       </form>
 
     </div>
   </div>
 </div>
+
+
+  
+
+
+  <div class="modal fade" id="sessionModal">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+  
+            <div class="modal-header" style="background-color: #88d8f5; color: white;">
+              <h2 class="modal-title">Concurrent Users</h2>
+            </div>
+  
+           
+  
+            <div class="modal-body">
+              <p>You are already logged in on another device. Do you want to log in here and log out from the other session?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmLogin">Log In</button>
+            </div>
+           
+  
+        </div>
+    </div>
+  </div>
+
 
 <!-- Modal -->
 <script src="/scripts/login.js"></script>

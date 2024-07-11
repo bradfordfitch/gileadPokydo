@@ -52,7 +52,8 @@ const UserSchema = new Schema({
         default: 10
     },
     resetPasswordToken: String,
-    resetPasswordExpires: Date
+    resetPasswordExpires: Date,
+    currentSessionToken: String
 }, opts);
 
 UserSchema.virtual("fullName").get(function () {

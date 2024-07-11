@@ -23,6 +23,7 @@ const passport = require('passport');
 const LocalStrategy = require('passport-local');
 const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
+const cookieParser = require('cookie-parser');
 
 const {
   Space,
@@ -128,6 +129,7 @@ app.use(methodOverride("_method"));
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/scripts", express.static(path.join(__dirname, "views/scripts")));
 app.use(mongoSanitize());
+app.use(cookieParser())
 
 const secret = process.env.SECRET
 
@@ -480,8 +482,8 @@ app.get("/", (req, res) => {
 });
 
 app.get("/login", (req, res) => {
-  res.render('login');
-})
+  res.render('login', { showSessionModal: false });  // Default to false
+});
 
 // app.post("/login", storeReturnTo, passport.authenticate('local', { failureFlash: true, failureRedirect: '/login' }), (req, res) => {
 //   req.flash('success', 'Welcome Back!')
@@ -489,36 +491,160 @@ app.get("/login", (req, res) => {
 //   res.redirect(redirectUrl)
 // })
 
-app.post('/login', storeReturnTo, (req, res, next) => {
-  passport.authenticate('local', (err, user, info) => {
-    if (err) {
-      return next(err);
-    }
-    if (!user) {
-      req.flash('error', 'Invalid username or password');
-      return res.redirect('/login');
-    }
-    req.logIn(user, (err) => {
+// app.post('/login', storeReturnTo, (req, res, next) => {
+//   passport.authenticate('local', (err, user, info) => {
+//     if (err) {
+//       return next(err);
+//     }
+//     if (!user) {
+//       req.flash('error', 'Invalid username or password');
+//       return res.redirect('/login');
+//     }
+//     req.logIn(user, (err) => {
+//       if (err) {
+//         return next(err);
+//       }
+//       req.flash('success', 'Welcome Back!');
+//       const redirectUrl = res.locals.returnTo || '/user/projects';
+//       res.redirect(redirectUrl);
+//     });
+//   })(req, res, next);
+// });
+
+app.post('/login', storeReturnTo, async (req, res, next) => {
+  passport.authenticate('local', async (err, user, info) => {
       if (err) {
-        return next(err);
+          return next(err);
       }
-      req.flash('success', 'Welcome Back!');
-      const redirectUrl = res.locals.returnTo || '/user/projects';
-      res.redirect(redirectUrl);
-    });
+
+      // If the user is not found or the password is incorrect
+      if (!user) {
+          return res.json({ success: false, message: 'Invalid username or password' });
+      }
+
+      // Check if there is an existing session token in the cookies
+      const existingToken = req.cookies.jwtToken;
+
+      // If the user is already logged in on another device, prompt for concurrent login
+      if (user.currentSessionToken && user.currentSessionToken !== existingToken) {
+          return res.json({ showModal: true, userId: user._id });
+      }
+
+      req.logIn(user, async (err) => {
+          if (err) {
+              return next(err);
+          }
+
+          const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '2w' });
+          user.currentSessionToken = token;
+          await user.save();
+
+          // Set the token in a cookie
+          res.cookie('jwtToken', token, { httpOnly: true });
+
+          res.json({ success: true });
+      });
   })(req, res, next);
 });
 
 
-app.get('/logout', isLoggedIn, (req, res, next) => {
+
+
+
+// Used to boot someone 
+app.post('/force-login', async (req, res) => {
+  const { userId } = req.body;
+
+  const user = await User.findById(userId);
+  if (!user) {
+      return res.status(400).json({ error: 'User not found' });
+  }
+
+  // Invalidate the current session token
+  user.currentSessionToken = undefined;
+  await user.save();
+
+  res.json({ success: true, message: 'The other device has been logged out. Please log in again for security purposes.' });
+});
+
+
+
+// app.get('/logout', isLoggedIn, (req, res, next) => {
+//   req.logout(function (err) {
+//     if (err) {
+//       return next(err);
+//     }
+//     req.flash('success', "Successfully logged out. Goodbye!")
+//     res.redirect('/')
+//   });
+// })
+
+app.get('/logout', isLoggedIn, async (req, res, next) => {
+  const user = await User.findById(req.user._id);
+  user.currentSessionToken = null;
+  await user.save();
+
   req.logout(function (err) {
-    if (err) {
-      return next(err);
-    }
-    req.flash('success', "Successfully logged out. Goodbye!")
-    res.redirect('/')
+      if (err) {
+          return next(err);
+      }
+      req.flash('success', "Successfully logged out. Goodbye!");
+      res.redirect('/');
   });
-})
+});
+
+// Middleware to check the session token so there aren't concurrent users
+const checkSessionToken = async (req, res, next) => {
+  let token = req.header('Authorization');
+  if (token) {
+    token = token.replace('Bearer ', '');
+  }
+
+  if (!token) {
+    token = req.cookies.jwtToken;
+  }
+
+  console.log('Token:', token);  // Log the extracted token
+
+  if (!token) {
+    console.error('Token extraction failed');
+    req.flash('error', 'Please sign in.');
+    return res.redirect('/login');
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const user = await User.findById(decoded.userId);
+    console.log('User:', user);  // Log the user object
+
+    if (!user || user.currentSessionToken !== token) {
+      console.error('Invalid token or user not found');
+      req.flash('error', 'You were logged out of this device and must sign back in.');
+      res.clearCookie('jwtToken'); // Clear the invalid token cookie
+      return res.redirect('/login');
+    }
+
+    req.user = user;
+    next();
+  } catch (ex) {
+    console.error('Token verification failed:', ex);  // Log any errors
+    req.flash('error', 'You were logged out of this device and must sign back in.');
+    res.clearCookie('jwtToken'); // Clear the invalid token cookie
+    return res.redirect('/login');
+  }
+};
+
+
+
+
+// app.use((req, res, next) => {
+//   console.log('Request Headers:', req.headers);  // Log all request headers
+//   next();
+// });
+
+
+
+
 
 // Update Password
 app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
@@ -962,7 +1088,7 @@ app.get("/user/settings", isLoggedIn, catchAsync(async (req, res) => {
 //   res.render("user/project/index", { projects: showProjects, userId: id.toString(), user });
 // }));
 
-app.get("/user/projects", isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/projects", checkSessionToken, isLoggedIn, catchAsync(async (req, res) => {
   const id = res.locals.currentUser._id;
 
   const user = await User.findById(id);
