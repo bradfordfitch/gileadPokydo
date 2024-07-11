@@ -2488,7 +2488,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", up
 
 
 // Add Department to Scenario
-app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, async (req, res) => {
   console.log("Post route running to create department");
   const { projectId, scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -2519,11 +2519,15 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
   scenario.departments.push(newDepartment);
   await scenario.save();
 
+  console.log("Everything worked up to setupdepartments")
+
   // Use the setupDepartmentSeats controller function
   await departments.setupDepartmentSeats([newDepartment], scenario);
 
+  console.log("Setupd departments complete, now redirecting")
+
   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount?highlighted=${newDepartment._id}`);
-}));
+});
 
 // app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
   

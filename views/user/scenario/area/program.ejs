@@ -303,19 +303,19 @@
                     <div class="col-4 d-flex flex-column">
                       <div class="card card-body d-flex align-items-center h-100">
                         <h2><%= project.currentNumFloors %></h2>
-                        <h5>Current # Floors</h5>
+                        <h5 class="text-center">Current # Floors</h5>
                       </div>
                     </div>
                     <div class="col-4 d-flex flex-column">
                       <div class="card card-body d-flex align-items-center h-100">
                         <h2><%= scenario.designAssumptions.numFloors %></h2>
-                        <h5>Future # Floors</h5>
+                        <h5 class="text-center">Future # Floors</h5>
                       </div>
                     </div>
                     <div class="col-4 d-flex flex-column">
                       <div class="card card-body d-flex align-items-center h-100">
                         <h2><%= project.currentNumFloors - scenario.designAssumptions.numFloors %></h2>
-                        <h5><%= project.currentNumFloors > scenario.designAssumptions.numFloors ? 'Fewer Floors' : 'More Floors'  %></h5>
+                        <h5 class="text-center"><%= project.currentNumFloors > scenario.designAssumptions.numFloors ? 'Fewer Floors' : 'More Floors'  %></h5>
                       </div>
                     </div>
                   </div>
