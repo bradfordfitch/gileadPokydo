@@ -513,40 +513,38 @@ app.get("/login", (req, res) => {
 
 app.post('/login', storeReturnTo, async (req, res, next) => {
   passport.authenticate('local', async (err, user, info) => {
+    if (err) {
+      return next(err);
+    }
+
+    if (!user) {
+      return res.json({ success: false, message: 'Invalid username or password' });
+    }
+
+    const userIp = req.ip; // Get the user's IP address
+    console.log("User IP: ", userIp);
+    console.log("Stored IP: ", user.ipAddress);
+
+    if (user.ipAddress && user.ipAddress !== userIp) {
+      const oneTimeToken = crypto.randomBytes(32).toString('hex');
+      user.oneTimeToken = oneTimeToken;
+      user.oneTimeTokenExpires = Date.now() + 10 * 60 * 1000; // 10 minutes expiration
+      await user.save();
+      return res.json({ showModal: true, userId: user._id });
+    }
+
+    user.ipAddress = userIp; // Update the user's IP address
+    await user.save();
+
+    req.logIn(user, async (err) => {
       if (err) {
-          return next(err);
+        return next(err);
       }
 
-      // If the user is not found or the password is incorrect
-      if (!user) {
-          return res.json({ success: false, message: 'Invalid username or password' });
-      }
-
-      // Check if there is an existing session token in the cookies
-      const existingToken = req.cookies.jwtToken;
-
-      // If the user is already logged in on another device, prompt for concurrent login
-      if (user.currentSessionToken && user.currentSessionToken !== existingToken) {
-          return res.json({ showModal: true, userId: user._id });
-      }
-
-      req.logIn(user, async (err) => {
-          if (err) {
-              return next(err);
-          }
-
-          const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '2w' });
-          user.currentSessionToken = token;
-          await user.save();
-
-          // Set the token in a cookie
-          res.cookie('jwtToken', token, { httpOnly: true });
-
-          res.json({ success: true });
-      });
+      res.json({ success: true });
+    });
   })(req, res, next);
 });
-
 
 
 
@@ -557,15 +555,16 @@ app.post('/force-login', async (req, res) => {
 
   const user = await User.findById(userId);
   if (!user) {
-      return res.status(400).json({ error: 'User not found' });
+    return res.status(400).json({ error: 'User not found' });
   }
 
-  // Invalidate the current session token
-  user.currentSessionToken = undefined;
+  const userIp = req.ip; // Get the user's IP address
+  user.ipAddress = userIp; // Update the user's IP address
   await user.save();
 
-  res.json({ success: true, message: 'The other device has been logged out. Please log in again for security purposes.' });
+  res.json({ success: true });
 });
+
 
 
 
@@ -579,60 +578,53 @@ app.post('/force-login', async (req, res) => {
 //   });
 // })
 
-app.get('/logout', isLoggedIn, async (req, res, next) => {
-  const user = await User.findById(req.user._id);
-  user.currentSessionToken = null;
-  await user.save();
-
-  req.logout(function (err) {
+app.get('/logout', (req, res) => {
+  req.user.ipAddress = '';
+  req.user.save().then(() => {
+    req.logout((err) => {
       if (err) {
-          return next(err);
+        return next(err);
       }
-      req.flash('success', "Successfully logged out. Goodbye!");
+      req.flash('success', 'Successfully logged out');
       res.redirect('/');
+    });
   });
 });
 
+
 // Middleware to check the session token so there aren't concurrent users
-const checkSessionToken = async (req, res, next) => {
-  let token = req.header('Authorization');
-  if (token) {
-    token = token.replace('Bearer ', '');
-  }
-
-  if (!token) {
-    token = req.cookies.jwtToken;
-  }
-
-  console.log('Token:', token);  // Log the extracted token
-
-  if (!token) {
-    console.error('Token extraction failed');
+const checkSession = async (req, res, next) => {
+  if (!req.isAuthenticated() || !req.user.ipAddress) {
     req.flash('error', 'Please sign in.');
     return res.redirect('/login');
   }
 
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    const user = await User.findById(decoded.userId);
-    console.log('User:', user);  // Log the user object
+  console.log("Check Session Middleware!")
+  console.log("User Object IP: ", req.user.ipAddress)
+  console.log("Current IP: ", req.ip)
 
-    if (!user || user.currentSessionToken !== token) {
-      console.error('Invalid token or user not found');
-      req.flash('error', 'You were logged out of this device and must sign back in.');
-      res.clearCookie('jwtToken'); // Clear the invalid token cookie
-      return res.redirect('/login');
-    }
-
-    req.user = user;
-    next();
-  } catch (ex) {
-    console.error('Token verification failed:', ex);  // Log any errors
-    req.flash('error', 'You were logged out of this device and must sign back in.');
-    res.clearCookie('jwtToken'); // Clear the invalid token cookie
-    return res.redirect('/login');
+  const userIp = req.ip;
+  if (req.user.ipAddress !== userIp) {
+    console.error('IP address mismatch');
+    return handleLogout(req, res, 'You were logged out of this device and must sign back in.');
   }
+
+  console.log("Heyooo they match. You may proceed.")
+
+  next();
 };
+
+const handleLogout = (req, res, message) => {
+  req.logout((err) => {
+    if (err) {
+      return next(err);
+    }
+    req.flash('error', message);
+    return res.redirect('/login');
+  });
+};
+
+
 
 
 
@@ -1088,7 +1080,7 @@ app.get("/user/settings", isLoggedIn, catchAsync(async (req, res) => {
 //   res.render("user/project/index", { projects: showProjects, userId: id.toString(), user });
 // }));
 
-app.get("/user/projects", checkSessionToken, isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/projects", checkSession, isLoggedIn, catchAsync(async (req, res) => {
   const id = res.locals.currentUser._id;
 
   const user = await User.findById(id);

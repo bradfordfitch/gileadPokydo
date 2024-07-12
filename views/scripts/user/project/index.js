@@ -2,42 +2,6 @@ const shareProjectModal = document.getElementById("shareProjectModal");
 const myShareProjectModal = new bootstrap.Modal(shareProjectModal);
 let projectId;
 
-// fetchWithAuth.js
-function getCookie(name) {
-    const value = `; ${document.cookie}`;
-    const parts = value.split(`; ${name}=`);
-    if (parts.length === 2) return parts.pop().split(';').shift();
-}
-  
-function fetchWithAuth(url, options = {}) {
-    const token = localStorage.getItem('jwtToken') || getCookie('jwtToken');
-    if (!token) {
-        throw new Error('No token found');
-    }
-
-    const headers = options.headers || {};
-    headers['Authorization'] = `Bearer ${token}`;
-    options.headers = headers;
-
-    return fetch(url, options);
-}
- 
-document.addEventListener('DOMContentLoaded', () => {
-    // Example of fetching protected data
-    fetchWithAuth('/user/projects')
-      .then(response => {
-        if (!response.ok) {
-          throw new Error('Network response was not ok');
-        }
-        return response.json();
-      })
-      .then(data => console.log(data))
-      .catch(error => console.error('Fetch with auth didn\'t work', error));
-  });
-  
-
-// End of 1 user Tests
-
 document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".shareProject").forEach(project => {
         project.addEventListener("click", async () => {

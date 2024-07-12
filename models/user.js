@@ -53,7 +53,10 @@ const UserSchema = new Schema({
     },
     resetPasswordToken: String,
     resetPasswordExpires: Date,
-    currentSessionToken: String
+    ipAddress: {
+        type: String,
+        default: ''
+    }
 }, opts);
 
 UserSchema.virtual("fullName").get(function () {
