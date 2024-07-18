@@ -3,11 +3,13 @@
 
 
 <div 
-  id="data" 
-  style="display: none;" 
-  projectId="<%= projectId %>" 
-  unitOfMeasurement="<%= project.unitOfMeasurement %>"
-  >
+    id="data" 
+    style="display: none;" 
+    projectId="<%= projectId %>" 
+    unitOfMeasurement="<%= project.unitOfMeasurement %>"
+    showForceCheckoutModal="<%= !!showForceCheckoutModal %>" 
+    forceCheckoutUser="<%= showForceCheckoutModal ? showForceCheckoutModal.userName : '' %>" 
+    forceCheckoutScenario="<%= showForceCheckoutModal ? showForceCheckoutModal.scenarioId : '' %>">
 </div>
 
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
@@ -481,7 +483,7 @@
             <label for="newScenarioName" class="form-label">Scenario Name</label>
             <input
               type="text"
-              class="form-control"
+              class="form-control noSpecialCharacter"
               id="newScenarioName"
               name="scenario[name]"
               placeholder="Enter scenario name"
@@ -550,7 +552,7 @@
                 <option value="default.default" selected>Default Assumptions</option>
                 <% if (presets && presets.length > 0) {%>
                   <% for (const preset of presets) {%>
-                    <option class="mt-5" value="preset.<%= preset.name %>">Preset: <%= preset.name %> <%= preset.category ? `(${preset.category})` : '' %></option>
+                    <option class="mt-5" value="preset.<%= preset._id %>">Preset: <%= preset.name %> <%= preset.category ? `(${preset.category})` : '' %></option>
                   <% } %>
                 <% } %>
                 
@@ -558,7 +560,7 @@
                 <% if (scenarios && scenarios.length > 0) {%>
                   <hr class="dropdown-divider mt-5">
                   <% for (const scenario of scenarios) {%>
-                    <option class="mt-5" value="scenario.<%= scenario.name %>">Scenario: <%= scenario.name %></option>
+                    <option class="mt-5" value="scenario.<%= scenario._id %>">Scenario: <%= scenario.name %></option>
                   <% } %>
                 <% } %>
               </select>
@@ -650,7 +652,7 @@
         <h2 class="modal-title">Rename Assumptions</h2>
       </div>
       <div class="modal-body">
-          <input type="text" class="form-control" id="newName" placeholder="Enter new name">
+          <input type="text" class="form-control noSpecialCharacter" id="newName" placeholder="Enter new name">
           <div id="error-message" style="color: red; display: none;">Please enter a name.</div>
       </div>
       <div class="modal-footer">
@@ -688,8 +690,31 @@
   </div>
 </div>
 
+<!-- Force Checkout Modal -->
+<div class="modal fade" id="forceCheckoutModal" tabindex="-1" aria-labelledby="forceCheckoutModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="forceCheckoutModalLabel">Force Checkout</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p id="forceCheckoutMessage"></p>
+      </div>
+      <div class="modal-footer">
+        <form id="forceCheckoutForm" method="POST">
+          <button type="submit" class="btn btn-primary">Yes, boot them out</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
 
 
 <script src="/scripts/user/project/details.js"></script>
-  
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/noSpecialCharacter.js"></script>

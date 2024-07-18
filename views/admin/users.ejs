@@ -1,0 +1,87 @@
+<% layout('/layouts/boilerplate') %>
+
+<h1>Admin: Users <a href="/admin/accounts" class="btn btn-secondary mb-2">Accounts</a> <a href="/admin/newUser" class="btn btn-success mb-2">New User</a></h1>
+
+<hr class="mt-0">
+
+<div class="row">
+    <div class="col-12">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Full Name</th>
+                    <th>Company</th>
+                    <th># Users</th>
+                    <th>Email</th>
+                    <th>Owner</th>
+                    <th>Access</th>
+                    <th>Status</th>
+                    <th>Project Cap</th>
+                    <th># of Projects</th>
+                    <th># of Assumptions</th>
+                    <th>Unique Projects (Company)</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% users.forEach(user => { %>
+                    <tr>
+                        <td><%= user.fullName %></td>
+                        <td><%= user.account ? user.account.name : '' %></td>
+                        <td>
+                            <%= user.account ? userCountByCompany[user.account._id.toString()] : 0 %>
+                        </td>
+                        <td><%= user.email %></td>
+                        <td><%- user.owner ? '<button class="btn btn-primary btn-sm py-1 px-2">Owner</button>' : '' %></td>
+                        <td><%- user.admin ? '<button class="btn btn-primary btn-sm py-1 px-2">Admin</button>' : '<button class="btn btn-secondary btn-sm py-1 px-2">Standard</button>' %></td>
+                        <td>
+                            <span class="btn btn-sm <%= user.account.status === 'Frozen' ? 'btn-secondary' : 'btn-success' %>"><%= user.account.status %></span>
+                        </td>
+                        <td>
+                            <% if (user.account && user.account.hasProjectCap === true) { %>
+                                <button class="btn btn-primary btn-sm py-1 px-2"><%= user.account.projectCap %></button>
+                            <% } else if (user.account && user.account.hasProjectCap === false) { %>
+                                <button class="btn btn-secondary btn-sm py-1 px-2">Unlimited</button>
+                            <% } else { %>
+                                <button class="btn btn-secondary btn-sm py-1 px-2">No Account</button>
+                            <% } %>
+                        </td>
+                        <% const numProjects = user.projects.filter(project => project.master !== true) %>
+                        <td><%= numProjects.length %></td>
+                        <td><%= user.account && user.account.assumptions ? user.account.assumptions.scenarios.length : 0 %></td>
+                        <td><%= user.account ? user.account.projects.length : 0 %></td>
+                        <td class="">
+                            <% if (user.admin === false) { %>
+                                <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteModal" data-user-id="<%= user._id %>">Delete</button>
+                                <a class="btn btn-warning btn-sm mt-2 ms-2" href="/admin/editUser/<%= user._id %>">Edit</a>
+                            <% } %>
+                        </td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">Confirm Delete</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to delete this user?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form id="deleteForm" action="" method="POST">
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/scripts/users.js"></script>

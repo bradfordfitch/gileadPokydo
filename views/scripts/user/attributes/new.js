@@ -247,4 +247,27 @@ const showAlert = (message, type, isLoading = false) => {
             alert.remove();
         }, 3000);
     }
-  };
+};
+
+// Remove Query String
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.querySelector('form'); // Select the form
+
+    form.addEventListener('submit', (event) => {
+        const linkInput = document.getElementById('attributeLink');
+        if (linkInput) {
+            let url = linkInput.value;
+            const cleanedUrl = removeQueryString(url);
+            linkInput.value = cleanedUrl;
+        }
+    });
+
+    function removeQueryString(url) {
+        try {
+            let urlObj = new URL(url);
+            return urlObj.origin + urlObj.pathname;
+        } catch (e) {
+            return url; // Return the original URL if it's not valid
+        }
+    }
+});

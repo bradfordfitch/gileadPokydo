@@ -90,7 +90,7 @@
                 <% if(measure.currentState) { %>
                     <span class="currentStateSpan " data-measure-id="<%= measure.measureId %>"><%= measure.currentState %></span>
                 <% } else { %>
-                    <input type="text" class="form-control text-center" name="currentState-<%= measure.measureId %>" placeholder="Enter current state">
+                    <input type="text" class="form-control text-center noSpecialCharacter" name="currentState-<%= measure.measureId %>" placeholder="Enter current state">
                 <% } %>
             </td>
             <% values.forEach(value => { %>
@@ -181,3 +181,4 @@
 
 <script src="/scripts/user/project/sideBySide.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/noSpecialCharacter.js"></script>

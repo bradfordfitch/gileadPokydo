@@ -104,10 +104,12 @@
       
       <div class="row ">
         <div class="col-12 col-lg-4  mb-3">
-          <input type="text" class="form-control attributeForm" id="attributeName" name="attribute[name]" placeholder="Name" value="<%= component.name %>"  required>
+          <label for="attributeName" class="form-label">Name<span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
+          <input type="text" class="form-control attributeFor noSpecialCharacter" id="attributeName" name="attribute[name]" placeholder="Name" value="<%= component.name %>"  required>
         </div>
         <div class="col-12 col-lg-4  mb-3">
-          <input type="text" class="form-control attributeForm" id="attributeCategory" name="attribute[category]" placeholder="Category" list="attributeCategoryList" value="<%= component.category %>" required>
+          <label for="attributeCategory" class="form-label">Category<span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
+          <input type="text" class="form-control attributeForm noSpecialCharacter" id="attributeCategory" name="attribute[category]" placeholder="Category" list="attributeCategoryList" value="<%= component.category %>" required>
             <datalist id="attributeCategoryList">
               <% for (const category of attributeCategories) { %>
                 <option value="<%= category %>" <%= component.category == category ? 'selected' : '' %>><%= category %></option>
@@ -118,14 +120,18 @@
           <input type="hidden" min="1" class="form-control attributeForm" id="attributeQty" name="attribute[qty]" placeholder="Qty" value="<%= component.qty %>" required>
         </div> -->
         <div class="col-12 col-lg-4 mb-3">
+          <label for="attributePrice" class="form-label">Price</label>
           <input type="number" min="1" class="form-control attributeForm" id="attributePrice" name="attribute[price]" placeholder="Unit Price" value="<%= component.price %>">
         </div>
       </div>
       <div class="row">
+        
         <div class="col-12">
+          <label for="attributeLink" class="form-label">Link</label>
           <input type="text" class="form-control attributeForm" id="attributeLink" name="attribute[link]" placeholder="Link" value="<%= component.link %>">
         </div>
         <div class="col-12 mt-3">
+          <label for="attributeNotes" class="form-label">Notes</label>
           <textarea class="form-control attributeForm" id="attributeNotes" placeholder="Notes" name="attribute[notes]" rows="3"><%= component.notes %></textarea>
         </div>
       </div>
@@ -255,3 +261,4 @@
 <!-- Adjust your script paths as needed -->
 <script src="/scripts/user/attributes/details.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/noSpecialCharacter.js"></script>

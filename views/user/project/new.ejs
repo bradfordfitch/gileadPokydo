@@ -14,7 +14,7 @@
           <label for="projectName" class="form-label">Project Name</label>
           <input
             type="text"
-            class="form-control"
+            class="form-control noSpecialCharacter"
             name="project[name]"
             id="projectName"
             placeholder="Enter project name"
@@ -103,7 +103,7 @@
           <label for="addressLine1" class="form-label">Address Line 1</label>
           <input
             type="text"
-            class="form-control"
+            class="form-control noSpecialCharacter"
             name="project[location][addressLine1]"
             id="addressLine1"
             placeholder="1234 Main St"
@@ -116,7 +116,7 @@
           <label for="addressLine2" class="form-label">Address Line 2</label>
           <input
             type="text"
-            class="form-control"
+            class="form-control noSpecialCharacter"
             name="project[location][addressLine2]"
             id="addressLine2"
             placeholder="Suite, floor, etc." />
@@ -127,7 +127,7 @@
           <label for="city" class="form-label">City</label>
           <input
             type="text"
-            class="form-control"
+            class="form-control noSpecialCharacter"
             name="project[location][city]"
             id="city"
              />
@@ -137,7 +137,7 @@
         <!-- State Dropdown -->
         <div class="col-md-4 mt-4">
           <label for="state" class="form-label">State/Province</label>
-          <input type="text" class="form-control" id="state" name="project[location][state]" list="stateList" />
+          <input type="text" class="form-control noSpecialCharacter" id="state" name="project[location][state]" list="stateList" />
           <datalist id="stateList">
               <option value="Alabama">
               <option value="Alabama">
@@ -198,7 +198,7 @@
           <label for="zip" class="form-label">Zip</label>
           <input
             type="text"
-            class="form-control"
+            class="form-control noSpecialCharacter"
             name="project[location][zip]"
             id="zip"
              />
@@ -210,7 +210,7 @@
           <label for="country" class="form-label">Country</label>
           <input
             type="text"
-            class="form-control"
+            class="form-control noSpecialCharacter"
             name="project[location][country]"
             id="country"
              />
@@ -283,4 +283,5 @@
 </div>
 
 <script src="/scripts/user/project/new.js"></script>
+<script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/js/preventDoubleClick.js"></script>

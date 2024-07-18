@@ -1,27 +1,42 @@
 const { Project, Scenario } = require('../models/project');
-const { User } = require('../models/user');
+const { User, Company } = require('../models/user');
 
 module.exports.deleteProject = async (req, res) => {
-    const { projectId } = req.params;
-    const project = await Project.findById(projectId);
+  const { projectId } = req.params;
+  const project = await Project.findById(projectId);
 
-    const isSharedProject = project.users.length > 1;
+  if (!project) {
+      // Handle case where project is not found
+      return res.status(404).send("Project not found");
+  }
 
-    if (!isSharedProject) {
-        console.log("Not a shared project")
-        // Delete all scenarios within the project
-        await Scenario.deleteMany({ _id: { $in: project.scenarios } });
+  // Delete all scenarios within the project
+  await Scenario.deleteMany({ _id: { $in: project.scenarios } });
 
-        // Delete the project
-        await Project.findByIdAndDelete(projectId);
-    } else {
-        console.log("This is a shared project")
-        // If the project is shared, remove this user from the project's users array
-        await Project.findByIdAndUpdate(project._id, { $pull: { users: userId } });
-    }
+  // Delete the project
+  await Project.findByIdAndDelete(projectId);
 
-    res.redirect(`/user/projects`);
+  // Account stuff
+  const user = await User.findById(req.user._id).populate('account');
+  const account = await Company.findById(user.account._id).populate('projects');
+
+  if (!account) {
+      // Handle case where account is not found
+      return res.status(404).send("Account not found");
+  }
+
+  // Remove the project from account.projects
+  await Company.findByIdAndUpdate(account._id, { $pull: { projects: projectId } });
+
+  // Remove the project from each user's projects array
+  await User.updateMany(
+      { projects: projectId },
+      { $pull: { projects: projectId } }
+  );
+
+  res.redirect(`/user/projects`);
 }
+
 
 module.exports.getYearDifference = (date1, date2) => {
     // Convert the input dates to Date objects if they are not already

@@ -592,6 +592,15 @@ const scenarioSchema = new Schema({
     sharing: {
       sharingEnabled: { type: Boolean, default: false },
       password:  { type: String }
+    },
+    currentUserId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: null
+    },
+    dueDate: {
+      type: Date,
+      default: null
     }
   },
   opts

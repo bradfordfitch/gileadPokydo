@@ -470,4 +470,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
 
-
+// Boot someone out of scenario
+document.addEventListener('DOMContentLoaded', () => {
+    const dataContainer = document.getElementById('data');
+    const showModal = dataContainer.getAttribute('showForceCheckoutModal') === 'true';
+    const userName = dataContainer.getAttribute('forceCheckoutUser');
+    const scenarioId = dataContainer.getAttribute('forceCheckoutScenario');
+  
+    if (showModal) {
+      const forceCheckoutModal = new bootstrap.Modal(document.getElementById('forceCheckoutModal'));
+      document.getElementById('forceCheckoutMessage').textContent = `${userName} currently has the scenario you are trying to access checked out. Would you like to boot them from the scenario so you can access it now?`;
+      document.getElementById('forceCheckoutForm').action = `/force-checkout/${projectId}/${scenarioId}`;
+      forceCheckoutModal.show();
+    }
+});
+  
+  

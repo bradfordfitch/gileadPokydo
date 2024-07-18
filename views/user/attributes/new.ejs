@@ -74,9 +74,11 @@
       enctype="multipart/form-data">
       <div class="row mb-3">
         <div class="col-6 col-lg-4 mb-3">
+          <label for="attributeName" class="form-label">Name<span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
           <input type="text" class="form-control attributeForm" id="attributeName" name="attribute[name]" placeholder="Name" required>
         </div>
         <div class="col-6 col-lg-4 mb-3">
+          <label for="attributeCategory" class="form-label">Category<span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
           <input type="text" class="form-control attributeForm" id="attributeCategory" name="attribute[category]" placeholder="Category" list="attributeCategoryList" required>
             <datalist id="attributeCategoryList">
               <% for (const category of attributeCategories) { %>
@@ -85,14 +87,17 @@
             </datalist>
         </div>
         <div class="col-6 col-lg-4">
+          <label for="attributePrice" class="form-label">Price</label>
           <input type="number" min="1" class="form-control attributeForm" id="attributePrice" name="attribute[price]" placeholder="Unit Price">
         </div>
       </div>
       <div class="row">
         <div class="col-12">
+          <label for="attributeLink" class="form-label">Link</label>
           <input type="text" class="form-control attributeForm" id="attributeLink" name="attribute[link]" placeholder="Link">
         </div>
         <div class="col-12 mt-3">
+          <label for="attributeNotes" class="form-label">Notes</label>
           <textarea type="text" class="form-control attributeForm" id="attributeNotes" placeholder="Notes" name="attribute[notes]" rows="3"></textarea>
         </div>
       </div>
@@ -197,3 +202,4 @@
 <!-- <script src="/scripts/searchLogic.js"></script> -->
 <script src="/scripts/user/attributes/new.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/noSpecialCharacter.js"></script>

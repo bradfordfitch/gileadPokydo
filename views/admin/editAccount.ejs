@@ -1,0 +1,111 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-2">
+    <div class="row justify-content-center">
+      <div class="card px-4 pt-2 col-xl-6 col-12">
+        <h1><a class="me-3" href="/admin/accounts"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Edit Account</h1>
+        <form action="/admin/account/<%= account._id %>?_method=PUT" method="POST" class="my-2 needs-validation" novalidate >
+          
+          <div class="row">
+            <!-- Account Name -->
+            <div class="col-xl-6 col-12 mt-4">
+              <label for="accountName" class="form-label">Name</label>
+              <input
+                type="text"
+                class="form-control"
+                name="account[name]"
+                id="accountName"
+                placeholder="Enter Account Name"
+                value="<%= account.name %>"
+                required />
+              <div class="invalid-feedback">Please provide an account name.</div>
+            </div>
+          </div>
+
+          <div class="row mt-4 mt-xl-0">
+            <!-- Account Status -->
+             <div class="col-xl-4 col-12 mt-xl-4 mt-0 d-grid">
+                <label for="statusButtonGroup" class="form-label">Account Status</label>
+                <div
+                aria-label="Account Status"
+                class="btn-group p-2"
+                role="group"
+                id="statusButtonGroup">
+                    <input
+                    class="btn-check"
+                    id="statusActive"
+                    name="account[status]"
+                    type="radio"
+                    value="Active"
+                    <%= account.status === 'Active' ? 'checked' : '' %> />
+                    <label class="btn btn-outline-primary flex-grow-1" for="statusActive">
+                    Active
+                    </label>
+                    <input
+                    class="btn-check"
+                    id="statusFrozen"
+                    name="account[status]"
+                    type="radio"
+                    value="Frozen"
+                    <%= account.status === 'Frozen' ? 'checked' : '' %> />
+                    <label class="btn btn-outline-primary flex-grow-1" for="statusFrozen">
+                    Frozen
+                    </label>
+                </div>
+             </div>
+          
+             <div class="col-xl-4 col-12 mt-xl-4 mt-0 d-grid">
+                <!-- Project Cap -->
+                <label for="projectCapButtonGroup" class="form-label">Project Cap</label>
+                <div
+                aria-label="Project Cap"
+                class="btn-group p-2"
+                role="group"
+                id="projectCapButtonGroup">
+                <input
+                    class="btn-check"
+                    id="projectCapYes"
+                    name="account[hasProjectCap]"
+                    type="radio"
+                    value="true"
+                    <%= account.hasProjectCap === true ? 'checked' : '' %> />
+                <label class="btn btn-outline-primary flex-grow-1" for="projectCapYes">
+                    Capped
+                </label>
+                <input
+                    class="btn-check"
+                    id="projectCapNo"
+                    name="account[hasProjectCap]"
+                    type="radio"
+                    value="false"
+                    <%= account.hasProjectCap === false ? 'checked' : '' %> />
+                <label class="btn btn-outline-primary flex-grow-1" for="projectCapNo">
+                    Unlimited
+                </label>
+                </div>
+             </div>
+          
+            <!-- Project Cap Amount -->
+            <div class="col-xl-4 col-12 mt-xl-4 mt-0">
+                <label for="projectCap" class="form-label">Project Cap Amount</label>
+                <input
+                type="number"
+                step="1"
+                min="0"
+                class="form-control"
+                name="account[projectCap]"
+                id="projectCap"
+                value="<%= account.projectCap %>"
+                />
+                <div class="invalid-feedback">Provide a valid number of projects</div>
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="col-12 mt-4 mb-2">
+            <button type="submit" class="btn btn-success">Update Account</button>
+          </div>
+        </form>
+      </div>
+    </div>
+</div>

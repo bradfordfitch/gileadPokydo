@@ -106,7 +106,7 @@
         <label for="name" class="form-label">Name <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
         <input
           type="text"
-          class="form-control"
+          class="form-control noSpecialCharacter"
           id="name"
           name="space[name]"
           required
@@ -115,7 +115,7 @@
       </div>
       <div class="col-md-6 col-xl-3 mb-3">
         <label for="category" class="form-label">Category <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
-        <input type="text" class="form-control" id="category" name="space[category]" list="categoryList" required/>
+        <input type="text" class="form-control noSpecialCharacter" id="category" name="space[category]" list="categoryList" required/>
         <datalist id="categoryList">
           <% for (const category in categoryMap) { %>
             <option value="<%= category %>">
@@ -125,7 +125,7 @@
       </div>
       <div class="col-md-6 col-xl-3">
         <label for="subcategory" class="form-label">Subcategory <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
-        <input type="text" class="form-control" id="subcategory" name="space[subcategory]" list="subcategoryList" />
+        <input type="text" class="form-control noSpecialCharacter" id="subcategory" name="space[subcategory]" list="subcategoryList" />
         <datalist id="subcategoryList">
           
         </datalist>
@@ -134,7 +134,7 @@
         <label for="style" class="form-label">Style <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
         <input
           type="text"
-          class="form-control"
+          class="form-control noSpecialCharacter"
           id="style"
           name="space[style]"
           />
@@ -582,6 +582,7 @@
 
 <script src="/scripts/user/spaces/new.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/noSpecialCharacter.js"></script>
 
 <style>
   .card-header {

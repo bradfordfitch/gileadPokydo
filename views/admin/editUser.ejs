@@ -3,7 +3,7 @@
 <div class="container mt-2">
   <div class="row justify-content-center">
       <div class="card px-4 pt-2 col-md-6">
-          <h1>Edit User</h1>
+          <h1><a class="me-3" href="/admin/users"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Edit User</h1>
           <form action="/admin/editUser/<%= user._id %>?_method=PUT" method="POST" class="my-2 needs-validation" novalidate>
               
               <div class="row">
@@ -50,34 +50,8 @@
                   <div class="invalid-feedback">Please provide a valid email address.</div>
               </div>
 
-              <div class="row">
-                  <!-- User Status -->
-                  <div
-                      aria-label="User Status"
-                      class="btn-group col-xl-4 col-12 mt-2 p-2"
-                      role="group"
-                      id="statusButtonGroup">
-                      <input
-                          class="btn-check"
-                          id="statusActive"
-                          name="user[status]"
-                          type="radio"
-                          value="Active"
-                          <%= user.status === 'Active' ? 'checked' : '' %> />
-                      <label class="btn btn-outline-primary flex-grow-1" for="statusActive">
-                          Active
-                      </label>
-                      <input
-                          class="btn-check"
-                          id="statusFrozen"
-                          name="user[status]"
-                          type="radio"
-                          value="Frozen"
-                          <%= user.status === 'Frozen' ? 'checked' : '' %> />
-                      <label class="btn btn-outline-primary flex-grow-1" for="statusFrozen">
-                          Frozen
-                      </label>
-                  </div>
+              <div class="row mt-4">
+                  
               
                   <!-- Team Owner -->
                   <div
@@ -91,7 +65,7 @@
                           name="user[owner]"
                           type="radio"
                           value="false"
-                          <%= user.owner === 'false' ? 'checked' : '' %> />
+                          <%= user.owner === false ? 'checked' : '' %> />
                       <label class="btn btn-outline-primary flex-grow-1" for="ownerNo">
                           Basic User
                       </label>
@@ -101,77 +75,33 @@
                           name="user[owner]"
                           type="radio"
                           value="true"
-                          <%= user.owner === 'true' ? 'checked' : '' %> />
+                          <%= user.owner === true ? 'checked' : '' %> />
                       <label class="btn btn-outline-primary flex-grow-1" for="ownerYes">
                           Owner
                       </label>
                   </div>
               
-                  <!-- Project Cap -->
-                  <div
-                      aria-label="Project Cap"
-                      class="btn-group col-xl-4 col-12 mt-2 p-2"
-                      role="group"
-                      id="projectCapButtonGroup">
-                      <input
-                          class="btn-check"
-                          id="projectCapYes"
-                          name="user[hasProjectCap]"
-                          type="radio"
-                          value="true"
-                          <%= user.hasProjectCap === 'true' ? 'checked' : '' %> />
-                      <label class="btn btn-outline-primary flex-grow-1" for="projectCapYes">
-                          Capped
-                      </label>
-                      <input
-                          class="btn-check"
-                          id="projectCapNo"
-                          name="user[hasProjectCap]"
-                          type="radio"
-                          value="false"
-                          <%= user.hasProjectCap === 'false' ? 'checked' : '' %> />
-                      <label class="btn btn-outline-primary flex-grow-1" for="projectCapNo">
-                          Unlimited
-                      </label>
-                  </div>
+                  
               </div>
               
               <div class="row">
                   <!-- Company -->
-                  <div class="col-lg-6 col-12 mt-4">
-                      <label for="company" class="form-label">Company</label>
-                      <input
-                          type="text"
-                          class="form-control"
-                          name="user[company]"
-                          id="company"
-                          list="company-options"
-                          placeholder="Company Name"
-                          value="<%= user.company %>"
-                          required />
+                  <div class="col-12 mt-4">
+                      <label for="account" class="form-label">Company</label>
+                      
+                      <select name="user[account]" class="form-select" id="account" required>
+                        <% for (const account of accounts) { %>
+                            <option class="mt-5" value="<%= account._id %>" <%= user.account && user.account.toString() === account._id.toString() ? 'selected' : '' %>><%= account.name %></option>
+                        <% } %>
+                      </select>                      
+                            
                       <div class="invalid-feedback">Must have a company name</div>
                   </div>
 
-                  <!-- Project Cap Amount -->
-                  <div class="col-lg-6 col-12 mt-4">
-                      <label for="projectCap" class="form-label">Project Cap Amount</label>
-                      <input
-                          type="number"
-                          step="1"
-                          min="0"
-                          class="form-control"
-                          name="user[projectCap]"
-                          id="projectCap"
-                          value="<%= user.projectCap %>" />
-                      <div class="invalid-feedback">Provide a valid number of projects</div>
-                  </div>
+                  
               </div>
               
-              <datalist id="company-options">
-                  <% uniqueCompanyNames.forEach(function(company) { %>
-                      <option value="<%= company %>"></option>
-                  <% }); %>
-              </datalist>
+              
 
               <!-- Submit Button -->
               <div class="col-12 mt-4 mb-2">

@@ -152,7 +152,7 @@
                       <% const digits = preset.defaultSeating.dsr.toString().length %>
                       <p class="m-0">100% shared, DSR: <%= preset.defaultSeating.dsr %> : 1<%= digits === 1 ? '' : '.'+'0'.repeat(digits-2) %>, <%= preset.defaultSeating.sharedPercentEnclosed %>% Off | <%= 100 - preset.defaultSeating.sharedPercentEnclosed %>% Wks</p>
                   <% } else {%>
-                      <div class="chart-container" id="chartContainer<%= preset._id %>" data-assigned="<%= percentAssigned %>"></div>
+                      <div class="chart-container" id="chartContainer<%= preset._id %>" data-assigned="<%= preset.defaultSeating.percentAssigned %>"></div>
                       <div class="row mt-2">
                         <div class="col my-1 pe-0" >                      
                           <% if (preset.defaultSeating.percentAssigned > 0) {%> 
@@ -331,7 +331,7 @@
                       <% const digits = preset.defaultSeating.dsr.toString().length %>
                       <p class="m-0">100% shared, DSR: <%= preset.defaultSeating.dsr %> : 1<%= digits === 1 ? '' : '.'+'0'.repeat(digits-2) %>, <%= preset.defaultSeating.sharedPercentEnclosed %>% Off | <%= 100 - preset.defaultSeating.sharedPercentEnclosed %>% Wks</p>
                   <% } else {%>
-                      <div class="chart-container" id="chartContainer<%= preset._id %>" data-assigned="<%= percentAssigned %>"></div>
+                      <div class="chart-container" id="chartContainer<%= preset._id %>" data-assigned="<%= preset.defaultSeating.percentAssigned %>"></div>
                       <div class="row mt-2">
                         <div class="col my-1 pe-0" >                      
                           <% if (preset.defaultSeating.percentAssigned > 0) {%> 

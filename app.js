@@ -35,7 +35,7 @@ const {
 } = require("./models/project");
 const {
   User,
-  Account
+  Company
 } = require('./models/user');
 const { isLoggedIn, storeReturnTo } = require('./middleware.js');
 
@@ -297,9 +297,13 @@ const { validateProject, validateScenario, validateSpace, validateDepartment, va
 // };
 
 const verifyUser = async (req, res, next) => {
-  if (!req.user.status === 'Active') {
-    req.flash('error', 'Your account exists but is no longer active. If you believe this is in error, please contact Pokydo support.');
-    return res.redirect('/'); // Redirect to a user-specific or home page
+  const user = await User.findById(req.user._id).populate("account")
+  const account = await Company.findById(user.account._id)
+
+  if (!user.account.status === 'Active') {
+    // If the user is not an admin, display an error message and redirect
+   req.flash('error', 'Your account exists but was deactivated. If you believe this is in error, please contact Pokydo support.');
+   return res.redirect('/'); // Redirect to a user-specific or home page
   }
 
   let project;
@@ -321,14 +325,29 @@ const verifyUser = async (req, res, next) => {
   // Check if the user is associated with the project
   const isUserAssociated = project.users.some(projectUser => projectUser._id.equals(req.user._id));
   
+  // console.log("This is what req.user.account looks like: ")
+  // console.log(req.user.account)
+
+  // Is account associated with project
+  let isAccountAssociated = false;
+  if (project.master === true) {
+    console.log('master project')
+    console.log("account.assumptions._id")
+    console.log(account.assumptions._id)
+    console.log("project._id")
+    console.log(project._id)
+    isAccountAssociated = account.assumptions._id.toString() === project._id.toString()
+  }
+
   // Check if the user is an owner and their company matches the project company
   let isOwnerInCompany = false;
   if (req.user.owner) {
-    const userCompany = req.user.company;
-    isOwnerInCompany = project.users.some(projectUser => projectUser.company === userCompany);
+    console.log("This is an owner")
+    // const userAccount = req.user.account;
+    isOwnerInCompany = project.users.some(projectUser => projectUser.account.toString() === account._id.toString());
   }
 
-  if (isUserAssociated || (req.user.owner && isOwnerInCompany)) {
+  if (isUserAssociated || isAccountAssociated || (req.user.owner && isOwnerInCompany)) {
     next(); // User has access
   } else {
     req.flash('error', 'You do not have access to this project.');
@@ -360,6 +379,8 @@ const isAdmin = (req, res, next) => {
   req.flash('error', 'You do not have permission to access this page.');
   return res.redirect('/user'); // Redirect to a user-specific or home page
 };
+
+
 
 
 const validateEmail = (req, res, next) => {
@@ -402,17 +423,29 @@ const validateEmail = (req, res, next) => {
 //   }
 // }
 
-// const isActive = (req, res, next) => {
-//   if (req.user.status === 'Active') {
-//     return next();
-//   }
+const isActive = catchAsync(async (req, res, next) => {
+  const user = await User.findById(req.user._id).populate("account")
 
-//    // If the user is not an admin, display an error message and redirect
-//    req.flash('error', 'Your account exists but is no longer active. If you believe this is in error, please contact Pokydo support.');
-//    return res.redirect('/'); // Redirect to a user-specific or home page
-// }
+  if (user.account.status === 'Active') {
+    return next();
+  }
 
+   // If the user is not an admin, display an error message and redirect
+   req.flash('error', 'Your account exists but was deactivated. If you believe this is in error, please contact Pokydo support.');
+   return res.redirect('/'); // Redirect to a user-specific or home page
+})
 
+// Verify project cap
+const checkProjectCap = catchAsync(async (req, res, next) => {
+  const user = await User.findById(req.user._id).populate("account")
+
+  if (user.account.hasProjectCap === false || user.account.projects.length < user.account.projectCap) {
+    return next();
+  }
+
+   req.flash('error', `You have hit the maximum number of projects allowed for your subscription, ${user.account.projects.length} projects. If you would like to create a new project, either delete an existing project or contact Pokydo to upgrade your subscription.`);
+   return res.redirect('/user/projects'); 
+})
 
 
 /////////////////////////////////////////////////
@@ -565,6 +598,76 @@ app.post('/force-login', async (req, res) => {
   res.json({ success: true });
 });
 
+// Middleware ensuring only 1 user is poking at a scenario at a time
+const scenarioCheckout = async (req, res, next) => {
+  const { scenarioId, projectId } = req.params;
+
+  try {
+    const scenario = await Scenario.findById(scenarioId);
+
+    if (!scenario) {
+      req.flash('error', 'Scenario not found.');
+      return res.redirect(`/user/projects/${projectId}`);
+    }
+
+    const now = new Date();
+
+    console.log("Scenario current user ID: ", scenario.currentUserId)
+    console.log("Request User Id: ", req.user._id.toString())
+
+    // Check if the scenario is currently checked out by another user
+    if (scenario.currentUserId && scenario.currentUserId.toString() !== req.user._id.toString() && scenario.dueDate > now) {
+      const currentUser = await User.findById(scenario.currentUserId);
+      // req.flash('error', `${currentUser.fullName} currently has the scenario checked out.`);
+      req.flash('forceCheckoutModal', {
+        userId: scenario.currentUserId,
+        userName: currentUser.fullName,
+        scenarioId: scenario._id
+      });
+      console.log("User mismatch redirecting...")
+      return res.redirect(`/user/projects/${projectId}`);
+    }
+
+    // Update scenario with current user and new due date
+    scenario.currentUserId = req.user._id.toString();
+    scenario.dueDate = new Date(now.getTime() + 30 * 60 * 1000); // 30 minutes from now
+    await scenario.save();
+
+    next();
+  } catch (error) {
+    console.error(error);
+    req.flash('error', 'An error occurred while checking out the scenario.');
+    res.redirect(`/user/projects/${projectId}`);
+  }
+};
+
+
+app.post('/force-checkout/:projectId/:scenarioId', async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+
+  try {
+    const scenario = await Scenario.findById(scenarioId);
+
+    if (!scenario) {
+      req.flash('error', 'Scenario not found.');
+      return res.redirect('user/projects');
+    }
+
+    // Update the current user ID and due date
+    scenario.currentUserId = req.user._id.toString();
+    scenario.dueDate = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes from now
+    await scenario.save();
+
+    req.flash('success', 'You have successfully checked out the scenario. You can now retry accessing it.');
+    res.redirect(`/user/projects/${projectId}`);
+  } catch (error) {
+    console.error(error);
+    req.flash('error', 'An error occurred while forcing the checkout.');
+    res.redirect('back');
+  }
+});
+
+
 
 
 
@@ -714,7 +817,7 @@ app.post('/request-reset', validateEmail, catchAsync(async (req, res) => {
       return res.redirect('/login');
   } catch (error) {
       console.error('Failed to send the password reset email', error);
-      req.flash('danger', 'Failed to send the password reset email');
+      req.flash('error', 'Failed to send the password reset email');
       return res.redirect('/login');
   }
 }));
@@ -819,40 +922,135 @@ app.get("/privacyPolicy", (req, res) => {
 
 //   res.render('admin/index', { users });
 // }));
+// app.get("/admin", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+//   const users = await User.find({}).populate('account')
+//   // .populate({
+//   //     path: 'projects',
+//   //     populate: { path: 'scenarios' }
+//   // });
+
+//   const companies = await Company.find({}).populate('assumptions').populate('projects');
+
+//   // const uniqueProjectsCountByCompany = await User.getUniqueNonMasterProjectsCountByCompany();
+
+
+//   // // Object to store the number of users per company
+//   // const userCountByCompany = {};
+
+//   // for (let user of users) {
+//   //     // Count projects where master is false
+//   //     user.totalNonMasterProjects = user.projects.filter(project => !project.master).length;
+
+//   //     // Sum scenarios in projects where master is true
+//   //     user.totalMasterScenarios = user.projects.reduce((total, project) => {
+//   //         return project.master ? total + project.scenarios.length : total;
+//   //     }, 0);
+
+//   //     // Assign the unique projects count for the user's company
+//   //     user.uniqueProjectsCount = uniqueProjectsCountByCompany[user.company] || 0;
+
+//   //     // Count the number of users per company
+//   //     if (!userCountByCompany[user.company]) {
+//   //         userCountByCompany[user.company] = 0;
+//   //     }
+//   //     userCountByCompany[user.company]++;
+//   // }
+
+//   res.render('admin/index', { users, companies });
+// }));
+
 app.get("/admin", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
-  const users = await User.find({}).populate({
-      path: 'projects',
-      populate: { path: 'scenarios' }
-  });
-
-  const uniqueProjectsCountByCompany = await User.getUniqueNonMasterProjectsCountByCompany();
-
-  // Object to store the number of users per company
-  const userCountByCompany = {};
-
-  for (let user of users) {
-      // Count projects where master is false
-      user.totalNonMasterProjects = user.projects.filter(project => !project.master).length;
-
-      // Sum scenarios in projects where master is true
-      user.totalMasterScenarios = user.projects.reduce((total, project) => {
-          return project.master ? total + project.scenarios.length : total;
-      }, 0);
-
-      // Assign the unique projects count for the user's company
-      user.uniqueProjectsCount = uniqueProjectsCountByCompany[user.company] || 0;
-
-      // Count the number of users per company
-      if (!userCountByCompany[user.company]) {
-          userCountByCompany[user.company] = 0;
+  const users = await User.find({})
+    .populate({
+      path: 'account',
+      populate: {
+        path: 'assumptions',
+        populate: { path: 'scenarios' }
       }
-      userCountByCompany[user.company]++;
-  }
+    })
+    .populate('projects'); // Populate the projects field
 
-  res.render('admin/index', { users, userCountByCompany });
+  const companies = await Company.find({}).populate('assumptions').populate('projects');
+
+  // Calculate number of users per company
+  const userCountByCompany = users.reduce((acc, user) => {
+    if (user.account) {
+      const accountId = user.account._id.toString();
+      acc[accountId] = (acc[accountId] || 0) + 1;
+    }
+    return acc;
+  }, {});
+
+  res.render('admin/users', { users, companies, userCountByCompany });
 }));
 
+app.get("/admin/users", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const users = await User.find({})
+    .populate({
+      path: 'account',
+      populate: {
+        path: 'assumptions',
+        populate: { path: 'scenarios' }
+      }
+    })
+    .populate('projects'); // Populate the projects field
 
+    console.log("Users")
+    console.log(users)
+
+  const companies = await Company.find({}).populate('assumptions').populate('projects');
+
+  // Calculate number of users per company
+  const userCountByCompany = users.reduce((acc, user) => {
+    if (user.account) {
+      const accountId = user.account._id.toString();
+      acc[accountId] = (acc[accountId] || 0) + 1;
+    }
+    return acc;
+  }, {});
+
+  res.render('admin/users', { users, companies, userCountByCompany });
+}));
+
+app.get("/admin/accounts", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const accounts = await Company.find({}).populate('assumptions').populate('projects');
+
+  res.render('admin/accounts', { accounts });
+}));
+
+// app.get("/setup/populateAccountProjects", catchAsync(async (req, res) => {
+//   // Fetch all users with their account and projects populated
+//   const users = await User.find({}).populate('account').populate('projects');
+
+//   // Map to track unique projects for each account
+//   const accountProjectsMap = {};
+
+//   users.forEach(user => {
+//     if (user.account) {
+//       const accountId = user.account._id.toString();
+
+//       if (!accountProjectsMap[accountId]) {
+//         accountProjectsMap[accountId] = new Set(user.account.projects.map(p => p.toString()));
+//       }
+
+//       user.projects.forEach(project => {
+//         if (project.master === false) {
+//           if (!accountProjectsMap[accountId].has(project._id.toString())) {
+//             accountProjectsMap[accountId].add(project._id.toString());
+//           }
+//         }
+//       });
+//     }
+//   });
+
+//   // Update each account with the unique projects
+//   for (let accountId in accountProjectsMap) {
+//     const projectIds = Array.from(accountProjectsMap[accountId]);
+//     await Company.findByIdAndUpdate(accountId, { $addToSet: { projects: { $each: projectIds } } });
+//   }
+
+//   res.send('Account projects populated successfully.');
+// }));
 
 
 // Delete User
@@ -865,7 +1063,7 @@ app.delete("/user/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => 
     return res.redirect("/admin/index");
   }
 
-  if (user.admin === true ) {
+  if (user.admin === true ) {   
     req.flash('error', `You can't delete an admin user.`)
     return res.redirect("/admin/index");
   }
@@ -897,32 +1095,105 @@ app.delete("/user/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => 
 }));
 
 // New User Page
-app.get("/admin/newUser", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
-   // Fetch all users
-   const users = await User.find({});
+app.get("/admin/newAccount", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
 
-   // Extract company names
-   const companyNames = users.map(user => user.company);
-
-   // Get unique company names
-   const uniqueCompanyNames = [...new Set(companyNames)];
-  
-  res.render('admin/newUser', {uniqueCompanyNames});
+ 
+ res.render('admin/newAccount');
 }))
 
+// Create New Account/Company 
+app.post("/admin/newAccount", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  if (!req.body.account) throw new ExpressError('Invalid Account', 400);
+
+  const { account } = req.body;
+  const newCompany = new Company({ 
+    name: account.name,
+    hasProjectCap: account.hasProjectCap,
+    projectCap: account.projectCap,
+    status: account.status
+  });
+
+  // Find the master project from an admin user
+  const adminUser = await User.findOne({ admin: true });
+  const masterProject = await Project.findOne({ users: adminUser._id, master: true }).populate('scenarios');
+
+  if (masterProject) {
+    // Deep clone the master project and its scenarios
+    let clonedScenarios = await Promise.all(masterProject.scenarios.map(async (scenario) => {
+      let clonedScenario = new Scenario({ ...scenario.toObject(), _id: new mongoose.Types.ObjectId() });
+      await clonedScenario.save();
+      return clonedScenario._id;
+    }));
+    
+    let clonedProject = new Project({ 
+      ...masterProject.toObject(), 
+      _id: new mongoose.Types.ObjectId(), 
+      // users: [newUser._id], 
+      scenarios: clonedScenarios,
+      datePlanning: new Date() // set a placeholder date
+    });
+    
+    await clonedProject.save();
+
+    // Associate the cloned project with the new account
+    newCompany.assumptions = clonedProject._id;
+    await newCompany.save();
+  }
+
+  req.flash('success', 'Successfully created a new account.');
+  res.redirect('/admin/accounts');
+}));
+
+app.get("/admin/account/:accountId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const { accountId } = req.params;
+  const account = await Company.findById(accountId)
+ 
+ res.render('admin/editAccount', {account});
+}))
+
+app.put("/admin/account/:accountId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  if (!req.body.account) throw new ExpressError('Invalid Account', 400);
+  const {accountId} = req.params;
+
+  const account = await Company.findById(accountId);
+
+  account.name = req.body.account.name,
+  account.hasProjectCap = req.body.account.hasProjectCap,
+  account.projectCap = req.body.account.projectCap,
+  account.status = req.body.account.status
+
+  await account.save();
+
+  res.redirect('/admin/accounts')
+}))
+
+// New User Page
+app.get("/admin/newUser", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  //  // Fetch all users
+  //  const users = await User.find({});
+
+  //  // Extract company names
+  //  const companyNames = users.map(user => user.company);
+
+  //  // Get unique company names
+  //  const uniqueCompanyNames = [...new Set(companyNames)];
+  
+   const accounts = await Company.find({})
+
+  res.render('admin/newUser', {accounts});
+}))
+
+// Edit User Page
 app.get("/admin/editUser/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   const { userId } = req.params;
   const user = await User.findById(userId)
-
-  // Fetch all users, get company names, spread into array unique company names
-  const users = await User.find({});
-  const companyNames = users.map(user => user.company);
-  const uniqueCompanyNames = [...new Set(companyNames)];
+  const accounts = await Company.find({})
  
- res.render('admin/editUser', {user, uniqueCompanyNames});
+ res.render('admin/editUser', {user, accounts});
 }))
 
-app.put("/admin/editUser/:userId", isLoggedIn, isAdmin, validateEditedUser, catchAsync(async (req, res) => {
+// Update user Info
+app.put("/admin/editUser/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   if (!req.body.user) throw new ExpressError('Invalid user settings', 400);
 
   const { userId } = req.params;
@@ -938,11 +1209,11 @@ app.put("/admin/editUser/:userId", isLoggedIn, isAdmin, validateEditedUser, catc
   user.firstName = newUserSettings.firstName;
   user.lastName = newUserSettings.lastName;
   user.email = newUserSettings.email;
-  user.status = newUserSettings.status;
+  // user.status = newUserSettings.status;
   user.owner = newUserSettings.owner;
-  user.company = newUserSettings.company;
-  user.hasProjectCap = newUserSettings.hasProjectCap;
-  user.projectCap = newUserSettings.projectCap;
+  user.account = newUserSettings.account;
+  // user.hasProjectCap = newUserSettings.hasProjectCap;
+  // user.projectCap = newUserSettings.projectCap;
 
   await user.save();
  
@@ -950,8 +1221,8 @@ app.put("/admin/editUser/:userId", isLoggedIn, isAdmin, validateEditedUser, catc
   res.redirect('/admin');
 }))
 
-// Create User 
-app.post("/admin/newUser", isLoggedIn, isAdmin, validateUser, catchAsync(async (req, res) => {
+// Create New User 
+app.post("/admin/newUser", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   if (!req.body.user) throw new ExpressError('Invalid project', 400);
 
   const { user } = req.body;
@@ -959,8 +1230,9 @@ app.post("/admin/newUser", isLoggedIn, isAdmin, validateUser, catchAsync(async (
     email: user.email.toLowerCase(), 
     username: user.email.toLowerCase(),
     firstName: user.firstName, 
-    lastName: user.lastName, 
-    status: "Active", 
+    lastName: user.lastName,
+    owner: user.owner,
+    account: user.account,
     admin: false
   });
   await User.register(newUser, user.password);
@@ -1020,7 +1292,7 @@ app.put("/admin/:userId/toggleStatus", isLoggedIn, isAdmin, catchAsync(async (re
 // USER ROUTES
 ////////////////
 
-app.get("/user", isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
   const id = res.locals.currentUser._id; // or req.user._id
   const user = await User.findById(id);
 
@@ -1044,7 +1316,7 @@ app.get("/user", isLoggedIn, catchAsync(async (req, res) => {
   res.render("user/project/index", { projects: showProjects, userId: id });
 }));
 
-app.get("/user/settings", isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/settings", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
   const id = res.locals.currentUser._id; // or req.user._id
   const user = await User.findById(id);
 
@@ -1080,18 +1352,24 @@ app.get("/user/settings", isLoggedIn, catchAsync(async (req, res) => {
 //   res.render("user/project/index", { projects: showProjects, userId: id.toString(), user });
 // }));
 
-app.get("/user/projects", checkSession, isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
   const id = res.locals.currentUser._id;
 
-  const user = await User.findById(id);
+  const user = await User.findById(id).populate({
+                                                  path: 'account',
+                                                  populate: {
+                                                    path: 'projects'
+                                                  }
+                                                });
 
   let showProjects;
 
   if (user.owner) {
       // If the user is an owner, fetch all projects where master is false for their company
-      const companyUsers = await User.find({ company: user.company });
-      const companyProjectIds = new Set(companyUsers.flatMap(companyUser => companyUser.projects));
-      showProjects = await Project.find({ _id: { $in: Array.from(companyProjectIds) }, master: false });
+      // const companyUsers = await User.find({ company: user.company });
+      // const companyProjectIds = new Set(companyUsers.flatMap(companyUser => companyUser.projects));
+      // showProjects = await Project.find({ _id: { $in: Array.from(companyProjectIds) }, master: false });
+      showProjects = user.account.projects
   } else {
       // If the user is not an owner, populate their projects with master = false
       await user.populate({
@@ -1101,10 +1379,10 @@ app.get("/user/projects", checkSession, isLoggedIn, catchAsync(async (req, res) 
       showProjects = user.projects;
   }
 
-  res.render("user/project/index", { projects: showProjects, userId: id.toString(), user });
+  res.render("user/project/index", { projects: showProjects, userId: id.toString() });
 }));
 
-app.get("/user/projects/:projectId/getUserDetails", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/getUserDetails", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
 
   try {
@@ -1116,7 +1394,7 @@ app.get("/user/projects/:projectId/getUserDetails", isLoggedIn, verifyUser, catc
       // Find User
       const userId = res.locals.currentUser._id;
       const user = await User.findById(userId);
-      const companyUsers = await User.find({ company: user.company });
+      const companyUsers = await User.find({ account: user.account });
 
       let usersAssociatedWithProject = [];
       let usersNotAssociatedWithProject = [];
@@ -1138,18 +1416,31 @@ app.get("/user/projects/:projectId/getUserDetails", isLoggedIn, verifyUser, catc
   }
 }));
 
-app.put("/user/projects/:projectId/updateProjectAccess", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/updateProjectAccess", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
   const { userIds = [] } = req.body; // Extract userIds from req.body, default to an empty array if not present
 
-  const project = await Project.findById(projectId);
+  console.log("userIds")
+  console.log(userIds)
+
+ 
+
+
+  const project = await Project.findById(projectId).populate('users');
   if (!project) {
       req.flash('error', 'Project not found.');
       return res.redirect('/user/projects');
   }
 
+  // Check if any of the users are owners, add them to userIds if need be
+  for (let user of project.users) {
+    if (user.owner === true) {
+      userIds.push(user._id.toString())
+    }
+  }
+
   // Find all users in the company
-  const companyUsers = await User.find({ company: req.user.company });
+  const companyUsers = await User.find({ account: req.user.account });
 
   // Update project's users array
   project.users = userIds;
@@ -1171,7 +1462,7 @@ app.put("/user/projects/:projectId/updateProjectAccess", isLoggedIn, verifyUser,
   res.redirect("/user/projects");
 }));
 
-app.put("/user/projects/:projectId/updateStatus", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/updateStatus", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log(req.body.phase)
 
   const { projectId } = req.params;
@@ -1185,18 +1476,21 @@ app.put("/user/projects/:projectId/updateStatus", isLoggedIn, verifyUser, catchA
 }));
 
 // New Project Page
-app.get("/user/projects/new", isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/projects/new", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
   res.render("user/project/new");
 }));
 
 // Create new project
-app.post("/user/projects", isLoggedIn, validateProject, catchAsync(async (req, res) => {
+app.post("/user/projects", checkSession, isLoggedIn, isActive, checkProjectCap, validateProject, catchAsync(async (req, res) => {
   if(!req.body.project) throw new ExpressError('Invalid project', 400);
-  
+
   // Find User
   const userId = res.locals.currentUser._id;
-  const user = await User.findById(userId);
-  
+  const user = await User.findById(userId).populate("account");
+
+  // Find Account
+  const account = await Company.findById(user.account._id)
+
   // Find Project
   const project = new Project(req.body.project);
   project.users.push(userId);
@@ -1205,6 +1499,10 @@ app.post("/user/projects", isLoggedIn, validateProject, catchAsync(async (req, r
   // Push Project to User
   user.projects.push(project);
   await user.save();
+
+  // Push Project to Account
+  account.projects.push(project)
+  await account.save();
 
   req.flash('success', 'Successfully made a new project')
   res.redirect(`/user/projects/${project._id}`);
@@ -1265,7 +1563,7 @@ app.post("/user/projects", isLoggedIn, validateProject, catchAsync(async (req, r
 // Remove User from Project
 
 // Edit a project
-app.get("/user/projects/:projectId/edit", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/edit", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   try {
   const { projectId } = req.params;
   const project = await Project.findById(projectId)
@@ -1278,7 +1576,7 @@ app.get("/user/projects/:projectId/edit", isLoggedIn, verifyUser, catchAsync(asy
 }));
 
 // Update a Project
-app.put("/user/projects/:projectId", isLoggedIn, verifyUser, validateProject, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId", checkSession, isLoggedIn, verifyUser, validateProject, catchAsync(async (req, res) => {
   if(!req.body.project) throw new ExpressError('Invalid project', 400);
   const { projectId } = req.params;
   const project = await Project.findById(projectId)
@@ -1317,6 +1615,9 @@ app.delete("/user/projects/:projectId/scenarios/:scenarioId", isLoggedIn, verify
       }
     }
   }
+
+  // Remove the scenario from the project's scenarios array
+  await Project.findByIdAndUpdate(projectId, { $pull: { scenarios: scenarioId } });
 
   await Scenario.findByIdAndDelete(scenarioId);
   res.redirect(`/user/projects/${projectId}`);
@@ -1745,9 +2046,22 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
 // });
 
 // Project Details Page
-app.get("/user/projects/:projectId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
     const { projectId } = req.params;
     const userId = req.user._id; 
+
+    const user = await User.findById(userId).populate("account")
+    const account = await Company.findById(user.account._id).populate({
+                                                              path: 'assumptions',
+                                                              populate: {
+                                                                path: 'scenarios'
+                                                              }
+                                                            });
+                                                        
+    const assumptions = account.assumptions.scenarios
+
+    // console.log("assumptions:")
+    // console.log(assumptions)
 
     const project = await Project.findById(projectId).populate("scenarios");
     if(!project) {
@@ -1756,16 +2070,18 @@ app.get("/user/projects/:projectId", isLoggedIn, verifyUser, catchAsync(async (r
     }
     const { unitOfMeasurement } = project;
 
-    // Fetch the Presets
-    const masterProject = await Project.findOne({ master: true, users: userId }).populate({
-      path: "scenarios",
-      match: {
-        master: false, // exclude the scenario where 'master' is true
-        'designAssumptions.unitOfMeasurement': unitOfMeasurement // filter by unitOfMeasurement
-      }
-    });
+    const presets = assumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
 
-    const presets = masterProject ? masterProject.scenarios : [];
+    // Fetch the Presets
+    // const masterProject = await Project.findOne({ master: true, users: userId }).populate({
+    //   path: "scenarios",
+    //   match: {
+    //     master: false, // exclude the scenario where 'master' is true
+    //     'designAssumptions.unitOfMeasurement': unitOfMeasurement // filter by unitOfMeasurement
+    //   }
+    // });
+
+    // const presets = masterProject ? masterProject.scenarios : [];
 
     const planningDate = project.datePlanning;
     const dateCreated = project.dateCreated;
@@ -1788,16 +2104,20 @@ app.get("/user/projects/:projectId", isLoggedIn, verifyUser, catchAsync(async (r
     //   return acc;
     // }, {});
 
+    const forceCheckoutModal = req.flash('forceCheckoutModal');
+    const showForceCheckoutModal = forceCheckoutModal.length > 0 ? forceCheckoutModal[0] : null;
+
     res.render("user/project/details", {
       project,
       projectId,
       // scenarioSeatsMap,
       timeHorizonString,
-      presets
+      presets,
+      showForceCheckoutModal 
     });
 }));
 
-app.get("/user/projects/:projectId/sideBySide", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/sideBySide", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
 
   const project = await Project.findById(projectId)
@@ -2040,7 +2360,19 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);
   if(!req.body.assumptions) throw new ExpressError('Invalid assumptions', 400);
   
+  // Get User ID
   const userId = req.user._id; 
+  // Get User Object via user id and populate account so that we can retrieve account id
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+  // Package assumptions (scenarios) in allAssumptions 
+  const allAssumptions = account.assumptions.scenarios
   
   const { projectId } = req.params;
   const project = await Project.findById(projectId).populate('scenarios');
@@ -2050,12 +2382,18 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     return res.redirect(`/user/projects/${projectId}`)
   }
 
+  const { unitOfMeasurement } = project;
+  const presets = allAssumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
+  const defaultAssumption = allAssumptions.find(assumption => assumption.master === true && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
+  // console.log("Default Assumption Object:")
+  // console.log(defaultAssumption)
+
   const { scenario } = req.body;
   scenario.originalAssumptions = "";
 
-  const { source, name } = scenarios.grabScenarioAssumptions(req.body.assumptions);
+  const { source, id } = scenarios.grabScenarioAssumptions(req.body.assumptions);
   console.log("Source: ", source);
-  console.log("Name: ", name);
+  console.log("Id: ", id);
 
   const newScenario = new Scenario(scenario);
 
@@ -2103,44 +2441,44 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     // seating = await scenarios.grabDefaultSeating(project.unitOfMeasurement, userId);
     // attributes = await scenarios.grabAttributes(project.unitOfMeasurement, userId);
     
-    const userMasterProject = await Project.findOne({
-        master: true,
-        users: userId // Adjusted to match projects where the user is in the 'users' array
-    }).populate({
-        path: 'scenarios'
-    });
+    // const userMasterProject = await Project.findOne({
+    //     master: true,
+    //     users: userId // Adjusted to match projects where the user is in the 'users' array
+    // }).populate({
+    //     path: 'scenarios'
+    // });
     
-    if (!userMasterProject) {
-        return res.status(404).send("Master project not found for the current user.");
-    }
+    // if (!userMasterProject) {
+    //     return res.status(404).send("Master project not found for the current user.");
+    // }
   
     // Find the master scenario related to the unit of measurement within the user's master project
-    const defaultScenario = userMasterProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === project.unitOfMeasurement);
+    // const defaultScenario = userMasterProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === project.unitOfMeasurement);
     
-    assumptions = defaultScenario.designAssumptions;
-    spaces = defaultScenario.spaces;
-    seating = defaultScenario.defaultSeating;
-    originalAssumptions = defaultScenario._id;
-    attributes = defaultScenario.attributes;
-    categoryColors = defaultScenario.categoryColors;
-    categoryOrder = defaultScenario.categoryOrder;
-    financials = defaultScenario.financials;
+    assumptions = defaultAssumption.designAssumptions;
+    spaces = defaultAssumption.spaces;
+    seating = defaultAssumption.defaultSeating;
+    originalAssumptions = defaultAssumption._id;
+    attributes = defaultAssumption.attributes;
+    categoryColors = defaultAssumption.categoryColors;
+    categoryOrder = defaultAssumption.categoryOrder;
+    financials = defaultAssumption.financials;
 
     // originalAssumptions = defaultScenario._id
 
   } else if (source === "preset") {
-    // Fetch the Presets
-    const masterProject = await Project.findOne({ master: true, users: userId }).populate({
-      path: "scenarios",
-      match: { master: false },
-    });
+    // // Fetch the Presets
+    // const masterProject = await Project.findOne({ master: true, users: userId }).populate({
+    //   path: "scenarios",
+    //   match: { master: false },
+    // });
 
-    if (!masterProject) {
-      return res.status(404).send("Master project not found.");
-    }
+    // if (!masterProject) {
+    //   return res.status(404).send("Master project not found.");
+    // }
 
-    const presets = masterProject.scenarios;
-    const foundPreset = presets.find(s => s.name === name);
+    // const presets = masterProject.scenarios;
+    const foundPreset = presets.find(s => s._id.toString() === id);
     
     assumptions = foundPreset.designAssumptions;
     spaces = foundPreset.spaces;
@@ -2152,7 +2490,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     financials = foundPreset.financials;
     
   } else if (source === "scenario") {
-    const selectedScenario = project.scenarios.find(s => s.name === name);
+    const selectedScenario = project.scenarios.find(s => s._id.toString() === id);
     // console.log("Selected Scenario: ", selectedScenario)
 
     assumptions = selectedScenario.designAssumptions;
@@ -2401,7 +2739,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/updateScenarioName", is
 
 // Define Input
 // HEAD
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
 
     console.log("HIT GET HEADCOUNT")
@@ -2958,7 +3296,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/special
 }));
 
 // ASSUMPTIONS via Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
     // console.log("HIT THE GET ROUTE FOR ASSUMPTIONS")
     // console.log("**********************")
     const { projectId, scenarioId } = req.params;
@@ -3125,7 +3463,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     });
 }));
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   console.log("Hit route")
   
@@ -3407,7 +3745,7 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
 }));
 
 // Seat Allocation for Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
 
     const project = await Project.findById(projectId);
@@ -3800,7 +4138,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
 }));
 
 // Get Program Page for Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   console.log("Hit Headcount Program")
   const { projectId, scenarioId } = req.params;
 
@@ -4131,7 +4469,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isL
    
 }));
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit get seats info")
   
   const { projectId, scenarioId } = req.params;
@@ -4242,7 +4580,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/saveTotalCost", isLogge
   res.json({ success: true });
 }))
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const project = await Project.findById(projectId);
   if(!project) {
@@ -4465,7 +4803,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", isLogged
 }));
 
 // Seat Allocation for Headcount Route BY DEPARTMENT
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   
   const project = await Project.findById(projectId);
@@ -4701,7 +5039,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", i
 }));
 
 // AREA
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("*****************")
   console.log("*****************")
   console.log("*****************")
@@ -5059,7 +5397,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpacesSpeci
 }));
 
 // ASSUMPTIONS
-app.get("/user/assumptions/default/:unit", isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(async (req, res) => {
   console.log("Hit default assumptions")
   const { unit } = req.params;
   const userId = req.user._id; 
@@ -5072,21 +5410,40 @@ app.get("/user/assumptions/default/:unit", isLoggedIn, catchAsync(async (req, re
     unitOfMeasurement = 'Square Meters';
   }
 
-  // Find the user's master project where the user's ID is in the 'users' array
-  const userMasterProject = await Project.findOne({
-    master: true,
-    users: userId // Adjusted to match projects where the user is in the 'users' array
-  }).populate({
-    path: 'scenarios',
-    populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
-  });
+  // New stuff
 
-  if (!userMasterProject) {
-    return res.status(404).send("Master project not found for the current user.");
-  }
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+  // Package assumptions (scenarios) in allAssumptions 
+  const allAssumptions = account.assumptions.scenarios
+ 
+  const presets = allAssumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
+  const masterScenario = allAssumptions.find(assumption => assumption.master === true && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
 
-  // Find the master scenario related to the unit of measurement within the user's master project
-  const masterScenario = userMasterProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+  // End new Stuff
+
+
+  // // Find the user's master project where the user's ID is in the 'users' array
+  // const userMasterProject = await Project.findOne({
+  //   master: true,
+  //   users: userId // Adjusted to match projects where the user is in the 'users' array
+  // }).populate({
+  //   path: 'scenarios',
+  //   populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
+  // });
+
+  // if (!userMasterProject) {
+  //   return res.status(404).send("Master project not found for the current user.");
+  // }
+
+  // // Find the master scenario related to the unit of measurement within the user's master project
+  // const masterScenario = userMasterProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
 
   if (!masterScenario) {
     throw new Error('No default scenario found for the given unit of measurement.');
@@ -5100,7 +5457,7 @@ app.get("/user/assumptions/default/:unit", isLoggedIn, catchAsync(async (req, re
   const highlightSpace = req.query.highlightSpace;
 
   // Fetch the Presets - scenarios where master is false
-  const presets = userMasterProject.scenarios.filter(scenario => scenario.master === false && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+  // const presets = userMasterProject.scenarios.filter(scenario => scenario.master === false && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
 
   // Category Order Stuff
   if (!(masterScenario.categoryOrder && masterScenario.categoryOrder.length > 0)) {
@@ -5224,11 +5581,11 @@ app.get("/user/assumptions/default/:unit", isLoggedIn, catchAsync(async (req, re
   // Render the assumptions EJS template and pass the spaces, project, and scenario to it
   res.render("user/assumptions", {
     spaces,
-    project: userMasterProject,
+    project: account.assumptions,
     scenario: masterScenario,
     highlightSpace,
     presets,
-    projectId: userMasterProject._id,
+    projectId: account.assumptions._id,
     scenarioId,
     meetingRooms,
     openCollab,
@@ -5685,20 +6042,34 @@ app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAs
 // PRESETS
 
 // Preset Hub
-app.get("/user/assumptions/presets", isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async (req, res) => {
     const userId = req.user._id;
 
     console.log("hit presets")
-    const masterProject = await Project.findOne({ master: true, users: userId }).populate({
-      path: "scenarios",
-    });
+    // const masterProject = await Project.findOne({ master: true, users: userId }).populate({
+    //   path: "scenarios",
+    // });
 
-    if (!masterProject) {
-      return res.status(404).send("Master project not found.");
-    }
+    // if (!masterProject) {
+    //   return res.status(404).send("Master project not found.");
+    // }
 
-    // Now 'masterProject.scenarios' contains all scenarios except the master scenario.
-    const presets = masterProject.scenarios;
+    const user = await User.findById(userId).populate("account")
+    // Get account via account id and populate scenarios WITHIN assumptions project
+    const account = await Company.findById(user.account._id).populate({
+                                                              path: 'assumptions',
+                                                              populate: {
+                                                                path: 'scenarios'
+                                                              }
+                                                            });
+    // Package assumptions (scenarios) in allAssumptions 
+    const presets = account.assumptions.scenarios
+   
+    // const presets = allAssumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
+    // const masterScenario = allAssumptions.find(assumption => assumption.master === true && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
+
+    // // Now 'masterProject.scenarios' contains all scenarios except the master scenario.
+    // const presets = masterProject.scenarios;
 
     let presetCategories = []
     let noCategory = 0
@@ -5719,7 +6090,7 @@ app.get("/user/assumptions/presets", isLoggedIn, catchAsync(async (req, res) => 
 }));
 
 // Details - Preset Page
-app.get("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const highlightSpace = req.query.highlightSpace
   const { scenarioId } = req.params;
 
@@ -5894,20 +6265,32 @@ app.post("/user/assumptions/presets/new", isLoggedIn, catchAsync(async (req, res
   const userId = req.user._id; 
   const unitOfMeasurement = req.body.unitOfMeasurement;
 
-  const defaultProject = await Project.findOne({
-    master: true,
-    users: userId // Adjusted to match projects where the user is in the 'users' array
-  }).populate({
-    path: 'scenarios',
-    populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
-  });
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+  // Package assumptions (scenarios) in allAssumptions 
+  const accountAssumptions = account.assumptions
 
-  if (!defaultProject) {
-    return res.status(404).send("Master project not found for the current user.");
+
+  // const defaultProject = await Project.findOne({
+  //   master: true,
+  //   users: userId // Adjusted to match projects where the user is in the 'users' array
+  // }).populate({
+  //   path: 'scenarios',
+  //   populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
+  // });
+
+  if (!accountAssumptions) {
+    return res.status(404).send("Account assumptions nct not found for the current user/company.");
   }
 
   // Find the master scenario related to the unit of measurement within the user's master project
-  const masterScenario = defaultProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+  const masterScenario = accountAssumptions.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
 
   if (!masterScenario) {
     throw new Error('No default scenario found for the given unit of measurement.');
@@ -5948,10 +6331,10 @@ app.post("/user/assumptions/presets/new", isLoggedIn, catchAsync(async (req, res
     }
   }
 
-  defaultProject.scenarios.push(newScenario);
+  accountAssumptions.scenarios.push(newScenario);
 
   await newScenario.save();
-  await defaultProject.save();
+  await accountAssumptions.save();
   req.flash('success', `${newScenario.name} successfully created.`)
   res.redirect(`/user/assumptions/presets/${newScenario._id}`);
 
@@ -5998,21 +6381,31 @@ app.put("/user/assumptions/presets/:newDefault/setDefault", isLoggedIn, catchAsy
   // Extracting unitOfMeasurement from newDefaultScenario's designAssumptions
   const { unitOfMeasurement } = newDefaultScenario.designAssumptions;
 
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+  // Package assumptions (scenarios) in allAssumptions 
+  const accountAssumptions = account.assumptions
   // Find the old default scenario
-  const defaultProject = await Project.findOne({
-    master: true,
-    users: userId // Adjusted to match projects where the user is in the 'users' array
-  }).populate({
-    path: 'scenarios',
-    populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
-  });
+  // const defaultProject = await Project.findOne({
+  //   master: true,
+  //   users: userId // Adjusted to match projects where the user is in the 'users' array
+  // }).populate({
+  //   path: 'scenarios',
+  //   populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
+  // });
 
-  if (!defaultProject) {
+  if (!accountAssumptions) {
     return res.status(404).send("Master project not found for the current user.");
   }
 
   // Find the master scenario related to the unit of measurement within the user's master project
-  const oldDefault = defaultProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+  const oldDefault = accountAssumptions.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
 
   if (!oldDefault) {
     throw new Error('No default scenario found for the given unit of measurement.');
@@ -6029,32 +6422,94 @@ app.put("/user/assumptions/presets/:newDefault/setDefault", isLoggedIn, catchAsy
   res.redirect("/user/assumptions/presets");
 }));
 
+// app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+//   const { scenarioId } = req.params;
+//   const scenario = await Scenario.findById(scenarioId);
+
+//   if (scenario.master === true ) {
+//     req.flash('danger', `You cannot delete the current default preset. Set another preset as default and then delete this preset.`)
+//     res.redirect("/user/assumptions/presets");
+//   }
+
+//   // Image Accounting
+//   if (scenario.attributes && scenario.attributes.length > 0) {
+//     for (let attribute of scenario.attributes) {
+//       if (attribute.images && attribute.images.length > 0) {
+//         for (let image of attribute.images) {
+//             if (image.hash) {
+//                 await imageFunctions.decrementImageReference(image.hash);
+//             }
+//         }
+//       }
+//     }
+//   }
+
+//   const user = await User.findById(req.user._id).populate("account");
+//   const account = await Company.findById(user.account._id).populate({
+//     path: 'assumptions',
+//     populate: {
+//       path: 'scenarios'
+//     }
+//   });
+
+
+  
+
+//   await Scenario.findByIdAndDelete(scenarioId);
+//   req.flash('success', `${scenario.name} successfully deleted.`)
+//   res.redirect("/user/assumptions/presets");
+// }))
+
 app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
 
-  if (scenario.master === true ) {
-    res.redirect("/user/assumptions/presets");
+  if (!scenario) {
+      req.flash('error', `Scenario not found.`);
+      return res.redirect("/user/assumptions/presets");
+  }
+
+  if (scenario.master === true) {
+      req.flash('error', `You cannot delete the current default preset. Set another preset as default and then delete this preset.`);
+      return res.redirect("/user/assumptions/presets");
   }
 
   // Image Accounting
   if (scenario.attributes && scenario.attributes.length > 0) {
-    for (let attribute of scenario.attributes) {
-      if (attribute.images && attribute.images.length > 0) {
-        for (let image of attribute.images) {
-            if (image.hash) {
-                await imageFunctions.decrementImageReference(image.hash);
-            }
-        }
+      for (let attribute of scenario.attributes) {
+          if (attribute.images && attribute.images.length > 0) {
+              for (let image of attribute.images) {
+                  if (image.hash) {
+                      await imageFunctions.decrementImageReference(image.hash);
+                  }
+              }
+          }
       }
-    }
   }
-  
+
+  const user = await User.findById(req.user._id).populate("account");
+  const account = await Company.findById(user.account._id).populate({
+      path: 'assumptions',
+      populate: {
+          path: 'scenarios'
+      }
+  });
+
+  if (!account || !account.assumptions) {
+      req.flash('error', `Account or assumptions not found.`);
+      return res.redirect("/user/assumptions/presets");
+  }
+
+  // Remove the scenario from account.assumptions.scenarios
+  await account.assumptions.updateOne(
+      { $pull: { scenarios: scenarioId } }
+  );
 
   await Scenario.findByIdAndDelete(scenarioId);
-  req.flash('success', `${scenario.name} successfully deleted.`)
+  req.flash('success', `${scenario.name} successfully deleted.`);
   res.redirect("/user/assumptions/presets");
-}))
+}));
+
 
 // Add Space to Assumptions / Scenario
 app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, verifyUser, validateSpace, catchAsync(async (req, res) => {
@@ -6202,7 +6657,7 @@ app.get("/searchProjects", isLoggedIn, catchAsync(async (req, res) => {
 }));
 
 // GET Specific Space Details
-app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId, spaceId } = req.params;
   let program;
   if (req.query.program) {
@@ -6408,7 +6863,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/newAtt
 }));
 
 // New Attribute Page
-app.get("/user/projects/:projectId/scenarios/:scenarioId/components/new", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/components/new", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   const project = await Project.findById(projectId)
@@ -6734,7 +7189,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId
 
 
 // Component Edit Page
-app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId, componentId } = req.params;
 
   const project = await Project.findById(projectId)

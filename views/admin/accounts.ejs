@@ -1,0 +1,35 @@
+<% layout('/layouts/boilerplate') %>
+
+<h1>Admin: Accounts <a href="/admin/users" class="btn btn-secondary mb-2">Users</a> <a href="/admin/newAccount" class="btn btn-success mb-2">New Account</a></h1>
+
+<hr class="mt-0">
+
+<div class="row">
+    <div class="col-12">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th>Project Cap</th>
+                    <th># of Projects</th>
+                    <th># of Assumptions</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% accounts.forEach(account => { %>
+                    
+                    <tr>
+                        <td><a href="/admin/account/<%= account._id %>"><%= account.name %></a></td>
+                        <td><%= account.status %></td>
+                        <td><%= account.hasProjectCap === false ? 'Unlimited' : account.projectCap %></td>
+                        <td><%= account.projects.length %> </td>
+                        <td><%= account.assumptions.scenarios.length %></td>
+                        <td>Action</td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    </div>
+</div>

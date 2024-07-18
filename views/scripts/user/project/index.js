@@ -9,7 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
             shareProjectModal.setAttribute("project-id", projectId);
 
             // Set form action
-            const form = shareProjectModal.querySelector("#editSpaceForm");
+            const form = shareProjectModal.querySelector("#shareProjectForm");
             form.setAttribute("action", `/user/projects/${projectId}/updateProjectAccess?_method=PUT`);
 
             // Clear the modal body
@@ -29,7 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="userIds[]" value="${user._id}" id="user-${user._id}" ${checked} ${disabled}>
                             <label class="form-check-label" for="user-${user._id}">
-                                ${user.fullName}
+                                ${user.fullName} (${user.email})
                             </label>
                         </div>
                     `;
@@ -42,7 +42,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="userIds[]" value="${user._id}" id="user-${user._id}" ${disabled}>
                             <label class="form-check-label" for="user-${user._id}">
-                                ${user.fullName}
+                                ${user.fullName} (${user.email})
                             </label>
                         </div>
                     `;

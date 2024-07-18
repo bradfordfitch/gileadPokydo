@@ -154,7 +154,7 @@
                   <label for="newPresetName" class="col-form-label">Preset Name</label>
                 </div>
                 <div class="col-8">
-                  <input type="text" id="newPresetName" name="presetName" class="form-control">
+                  <input type="text" id="newPresetName" name="presetName" class="form-control noSpecialCharacter">
                 </div>
               </div>
               <div class="row mt-3">
@@ -1538,7 +1538,7 @@
         <h2 class="modal-title">Rename Assumptions</h2>
       </div>
       <div class="modal-body">
-          <input type="text" class="form-control" id="newName" placeholder="Enter new name">
+          <input type="text" class="form-control noSpecialCharacter" id="newName" placeholder="Enter new name">
           <div id="error-message" style="color: red; display: none;">Please enter a name.</div>
       </div>
       <div class="modal-footer">
@@ -1591,3 +1591,4 @@
 <script src="/scripts/user/assumptions.js"></script>
 <script src="/scripts/searchLogic.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/noSpecialCharacter.js"></script>

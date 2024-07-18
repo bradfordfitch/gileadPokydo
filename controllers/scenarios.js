@@ -155,12 +155,12 @@ module.exports.grabScenarioAssumptions = (input) => {
     }
 
     // Remove the prefix to get the name
-    let name = input.slice(source.length);
+    let id = input.slice(source.length);
 
     // Return the object with source and name
     return {
         source: source.slice(0, -1), // Remove the trailing dot from the source
-        name: name
+        id: id
     };
 }
 
