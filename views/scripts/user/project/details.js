@@ -486,3 +486,110 @@ document.addEventListener('DOMContentLoaded', () => {
 });
   
   
+
+newScenarioModal.addEventListener('shown.bs.modal', () => {
+    const scenarioForm = document.getElementById('scenarioForm');
+    const createButton = document.getElementById('createScenario');
+    let isSubmitting = false;
+
+    console.log("Create Button:");
+    console.log(createButton);
+
+    scenarioForm.addEventListener('submit', function (event) {
+        if (isSubmitting) {
+            event.preventDefault();
+            return;
+        }
+
+        if (!scenarioForm.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+            console.log("Scenario form was invalid");
+            scenarioForm.classList.add('was-validated');
+            return;
+        }
+
+        console.log("Create scenario form was submitted!");
+        disableButtonAndShowSpinner(createButton);
+        isSubmitting = true;
+
+        // Let the form submit naturally
+        console.log("Scenario form is valid and will be submitted");
+    });
+
+    createButton.addEventListener('click', function (event) {
+        if (isSubmitting) {
+            return;
+        }
+
+        console.log("Create Button clicked!");
+    });
+});
+
+
+//   // Share Access Modal Double-Click Prevention
+//   shareAccessToScenarioModal.addEventListener('shown.bs.modal', () => {
+//     updateSharingAccessButton.addEventListener('click', function (event) {
+//       disableButtonAndShowSpinner(updateSharingAccessButton);
+//     });
+//   });
+  
+//   // Delete Project Modal Double-Click Prevention
+//   document.getElementById(`deleteModal${projectId}`).addEventListener('shown.bs.modal', () => {
+//     const deleteProjectButton = document.querySelector(`#deleteModal${projectId} form button[type="submit"]`);
+//     deleteProjectButton.addEventListener('click', function (event) {
+//       disableButtonAndShowSpinner(deleteProjectButton);
+//     });
+//   });
+  
+//   // Delete Scenario Modal Double-Click Prevention
+//   document.querySelectorAll('[id^="deleteModal"]').forEach(modal => {  // Select all scenario delete modals
+//     modal.addEventListener('shown.bs.modal', () => {
+//       const deleteScenarioButton = modal.querySelector('form button[type="submit"]');
+//       deleteScenarioButton.addEventListener('click', function (event) {
+//         console.log("DELETE SCENARIO")
+//         disableButtonAndShowSpinner(deleteScenarioButton);
+//       });
+//     });
+//   });
+  
+  
+function disableButtonAndShowSpinner(button) {
+    button.disabled = true;
+    button.style.opacity = '0.5';
+    showSpinner(); // Assuming you have a showSpinner function
+}
+
+function showSpinner() {
+    const spinnerOverlay = document.createElement('div');
+    spinnerOverlay.id = 'spinner-overlay';
+    spinnerOverlay.style.position = 'fixed';
+    spinnerOverlay.style.top = '0';
+    spinnerOverlay.style.left = '0';
+    spinnerOverlay.style.width = '100%';
+    spinnerOverlay.style.height = '100%';
+    spinnerOverlay.style.backgroundColor = 'rgba(255, 255, 255, 0.8)';
+    spinnerOverlay.style.zIndex = '1050';
+    spinnerOverlay.style.display = 'flex';
+    spinnerOverlay.style.justifyContent = 'center';
+    spinnerOverlay.style.alignItems = 'center';
+
+    const spinner = document.createElement('div');
+    spinner.className = 'spinner-border text-primary';
+    spinner.role = 'status';
+
+    const spinnerText = document.createElement('span');
+    spinnerText.className = 'visually-hidden';
+    spinnerText.textContent = 'Loading...';
+
+    spinner.appendChild(spinnerText);
+    spinnerOverlay.appendChild(spinner);
+    document.body.appendChild(spinnerOverlay);
+}   
+
+function hideSpinner() {
+    const spinnerOverlay = document.getElementById('spinner-overlay');
+    if (spinnerOverlay) {
+      document.body.removeChild(spinnerOverlay);
+    }
+}

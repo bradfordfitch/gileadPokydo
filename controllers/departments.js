@@ -89,62 +89,93 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
   for (const department of departments) {
     if (department.individualWorkSeating.useDefault) {
       if (scenario.designAssumptions.individualAllocation === "Advanced") {
+        // Store these in the object just in case
+        // department.individualWorkSeating.defaultWorkstation = defaultWorkstation;
+        // department.individualWorkSeating.defaultOffice = defaultOffice;
+    
         department.individualWorkSeating.dsr = dsr;
         department.individualWorkSeating.percentAssigned = percentAssigned;
-
+    
         const workstationsWithComposition = scenario.spaces.filter(s => s.subcategory === 'Workstation' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0));
         const officesWithComposition = scenario.spaces.filter(s => s.subcategory === 'Office' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0));
-
+    
         const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
         const assignedPopulation = department.planningHeadcount - sharingPopulation;
-
+    
         console.log("Sharing Population: ", sharingPopulation)
         console.log("Assigned Population: ", assignedPopulation)
-
-        
-
+    
         const assignedSeats = assignedPopulation;
         const sharedSeats = Math.floor(sharingPopulation / dsr);
-
+    
         console.log("Shared Seats: ", sharedSeats)
-
+    
         department.seats.offices.assigned = 0;
         department.seats.workstations.assigned = 0;
-
+    
         department.seats.workstations.shared = 0;
         department.seats.offices.shared = 0;
-
+    
         department.seats.workstations.total = 0;  
         department.seats.offices.total = 0;
-
+    
         department.individualWorkSeating.workstations = [];
         department.individualWorkSeating.offices = [];
-
+    
+        let highestWorkstationComposition = { object: defaultWorkstation, totalComposition: 0 };
+        let highestOfficeComposition = { object: defaultOffice, totalComposition: 0 };
+    
+        let assignedPercentEnclosed = 0;
+        let sharedPercentEnclosed = 0;
+    
         workstationsWithComposition.forEach(space => {
-          const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100);
-          const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100);
-
-          console.log("Assigned Qty: ", assignedQty)
-          console.log("Shared Qty: ", sharedQty)
-          
-          department.seats.workstations.assigned += assignedQty;
-          department.seats.workstations.shared += sharedQty;
-          department.seats.workstations.total += (assignedQty + sharedQty);  
-          
-          department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
+            console.log("Workstation: ", space.fullName)
+            const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100);
+            const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100);
+    
+            // console.log("Assigned Qty: ", assignedQty)
+            // console.log("Shared Qty: ", sharedQty)
+            
+            department.seats.workstations.assigned += assignedQty;
+            department.seats.workstations.shared += sharedQty;
+            department.seats.workstations.total += (assignedQty + sharedQty);  
+            
+            const totalComposition = space.individualComposition.assignedComposition + space.individualComposition.sharedComposition;
+            console.log("Total Composition: ", totalComposition)
+            if (totalComposition > highestWorkstationComposition.totalComposition) {
+                highestWorkstationComposition = { object: space, totalComposition: totalComposition };
+            }
+    
+            department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
         });
 
+        console.log("Highest workstation: ",highestWorkstationComposition)
+    
         officesWithComposition.forEach(space => {
-          const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100);
-          const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100);
-
-          department.seats.offices.assigned += assignedQty;
-          department.seats.offices.shared += sharedQty;
-          department.seats.offices.total += (assignedQty + sharedQty);
-
-          department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
+            const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100);
+            const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100);
+    
+            department.seats.offices.assigned += assignedQty;
+            department.seats.offices.shared += sharedQty;
+            department.seats.offices.total += (assignedQty + sharedQty);
+    
+            const totalComposition = space.individualComposition.assignedComposition + space.individualComposition.sharedComposition;
+            if (totalComposition > highestOfficeComposition.totalComposition) {
+                highestOfficeComposition = { object: space, totalComposition: totalComposition };
+            }
+    
+            assignedPercentEnclosed += space.individualComposition.assignedComposition;
+            sharedPercentEnclosed += space.individualComposition.sharedComposition;
+    
+            department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
         });
-
+    
+        department.individualWorkSeating.defaultWorkstation = highestWorkstationComposition.object;
+        department.individualWorkSeating.defaultOffice = highestOfficeComposition.object;
+        
+        department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed;
+        department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed;
+    
       } else {
         department.individualWorkSeating.dsr = dsr;
         department.individualWorkSeating.percentAssigned = percentAssigned;

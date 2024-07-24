@@ -674,9 +674,9 @@ const createSpecialtySpaceFormCard = (space, departments) => {
     const card = document.createElement('div');
     card.className = 'card card-body';
 
-    let optionsHtml = '<option selected>Select department(s)</option>';
+    let optionsHtml;
     for (const department of departments) {
-        optionsHtml += `<option value="${department._id}">${department.name}</option>`;
+        optionsHtml += `<option value="${department._id}">${department.name} ${department.role ? `(${department.role})` : ''}</option>`;
     }
 
     card.innerHTML = `

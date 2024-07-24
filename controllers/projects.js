@@ -53,8 +53,8 @@ module.exports.getYearDifference = (date1, date2) => {
     // Convert milliseconds to years
     const differenceInYears = differenceInMilliseconds / (1000 * 60 * 60 * 24 * 365.25);
   
-    // May want to round to the nearest whole number
-    return differenceInYears;
+    // Round to the nearest tenth of a year
+    return Math.round(differenceInYears * 100) / 100;
 }
 
 module.exports.getYearsAndMonthsBetween = (startDate, endDate) => {
@@ -92,14 +92,17 @@ module.exports.calcGrowth = (department, timeHorizon) => {
     const { growth, currentHeadcount } = department;
     const { typeOfGrowth, growthRate } = growth;
     const rate = growthRate / 100;
+    console.log("Current HC: ", currentHeadcount)
+    console.log("Rate: ", rate)
+    console.log("Time Horizon: ", timeHorizon)
     if (typeOfGrowth === "No Growth") {
       return Number(currentHeadcount);
     } else if (typeOfGrowth === "Manual") {
       return Number(currentHeadcount) + Number(growthRate)
     } else if (typeOfGrowth === "Straight-Line") {
-      return Math.round(currentHeadcount * rate * Number(timeHorizon) + Number(currentHeadcount));
+      return Math.round(Number(currentHeadcount) * rate * Number(timeHorizon) + Number(currentHeadcount));
     } else if (typeOfGrowth === "Compounding") {
-      return Math.round(currentHeadcount * Math.pow(1 + rate, timeHorizon));
+      return Math.round(Number(currentHeadcount) * Math.pow(1 + rate, timeHorizon));
     }
 };
 

@@ -95,6 +95,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const links = document.querySelectorAll('a[href]:not([href="#"]):not([href^="javascript:"]):not([href^="#"])');
     const submitButtons = document.querySelectorAll('form button[type="submit"]');
 
+    console.log(submitButtons)
+
     function showSpinner() {
         const spinnerOverlay = document.createElement('div');
         spinnerOverlay.id = 'spinner-overlay';
@@ -142,15 +144,44 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.querySelectorAll('form').forEach(form => {
         form.addEventListener('submit', function(event) {
-            if (form.checkValidity()) {
-                submitButtons.forEach(button => {
-                    button.disabled = true;
-                    button.style.opacity = '0.5';
-                });
-                showSpinner();
+
+            if (!form.hasAttribute('novalidate')) {
+                console.log("A form was submitted!")
+                disableAndSpin(form);
             }
+            
+            
+            // if (form.hasAttribute('novalidate')) {
+            //     console.log("Classlist")
+            //     console.log(form.classList)
+            //     console.log(form.classList.contains('was-validated'))
+            //     // if (!form.classList.contains('.was-validated')) {
+            //     //     console.log("Form was invalid")
+            //     //     submitButtons.forEach(button => {
+            //     //         button.disabled = false;
+            //     //         // button.style.opacity = '0.5';
+            //     //     });
+            //     // } else {
+            //     //     console.log("Form was valid")
+            //     // }
+            //     // setTimeout(() => {
+            //     //     if (!form.checkValidity()) {
+            //     //         event.preventDefault();
+            //     //         return;
+            //     //     }
+            //     // }, 0);
+            // } 
         });
     });
+
+    function disableAndSpin(form) {
+        const submitButton = form.querySelector('button[type="submit"]'); // Get the specific submit button for the form
+    
+        // Disable the specific submit button
+        submitButton.disabled = true;
+        submitButton.style.opacity = '0.5';
+        showSpinner();
+    }
 });
 
 

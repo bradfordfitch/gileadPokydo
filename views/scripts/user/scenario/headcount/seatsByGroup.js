@@ -1,5 +1,6 @@
 const projectId = document.getElementById("data").getAttribute("data-project-id");
 const scenarioId = document.getElementById("data").getAttribute("data-scenario-id");
+const advancedSeating = document.getElementById("data").getAttribute("advanced-seating")
 
 const departmentModalElement = document.getElementById("customizeDepartmentModal");
 const insertDepartmentName = document.getElementById("insertDepartmentName");
@@ -278,6 +279,7 @@ const getDepartmentModalInfo = async (departmentId) => {
 
         // defaultOffice.value = ''
         // defaultWorkstation.value = ''
+        console.log("Default Workstation: ", department.individualWorkSeating.defaultWorkstation)
         const workstationId = department.individualWorkSeating.defaultWorkstation._id;
         const officeId = department.individualWorkSeating.defaultOffice._id;
 
