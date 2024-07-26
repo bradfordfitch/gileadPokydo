@@ -182,7 +182,8 @@ app.use(helmet({
         "https://www.google-analytics.com", // Allow Google Analytics scripts
         "https://assets.calendly.com/assets/external/widget.js", // Allow Google Analytics scripts
         "https://cdn-cookieyes.com/client_data/fb9c2b979794d65419c0035a/script.js", //Cookie Yes
-        "https://cdn-cookieyes.com/client_data/fb9c2b979794d65419c0035a/banner.js"
+        "https://cdn-cookieyes.com/client_data/fb9c2b979794d65419c0035a/banner.js",
+        "https://log.cookieyes.com"
       ],
       scriptSrcAttr: ["'none'"],
       connectSrc: [
