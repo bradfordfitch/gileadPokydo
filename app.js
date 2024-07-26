@@ -188,7 +188,8 @@ app.use(helmet({
       scriptSrcAttr: ["'none'"],
       connectSrc: [
         "'self'", // Allow connections to the same origin
-        "https://www.google-analytics.com" // Allow data to be sent to Google Analytics
+        "https://www.google-analytics.com", // Allow data to be sent to Google Analytics
+        "https://log.cookieyes.com"
       ],
       styleSrc: [
         "'self'", // Allow styles from the same origin
