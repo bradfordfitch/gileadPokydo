@@ -1,143 +1,6 @@
 <% layout('layouts/boilerplate') %>
 
-<style>
-  /* Nav Stuff */
-  .list-group-item:hover {
-    background-color: lightgray;
-  }
 
-  .menu.nav-link.active {
-    background-color: white !important;
-    color: #838586 !important; /* Ensures this color overrides other color declarations */
-  } 
-
-  .secondMenu.nav-link.active {
-    background-color: white !important;
-    color: #838586 !important; /* Ensures this color overrides other color declarations */
-  } 
-
-  .custom-rounded {
-    border-top-left-radius: 33px;
-    border-top-right-radius: 33px;
-    background-color: aliceblue;
-  }
-
-  .menu.nav-link:hover {
-    background-color: #f8f9fa !important; /* Light gray, example */
-    color: #838586 !important; /* Bootstrap primary color, example */
-    font-weight: bold !important;
-  }
-
-  .secondMenu.nav-link:hover {
-    background-color: #f8f9fa !important; /* Light gray, example */
-    color: #838586 !important; /* Bootstrap primary color, example */
-    font-weight: bold !important;
-  }
-
-    /* Assuming your .active class has specific styles */
-  .menu.nav-link.active { /* hover-active for visually mimicking active state */
-      background-color: #f8f9fa; /* Active background color */
-      color: #838586; 
-      font-weight: bold;
-  }
-
-    /* Assuming your .active class has specific styles */
-  .secondMenu.nav-link.active { /* hover-active for visually mimicking active state */
-      background-color: #f8f9fa; /* Active background color */
-      color: #838586; 
-      font-weight: bold;
-  }
-
-  /* Default nav-link style, ensure it matches your non-active state if needed */
-  .menu.nav-link {
-      background-color: transparent; /* Non-active background color */
-      color: white; /* Non-active text color */
-  }
-
-  /* Default nav-link style, ensure it matches your non-active state if needed */
-  .secondMenu.nav-link {
-      background-color: transparent; /* Non-active background color */
-      color: white; /* Non-active text color */
-  }
-
-  .menu.nav-link.active.nav-link-inactive {
-    background-color: transparent !important; /* Non-active background color */
-    color: white !important; /* Non-active text color */
-  }
-
-  .secondMenu.nav-link.active.nav-link-inactive {
-    background-color: transparent !important; /* Non-active background color */
-    color: white !important; /* Non-active text color */
-  }
-
-  /* Table Stuff */
-  .table {
-    background-color: transparent !important;
-    background: transparent !important;
-  }
-
-  /* If Bootstrap uses more specific selectors, you might need to match them */
-  .table thead th {
-    background-color: transparent !important;
-    background: transparent !important;
-  }
-
-  .table tbody tr {
-    background-color: transparent !important;
-    background: transparent !important;
-  }
-
-  .table td {
-    background-color: transparent !important;
-    background: transparent !important;
-  }
-  
-  /* Text Wrap */
-  /* h2 {
-    white-space: nowrap;
-    font-size: clamp(16px, 4vw, 24); /* Adjust min, preferable, and max sizes
-   */
-
-  .card h2 {
-    white-space: nowrap; /* Ensures text stays in a single line */
-    overflow: hidden; /* Prevents text from spilling out */
-    text-overflow: ellipsis; /* Adds an ellipsis if the text overflows */
-    font-size: calc(1vw + 5px); /* Responsive font size, adjust as needed */
-    max-width: 100%; /* Ensures the text doesn't exceed the container width */
-  }
- 
-
-  /* Smaller font size for medium screens */
-  @media (max-width: 1100px) {
-    .responsive-nav .nav-link {
-      font-size: 0.7rem; /* Adjust this size as needed */
-    }
-  }
-
-  /* Even smaller font size for small screens */
-  @media (max-width: 576px) {
-    .responsive-nav .nav-link {
-      font-size: 0.3rem; /* Adjust this size as needed */
-    }
-  }
-
-  
-  /* Make sure the the navs stay on one row */
-  @media (min-width: 1415px) and (max-width: 1590px) {
-    .responsive-nav-2 .nav-link {
-      font-size: 0.7rem; /* Adjust this size as needed */
-    }
-  }
-
-  @media (min-width: 1400px) and (max-width: 1414px) {
-    .responsive-nav-2 .nav-link {
-      font-size: 0.65rem; /* Adjust this size as needed */
-    }
-  }
-
-
-
-</style>
 
 <!-- Hidden Div to store misc data -->
 <div 
@@ -331,12 +194,12 @@
                     
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (individualQty.office.assigned && individualQty.office.assigned > 0) {%>
+                    
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                         <h2 class="mb-1"><%= individualQty.office.assigned %></h2>
                         <h5 class="text-center mb-0">Assigned Offices</h5>
                       </div>
-                    <% } %>
+                  
                   </div>
                   <div class="col-4 d-flex flex-column">
                     
@@ -349,28 +212,28 @@
                 </div>
                 <div class="row">
                   <div class="col-4 d-flex flex-column">
-                    <% if (individualQty.workstation.shared && individualQty.workstation.shared > 0) {%>
+                   
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                         <h2 class="mb-1"><%= individualQty.workstation.shared %></h2>
                         <h5 class="text-center mb-0">Shared Workstations</h5>
                       </div>
-                    <% } %>
+               
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (individualQty.office.shared && individualQty.office.shared > 0) {%>
+                    
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                         <h2 class="mb-1"><%= individualQty.office.shared %></h2>
                         <h5 class="text-center mb-0">Shared Offices</h5>
                       </div>
-                    <% } %>
+                 
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (individualQty.workstation.shared && individualQty.office.shared) {%>
+                    
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                         <h2 class="mb-1"><%= individualQty.workstation.shared + individualQty.office.shared %></h2>
                         <h5 class="text-center mb-0">Shared Seats</h5>
                       </div>
-                  <% } %>
+               
                   </div>
                 </div>
               </div>
@@ -1196,6 +1059,145 @@
 </div>
 <!-- ^^^ Notification Modals -->
 
+
+<style>
+  /* Nav Stuff */
+  .list-group-item:hover {
+    background-color: lightgray;
+  }
+
+  .menu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .secondMenu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .custom-rounded {
+    border-top-left-radius: 33px;
+    border-top-right-radius: 33px;
+    background-color: aliceblue;
+  }
+
+  .menu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+  .secondMenu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .menu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .secondMenu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .menu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .secondMenu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  .menu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  .secondMenu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  /* Table Stuff */
+  .table {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  /* If Bootstrap uses more specific selectors, you might need to match them */
+  .table thead th {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .table tbody tr {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .table td {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+  
+  /* Text Wrap */
+  /* h2 {
+    white-space: nowrap;
+    font-size: clamp(16px, 4vw, 24); /* Adjust min, preferable, and max sizes
+   */
+
+  .card h2 {
+    white-space: nowrap; /* Ensures text stays in a single line */
+    overflow: hidden; /* Prevents text from spilling out */
+    text-overflow: ellipsis; /* Adds an ellipsis if the text overflows */
+    font-size: calc(1vw + 5px); /* Responsive font size, adjust as needed */
+    max-width: 100%; /* Ensures the text doesn't exceed the container width */
+  }
+ 
+
+  /* Smaller font size for medium screens */
+  @media (max-width: 1100px) {
+    .responsive-nav .nav-link {
+      font-size: 0.7rem; /* Adjust this size as needed */
+    }
+  }
+
+  /* Even smaller font size for small screens */
+  @media (max-width: 576px) {
+    .responsive-nav .nav-link {
+      font-size: 0.3rem; /* Adjust this size as needed */
+    }
+  }
+
+  
+  /* Make sure the the navs stay on one row */
+  @media (min-width: 1415px) and (max-width: 1590px) {
+    .responsive-nav-2 .nav-link {
+      font-size: 0.7rem; /* Adjust this size as needed */
+    }
+  }
+
+  @media (min-width: 1400px) and (max-width: 1414px) {
+    .responsive-nav-2 .nav-link {
+      font-size: 0.65rem; /* Adjust this size as needed */
+    }
+  }
+
+
+
+</style>
 
 <script src="/scripts/user/scenario/headcount/program.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>  

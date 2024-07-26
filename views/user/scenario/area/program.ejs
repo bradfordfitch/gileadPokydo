@@ -327,54 +327,54 @@
               <div class="col">
                 <div class="row mb-3">
                   <div class="col-4 d-flex flex-column">
-                    <% if (workstations.assigned.totalQty && workstations.assigned.totalQty > 0) {%>
+                    
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                         <h2 class="mb-1"><%= workstations.assigned.totalQty %></h2>
                         <h5 class="text-center mb-0">Assigned Workstations</h5>
                       </div>
-                    <% } %>
+                    
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (offices.assigned.totalQty && offices.assigned.totalQty > 0) {%>
+
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                         <h2 class="mb-1"><%= offices.assigned.totalQty %></h2>
                         <h5 class="text-center mb-0">Assigned Offices</h5>
                       </div>
-                    <% } %>
+                    
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (workstations.assigned.totalQty && offices.assigned.totalQty) {%>
-                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= workstations.assigned.totalQty + offices.assigned.totalQty %></h2>
-                        <h5 class="text-center mb-0">Assigned Seats</h5>
-                      </div>
-                    <% } %>
+
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1"><%= workstations.assigned.totalQty + offices.assigned.totalQty %></h2>
+                      <h5 class="text-center mb-0">Assigned Seats</h5>
+                    </div>
+                    
                   </div>
                 </div>
                 <div class="row">
                   <div class="col-4 d-flex flex-column">
-                    <% if (workstations.shared.totalQty && workstations.shared.totalQty > 0) {%>
-                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= workstations.shared.totalQty %></h2>
-                        <h5 class="text-center mb-0">Shared Workstations</h5>
-                      </div>
-                    <% } %>
+                    
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1"><%= workstations.shared.totalQty %></h2>
+                      <h5 class="text-center mb-0">Shared Workstations</h5>
+                    </div>
+                    
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (offices.shared.totalQty && offices.shared.totalQty > 0) {%>
-                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= offices.shared.totalQty %></h2>
-                        <h5 class="text-center mb-0">Shared Offices</h5>
-                      </div>
-                    <% } %>
+                    
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                      <h2 class="mb-1"><%= offices.shared.totalQty %></h2>
+                      <h5 class="text-center mb-0">Shared Offices</h5>
+                    </div>
+                    
                   </div>
                   <div class="col-4 d-flex flex-column">
-                      <% if (workstations.shared.totalQty && offices.shared.totalQty) {%>
-                          <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= workstations.shared.totalQty + offices.shared.totalQty %></h2>
-                          <h5 class="text-center mb-0">Shared Seats</h5>
-                          </div>
-                      <% } %>
+                      
+                    <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                    <h2 class="mb-1"><%= workstations.shared.totalQty + offices.shared.totalQty %></h2>
+                    <h5 class="text-center mb-0">Shared Seats</h5>
+                    </div>
+                      
                   </div>
                 </div>
               </div>

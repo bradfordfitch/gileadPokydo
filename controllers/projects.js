@@ -172,7 +172,7 @@ module.exports.getMeasureValue = (scenario, measure, project) => {
   } else if (measureId === 'collaborationRatioAll') {
     return `${((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2)} : 1.00`; 
   } else if (measureId === 'totalCost') {
-    return scenario.financials.totalCost.toLocaleString("en-US"); 
+    return `${project.currency ? project.currency : ''}${Math.round(scenario.financials.totalCost).toLocaleString("en-US")}`; 
   } else if (measureId === 'spaceSavings') {
     if (project.currentRentable && project.currentRentable > 0) {
       return `${(project.currentRentable-Math.round(scenario.totalArea.rentable)).toLocaleString("en-US")} (${Math.round((project.currentRentable-scenario.totalArea.rentable) / project.currentRentable * 100)}%)`
@@ -243,7 +243,7 @@ module.exports.getMeasureValueArea = (scenario, measure, project) => {
   } else if (measureId === 'collaborationRatioAll') {
     return `${((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2)} : 1.00`; 
   } else if (measureId === 'totalCost') {
-    return scenario.financials.totalCost.toLocaleString("en-US"); 
+    return `${project.currency ? project.currency : ''}${Math.round(scenario.financials.totalCost).toLocaleString("en-US")}`; 
   } else if (measureId === 'spaceSavings') {
     if (project.currentRentable && project.currentRentable > 0) {
       return `${(project.currentRentable-Math.round(scenario.totalArea.rentable)).toLocaleString("en-US")} (${Math.round((project.currentRentable-scenario.totalArea.rentable) / project.currentRentable * 100)}%)`

@@ -180,7 +180,8 @@ app.use(helmet({
         "https://cdnjs.cloudflare.com", // Allow scripts from Cloudflare CDN (for Bootstrap Icons and Font Awesome)
         "https://www.googletagmanager.com", // Google Analytics
         "https://www.google-analytics.com", // Allow Google Analytics scripts
-        "https://assets.calendly.com/assets/external/widget.js" // Allow Google Analytics scripts
+        "https://assets.calendly.com/assets/external/widget.js", // Allow Google Analytics scripts
+        "https://cdn-cookieyes.com/client_data/fb9c2b979794d65419c0035a/script.js" //Cookie Yes
       ],
       scriptSrcAttr: ["'none'"],
       connectSrc: [
@@ -1792,10 +1793,10 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
   let openCollab = 0;
   let openCollabSeats = 0;
   
-  let totalRSF = 0;
+  const totalRSF = scenario.totalArea.rentable;
 
   spacesWithQty.forEach(space => {
-    totalRSF += space.rentableArea;
+    // totalRSF += space.rentableArea;
 
     // Attribute Portion
     if (space.attributes && space.attributes.length > 0) {
@@ -1844,7 +1845,8 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
     // }
   })
 
-  console.log(attributes)
+  console.log("total RSF: ", totalRSF)
+  // console.log(attributes)
 
   let planningPopulation = 0;
   let sharingPopulation = 0;
@@ -1854,8 +1856,11 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
     scenario.departments.forEach(department => sharingPopulation += department.sharingPopulation)
   } else {
     planningPopulation = scenario.dynamicHeadcount;
-    sharingPopulation = scenario.dynamicHeadcount - scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned
+    sharingPopulation = scenario.dynamicHeadcount - (scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned);
   }
+
+  console.log("Planning Population: ", planningPopulation)
+  console.log("Sharing Population: ", sharingPopulation)
   
 
   let kpis = {
@@ -1870,7 +1875,7 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
       sharingRatioEntirePopulation: Math.round(planningPopulation / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * 100) / 100,
       rsfPerEmployee: Math.round(totalRSF / planningPopulation),
       rsfPerSeat:  Math.round(totalRSF /  (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)),
-      sharingRatioSharingPopulation: Math.round(sharingPopulation / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * 100) / 100
+      sharingRatioSharingPopulation: Math.round(sharingPopulation / (scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared) * 100) / 100
     },
     individualSeats: {
       assignedWorkstations: scenario.summaryStats.workstations.assigned,
@@ -2016,8 +2021,51 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
   
   const programHelper = programFunctions.organizeSpaces(spacesWithQty);
 
+  let individualSpace = {};
   // Get Workstations and Offices Objects
-  const individualSpace = programFunctions.calcWorkstationOfficeObjects(scenario.departments, scenario)
+  if (scenario.flow === 'Headcount') {
+    individualSpace = programFunctions.calcWorkstationOfficeObjects(scenario.departments, scenario)
+    console.log("Workstations: ", individualSpace.workstations)
+    console.log("Offices: ", individualSpace.offices)
+} else {
+    const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+    const { workstations, offices } = comboMombo;
+
+
+    console.log("Assigned Workstations: ", workstations.assigned.spaces);
+    console.log("Shared Workstations: ", workstations.shared.spaces);
+    console.log("Assigned Offices: ", offices.assigned.spaces);
+    console.log("Shared Offices: ", offices.shared.spaces);
+
+    individualSpace = {
+        workstations: {},
+        offices: {}
+    };
+
+    const processSpaces = (spaces, spaceType) => {
+        for (const space of spaces) {
+            const spaceKey = space.object._id.toString();
+            if (!(spaceKey in individualSpace[spaceType])) {
+                individualSpace[spaceType][spaceKey] = {
+                    name: space.object.fullName,
+                    size: space.object.size.size,
+                    id: spaceKey,
+                    qty: 0
+                };
+            }
+            individualSpace[spaceType][spaceKey].qty += space.qty;
+        }
+    };
+
+    // Process assigned and shared workstations and offices
+    processSpaces(workstations.assigned.spaces, 'workstations');
+    processSpaces(workstations.shared.spaces, 'workstations');
+    processSpaces(offices.assigned.spaces, 'offices');
+    processSpaces(offices.shared.spaces, 'offices');
+
+    console.log("Workstations: ", individualSpace.workstations)
+    console.log("Offices: ", individualSpace.offices)
+}
 
   // console.log("Departments Data: ", departmentsData)
   
@@ -3440,7 +3488,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     scenario.markModified("spaces");
     await scenario.save();
     
-    const highlightSpace = req.query.highlightSpace;
+    // const highlightSpace = req.query.highlightSpace;
    
     res.render("user/scenario/headcount/assumptions", {
       projectId,
@@ -3449,7 +3497,6 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
       project,
       spaces,
       spacesWithQty,
-      highlightSpace,
       programHelper,
       targetCollaborationRatio,
       percentEnclosedCollaboration,
@@ -3464,6 +3511,19 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
       categoryColors: scenario.categoryColors
     });
 }));
+
+app.get("/api/scenarios/:scenarioId/floorNumberChange", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+
+  const scenario = await Scenario.findById(scenarioId)
+
+  if(!scenario) {
+    req.flash('error', "Cannot find that scenario");
+    return res.redirect(`/user/projects/`);
+  }
+
+  
+}))
 
 app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
@@ -3601,19 +3661,27 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/togglePr
 
     const allocation = space.usePrimary === true ? space.primaryAllocation : space.alternativeAllocation;
     
-    let allocationType;
-    if (allocation) {
-      allocationType = allocation.allocationType;
-    }
-    const allocationUnitValue = getAllocationUnitValue(space, scenario);
+    // let allocationType;
+    // if (allocation) {
+    //   allocationType = allocation.allocationType;
+    // }
+    const allocationUnitValue = await getAllocationUnitValue(space, scenario);
+    // console.log("allocation unit value: ", allocationUnitValue)
+    // console.log("Allocation multiplier", allocation.multiplier)
     
-    if (allocationType === "Quantity") {
-      const initialQty = Math.round(allocation.multiplier * allocationUnitValue);
-      space.qty.initialQty = initialQty === 0 ? 1 : initialQty;
-    } else if (allocationType === "Size") {
-      space.size.size = Math.round(allocation.multiplier * allocationUnitValue);
-      space.qty.initialQty = 1;
-    }
+    const initialQty = Math.round(allocation.multiplier * allocationUnitValue);
+    space.qty.initialQty = initialQty === 0 ? 1 : initialQty;
+    space.netArea = space.size.size * space.qty.initialQty
+    
+    //  
+
+    // if (allocationType === "Quantity") {
+    //   const initialQty = Math.round(allocation.multiplier * allocationUnitValue);
+    //   space.qty.initialQty = initialQty === 0 ? 1 : initialQty;
+    // } else if (allocationType === "Size") {
+    //   space.size.size = Math.round(allocation.multiplier * allocationUnitValue);
+    //   space.qty.initialQty = 1;
+    // }
 
     getUsableArea(space, scenario);
     getRentableArea(space, scenario);
@@ -4803,13 +4871,16 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
   scenario.summaryStats.openCollabs.settings = openCollab.qty
   scenario.summaryStats.openCollabs.seats = openCollab.seats
 
-  console.log("Workstations: ", workstations)
-  console.log("Assigned: ", workstations["assigned"]["spaces"][0])
-  console.log("Shared: ", workstations["shared"]["spaces"][0])
+  // console.log("Workstations: ", workstations)
+  // console.log("Assigned: ", workstations["assigned"]["spaces"][0])
+  // console.log("Shared: ", workstations["shared"]["spaces"][0])
 
-  console.log("Offices: ", offices)
-  console.log("Assigned: ", offices["assigned"]["spaces"][0])
-  console.log("Shared: ", offices["shared"]["spaces"][0])
+  // console.log("Offices: ", offices)
+  // console.log("Assigned: ", offices["assigned"]["spaces"][0])
+  // console.log("Shared: ", offices["shared"]["spaces"][0])
+
+
+  // console.log("Scenario: ", scenario)
 
   await scenario.save();
 

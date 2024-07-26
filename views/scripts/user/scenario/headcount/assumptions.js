@@ -500,10 +500,17 @@ document.addEventListener('DOMContentLoaded', () => {
       scenarioDebounceTimer = setTimeout(() => {
         showAlert('Updating scenario settings...', 'primary', true);
         updateScenarioSettings();
+        if (input.id === "floors") {
+          // updateFloorStuff();
+        }
       }, 1500); // Adjust delay as needed
     });
   });
 });
+
+function updateFloorStuff() {
+
+}
 
 function updateScenarioSettings() {
   if (!beginOperation()) {
@@ -741,9 +748,9 @@ function updateScenarioSettings() {
   })
   .then(data => {
     showAlert('Scenario assumption updated successfully', 'success');
-    const urlParams = new URLSearchParams(window.location.search);
-    urlParams.delete('highlight'); // Remove the highlight parameter
-    window.history.pushState({}, '', `${window.location.pathname}?${urlParams}`);
+    // const urlParams = new URLSearchParams(window.location.search);
+    // urlParams.delete('highlight'); // Remove the highlight parameter
+    // window.history.pushState({}, '', `${window.location.pathname}?${urlParams}`);
     // Refresh the page
     // window.location.reload();
   })
@@ -1245,7 +1252,7 @@ function togglePrimaryUse(spaceId, currentUsePrimary) {
     })
     .then(data => {
         // Optional: process or log the first GET request data
-        console.log("Get Space Info")
+        console.log("Get Space Info #1")
         // Second fetch, hoping backend processing has completed
         return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}`, {
             method: 'GET',
@@ -1260,14 +1267,33 @@ function togglePrimaryUse(spaceId, currentUsePrimary) {
         }
         return response.json(); // This fetch should have the latest data
     })
+    .then(data => {
+      // Optional: process or log the first GET request data
+      console.log("Get Space Info #1")
+      // Second fetch, hoping backend processing has completed
+      return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}`, {
+          method: 'GET',
+          headers: {
+              'X-Requested-With': 'XMLHttpRequest'
+          }
+      });
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json(); // This fetch should have the latest data
+    })
     .then(space => {
-      console.log("Space Data:")
-      console.log(space.space)
+      console.log("Object:")
+      console.log(space)
 
       let categoryTotalId = `categoryTotal-${space.space.category.replace(/\s+/g, '-')}`;
       let categoryTotalElement = document.getElementById(categoryTotalId);
       if (categoryTotalElement) {
         categoryTotalElement.innerText = space.categoryTotal.toLocaleString("en-us");
+      } else {
+        console.log("No category total found for said category")
       }
 
       let selector = `#space-${spaceId} .allocationDescription`;
