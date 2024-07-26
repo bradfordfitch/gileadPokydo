@@ -171,7 +171,8 @@ app.use(helmet({
       imgSrc: [
         "'self'",
          "data:",
-         "https://res.cloudinary.com"
+         "https://res.cloudinary.com",
+         "cdn-cookieyes.com"
       ], // Allow images from the same origin and data URLs
       objectSrc: ["'none'"],
       scriptSrc: [
@@ -181,15 +182,15 @@ app.use(helmet({
         "https://www.googletagmanager.com", // Google Analytics
         "https://www.google-analytics.com", // Allow Google Analytics scripts
         "https://assets.calendly.com/assets/external/widget.js", // Allow Google Analytics scripts
-        "https://cdn-cookieyes.com/client_data/fb9c2b979794d65419c0035a/script.js", //Cookie Yes
-        "https://cdn-cookieyes.com/client_data/fb9c2b979794d65419c0035a/banner.js",
+        "https://cdn-cookieyes.com/", //Cookie Yes
         "https://log.cookieyes.com"
       ],
       scriptSrcAttr: ["'none'"],
       connectSrc: [
         "'self'", // Allow connections to the same origin
         "https://www.google-analytics.com", // Allow data to be sent to Google Analytics
-        "https://log.cookieyes.com"
+        "https://cookieyes.com",
+        "cdn-cookieyes.com"
       ],
       styleSrc: [
         "'self'", // Allow styles from the same origin
