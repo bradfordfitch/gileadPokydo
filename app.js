@@ -1371,8 +1371,8 @@ app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (
                                                   }
                                                 });
 
-  console.log("USER:")
-  console.log(user)
+  // console.log("USER:")
+  // console.log(user)
 
 
   let showProjects;
