@@ -708,11 +708,13 @@ const checkSession = async (req, res, next) => {
     return res.redirect('/login');
   }
 
-  // console.log("Check Session Middleware!")
-  // console.log("User Object IP: ", req.user.ipAddress)
-  // console.log("Current IP: ", req.ip)
+  console.log("Check Session Middleware!")
+  console.log("User Object IP: ", req.user.ipAddress)
+  console.log("Current IP: ", req.ip)
 
   const userIp = req.ip;
+
+  
   if (req.user.ipAddress !== userIp) {
     console.error('IP address mismatch');
     return handleLogout(req, res, 'You were logged out of this device and must sign back in.');
@@ -1359,6 +1361,7 @@ app.get("/user/settings", checkSession, isLoggedIn, isActive, catchAsync(async (
 // }));
 
 app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
+  
   const id = res.locals.currentUser._id;
 
   const user = await User.findById(id).populate({
@@ -1367,6 +1370,10 @@ app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (
                                                     path: 'projects'
                                                   }
                                                 });
+
+  console.log("USER:")
+  console.log(user)
+
 
   let showProjects;
 
