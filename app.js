@@ -190,6 +190,7 @@ app.use(helmet({
         "'self'", // Allow connections to the same origin
         "https://www.google-analytics.com", // Allow data to be sent to Google Analytics
         "https://cookieyes.com",
+        "https://log.cookieyes.com",
         "cdn-cookieyes.com"
       ],
       styleSrc: [
