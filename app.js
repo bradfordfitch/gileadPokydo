@@ -550,6 +550,15 @@ app.get("/login", (req, res) => {
 //   })(req, res, next);
 // });
 
+function getClientIp(req) {
+  const xForwardedFor = req.headers['x-forwarded-for'];
+  if (xForwardedFor) {
+    return xForwardedFor.split(',')[0].trim();
+  }
+  return req.ip;
+}
+
+
 app.post('/login', storeReturnTo, async (req, res, next) => {
   passport.authenticate('local', async (err, user, info) => {
     if (err) {
@@ -560,7 +569,7 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
       return res.json({ success: false, message: 'Invalid username or password' });
     }
 
-    const userIp = req.ip; // Get the user's IP address
+    const userIp = getClientIp(req); // Get the user's IP address using the new function
     console.log("User IP: ", userIp);
     console.log("Stored IP: ", user.ipAddress);
 
@@ -586,9 +595,60 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
 });
 
 
+// app.post('/login', storeReturnTo, async (req, res, next) => {
+//   passport.authenticate('local', async (err, user, info) => {
+//     if (err) {
+//       return next(err);
+//     }
+
+//     if (!user) {
+//       return res.json({ success: false, message: 'Invalid username or password' });
+//     }
+
+//     const userIp = req.ip; // Get the user's IP address
+//     console.log("User IP: ", userIp);
+//     console.log("Stored IP: ", user.ipAddress);
+
+//     if (user.ipAddress && user.ipAddress !== userIp) {
+//       const oneTimeToken = crypto.randomBytes(32).toString('hex');
+//       user.oneTimeToken = oneTimeToken;
+//       user.oneTimeTokenExpires = Date.now() + 10 * 60 * 1000; // 10 minutes expiration
+//       await user.save();
+//       return res.json({ showModal: true, userId: user._id });
+//     }
+
+//     user.ipAddress = userIp; // Update the user's IP address
+//     await user.save();
+
+//     req.logIn(user, async (err) => {
+//       if (err) {
+//         return next(err);
+//       }
+
+//       res.json({ success: true });
+//     });
+//   })(req, res, next);
+// });
+
+
 
 
 // Used to boot someone 
+// app.post('/force-login', async (req, res) => {
+//   const { userId } = req.body;
+
+//   const user = await User.findById(userId);
+//   if (!user) {
+//     return res.status(400).json({ error: 'User not found' });
+//   }
+
+//   const userIp = req.ip; // Get the user's IP address
+//   user.ipAddress = userIp; // Update the user's IP address
+//   await user.save();
+
+//   res.json({ success: true });
+// });
+
 app.post('/force-login', async (req, res) => {
   const { userId } = req.body;
 
@@ -597,7 +657,7 @@ app.post('/force-login', async (req, res) => {
     return res.status(400).json({ error: 'User not found' });
   }
 
-  const userIp = req.ip; // Get the user's IP address
+  const userIp = getClientIp(req); // Get the user's IP address using the new function
   user.ipAddress = userIp; // Update the user's IP address
   await user.save();
 
@@ -702,6 +762,29 @@ app.get('/logout', (req, res) => {
 
 
 // Middleware to check the session token so there aren't concurrent users
+// const checkSession = async (req, res, next) => {
+//   if (!req.isAuthenticated() || !req.user.ipAddress) {
+//     req.flash('error', 'Please sign in.');
+//     return res.redirect('/login');
+//   }
+
+//   console.log("Check Session Middleware!")
+//   console.log("User Object IP: ", req.user.ipAddress)
+//   console.log("Current IP: ", req.ip)
+
+//   const userIp = req.ip;
+
+  
+//   if (req.user.ipAddress !== userIp) {
+//     console.error('IP address mismatch');
+//     return handleLogout(req, res, 'You were logged out of this device and must sign back in.');
+//   }
+
+//   // console.log("Heyooo they match. You may proceed.")
+
+//   next();
+// };
+
 const checkSession = async (req, res, next) => {
   if (!req.isAuthenticated() || !req.user.ipAddress) {
     req.flash('error', 'Please sign in.');
@@ -710,20 +793,18 @@ const checkSession = async (req, res, next) => {
 
   console.log("Check Session Middleware!")
   console.log("User Object IP: ", req.user.ipAddress)
-  console.log("Current IP: ", req.ip)
+  console.log("Current IP: ", getClientIp(req))
 
-  const userIp = req.ip;
+  const userIp = getClientIp(req);
 
-  
   if (req.user.ipAddress !== userIp) {
     console.error('IP address mismatch');
     return handleLogout(req, res, 'You were logged out of this device and must sign back in.');
   }
 
-  // console.log("Heyooo they match. You may proceed.")
-
   next();
 };
+
 
 const handleLogout = (req, res, message) => {
   req.logout((err) => {
