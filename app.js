@@ -575,6 +575,10 @@ app.get("/login", (req, res) => {
 
 function getClientIp(req) {
   const xForwardedFor = req.headers['x-forwarded-for'];
+  console.log("xForwardedFor Object:")
+  console.log(xForwardedFor)
+  console.log('Request Headers:', req.headers);
+
   if (xForwardedFor) {
     return xForwardedFor.split(',')[0].trim();
   }
