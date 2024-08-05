@@ -1,3 +1,9 @@
+/* Move cookie consent to right side */
+.cky-revisit-bottom-left {
+  right: 20px; /* Adjust the value as needed */
+  left: auto;
+}
+
 
 .accordion-collapse {
   max-height: 800px; /* Adjusted to expand further */

@@ -593,8 +593,8 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
     }
 
     const userIp = getClientIp(req); // Get the user's IP address using the new function
-    // console.log("User IP: ", userIp);
-    // console.log("Stored IP: ", user.ipAddress);
+    console.log("User IP: ", userIp);
+    console.log("Stored IP: ", user.ipAddress);
 
     if (user.ipAddress && user.ipAddress !== userIp) {
       const oneTimeToken = crypto.randomBytes(32).toString('hex');
