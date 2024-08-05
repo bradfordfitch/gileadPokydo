@@ -9,6 +9,29 @@
     const opts = { toJSON: { virtuals: true } };
     // Need this in order to access virtuals in the body
 
+    const UserLogSchema = new Schema({
+        user: {
+            type: Schema.Types.ObjectId,
+            ref: 'User',
+            required: true
+        },
+        timestamp: {
+            type: Date,
+            default: Date.now,
+            required: true
+        },
+        action: {
+            type: String,
+            enum: ['login', 'logout', 'password_change', 'project_creation', 'project_deletion', 'status_change', 'profile_update'],
+            required: true
+        },
+        details: {
+            type: String,
+            default: ''
+        }
+    });
+    
+
     const CompanySchema = new Schema({
         name: {
             type: String,
@@ -37,7 +60,12 @@
                 type: Schema.Types.ObjectId,
                 ref: "Project"
             }
-        ]
+        ],
+        maxAllowedUsers: {
+            type: Number,
+            default: 10,
+            required: true
+        }
     })
 
     const UserSchema = new Schema({
@@ -74,10 +102,6 @@
             required: true,
             default: "Active"
         },
-        // company: {
-        //     type: String,
-        //     default: "Beta Test"  
-        // },
         account: {
             type: Schema.Types.ObjectId,
             ref: "Company"
@@ -136,5 +160,6 @@
 
     module.exports = {
         User: mongoose.model('User', UserSchema),
-        Company: mongoose.model('Company', CompanySchema)
+        Company: mongoose.model('Company', CompanySchema),
+        UserLog: mongoose.model('UserLog', UserLogSchema)
     } 

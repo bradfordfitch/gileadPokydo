@@ -35,7 +35,8 @@ const {
 } = require("./models/project");
 const {
   User,
-  Company
+  Company,
+  UserLog
 } = require('./models/user');
 const { isLoggedIn, storeReturnTo } = require('./middleware.js');
 
@@ -432,12 +433,34 @@ const validateEmail = (req, res, next) => {
 const isActive = catchAsync(async (req, res, next) => {
   const user = await User.findById(req.user._id).populate("account")
 
+  if (!user) {
+    req.flash('error', `No user found`);
+    return res.redirect('/'); 
+  }
+
   if (user.account.status === 'Active') {
     return next();
   }
 
    // If the user is not an admin, display an error message and redirect
    req.flash('error', 'Your account exists but was deactivated. If you believe this is in error, please contact Pokydo support.');
+   return res.redirect('/'); // Redirect to a user-specific or home page
+})
+
+const isOwner = catchAsync(async (req, res, next) => {
+  const user = await User.findById(req.user._id).populate("account")
+
+  if (!user) {
+    req.flash('error', `No user found`);
+    return res.redirect('/'); 
+  }
+
+  if (user.owner === true) {
+    return next();
+  }
+
+   // If the user is not an admin, display an error message and redirect
+   req.flash('error', `You are not an owner of ${user.account.name}`);
    return res.redirect('/'); // Redirect to a user-specific or home page
 })
 
@@ -558,7 +581,7 @@ function getClientIp(req) {
   return req.ip;
 }
 
-
+// Log In
 app.post('/login', storeReturnTo, async (req, res, next) => {
   passport.authenticate('local', async (err, user, info) => {
     if (err) {
@@ -570,8 +593,8 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
     }
 
     const userIp = getClientIp(req); // Get the user's IP address using the new function
-    console.log("User IP: ", userIp);
-    console.log("Stored IP: ", user.ipAddress);
+    // console.log("User IP: ", userIp);
+    // console.log("Stored IP: ", user.ipAddress);
 
     if (user.ipAddress && user.ipAddress !== userIp) {
       const oneTimeToken = crypto.randomBytes(32).toString('hex');
@@ -583,6 +606,13 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
 
     user.ipAddress = userIp; // Update the user's IP address
     await user.save();
+
+    const userLog = new UserLog({
+      user: user._id,
+      action: 'login',
+      details: userIp
+    });
+    await userLog.save();
 
     req.logIn(user, async (err) => {
       if (err) {
@@ -747,8 +777,22 @@ app.post('/force-checkout/:projectId/:scenarioId', async (req, res) => {
 //   });
 // })
 
-app.get('/logout', (req, res) => {
+app.get('/logout', catchAsync(async(req, res) => {
+  if (!req.user) {
+    req.flash('error', 'There is no user to logout!');
+    res.redirect('/');
+  }
+  
+  const userLog = new UserLog({
+    user: req.user._id,
+    action: 'logout',
+    details: req.user.ipAddress
+  });
+  
+  await userLog.save();
+  
   req.user.ipAddress = '';
+
   req.user.save().then(() => {
     req.logout((err) => {
       if (err) {
@@ -758,7 +802,7 @@ app.get('/logout', (req, res) => {
       res.redirect('/');
     });
   });
-});
+}));
 
 
 // Middleware to check the session token so there aren't concurrent users
@@ -844,6 +888,12 @@ app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
 
     await user.setPassword(newPassword); // Set the new password
     await user.save(); // Save the user with the new password
+
+    const userLog = new UserLog({
+      user: req.user._id,
+      action: 'password_change'
+    });
+    await userLog.save();
 
     req.flash('success', 'Your password has been updated successfully!');
     res.redirect('/user/settings'); // Redirect to the profile page or a confirmation page
@@ -1183,6 +1233,50 @@ app.delete("/user/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => 
    res.redirect("/admin");
 }));
 
+// Delete User
+app.delete("/user/owner/:userId", isLoggedIn, isOwner, catchAsync(async (req, res) => {
+  console.log("Hit Dilete User via owner")
+  
+  const { userId } = req.params;
+  console.log(userId)
+  const user = await User.findById(userId);
+
+  if (!user) {
+    req.flash('error', `Can't find user.`)
+    return res.redirect("/user/settings");
+  }
+
+  if (user.owner === true ) {   
+    req.flash('error', `You can't delete an admin user.`)
+    return res.redirect("/user/settings");
+  }
+
+  // Find projects associated with the user
+  const projects = await Project.find({ users: userId });
+
+  for (const project of projects) {
+      // Check if other users are also associated with this project
+      const isSharedProject = project.users.length > 1;
+
+      if (!isSharedProject) {
+          // Delete all scenarios within the project
+          await Scenario.deleteMany({ _id: { $in: project.scenarios } });
+
+          // Delete the project
+          await Project.findByIdAndDelete(project._id);
+      } else {
+          // If the project is shared, remove this user from the project's users array
+          await Project.findByIdAndUpdate(project._id, { $pull: { users: userId } });
+      }
+  }
+
+   // Finally, delete the user
+   await User.findByIdAndDelete(userId);
+
+   req.flash('success', `${user.fullName}'s account was successfully deleted.`);
+   res.redirect("/user/settings");
+}));
+
 // New User Page
 app.get("/admin/newAccount", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
 
@@ -1246,10 +1340,17 @@ app.put("/admin/account/:accountId", isLoggedIn, isAdmin, catchAsync(async (req,
 
   const account = await Company.findById(accountId);
 
+  // console.log("account:")
+  // console.log(account)
+
+  // console.log("Body:")
+  // console.log(req.body.account)
+
   account.name = req.body.account.name,
   account.hasProjectCap = req.body.account.hasProjectCap,
   account.projectCap = req.body.account.projectCap,
   account.status = req.body.account.status
+  account.maxAllowedUsers = req.body.account.maxAllowedUsers
 
   await account.save();
 
@@ -1407,10 +1508,128 @@ app.get("/user", checkSession, isLoggedIn, isActive, catchAsync(async (req, res)
 
 app.get("/user/settings", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
   const id = res.locals.currentUser._id; // or req.user._id
-  const user = await User.findById(id);
+  const user = await User.findById(id).populate("account");
 
-  res.render("user/settings", { user })
+  if (user.owner && user.owner === true) {
+      // Pagination parameters
+      const page = parseInt(req.query.page) || 1;
+      const limit = 25;
+      const skip = (page - 1) * limit;
+
+      // Find all users associated with the user's account
+      const accountId = user.account._id;
+      const usersInAccount = await User.find({ account: accountId });
+
+      // Extract user IDs
+      const userIds = usersInAccount.map(u => u._id);
+
+      // Retrieve user logs for these users
+      const userLogs = await UserLog.find({ user: { $in: userIds } })
+                                    .populate("user")
+                                    .sort({ timestamp: -1 })
+                                    .skip(skip)
+                                    .limit(limit);
+
+      // Count total logs for pagination
+      const totalLogs = await UserLog.countDocuments({ user: { $in: userIds } });
+
+      res.render("user/settings", { user, usersInAccount, userLogs, page, totalPages: Math.ceil(totalLogs / limit) });
+  } else {
+      res.render("user/settings", { user, usersInAccount: [], userLogs: [], page: 1, totalPages: 1 });
+  }
 }));
+
+// OWNER PRIVILEGE: Get new user page
+// New User Page
+app.get("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
+  const id = res.locals.currentUser._id; // or req.user._id
+  const user = await User.findById(id).populate("account");
+  const usersInAccount = await User.find({ account: user.account._id });
+  const account = user.account
+  console.log("Can you see this?")
+
+  console.log("usersInAccount")
+  console.log(usersInAccount)
+  console.log("account.maxAllowedUsers")
+  console.log(account.maxAllowedUsers)
+
+  if (account.maxAllowedUsers && account.maxAllowedUsers > usersInAccount.length) {
+    res.render('admin/ownerNewUser');
+    console.log("Proceed to create new user form")
+  } else {
+    req.flash("error", `You are at your maximum number of allowed users for your company's account.`)
+    res.render("user/settings")
+  } 
+}))
+
+// OWNER PRIVLEGE: IF USER AVAILABLE FOR ACCOUNT, CREATE NEW USER
+app.post("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
+  console.log("Hit new user post")
+  
+  const id = res.locals.currentUser._id; // or req.user._id
+  const user = await User.findById(id).populate("account");
+  const usersInAccount = await User.find({ account: user.account._id });
+  const account = user.account
+
+  console.log("usersInAccount")
+  console.log(usersInAccount)
+  console.log("account.maxAllowedUsers")
+  console.log(account.maxAllowedUsers)
+
+  if (account.maxAllowedUsers && account.maxAllowedUsers > usersInAccount.length) {
+    if (!req.body.user) throw new ExpressError('Invalid project', 400);
+
+    // const { user } = req.body;
+    const newUser = new User({ 
+      email: req.body.user.email.toLowerCase(), 
+      username: req.body.user.email.toLowerCase(),
+      firstName: req.body.user.firstName, 
+      lastName: req.body.user.lastName,
+      owner: false,
+      account: user.account,
+      admin: false
+    });
+    await User.register(newUser, req.body.user.password);
+
+    // Find the master project from an admin user
+    const adminUser = await User.findOne({ admin: true });
+    const masterProject = await Project.findOne({ users: adminUser._id, master: true }).populate('scenarios');
+
+    if (masterProject) {
+      // Deep clone the master project and its scenarios
+      let clonedScenarios = await Promise.all(masterProject.scenarios.map(async (scenario) => {
+        let clonedScenario = new Scenario({ ...scenario.toObject(), _id: new mongoose.Types.ObjectId() });
+        await clonedScenario.save();
+        return clonedScenario._id;
+      }));
+      
+      let clonedProject = new Project({ 
+        ...masterProject.toObject(), 
+        _id: new mongoose.Types.ObjectId(), 
+        users: [newUser._id], 
+        scenarios: clonedScenarios,
+        datePlanning: new Date() // set a placeholder date
+      });
+      
+      await clonedProject.save();
+
+      // Associate the cloned project with the new user
+      newUser.projects.push(clonedProject._id);
+      await newUser.save();
+    }
+
+    req.flash('success', 'Successfully created a new user.');
+    res.redirect("/user/settings");
+  } else {
+    req.flash("error", `You are at your maximum number of allowed users for your company's account.`)
+    res.redirect("/user/settings")
+  } 
+
+}))
+
+// OWNER PRIVILEGE: DELETE User
+
+
 
 // /USER/PROJECTS
 // app.get("/user/projects", isLoggedIn, catchAsync(async (req, res) => {
@@ -1597,6 +1816,15 @@ app.post("/user/projects", checkSession, isLoggedIn, isActive, checkProjectCap, 
   // Push Project to Account
   account.projects.push(project)
   await account.save();
+
+  // Log Project Creation
+  const userLog = new UserLog({
+    user: userId,
+    action: 'project_creation',
+    details: project._id
+  });
+  
+  await userLog.save();
 
   req.flash('success', 'Successfully made a new project')
   res.redirect(`/user/projects/${project._id}`);
@@ -2497,7 +2725,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/toggleFavorite", isLogg
 }));
 
 // Create New Scenario
-app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, async (req, res) => {
+app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, catchAsync(async (req, res) => {
   if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);
   if(!req.body.assumptions) throw new ExpressError('Invalid assumptions', 400);
   
@@ -2833,7 +3061,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     return res.redirect(`/user/projects/${projectId}/scenarios/${newScenario._id}/headcount/seats`);
   }
   res.redirect(`/user/projects/${projectId}/scenarios/${newScenario._id}/${urlFlow}`);
-});
+}));
 
 app.put("/user/projects/:projectId/scenarios/:scenarioId/resetToOriginal", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;   
@@ -3087,7 +3315,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", up
 
 
 // Add Department to Scenario
-app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
   console.log("Post route running to create department");
   const { projectId, scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -3126,7 +3354,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
   console.log("Setupd departments complete, now redirecting")
 
   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount?highlighted=${newDepartment._id}`);
-});
+}));
 
 // app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
   
@@ -7535,7 +7763,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attribu
 }));
 
 // DELETE: Remove attribute from a scenario
-app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, verifyUser, async (req, res) => {  
+app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {  
   console.log("Hit delete attribute route");
   
   const { scenarioId, attributeId } = req.params;
@@ -7577,7 +7805,7 @@ app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, ve
   await scenario.save();
 
   res.json({ status: "success" });
-});
+}));
 
 
 

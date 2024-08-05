@@ -1,27 +1,129 @@
 <% layout('layouts/boilerplate') %>
 
 <div class="container">
-    <h2>User Settings: <span><u><%= user.fullName %></u> <%= user.admin === true ? "(Admin)" : "" %></span></h2>
+    <h2>User Settings: <span><u><%= user.fullName %></u> <%= user.admin === true ? "(Admin)" : (user.owner ? "(Owner)" : "") %> </span></h2>
     <h5>Email: <%= user.email %></h5>
     <hr>
     
-    <h3>Reset Password</h3>
+    
     
     <!-- Update Password Form -->
+     <div class="row">
+        
+        <div class="col-12 col-md-6 col-lg-4 col-xxl-3">
+            <h3>Reset Password</h3>
+            <form action="/user/updatePassword" method="POST">
+                <div class="form-group mb-3 ">
+                    <label for="newPassword">New Password:</label>
+                    <input type="password" class="form-control" id="newPassword" name="newPassword" required>
+                </div>
+                <div class="form-group mb-3">
+                    <label for="confirmNewPassword">Confirm New Password:</label>
+                    <input type="password" class="form-control" id="confirmNewPassword" name="confirmNewPassword" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Update Password</button>
+            </form>
+        </div>
+
+        
+
+        <% if (user.owner && user.owner === true) { %>
+            <hr class="d-md-none my-3 my-md-0">
+            
+            <div class="col" style="max-height: 400px; overflow-y: scroll;">
+                <h3>Manage <%= user.account.name %> Users <a class="btn btn-sm btn-success" href="/user/newUser">New User</a></h3>
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th scope="col">User</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% usersInAccount.forEach(user => { %>
+                            <tr>
+                                <td><%= user.fullName %> (<%= user.email %>)</td>
+                                <td><%= user.status %></td>
+                                <td>
+                                    <% if(user.owner === false) { %>
+                                        <span class="btn btn-sm btn-danger" user-id="<%= user._id %>">Delete User</span>
+                                    <% } %>
+                                </td>
+                                
+                                
+                            </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
+            
+        <% } %>
+        
+        
+     </div>
     
-    <form action="/user/updatePassword" method="POST">
-        <div class="form-group mb-3 col-12 col-md-6 col-lg-4 col-xxl-3">
-        <label for="newPassword">New Password:</label>
-        <input type="password" class="form-control" id="newPassword" name="newPassword" required>
+
+    <% if (user.owner && user.owner === true) { %>
+        <hr>
+        <h3>User Logs</h3>
+        <div style="max-height: 400px; overflow-y: scroll;">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th scope="col">Timestamp</th>
+                        <th scope="col">User</th>
+                        <th scope="col">Action</th>
+                        <th scope="col">Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% userLogs.forEach(log => { %>
+                        <tr>
+                            <td><%= log.timestamp.toISOString().replace('T', ' ').substring(0, 19) %></td>
+                            <td><%= log.user.fullName %> (<%= log.user.email %>)</td>
+                            <td><%= log.action %></td>
+                            <td><%= log.details %></td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
         </div>
-        <div class="form-group mb-3 col-12 col-md-6 col-lg-4 col-xxl-3">
-        <label for="confirmNewPassword">Confirm New Password:</label>
-        <input type="password" class="form-control" id="confirmNewPassword" name="confirmNewPassword" required>
-        </div>
-        <button type="submit" class="btn btn-primary">Update Password</button>
-    </form>
+
+        <nav aria-label="Page navigation example">
+            <ul class="pagination justify-content-center">
+                <% for (let i = 1; i <= totalPages; i++) { %>
+                    <li class="page-item <%= page === i ? 'active' : '' %>">
+                        <a class="page-link" href="?page=<%= i %>"><%= i %></a>
+                    </li>
+                <% } %>
+            </ul>
+        </nav>
+    <% } %>
 </div>
 
-<script src="/js/preventDoubleClick.js"></script>
+<% if (user.owner && user.owner === true) { %>
+<!-- Delete User Modal -->
+<div class="modal fade" id="deleteUserModal">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+      <div class="modal-content">
+        <div class="modal-header" style="background-color: #88d8f5; color: white;">
+          <h2 class="modal-title">Confirm Deletion</h2>
+        </div>
+        <div class="modal-body">   
+            Are you sure you want to delete this user? This is irreversible.
+        </div>
+        <div class="modal-footer">        
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <form action="" id="deleteUserForm" method="POST">
+            <button type="submit" class="btn btn-danger">Delete User</button>
+          </form>
+        </div>
+      </div>
+    </div>
+</div>
+<% } %>
 
+<script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/user/settings.js"></script>  
   

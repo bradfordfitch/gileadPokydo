@@ -1,5 +1,5 @@
 const { Project, Scenario } = require('../models/project');
-const { User, Company } = require('../models/user');
+const { User, Company, UserLog } = require('../models/user');
 
 module.exports.deleteProject = async (req, res) => {
   const { projectId } = req.params;
@@ -33,6 +33,15 @@ module.exports.deleteProject = async (req, res) => {
       { projects: projectId },
       { $pull: { projects: projectId } }
   );
+
+  // Log Project Deletion
+  const userLog = new UserLog({
+    user: req.user._id,
+    action: 'project_deletion',
+    details: projectId
+  });
+  
+  await userLog.save();
 
   res.redirect(`/user/projects`);
 }

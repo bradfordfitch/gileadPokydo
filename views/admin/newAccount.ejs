@@ -98,6 +98,23 @@
             </div>
           </div>
 
+          <div class="row mt-4 mt-xl-0">
+            <!-- Project Cap Amount -->
+            <div class="col-xl-4 col-12 mt-xl-4 mt-0">
+              <label for="maxAllowedUsers" class="form-label">Max Number of Users</label>
+              <input
+              type="number"
+              step="1"
+              min="0"
+              class="form-control"
+              name="account[maxAllowedUsers]"
+              id="maxAllowedUsers"
+              value="1"
+              />
+              <div class="invalid-feedback">Provide a valid number of users</div>
+            </div>
+          </div>
+
           <!-- Submit Button -->
           <div class="col-12 mt-4 mb-2">
             <button type="submit" class="btn btn-success">Create User</button>
