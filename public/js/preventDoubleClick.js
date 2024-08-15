@@ -145,7 +145,9 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('form').forEach(form => {
         form.addEventListener('submit', function(event) {
 
-            if (!form.hasAttribute('novalidate')) {
+
+
+            if (!form.hasAttribute('novalidate') && form.id !== 'reportIssueForm') {
                 console.log("A form was submitted!")
                 disableAndSpin(form);
             }

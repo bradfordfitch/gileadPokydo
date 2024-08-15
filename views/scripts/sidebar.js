@@ -1,3 +1,41 @@
+const reportIssueModal = new bootstrap.Modal(document.getElementById('reportIssueModal'));
+
+document.getElementById('reportIssueForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+
+    const issueDescription = document.getElementById('issueDescription').value;
+    const currentUrl = window.location.href;
+
+    // Prepare the payload
+    const payload = {
+        message: issueDescription,
+        currentUrl: currentUrl
+    };
+
+    // Use Fetch API to send the data to the backend
+    fetch('/report-issue', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            console.log('Issue reported successfully!');
+        } else {
+            console.log('There was an error reporting the issue: ' + data.error);
+        }
+    })
+    .catch(error => console.error('Error:', error));
+
+    // Close the modal
+    reportIssueModal.hide();
+    showAlert('Issue Submitted', 'primary')
+});
+
+
 
 
 // console.log("NAVBAR")

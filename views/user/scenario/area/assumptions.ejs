@@ -73,7 +73,9 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   >
 </div>
 
-
+<div id="videoContainer" style="display:none;">
+  <i id="closeButton" class="bi bi-x-circle" style="position:absolute; top:0; right:10px; cursor:pointer;"></i>
+</div>
 
 <!-- Placeholder for the alert -->
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
@@ -806,7 +808,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
               </div>
               <div class="tab-pane fade" id="spaceLibrary">
                   <!-- New Space Library -->
-                  <div class="mt-1"  style="display: flex; align-items: center ">
+                  <div class="mt-1 mb-3"  style="display: flex; align-items: center ">
                     <h3>Space Library</h3>
                     <span class="dropend ms-3 mb-1">
                       <a
@@ -818,15 +820,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                     </span>
                   </div>
                   <!-- Search Bar -->
-                  <div class="row">
-                    <div class="mb-3 col-md-6 col-12">
-                      <input
-                        type="text"
-                        class="form-control"
-                        id="searchForSpace"
-                        placeholder="Search" />
-                    </div>  
-                  </div>
+                  
                   <!-- Category Cards -->
                   <div class="row" id="categoryRow">
                     <% for (let i = 0; i < categoryOrder.length; i++) { %>
@@ -1149,7 +1143,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   <div class="col-lg-4">
                     <div class="card p-2">
                       <label class="h5" for="openCirc">Open Circulation</label>
-                      <div class="col-lg-4 col-xxl-3 col-6">
+                      <div class="col-xl-4 col-xxl-3 col-6">
                         <div class="input-group">
                           <input
                             type="number"
@@ -1181,7 +1175,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   <div class="col-lg-4">
                     <div class="card p-2">
                       <label class="h5" for="enclosedCirc">Enclosed Circulation</label>
-                      <div class="col-lg-4 col-xxl-3 col-6">
+                      <div class="col-xl-4 col-xxl-3 col-6">
                         <div class="input-group">
                           <input
                               type="number"
@@ -1214,7 +1208,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   <div class="col-lg-4">
                     <div class="card p-2">
                       <label class="h5" for="lossFactor">Loss Factor</label>
-                      <div class="col-lg-4 col-xxl-3 col-6">
+                      <div class="col-xl-4 col-xxl-3 col-6">
                         <div class="input-group">
                           <input
                               type="number"

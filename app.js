@@ -575,9 +575,6 @@ app.get("/login", (req, res) => {
 
 function getClientIp(req) {
   const xForwardedFor = req.headers['x-forwarded-for'];
-  console.log("xForwardedFor Object:")
-  console.log(xForwardedFor)
-  console.log('Request Headers:', req.headers);
 
   if (xForwardedFor) {
     return xForwardedFor.split(',')[0].trim();
@@ -597,8 +594,8 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
     }
 
     const userIp = getClientIp(req); // Get the user's IP address using the new function
-    console.log("User IP: ", userIp);
-    console.log("Stored IP: ", user.ipAddress);
+    // console.log("User IP: ", userIp);
+    // console.log("Stored IP: ", user.ipAddress);
 
     if (user.ipAddress && user.ipAddress !== userIp) {
       const oneTimeToken = crypto.randomBytes(32).toString('hex');
@@ -839,9 +836,9 @@ const checkSession = async (req, res, next) => {
     return res.redirect('/login');
   }
 
-  console.log("Check Session Middleware!")
-  console.log("User Object IP: ", req.user.ipAddress)
-  console.log("Current IP: ", getClientIp(req))
+  // console.log("Check Session Middleware!")
+  // console.log("User Object IP: ", req.user.ipAddress)
+  // console.log("Current IP: ", getClientIp(req))
 
   const userIp = getClientIp(req);
 
@@ -910,7 +907,29 @@ app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
 
 
 
+app.post('/report-issue', isLoggedIn, catchAsync(async (req, res) => {
+  const { message, currentUrl } = req.body;
 
+  if (!message) {
+      return res.status(400).send({ error: 'Message is required' });
+  }
+
+  const emailMessage = {
+      to: 'contact@pokydo.com',
+      from: 'contact@pokydo.com',
+      subject: 'Error Reported',
+      text: `An error has been reported on the following page:\n\nURL: ${currentUrl}\n\nMessage: ${message}`,
+      html: `<p>An error has been reported on the following page:</p><p><strong>URL:</strong> ${currentUrl}</p><p><strong>Message:</strong> ${message}</p>`
+  };
+
+  try {
+      await sgMail.send(emailMessage);
+      return res.status(200).send({ success: true, message: 'Issue reported successfully!' });
+  } catch (error) {
+      console.error('Failed to send issue report email', error);
+      return res.status(500).send({ error: 'Failed to send the issue report email' });
+  }
+}));
 
 // Route the user hits when they request a reset
 // This creates token and sends reset email

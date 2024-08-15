@@ -307,25 +307,30 @@ document.addEventListener('DOMContentLoaded', function() {
     })
 })()
 
+
+
+// Help Videos
 document.getElementById('helpButton').addEventListener('click', function() {
+    
     let videoContainer = document.getElementById('videoContainer');
     
     // Toggle video display logic
     if (videoContainer.style.display === 'none' || videoContainer.style.display === '') {
-      const videoHTML = '<iframe id="videoIframe" width="100%" height="100%" src="https://www.youtube.com/embed/loAj6XWhRKE?autoplay=1&mute=1" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>';
+      const videoHTML = '<iframe width="100%" height="100%" src="https://www.youtube.com/embed/MSZtjKwFtCw?si=Iipw-K8OGrtaoUKp"   title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
       videoContainer.style.display = 'block';
       videoContainer.innerHTML = videoHTML + videoContainer.innerHTML; // Prepend to keep close button
     } else {
+        console.log("video container already visible")
       videoContainer.style.display = 'none';
       videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
     }
   });
   
-  // Close button functionality
-  document.getElementById('videoContainer').addEventListener('click', function(e) {
+// Close button functionality
+document.getElementById('videoContainer').addEventListener('click', function(e) {
     if (e.target && e.target.id === 'closeButton') {
-      let videoContainer = document.getElementById('videoContainer');
-      videoContainer.style.display = 'none';
-      videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
+        let videoContainer = document.getElementById('videoContainer');
+        videoContainer.style.display = 'none';
+        videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
     }
-  });
+});

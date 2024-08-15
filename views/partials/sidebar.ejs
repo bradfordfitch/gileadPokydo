@@ -9,6 +9,7 @@
 
     .nav-link.align-items-end {
         margin-top: auto;
+        
     }
 
     .sidebar {
@@ -25,7 +26,7 @@
         
     }
 
-    #helpButton {
+    #helpButton, #reportBug {
         text-align: left; /* Aligns text to the left */
         display: flex; /* Makes the button's contents flex items */
         align-items: center; /* Vertically centers the items, optional */
@@ -148,9 +149,15 @@
             </div>
             
             <hr class="my-2">
+            
             <button id="helpButton" class="nav-link ps-2 theNav text-white align-items-end">
                 <i class="bi bi-life-preserver me-2"></i>Help
             </button>
+
+            <button id="reportBug" class="nav-link ps-2 theNav text-white align-items-end" data-bs-toggle="modal" data-bs-target="#reportIssueModal">
+                <i class="fa-regular fa-paper-plane me-2"></i>Report Issue
+            </button>
+            
         </ul>
         
         <hr>
@@ -179,7 +186,29 @@
 </div>
 
 
-
+<!-- Report Issue Modal -->
+<div class="modal fade" id="reportIssueModal" tabindex="-1" aria-labelledby="reportIssueModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="reportIssueModalLabel">Report an Issue</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="reportIssueForm">
+            <div class="mb-3">
+              <label for="issueDescription" class="form-label">Describe the issue</label>
+              <textarea class="form-control" id="issueDescription" rows="3" placeholder="Enter a brief description of the issue..." required></textarea>
+            </div>
+            <div class="modal-footer">
+              <button type="submit" class="btn btn-primary">Submit</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+</div>
+  
   
 
 

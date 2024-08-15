@@ -932,3 +932,26 @@ document.querySelectorAll('.increment').forEach(element => {
 /////////////////////////////
 
 
+// Help Videos
+document.getElementById('helpButton').addEventListener('click', function() {
+  let videoContainer = document.getElementById('videoContainer');
+  
+  // Toggle video display logic
+  if (videoContainer.style.display === 'none' || videoContainer.style.display === '') {
+    const videoHTML = '<iframe width="100%" height="100%" src="https://www.youtube.com/embed/Hl8BUCODBQ8?si=kyvQCA2X7lrz9fSi"   title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
+    videoContainer.style.display = 'block';
+    videoContainer.innerHTML = videoHTML + videoContainer.innerHTML; // Prepend to keep close button
+  } else {
+    videoContainer.style.display = 'none';
+    videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
+  }
+});
+
+// Close button functionality
+document.getElementById('videoContainer').addEventListener('click', function(e) {
+  if (e.target && e.target.id === 'closeButton') {
+    let videoContainer = document.getElementById('videoContainer');
+    videoContainer.style.display = 'none';
+    videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
+  }
+});
