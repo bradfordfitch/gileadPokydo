@@ -2063,6 +2063,7 @@ function updateLevelOfSharing(value) {
       // If beginOperation returns false, it means an operation is already in progress.
       return;
     }
+    lockInputs('scenario-setting')
     showAlert('Updating scenario settings...', 'primary', true);
     let collaborationAllocation;
     // Directly retrieve the currently selected value for collaboration allocation
@@ -2510,6 +2511,7 @@ function updateLevelOfSharing(value) {
         console.error("Error:", error);
     })
     .finally(() => {
+      unlockInputs('scenario-setting')
       endOperation();
     });
   }
@@ -2522,7 +2524,7 @@ function updateLevelOfSharing(value) {
       // If beginOperation returns false, it means an operation is already in progress.
       return;
     }
-    
+    lockInputs('advancedIndividual')
     showAlert('Updating assumptions...', 'primary', true);
     console.log("Hit Saved Advanced Individual Assumptions");
   
@@ -2665,6 +2667,7 @@ function updateLevelOfSharing(value) {
       console.log("Error: ", error);
     })
     .finally(() => {
+        unlockInputs('advancedIndividual')
         endOperation();
     });
   }
@@ -2752,7 +2755,7 @@ function updateLevelOfSharing(value) {
       input.addEventListener('input', (event) => {
         clearTimeout(scenarioDebounceTimer);
         scenarioDebounceTimer = setTimeout(() => {
-          updateScenarioSettings();
+          updateScenarioSettings(); // Ensure this function is asynchronous
         }, 1500); // Adjust delay as needed
       });
     });
@@ -2761,15 +2764,27 @@ function updateLevelOfSharing(value) {
       input.addEventListener('input', () => {
         clearTimeout(scenarioDebounceTimer);
         scenarioDebounceTimer = setTimeout(() => {
-          
-          
-          saveAdvancedIndividual(scenarioId);
+          saveAdvancedIndividual(scenarioId); // Ensure this function is asynchronous
         }, 1500);
       })
-    })
+    });
   });
 
- 
+  const lockInputs = (specificClass) => {
+    console.log("Locking inputs");
+    document.querySelectorAll(`.${specificClass}`).forEach(input => {
+      input.disabled = true; // Disable the input
+      console.log("Input disabled: ", input);
+    });
+  }
+  
+  const unlockInputs = (specificClass) => {
+    console.log("Unlocking inputs");
+    document.querySelectorAll(`.${specificClass}`).forEach(input => {
+      input.disabled = false; // Enable the input
+      console.log("Input enabled: ", input);
+    });
+  }
 
 
 ////////////////////////////////
@@ -3053,7 +3068,7 @@ document.getElementById('helpButton').addEventListener('click', function() {
   
   // Toggle video display logic
   if (videoContainer.style.display === 'none' || videoContainer.style.display === '') {
-    const videoHTML = '<iframe width="100%" height="100%" src="https://www.youtube.com/embed/Hl8BUCODBQ8?si=kyvQCA2X7lrz9fSi"   title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
+    const videoHTML = '<iframe width="100%" height="100%" src="https://www.youtube.com/embed/0TubIsjGaN0?si=WfFP7ObVMEL_xLJ-"   title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
     videoContainer.style.display = 'block';
     videoContainer.innerHTML = videoHTML + videoContainer.innerHTML; // Prepend to keep close button
   } else {

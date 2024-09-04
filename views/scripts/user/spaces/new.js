@@ -566,7 +566,7 @@ document.getElementById('helpButton').addEventListener('click', function() {
   
   // Toggle video display logic
   if (videoContainer.style.display === 'none' || videoContainer.style.display === '') {
-    const videoHTML = '<iframe width="100%" height="100%" src="https://www.youtube.com/embed/7nYZmPAM2fI?si=RmHncWFAx1ioZJus"  title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
+    const videoHTML = '<iframe width="100%" height="100%" src="https://www.youtube.com/embed/Z05LB9kWp2k?si=dhONPgNoLshG7_oG"  title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
     videoContainer.style.display = 'block';
     videoContainer.innerHTML = videoHTML + videoContainer.innerHTML; // Prepend to keep close button
   } else {
