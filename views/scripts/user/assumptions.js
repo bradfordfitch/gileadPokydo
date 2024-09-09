@@ -479,6 +479,7 @@ async function saveChangesAndRedirect(scenarioId) {
     // If beginOperation returns false, it means an operation is already in progress.
     return;
   }
+  lockInputs("scenario-setting");
   showAlert('Updating assumptions...', 'primary', true);
   console.log("HIT SAVE CHANGES AND REDIRECT")
     // Prevent the default form submission
@@ -569,7 +570,7 @@ async function saveChangesAndRedirect(scenarioId) {
         showAlert("Error updating assumptions", "danger")
         console.error('Error:', error);
     }
-
+    unlockInputs("scenario-setting")
     endOperation();
 }
 
@@ -2102,3 +2103,22 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
     videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
   }
 });
+
+
+
+// Protect form while saving
+const lockInputs = (specificClass) => {
+  console.log("Locking inputs");
+  document.querySelectorAll(`.${specificClass}`).forEach(input => {
+    input.disabled = true; // Disable the input
+    console.log("Input disabled: ", input);
+  });
+}
+
+const unlockInputs = (specificClass) => {
+  console.log("Unlocking inputs");
+  document.querySelectorAll(`.${specificClass}`).forEach(input => {
+    input.disabled = false; // Enable the input
+    console.log("Input enabled: ", input);
+  });
+}

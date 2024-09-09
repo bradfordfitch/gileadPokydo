@@ -326,7 +326,7 @@ async function saveAdvancedIndividual(scenarioId) {
     // If beginOperation returns false, it means an operation is already in progress.
     return;
   }
-
+  lockInputs('advancedIndividual');
   showAlert('Updating advanced seating assumptions...', 'primary', true);
   console.log("Hit Saved Advanced Individual Assumptions");
 
@@ -375,6 +375,7 @@ async function saveAdvancedIndividual(scenarioId) {
       showAlert("Error updating seating assumptions", "danger")
   })
   .finally(() => {
+      unlockInputs('advancedIndividual')
       endOperation();
   });
 }
@@ -418,6 +419,7 @@ function handleFormChange(event) {
     // If beginOperation returns false, it means an operation is already in progress.
     return;
   }
+  lockInputs('scenario-setting');
   const assignedPopulationInput = document.getElementById("assignedPopulationInput");
   const sharingPopulationInput = document.getElementById("sharingPopulationInput");
   const levelOfSharingInput = document.getElementById("levelOfSharingInput");
@@ -495,6 +497,7 @@ function handleFormChange(event) {
       showAlert('Error updating seating assumptions', 'danger');
   })
   .finally(() => {
+    unlockInputs('scenario-setting');
     endOperation();
   });
 }
@@ -736,3 +739,21 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
     videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
   }
 });
+
+
+// Protect form while saving
+const lockInputs = (specificClass) => {
+  console.log("Locking inputs");
+  document.querySelectorAll(`.${specificClass}`).forEach(input => {
+    input.disabled = true; // Disable the input
+    console.log("Input disabled: ", input);
+  });
+}
+
+const unlockInputs = (specificClass) => {
+  console.log("Unlocking inputs");
+  document.querySelectorAll(`.${specificClass}`).forEach(input => {
+    input.disabled = false; // Enable the input
+    console.log("Input enabled: ", input);
+  });
+}
