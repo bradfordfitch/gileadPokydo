@@ -454,6 +454,74 @@ departmentSchema.virtual("assignedPopulation").get(function () {
 //   return this.netAreaAssignedSeats + this.netAreaSharedSeats;
 // });
 
+
+
+// Survey Stuff
+
+const policySchema = new Schema ({
+  shortName: String,
+  description: String,
+  isViable: {
+    type: Boolean,
+    default: true
+  },
+  isShifted: {
+    type: Boolean,
+    default: false
+  },
+  isSelected: {
+    type: Boolean,
+    default: false
+  },
+  mustBeInOfficePop: {
+    type: Number,
+    default: 0
+  }
+})
+
+const questionOptionSchema = new Schema ({
+  label: String,
+  value: String,
+  isSelected: {
+    type: Boolean,
+    default: false
+  },
+  nextQuestion: Number,
+  isFinal: {
+    type: Boolean,
+    default: false
+  },
+  nonviablePolicies: [policySchema] 
+})
+
+const questionSchema = new Schema ({
+  qId: Number,
+  question: String,
+  options: [questionOptionSchema],
+  isVisible: {
+    type: Boolean,
+    default: false
+  },
+  scale: {
+    type: String,
+    enum: ["selectOne", "selectMultiple", "percent"]
+  }
+})
+
+const surveySchema = new Schema ({
+  currentQuestion: questionSchema,
+  lastQuestion: questionSchema,
+  questions: [questionSchema],
+  viablePolicies: [policySchema],
+  nonViablePolicies: [policySchema],
+  selectedPolicy: policySchema
+})
+
+
+
+
+
+
 const defaultSeatsSchema = new Schema({
   dsr: { type: Number, default: 1.0 },
   percentAssigned: Number,
@@ -601,6 +669,21 @@ const scenarioSchema = new Schema({
     dueDate: {
       type: Date,
       default: null
+    },
+    policySurvey: {
+      policy: {
+        type: String,
+        enum: ["fullTimeInOffice", "fullEmployeeChoice", "minDays", "specificDaysAndMinDays", "specificDaysOnly"]
+      },
+      hasShift: {
+        type: Boolean,
+        default: false
+      },
+      inputs: {
+        avgShowUp: {type: Number, default: 70 },
+        sdShowUp: {type: Number, default: 15 },
+        riskThreshold: {type: Number, default: 95 }
+      }
     }
   },
   opts
@@ -751,7 +834,11 @@ module.exports = {
   Department: mongoose.model("Department", departmentSchema),
   Project: mongoose.model("Project", projectSchema),
   Attribute: mongoose.model("Attribute", attributeSchema),
-  Image: mongoose.model("Image", imageSchema)
+  Image: mongoose.model("Image", imageSchema),
+  Policy: mongoose.model("Policy", policySchema),
+  Survey: mongoose.model("Survey", surveySchema),
+  QuestionOption: mongoose.model("QuestionOption", questionOptionSchema),
+  Question: mongoose.model("Question", questionSchema)
 };
 
 // projectSchema.virtual('planningYear').get(function () {

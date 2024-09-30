@@ -10,6 +10,8 @@ const mongoose = require("mongoose");
 const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema, attributeSchema } = require('./schemas.js')
 
 const catchAsync = require('./utils/catchAsync');
+
+// Controllers
 const scenarios = require("./controllers/scenarios");
 const projects = require("./controllers/projects");
 const departments = require("./controllers/departments");
@@ -17,6 +19,8 @@ const spaceFunctions = require("./controllers/spaces");
 const programFunctions = require("./controllers/programs");
 const imageFunctions  = require("./controllers/images");
 const area = require("./controllers/area");
+// const survey = require("./controllers/survey")
+
 const methodOverride = require("method-override");
 const axios = require("axios");
 const passport = require('passport');
@@ -8141,6 +8145,393 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/toggleO
   }
 
 }));
+
+app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  let hasPolicySurvey;
+  if (scenario.policySurvey.policy) {
+    hasPolicySurvey = true
+  } else {
+    hasPolicySurvey = false
+  }
+  
+  res.render("user/occupancyPlanner/survey.ejs", {hasPolicySurvey, projectId, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '' });
+}))
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { shorthand } = req.body;
+  const { scenarioId } = req.params;
+
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  scenario.policySurvey.policy = shorthand;
+
+  await scenario.save();
+  
+  res.json({ status: "success" });
+}))
+
+app.get("")
+
+
+app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  let viableMethods;
+  if (scenario.policySurvey.policy) {
+    const { policy } = scenario.policySurvey
+
+    console.log("Policy: ", policy)
+    
+    
+    if (policy === "fullTimeInOffice") {
+      viableMethods = {
+        recommended: [
+          {
+            shortName: '100% Assigned',
+            sharing: 'None',
+            description: 'Traditional office planning with no seat sharing (1:1 Sharing Ratio)',
+            needsMoreData: false,
+            pros: [
+              "Less likely to ever run out of seats",
+                "Simplicity", 
+                "Perceived value some attribute to having their own seat"
+            ],  
+            cons: [
+              "Not space efficient, expensive", 
+              "Less internal mobility in the office"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+          },
+          {
+            shortName: 'Beta Distribution Model',
+            sharing: 'Low to Moderate',
+            description: 'Even with a fully in-office policy, few organizations approach 100% in-office attendance on average. As a result, there can be room for a low amount of desk sharing for some or all of the employee population.',
+            needsMoreData: true,
+            dataRequirements: 'While exact data is not required, employee show-up rate data to the office is invaluable.',
+            pros: ["More space efficient", "Promotes activity-based working"],  
+            cons: [
+              "Possibility of running out of seats",
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullTimeInOffice/betaDistribution` 
+          } 
+        ],
+
+        notRecommended: []
+      }
+    }
+
+    if (policy === "fullEmployeeChoice") {
+      viableMethods = {
+        recommended: [
+          {
+            shortName: 'Peak Occupancy Planning',
+            sharing: 'Low to Aggressive',
+            description: 'Plan seating requirements around empirical or expected attendance peaks in the office',
+            needsMoreData: true,
+            dataRequirements: 'Existing office peak attendance data is recommended, either overall or broken out by day of the week.',
+            pros: ["Might be more representative of the days you really need to plan for"],  
+            cons: [
+              "Not a reliable calculation method if the policy is new and lacks data", 
+              "Historical peak attendance data may not be indicative of future attendance data",
+              "Possibility of running out of seats",
+              "Potential for too many seats on non-peak days", 
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullEmployeeChoice/peakOccupancyPlanning`
+          }, 
+          {
+            shortName: 'Employee Segmentation by WFH Preference',
+            sharing: 'Low to Aggressive',
+            description: 'Perhaps the best way to arrive at seating requirements retroactively through survey data or benchmark data, estimate expected attendance peaks by overall work-from-home preferences and day of the week preferences.',
+            needsMoreData: true,
+            dataRequirements: 'While exact data is not required, employee preference data is preferred over using benchmark data.',
+            pros: ["Safer approach if the policy is new", "Data can be gathered retroactively", "More benchmark data available"],  
+            cons: [
+              "Self-reported employee preference data can be unreliable",
+              "Possibility of running out of seats",
+              "Potential for too many seats on non-peak days",
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullEmployeeChoice/employeeSegmentation`
+          }
+        ],
+
+        notRecommended: [
+          {
+            shortName: '100% Assigned',
+            sharing: 'None',
+            description: 'Traditional office planning with no seat sharing (1:1 Sharing Ratio)',
+            needsMoreData: false,
+            pros: [
+              "Less likely to ever run out of seats",
+              "Perceived value some attribute to having their own seat"
+            ],  
+            cons: [
+              "Not space efficient, expensive",
+              "Less internal mobility in the office"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+          }
+        ]
+      }
+    }
+
+    if (policy === "specificDaysOnly") {
+      viableMethods = {
+        recommended: [
+          {
+            shortName: 'Anchor Days + Employee Segmentation by WFH Preference',
+            sharing: 'Low to Aggressive',
+            description: 'Perhaps the best way to arrive at seating requirements retroactively through survey data or benchmark data, estimate expected attendance peaks by overall work-from-home preferences and day of the week preferences.',
+            needsMoreData: true,
+            dataRequirements: 'While exact data is not required, employee preference data is preferred over using benchmark data.',
+            pros: [
+              "Safer approach if the policy is new", 
+              "Data can be gathered retroactively", 
+              "More benchmark data available"
+            ],  
+            cons: [
+              "Self-reported employee preference data can be unreliable",
+              "Possibility of running out of seats",
+              "Potential for too many seats on non-peak days",
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/specificDaysOnly/employeeSegmentation`
+          },
+          {
+            shortName: 'Peak Occupancy Planning',
+            sharing: 'Low to Aggressive',
+            description: 'Plan seating requirements around empirical or expected attendance peaks in the office',
+            needsMoreData: true,
+            dataRequirements: 'Existing office peak attendance data is recommended, either overall or broken out by day of the week.',
+            pros: ["Might be more representative of the days you really need to plan for"],  
+            cons: [
+              "Not a reliable calculation method if the policy is new and lacks data", 
+              "Historical peak attendance data may not be indicative of future attendance data",
+              "Possibility of running out of seats",
+              "Potential for too many seats on non-peak days", 
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/specificDaysOnly/peakOccupancyPlanning`
+          }
+          
+        ],
+
+        notRecommended: [
+          {
+            shortName: '100% Assigned',
+            sharing: 'None',
+            description: 'Traditional office planning with no seat sharing (1:1 Sharing Ratio)',
+            needsMoreData: false,
+            pros: ["Less likely to ever run out of seats", "Perceived value some attribute to having their own seat"],  
+            cons: ["Not space efficient, expensive", "Less internal mobility in the office"],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+          }
+        ]
+      }
+    }
+
+    if (policy === "minDays") {
+      viableMethods = {
+        recommended: [
+          {
+            shortName: 'Employee Segmentation by WFH Preference',
+            sharing: 'Low to Aggressive',
+            description: 'Perhaps the best way to arrive at seating requirements retroactively through survey data or benchmark data',
+            needsMoreData: true,
+            dataRequirements: 'While exact data is not required, employee preference data .',
+            pros: [
+              "Safer approach if the policy is new", 
+              "Data can be gathered retroactively", 
+              "More benchmark data available"
+            ],  
+            cons: [
+              "Self-reported employee preference data can be unreliable",
+              "Possibility of running out of seats",
+              "Potential for too many seats on non-peak days", 
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/minDays/employeeSegmentation`
+          },
+          {
+            shortName: 'Peak Occupancy Planning',
+            sharing: 'Low to Aggressive',
+            description: 'Plan seating requirements around empirical or expected attendance peaks in the office',
+            needsMoreData: true,
+            dataRequirements: 'Existing office peak attendance data is recommended, either overall or broken out by day of the week.',
+            pros: ["Might be more representative of the days you really need to plan for"],  
+            cons: [
+              "Not a reliable calculation method if the policy is new and lacks data", 
+              "Historical peak attendance data may not be indicative of future attendance data",
+              "Possibility of running out of seats",
+              "Potential for too many seats on non-peak days", 
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/minDays/peakOccupancyPlanning`
+          }
+          
+        ],
+
+        notRecommended: [
+          {
+            shortName: '100% Assigned',
+            sharing: 'None',
+            description: 'Traditional office planning with no seat sharing (1:1 Sharing Ratio)',
+            needsMoreData: false,
+            pros: [
+              "Less likely to ever run out of seats",
+              "Perceived value some attribute to having their own seat"
+            ],  
+            cons: [
+              "Not space efficient, expensive",
+              "Less internal mobility in the office"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+          }
+        ]
+      }
+    }
+
+    if (policy === "specificDaysAndMinDays") {
+      viableMethods = {
+        recommended: [
+          {
+            shortName: 'Anchor Days + Employee Segmentation by WFH Preference',
+            sharing: 'Low to Aggressive',
+            description: 'Perhaps the best way to arrive at seating requirements retroactively through survey data or benchmark data, estimate expected attendance peaks by overall work-from-home preferences and day of the week preferences.',
+            needsMoreData: true,
+            dataRequirements: 'While exact data is not required, employee preference data is preferred over using benchmark data.',
+            pros: [
+              "Safer approach if the policy is new", 
+              "Data can be gathered retroactively", 
+              "More benchmark data available"
+            ],  
+            cons: [
+              "Self-reported employee preference data can be unreliable",
+              "Possibility of running out of seats",
+              "Potential for too many seats on non-peak days",
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/specificDaysAndMinDays/employeeSegmentation`
+          },
+          {
+            shortName: 'Peak Occupancy Planning',
+            sharing: 'Low to Aggressive',
+            description: 'Plan seating requirements around empirical or expected attendance peaks in the office',
+            needsMoreData: true,
+            dataRequirements: 'Existing office peak attendance data is recommended, either overall or broken out by day of the week.',
+            pros: ["Might be more representative of the days you really need to plan for"],  
+            cons: [
+              "Not a reliable calculation method if the policy is new and lacks data", 
+              "Historical peak attendance data may not be indicative of future attendance data",
+              "Possibility of running out of seats",
+              "Potential for too many seats on non-peak days", 
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/specificDaysAndMinDays/peakOccupancyPlanning`
+          }
+          
+        ],
+
+        notRecommended: [
+          {
+            shortName: '100% Assigned',
+            sharing: 'None',
+            description: 'Traditional office planning with no seat sharing (1:1 Sharing Ratio)',
+            needsMoreData: false,
+            pros: ["Less likely to ever run out of seats", "Perceived value some attribute to having their own seat"],  
+            cons: ["Not space efficient, expensive", "Less internal mobility in the office"],
+            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+          }
+        ]
+      }
+    }
+
+  }
+
+  res.json({viableMethods})
+}));
+
+// Calculation Pages
+
+
+//// Beta Distribution
+app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  // let hasPolicySurvey;
+  // if (scenario.policySurvey.policy) {
+  //   hasPolicySurvey = true
+  // } else {
+  //   hasPolicySurvey = false
+  // }
+  
+  res.render("user/occupancyPlanner/betaDistribution.ejs", {projectId, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', policySurvey: scenario.policySurvey });
+}))
+
+//// Save Beta Distribution Inputs
+app.put("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  // let hasPolicySurvey;
+  // if (scenario.policySurvey.policy) {
+  //   hasPolicySurvey = true
+  // } else {
+  //   hasPolicySurvey = false
+  // }
+  
+  res.render("user/occupancyPlanner/betaDistribution.ejs", {projectId, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', policySurvey: scenario.policySurvey });
+})) 
+
+//// Calculate Beta Distribution
+app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/calculate", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  
+  console.log("Body: ", req.body)
+
+
+  const results = [];
+
+  // const results = {
+  //   planningShowUp,
+  //   sharingRatio
+  // }
+
+  res.json({results})
+}))
 
 app.all('*', (req, res, next) => {
   next(new ExpressError('Page Not Found', 404))

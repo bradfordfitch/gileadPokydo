@@ -1,0 +1,96 @@
+<% layout('layouts/boilerplate') %>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<h1>Occupancy Planner</h1>
+<h5>Select from the following in-office policies the one that best describes your organization.</h5>
+
+<hr>
+
+<div class="row">
+    <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
+        <div class="card <%= currentSelectedPolicy === 'fullTimeInOffice' ? 'selectedCard' : '' %>" id="card-fullTimeInOffice">
+            <div class="card-body">
+              <h5 class="card-title">Full Time in the Office</h5>
+              <p class="card-text">Employees are expected to come into the office 5 days per week.</p>
+              <button type="button" class="btn policies <%= currentSelectedPolicy === 'fullTimeInOffice' ? 'btn-dark selected' : 'btn-outline-dark' %>" shorthand="fullTimeInOffice">Select<%- currentSelectedPolicy === 'fullTimeInOffice' ? 'ed <i class="bi bi-check-circle"></i>' : '' %></button>
+            </div>
+        </div>
+    </div>
+    <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
+        <div class="card <%= currentSelectedPolicy === 'fullEmployeeChoice' ? 'selectedCard' : '' %>" id="card-fullEmployeeChoice">
+            <div class="card-body">
+              <h5 class="card-title">Full Employee Choice</h5>
+              <p class="card-text">Employees can come in as much or as little as they want to the office.</p>
+              <button type="button" class="btn policies <%= currentSelectedPolicy === 'fullEmployeeChoice' ? 'btn-dark selected' : 'btn-outline-dark' %>" shorthand="fullEmployeeChoice">Select<%- currentSelectedPolicy === 'fullEmployeeChoice' ? 'ed <i class="bi bi-check-circle"></i>' : '' %></button>
+            </div>
+        </div>
+    </div>
+    <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
+        <div class="card <%= currentSelectedPolicy === 'specificDaysOnly' ? 'selectedCard' : '' %>" id="card-specificDaysOnly">
+            <div class="card-body">
+              <h5 class="card-title">Specific Days in the Office</h5>
+              <p class="card-text">Employees must come in on certain days of the week (these days are staggered by certain departments).</p>
+              <button type="button" class="btn policies <%= currentSelectedPolicy === 'specificDaysOnly' ? 'btn-dark selected' : 'btn-outline-dark' %>" shorthand="specificDaysOnly">Select<%- currentSelectedPolicy === 'specificDaysOnly' ? 'ed <i class="bi bi-check-circle"></i>' : '' %></button>
+            </div>
+        </div>
+    </div>
+    <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
+        <div class="card <%= currentSelectedPolicy === 'minDays' ? 'selectedCard' : '' %>" id="card-minDays">
+            <div class="card-body">
+              <h5 class="card-title">Minimum Days in the Office</h5>
+              <p class="card-text">Employees must come into the office a certain number of days (ex: they must come to the office 3 days per week but the employee chooses what days those are).</p>
+              <button type="button" class="btn policies <%= currentSelectedPolicy === 'minDays' ? 'btn-dark selected' : 'btn-outline-dark' %>" shorthand="minDays">Select<%- currentSelectedPolicy === 'minDays' ? 'ed <i class="bi bi-check-circle"></i>' : '' %></button>
+            </div>
+        </div>
+    </div>
+    <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
+        <div class="card <%= currentSelectedPolicy === 'specificDaysAndMinDays' ? 'selectedCard' : '' %>" id="card-specificDaysAndMinDays">
+            <div class="card-body">
+              <h5 class="card-title">Specific Days + Min. Days in the Office</h5>
+              <p class="card-text">Employees must come in on certain days of the week plus more days of the week of their choice (ex: they must be in on tuesdays and thursdays plus a third day of the week of their choice).</p>
+              <button type="button" class="btn policies <%= currentSelectedPolicy === 'specificDaysAndMinDays' ? 'btn-dark selected' : 'btn-outline-dark' %>" shorthand="specificDaysAndMinDays">Select<%- currentSelectedPolicy === 'specificDaysAndMinDays' ? 'ed <i class="bi bi-check-circle"></i>' : '' %></button>
+            </div>
+        </div>
+    </div>
+    
+</div>
+
+<hr class="" id="potentialCalculationsHr">
+
+<h3 class="calculationMethodHeaders <%= currentSelectedPolicy.length === 0 ? 'd-none' : '' %>">Viable Calculation Methods</h3>
+<h5 class="calculationMethodHeaders <%= currentSelectedPolicy.length === 0 ? 'd-none' : '' %>">Select the seat calculation method that best fits your needs.</h5>
+
+<h4 class="d-none" id="loadingMessage"> <span class="badge text-bg-warning rounded-pill">Retrieving potential seat calculation methods <span class="spinner-border spinner-border-sm" role="status"></span></span> </h4> 
+<h4 id="recommendedOptionsBadge" class="btn btn-success <%= currentSelectedPolicy.length === 0 ? 'd-none' : '' %>">Recommended</h4>
+<div  class="row" id="recommendedMethods">
+
+</div>
+<hr class="mt-1">
+<h4 id="otherOptionsBadge" class="btn btn-secondary <%= currentSelectedPolicy.length === 0 ? 'd-none' : '' %>">Other Options</h4>
+<div class="row" id="notRecommendedMethods"></div>
+
+</div>
+
+<div 
+    id="data" 
+    style="display: none;" 
+    project-id="<%= projectId %>" 
+    scenario-id="<%= scenarioId %>"
+    current-selected-policy="<%= currentSelectedPolicy %>"
+    >
+</div>
+
+<script src="/scripts/preventDoubleFormSubmit.js"></script>
+<script src="/scripts/user/occupancyPlanner/survey.js"></script>
+
+
+<style>
+    .card:hover {
+        background-color: rgb(226, 245, 252);
+    }
+
+    .selectedCard {
+        background-color: rgb(226, 245, 252);
+    }
+</style>
