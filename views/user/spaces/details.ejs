@@ -334,7 +334,7 @@
                     name="space[size][min]" 
                     aria-describedby="unitOfMeasurement" 
                     min="0"/>
-                    <span class="input-group-text"><%= project.shortGenericUnitOfMeasurement %></span>
+                    <span class="input-group-text"><%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? 'SF' : 'SqM' %> </span>
                   </div>
                 </div>
                 <div class="col-4 variableSize">
@@ -347,7 +347,7 @@
                     name="space[size][max]" 
                     aria-describedby="unitOfMeasurement" 
                     min="0"/>
-                    <span class="input-group-text"><%= project.shortGenericUnitOfMeasurement %></span>
+                    <span class="input-group-text"><%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? 'SF' : 'SqM' %> </span>
                   </div>
                 </div>
               </div>

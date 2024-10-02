@@ -139,7 +139,7 @@
           <% if (project.currentRentable) { %>
             <div class="col-12 mt-2 col-lg-4 px-lg-1">
               <div class="card p-2 text-center">
-                <strong id="halfP" style="font-size: .9rem;">RSF</strong>
+                <strong id="halfP" style="font-size: .9rem;"><%= project.unitOfMeasurement==="Square Feet" ? 'RSF' : 'RSqM' %></strong>
                 <p class="lead mb-0"><%= project.currentRentable.toLocaleString("en-US") %></p>
               </div> 
             </div>
