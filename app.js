@@ -28,6 +28,8 @@ const LocalStrategy = require('passport-local');
 const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
 const cookieParser = require('cookie-parser');
+// Fancy Math Package
+const jStat = require('jstat');
 
 const {
   Space,
@@ -8146,8 +8148,8 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/toggleO
 
 }));
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
-  const { projectId, scenarioId } = req.params;
+app.get("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
   
   // Find the master scenario
   const scenario = await Scenario.findById(scenarioId);
@@ -8163,10 +8165,10 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner", isLo
     hasPolicySurvey = false
   }
   
-  res.render("user/occupancyPlanner/survey.ejs", {hasPolicySurvey, projectId, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '' });
+  res.render("user/occupancyPlanner/survey.ejs", {hasPolicySurvey, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '' });
 }))
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
   const { shorthand } = req.body;
   const { scenarioId } = req.params;
 
@@ -8186,7 +8188,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner", isLo
 app.get("")
 
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   const scenario = await Scenario.findById(scenarioId);
@@ -8219,7 +8221,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Not space efficient, expensive", 
               "Less internal mobility in the office"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
           },
           {
             shortName: 'Beta Distribution Model',
@@ -8232,7 +8234,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Possibility of running out of seats",
               "Change management if switching to unassigned seating"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullTimeInOffice/betaDistribution` 
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullTimeInOffice/betaDistribution` 
           } 
         ],
 
@@ -8257,7 +8259,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Potential for too many seats on non-peak days", 
               "Change management if switching to unassigned seating"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullEmployeeChoice/peakOccupancyPlanning`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/peakAttendance`
           }, 
           {
             shortName: 'Employee Segmentation by WFH Preference',
@@ -8272,7 +8274,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Potential for too many seats on non-peak days",
               "Change management if switching to unassigned seating"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullEmployeeChoice/employeeSegmentation`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullEmployeeChoice/employeeSegmentation`
           }
         ],
 
@@ -8290,7 +8292,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Not space efficient, expensive",
               "Less internal mobility in the office"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
           }
         ]
       }
@@ -8316,7 +8318,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Potential for too many seats on non-peak days",
               "Change management if switching to unassigned seating"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/specificDaysOnly/employeeSegmentation`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/specificDaysOnly/employeeSegmentation`
           },
           {
             shortName: 'Peak Occupancy Planning',
@@ -8332,7 +8334,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Potential for too many seats on non-peak days", 
               "Change management if switching to unassigned seating"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/specificDaysOnly/peakOccupancyPlanning`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/peakAttendance`
           }
           
         ],
@@ -8345,7 +8347,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
             needsMoreData: false,
             pros: ["Less likely to ever run out of seats", "Perceived value some attribute to having their own seat"],  
             cons: ["Not space efficient, expensive", "Less internal mobility in the office"],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
           }
         ]
       }
@@ -8371,7 +8373,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Potential for too many seats on non-peak days", 
               "Change management if switching to unassigned seating"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/minDays/employeeSegmentation`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/minDays/employeeSegmentation`
           },
           {
             shortName: 'Peak Occupancy Planning',
@@ -8387,7 +8389,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Potential for too many seats on non-peak days", 
               "Change management if switching to unassigned seating"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/minDays/peakOccupancyPlanning`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/peakAttendance`
           }
           
         ],
@@ -8406,7 +8408,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Not space efficient, expensive",
               "Less internal mobility in the office"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
           }
         ]
       }
@@ -8432,7 +8434,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Potential for too many seats on non-peak days",
               "Change management if switching to unassigned seating"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/specificDaysAndMinDays/employeeSegmentation`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/specificDaysAndMinDays/employeeSegmentation`
           },
           {
             shortName: 'Peak Occupancy Planning',
@@ -8448,7 +8450,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
               "Potential for too many seats on non-peak days", 
               "Change management if switching to unassigned seating"
             ],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/specificDaysAndMinDays/peakOccupancyPlanning`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/peakAttendance`
           }
           
         ],
@@ -8461,7 +8463,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
             needsMoreData: false,
             pros: ["Less likely to ever run out of seats", "Perceived value some attribute to having their own seat"],  
             cons: ["Not space efficient, expensive", "Less internal mobility in the office"],
-            url: `/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
           }
         ]
       }
@@ -8476,7 +8478,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/retrie
 
 
 //// Beta Distribution
-app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   
   // Find the master scenario
@@ -8485,20 +8487,13 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/fullTi
   if (!scenario) {
     return res.json({ status: "error", message: "Scenario not found" });
   }
-
-  // let hasPolicySurvey;
-  // if (scenario.policySurvey.policy) {
-  //   hasPolicySurvey = true
-  // } else {
-  //   hasPolicySurvey = false
-  // }
   
-  res.render("user/occupancyPlanner/betaDistribution.ejs", {projectId, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', policySurvey: scenario.policySurvey });
+  res.render("user/occupancyPlanner/betaDistribution.ejs", { scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', policySurvey: scenario.policySurvey });
 }))
 
 //// Save Beta Distribution Inputs
-app.put("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
-  const { projectId, scenarioId } = req.params;
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
   
   // Find the master scenario
   const scenario = await Scenario.findById(scenarioId);
@@ -8507,31 +8502,125 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/fullTi
     return res.json({ status: "error", message: "Scenario not found" });
   }
 
-  // let hasPolicySurvey;
-  // if (scenario.policySurvey.policy) {
-  //   hasPolicySurvey = true
-  // } else {
-  //   hasPolicySurvey = false
-  // }
+  const { avgShowUp, sdShowUp, riskThreshold } = req.body;
+
+  scenario.policySurvey.inputs.avgShowUp = avgShowUp
+  scenario.policySurvey.inputs.sdShowUp = sdShowUp
+  scenario.policySurvey.inputs.riskThreshold = riskThreshold
+
+  await scenario.save();
   
-  res.render("user/occupancyPlanner/betaDistribution.ejs", {projectId, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', policySurvey: scenario.policySurvey });
+  res.json({ status: "success" });
 })) 
 
 //// Calculate Beta Distribution
-app.get("/user/projects/:projectId/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/calculate", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.post("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/calculate", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
   
-  console.log("Body: ", req.body)
+  console.log("Body: ", req.body);
+
+  let { avgShowUp, sdShowUp, riskThreshold } = req.body;
+
+  // Input Validation
+  if (avgShowUp <= 0 || avgShowUp >= 100) {
+    return res.status(400).json({ error: 'Average show-up rate must be between 0 and 100.' });
+  }
+  if (sdShowUp <= 0 || sdShowUp >= 100) {
+    return res.status(400).json({ error: 'Standard deviation must be between 0 and 100.' });
+  }
+  if (riskThreshold <= 0 || riskThreshold >= 100) {
+    return res.status(400).json({ error: 'Risk threshold must be between 0 and 100.' });
+  }
+
+  // Convert percentages to decimals
+  avgShowUp = avgShowUp / 100;
+  sdShowUp = sdShowUp / 100;
+  riskThreshold = riskThreshold / 100;
+
+  const variance = Math.pow(sdShowUp, 2);
+  const temp = (avgShowUp * (1 - avgShowUp) / variance) - 1;
+
+  const alpha = avgShowUp * temp;
+  const beta = (1 - avgShowUp) * temp;
+
+  // Check if alpha and beta are positive
+  if (alpha <= 0 || beta <= 0) {
+    return res.status(400).json({ error: 'Invalid alpha or beta parameters calculated.' });
+  }
+
+  // Calculate the planning show-up rate
+  const planningShowUp = jStat.beta.inv(riskThreshold, alpha, beta);
+
+  // Check if planningShowUp is a valid number
+  if (isNaN(planningShowUp) || planningShowUp <= 0 || planningShowUp >= 1) {
+    return res.status(400).json({ error: 'Invalid planning show-up rate calculated.' });
+  }
+
+  const sharingRatio = 1 / planningShowUp;
+
+  // Convert planningShowUp back to percentage for output
+  const planningShowUpPercentage = planningShowUp * 100;
+
+  res.json({ planningShowUp: Math.round(planningShowUpPercentage), sharingRatio: parseFloat(sharingRatio.toFixed(2)) });
+}));
+
+// Peak attendance
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+ 
+  
+  res.render("user/occupancyPlanner/peakAttendance.ejs", { scenarioId, policySurvey: scenario.policySurvey });
+}))
 
 
-  const results = [];
 
-  // const results = {
-  //   planningShowUp,
-  //   sharingRatio
+//// Save sharing ratio to scenario object
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  console.log("Body: ", req.body);
+  const {sharingRatio} = req.body;
+
+  scenario.defaultSeating.dsr = sharingRatio;
+
+  await scenario.save();
+
+
+  const project = await Project.findOne({ scenarios: scenarioId });
+  
+  if (!project) {
+    req.flash('error', 'Project not found.');
+    return res.redirect('/user/projects');
+  }
+
+  // if (project.master === true) {
+  //   res.redirect(`/user/assumptions/presets/${scenarioId}`)
+  // } else {
+  //   if (scenario.flow === "Headcount") {
+  //     res.redirect(`user/projects/${project._id}/scenarios/${scenarioId}/headcount/seats`)
+  //   } else {
+  //     res.redirect(`user/projects/${project._id}/scenarios/${scenarioId}/area/assumptions`)
+  //   } 
+
   // }
 
-  res.json({results})
-}))
+  // Part 2 Redirect to either preset page or assumption page
+  res.json({ status: "success", projectId: project._id, isMasterProject: project.master === true, flow: scenario.flow });
+}));
 
 app.all('*', (req, res, next) => {
   next(new ExpressError('Page Not Found', 404))

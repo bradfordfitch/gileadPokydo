@@ -1,4 +1,4 @@
-const projectId = document.getElementById("data").getAttribute("project-id");
+// const projectId = document.getElementById("data").getAttribute("project-id");
 const scenarioId = document.getElementById("data").getAttribute("scenario-id");
 const currentSelectedPolicy = document.getElementById("data").getAttribute("current-selected-policy");
 let operationInProgress = false;
@@ -56,7 +56,7 @@ const savePolicy = (shorthand) => {
     }
     showAlert('Updating', 'primary', true);
     data = {shorthand: shorthand}
-    fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner`, {
+    fetch(`/user/scenarios/${scenarioId}/occupancyPlanner`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -84,7 +84,7 @@ const retrieveCalculationMethods = () => {
     const loadingMessage = document.getElementById("loadingMessage")
     loadingMessage.classList.remove("d-none")
     
-    fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/retrieveCalculationMethods`, {
+    fetch(`/user/scenarios/${scenarioId}/occupancyPlanner/retrieveCalculationMethods`, {
         method: 'GET',
         headers: {
             'X-Requested-With': 'XMLHttpRequest'
@@ -93,7 +93,7 @@ const retrieveCalculationMethods = () => {
     .then(response => response.json())
     .then(data => {
         // Second fetch, hoping backend processing has completed
-        return fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/occupancyPlanner/retrieveCalculationMethods`, {
+        return fetch(`/user/scenarios/${scenarioId}/occupancyPlanner/retrieveCalculationMethods`, {
             method: 'GET',
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'

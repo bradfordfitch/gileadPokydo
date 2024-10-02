@@ -13,7 +13,7 @@
             <div class="row">
                 <div class="col-12 col-lg-6 col-xl-4 col-xxl-3">
                     <div class="input-group mt-2">
-                        <input min="0" max="100" id="avgShowUp" type="number" class="form-control scenario-setting text-end" name="scenario[policySurvey][inputs][avgShowUp]" value="<%= policySurvey.inputs.avgShowUp %>">
+                        <input min="0" max="100" id="avgShowUp" type="number" class="form-control setting text-end" name="scenario[policySurvey][inputs][avgShowUp]" value="<%= policySurvey.inputs.avgShowUp %>">
                         <span class="input-group-text">%</span>
                     </div>
                 </div>
@@ -30,7 +30,7 @@
             <div class="row">
                 <div class="col-12 col-lg-6 col-xl-4 col-xxl-3">
                     <div class="input-group mt-2">
-                        <input min="0" max="100" id="sdShowUp" type="number" class="form-control scenario-setting text-end" name="scenario[policySurvey][inputs][avgShowUp]" value="<%= policySurvey.inputs.sdShowUp %>">
+                        <input min="0" max="100" id="sdShowUp" type="number" class="form-control setting text-end" name="scenario[policySurvey][inputs][avgShowUp]" value="<%= policySurvey.inputs.sdShowUp %>">
                         <span class="input-group-text">%</span>
                     </div>
                 </div>
@@ -47,7 +47,7 @@
             <div class="row">
                 <div class="col-12 col-lg-6 col-xl-4 col-xxl-3">
                     <div class="input-group mt-2">
-                    <input min="0" max="100" id="riskThreshold" type="number" class="form-control scenario-setting text-end" name="scenario[policySurvey][inputs][riskThreshold]" value="<%= policySurvey.inputs.riskThreshold %>">
+                    <input min="0" max="100" id="riskThreshold" type="number" class="form-control setting text-end" name="scenario[policySurvey][inputs][riskThreshold]" value="<%= policySurvey.inputs.riskThreshold %>">
                     <span class="input-group-text">%</span>
                     </div>
                 </div>
@@ -57,15 +57,24 @@
             </div>
         </div>
     </div>
-    
 </div>
 
-
+<div class="row mt-3">
+    <div class="col-4 d-grid">
+        <h3>Planning Show-Up Rate: <span id="planningShowUp"></span></h3>
+        <h3>Sharing Ratio: <span id="sharingRatio"></span></h3>
+        <p id="sharingExplainer"></p>
+        
+    </div>
+    
+</div>
+<button class="btn btn-success btn-sm" id="acceptSharingRatio">Accept Sharing Ratio</button>
 
 <div 
     id="data" 
     style="display: none;" 
-    project-id="<%= projectId %>" 
     scenario-id="<%= scenarioId %>"
     >
 </div>
+
+<script src="/scripts/user/occupancyPlanner/betaDistribution.js"></script>

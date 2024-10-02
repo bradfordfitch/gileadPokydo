@@ -682,7 +682,15 @@ const scenarioSchema = new Schema({
       inputs: {
         avgShowUp: {type: Number, default: 70 },
         sdShowUp: {type: Number, default: 15 },
-        riskThreshold: {type: Number, default: 95 }
+        riskThreshold: {type: Number, default: 95 },
+        rawPeak: {type: Number, default: 60 },
+        dotwPeak: {
+          mon: {type: Number, default: 60 },
+          tues: {type: Number, default: 60 },
+          wed: {type: Number, default: 60 },
+          thur: {type: Number, default: 60 },
+          fri: {type: Number, default: 60 }
+        }
       }
     }
   },

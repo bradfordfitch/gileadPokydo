@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
     inputs.forEach(input => {
         input.addEventListener("input", (event) => {
             const value = event.target.value;
-            const newValue = value.replace(/[^a-zA-Z0-9 ]/g, ""); // Removes special characters except alphanumeric and space
+            const newValue = value.replace(/[^a-zA-Z0-9 ./]/g, ""); // Allows alphanumeric, space, period, and forward slash
 
             if (value !== newValue) {
                 event.target.value = newValue;

@@ -1,0 +1,145 @@
+<% layout('layouts/boilerplate') %>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<h1>Occupancy Planner</h1>
+<h5>Peak Occupancy</h5>
+
+
+
+<div class="row">
+    <div class="col-6 d-grid">
+        <div class="card">
+            <div class="card-body">
+              <h4 class="card-title">Overall Peak</h4>
+              <p class="card-text h-30">Enter a single peak percentage attendance to plan seating requirements around.</p>
+              <button class="button btn methods btn-outline-dark" class="btn policies">Select</button>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 d-grid">
+        <div class="card">
+            <div class="card-body">
+              <h4 class="card-title">Day of the Week Peaks</h4>
+              <p class="card-text h-30">Enter peaks by day of the week and then choose a blend of those peaks. For example, take the average peak attendance Tuesdays and Thursdays.</p>
+              <button class="button btn methods btn-outline-dark" class="btn policies">Select</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="row mt-3">
+    <div class="col-4 d-grid">
+        <div class="card card-body pt-2 grey-fill">
+            <h5>Overall Peak</h5>
+            <p class="h-100">What is the peak percentage of employees that show-up to the office?</p>
+            <div class="row">
+                <div class="col-12 col-lg-6 col-xl-4 col-xxl-3">
+                    <div class="input-group mt-2">
+                        <input min="0" max="100" id="rawPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.rawPeak %>">
+                        <span class="input-group-text">%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-3">
+    <div class="col-12 col-xl-10 col-xxl-8">
+        <div class="card card-body pt-3 grey-fill ">
+            <div class="row">
+                <div class="col-2">
+                    <div class="row">
+                        <div class="col-12 mt-5 h6">Peak Attendance</div>
+                        <div class="col-12 mt-4 h6">Include</div>
+                    </div>
+                </div>
+                <div class="col-2">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button class="btn btn-sm btn-outline-secondary">Mon<span class="d-none d-lg-inline">day</span></button>
+                        </div>
+                        <div class="col-12 ">
+                            <div class="input-group mt-2">
+                                <input min="0" max="100" id="monPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.mon %>">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input class="form-check-input p-4" type="checkbox" value="" checked>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-2">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button class="btn btn-sm btn-outline-secondary">Tues<span class="d-none d-lg-inline">day</span></button>
+                        </div>
+                        <div class="col-12">
+                            <div class="input-group mt-2">
+                                <input min="0" max="100" id="tuesPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.tues %>">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input class="form-check-input p-4" type="checkbox" value="" checked>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-2">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button class="btn btn-sm btn-outline-secondary">Wed<span class="d-none d-lg-inline">nesday</span></button>
+                        </div>
+                        <div class="col-12">
+                            <div class="input-group mt-2">
+                                <input min="0" max="100" id="wedPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.wed %>">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input class="form-check-input p-4" type="checkbox" value="" checked>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-2">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button class="btn btn-sm btn-outline-secondary">Thur<span class="d-none d-lg-inline">sday</span></button>
+                        </div>
+                        <div class="col-12">
+                            <div class="input-group mt-2">
+                                <input min="0" max="100" id="thurPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.thur %>">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input class="form-check-input p-4" type="checkbox" value="" checked>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-2">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button class="btn btn-sm btn-outline-secondary">Fri<span class="d-none d-lg-inline">day</span></button>
+                        </div>
+                        <div class="col-12">
+                            <div class="input-group mt-2">
+                                <input min="0" max="100" id="friPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.fri %>">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input class="form-check-input p-4" type="checkbox" value="" checked>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+   
+    
+</div>
