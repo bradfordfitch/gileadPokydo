@@ -2,14 +2,14 @@
 
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
-<h1>Occupancy Planner</h1>
+<h1 class="mb-3"><a class="me-3" href="<%- isMasterProject === true ? `/user/assumptions/presets/${scenarioId}` : flow === 'Headcount' ? `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats` : `/user/projects/${projectId}/scenarios/${scenarioId}/area` %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Occupancy Planner</h1>
 <h5>Select from the following in-office policies the one that best describes your organization.</h5>
 
 <hr>
 
 <div class="row">
     <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
-        <div class="card <%= currentSelectedPolicy === 'fullTimeInOffice' ? 'selectedCard' : '' %>" id="card-fullTimeInOffice">
+        <div class="card <%= currentSelectedPolicy === 'fullTimeInOffice' ? 'selectedCard' : '' %>" id="card-fullTimeInOffice" shorthand="fullTimeInOffice">
             <div class="card-body">
               <h5 class="card-title">Full Time in the Office</h5>
               <p class="card-text">Employees are expected to come into the office 5 days per week.</p>
@@ -18,7 +18,7 @@
         </div>
     </div>
     <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
-        <div class="card <%= currentSelectedPolicy === 'fullEmployeeChoice' ? 'selectedCard' : '' %>" id="card-fullEmployeeChoice">
+        <div class="card <%= currentSelectedPolicy === 'fullEmployeeChoice' ? 'selectedCard' : '' %>" id="card-fullEmployeeChoice" shorthand="fullEmployeeChoice">
             <div class="card-body">
               <h5 class="card-title">Full Employee Choice</h5>
               <p class="card-text">Employees can come in as much or as little as they want to the office.</p>
@@ -27,7 +27,7 @@
         </div>
     </div>
     <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
-        <div class="card <%= currentSelectedPolicy === 'specificDaysOnly' ? 'selectedCard' : '' %>" id="card-specificDaysOnly">
+        <div class="card <%= currentSelectedPolicy === 'specificDaysOnly' ? 'selectedCard' : '' %>" id="card-specificDaysOnly" shorthand="specificDaysOnly">
             <div class="card-body">
               <h5 class="card-title">Specific Days in the Office</h5>
               <p class="card-text">Employees must come in on certain days of the week (these days are staggered by certain departments).</p>
@@ -36,7 +36,7 @@
         </div>
     </div>
     <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
-        <div class="card <%= currentSelectedPolicy === 'minDays' ? 'selectedCard' : '' %>" id="card-minDays">
+        <div class="card <%= currentSelectedPolicy === 'minDays' ? 'selectedCard' : '' %>" id="card-minDays" shorthand="minDays">
             <div class="card-body">
               <h5 class="card-title">Minimum Days in the Office</h5>
               <p class="card-text">Employees must come into the office a certain number of days (ex: they must come to the office 3 days per week but the employee chooses what days those are).</p>
@@ -45,7 +45,7 @@
         </div>
     </div>
     <div class="col-xxl-4 col-lg-6 col-12 mb-3 d-grid">
-        <div class="card <%= currentSelectedPolicy === 'specificDaysAndMinDays' ? 'selectedCard' : '' %>" id="card-specificDaysAndMinDays">
+        <div class="card <%= currentSelectedPolicy === 'specificDaysAndMinDays' ? 'selectedCard' : '' %>" id="card-specificDaysAndMinDays" shorthand="specificDaysAndMinDays">
             <div class="card-body">
               <h5 class="card-title">Specific Days + Min. Days in the Office</h5>
               <p class="card-text">Employees must come in on certain days of the week plus more days of the week of their choice (ex: they must be in on tuesdays and thursdays plus a third day of the week of their choice).</p>

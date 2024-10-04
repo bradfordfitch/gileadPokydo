@@ -8164,8 +8164,47 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, 
   } else {
     hasPolicySurvey = false
   }
+
+  const project = await Project.findOne({ scenarios: scenarioId });
   
-  res.render("user/occupancyPlanner/survey.ejs", {hasPolicySurvey, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '' });
+  if (!project) {
+    req.flash('error', 'Project not found.');
+    return res.redirect('/user/projects');
+  }
+  
+  res.render("user/occupancyPlanner/survey.ejs", {hasPolicySurvey, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', isMasterProject: project.master === true, flow: scenario.flow, projectId: project._id });
+}))
+
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  scenario.defaultSeating.dsr = 1;
+
+  await scenario.save();
+
+  const project = await Project.findOne({ scenarios: scenarioId });
+  
+  if (!project) {
+    req.flash('error', 'Project not found.');
+    return res.redirect('/user/projects');
+  }
+
+  if (project.master === true) {
+    res.redirect(`/user/assumptions/presets/${scenarioId}`)
+  }
+
+  if (scenario.flow === 'Headcount') {
+    res.redirect(`/user/projects/${project._id}/scenarios/${scenarioId}/headcount/seats`)
+  } else {
+    res.redirect(`/user/projects/${project._id}/scenarios/${scenarioId}/area`)
+  }
 }))
 
 app.put("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
@@ -8221,7 +8260,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods
               "Not space efficient, expensive", 
               "Less internal mobility in the office"
             ],
-            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned?_method=PUT`
           },
           {
             shortName: 'Beta Distribution Model',
@@ -8292,7 +8331,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods
               "Not space efficient, expensive",
               "Less internal mobility in the office"
             ],
-            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned?_method=PUT`
           }
         ]
       }
@@ -8347,7 +8386,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods
             needsMoreData: false,
             pros: ["Less likely to ever run out of seats", "Perceived value some attribute to having their own seat"],  
             cons: ["Not space efficient, expensive", "Less internal mobility in the office"],
-            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned?_method=PUT`
           }
         ]
       }
@@ -8408,7 +8447,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods
               "Not space efficient, expensive",
               "Less internal mobility in the office"
             ],
-            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned?_method=PUT`
           }
         ]
       }
@@ -8463,7 +8502,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods
             needsMoreData: false,
             pros: ["Less likely to ever run out of seats", "Perceived value some attribute to having their own seat"],  
             cons: ["Not space efficient, expensive", "Less internal mobility in the office"],
-            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned`
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullyAssigned?_method=PUT`
           }
         ]
       }
@@ -8574,12 +8613,87 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedI
     return res.json({ status: "error", message: "Scenario not found" });
   }
 
- 
+  // if (!scenario.policySurvey.inputs.dotwPeak.mon.include) {
+  //   console.log("dotwPeak info missing")
+  //   scenario.policySurvey.inputs.dotwPeak.mon = {include: true, value: 60}
+  //   scenario.policySurvey.inputs.dotwPeak.tues = {include: true, value: 60}
+  //   scenario.policySurvey.inputs.dotwPeak.wed = {include: true, value: 60}
+  //   scenario.policySurvey.inputs.dotwPeak.thur = {include: true, value: 60}
+  //   scenario.policySurvey.inputs.dotwPeak.fri = {include: true, value: 60}
+  // }
+
+  await scenario.save();
+
+  console.log("******************************")
+  console.log("******************************")
+  console.log("******************************")
+  console.log("Policy Survey Inputs On Render: ", scenario.policySurvey.inputs)
   
   res.render("user/occupancyPlanner/peakAttendance.ejs", { scenarioId, policySurvey: scenario.policySurvey });
 }))
 
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  console.log("*******************************")
+  console.log("Hit save peak attendance inputs")
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
 
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  console.log("Body: ", req.body)
+
+  if (!req.body.currentMethod && !req.body.packagedData) {
+    return res.json({ status: "error", message: "Missing required inputs" });
+  }
+
+  const { packagedData, currentMethod } = req.body
+
+  // console.log("Unpacked packaged data: ", packagedData)
+  // console.log("Current Method: ", currentMethod)
+
+  if (currentMethod === 'dotwPeak') {
+    console.log("Current method is dotwPeak")
+    scenario.policySurvey.inputs.dotwPeak.mon = packagedData['mon']
+    scenario.policySurvey.inputs.dotwPeak.tues = packagedData['tues']
+    scenario.policySurvey.inputs.dotwPeak.wed = packagedData['wed']
+    scenario.policySurvey.inputs.dotwPeak.thur = packagedData['thur']
+    scenario.policySurvey.inputs.dotwPeak.fri = packagedData['fri']
+  } else {
+    scenario.policySurvey.inputs.rawPeak = packagedData['overallPeak']
+  }
+
+  console.log("Scenario.policySurvey.inputs: ", scenario.policySurvey.inputs)
+
+  await scenario.save();
+
+  res.json({status: "success"})
+}))
+
+// Save Policy Variation
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePolicyVariation", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  if (!req.body.policyVariation) {
+    return res.json({ status: "error", message: "Missing policy variation" });
+  }
+
+  scenario.policySurvey.policyVariation = req.body.policyVariation
+
+  await scenario.save();
+
+  res.json({status: "success"})
+}))
 
 //// Save sharing ratio to scenario object
 app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {

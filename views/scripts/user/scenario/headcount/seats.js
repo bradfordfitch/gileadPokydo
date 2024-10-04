@@ -25,167 +25,167 @@ const totalSeats = document.getElementById("totalSeats");
 const hybridPlannerModal = document.getElementById('hybridPlannerModal');
 const myHybridPlannerModal = new bootstrap.Modal(hybridPlannerModal);
 
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById("triggerHybridPlanner").addEventListener("click", () => {
-    myHybridPlannerModal.show();
-  });
+// document.addEventListener('DOMContentLoaded', () => {
+//   document.getElementById("triggerHybridPlanner").addEventListener("click", () => {
+//     myHybridPlannerModal.show();
+//   });
 
-  const oneSizeFitsAll = document.getElementById("oneSizeFitsAll");
-  const itVaries = document.getElementById("itVaries");
-  const overallMandate = document.getElementById("overallMandate");
-  const overallEmployeeChoice = document.getElementById("overallEmployeeChoice");
-  const yesMustBeInTheOffice = document.getElementById("yesMustBeInTheOffice");
-  const noMustBeInTheOffice = document.getElementById("noMustBeInTheOffice");
-  const specifyDepartments = document.getElementById("specifyDepartments");
-  const percentPopulation = document.getElementById("percentPopulation");
+//   const oneSizeFitsAll = document.getElementById("oneSizeFitsAll");
+//   const itVaries = document.getElementById("itVaries");
+//   const overallMandate = document.getElementById("overallMandate");
+//   const overallEmployeeChoice = document.getElementById("overallEmployeeChoice");
+//   const yesMustBeInTheOffice = document.getElementById("yesMustBeInTheOffice");
+//   const noMustBeInTheOffice = document.getElementById("noMustBeInTheOffice");
+//   const specifyDepartments = document.getElementById("specifyDepartments");
+//   const percentPopulation = document.getElementById("percentPopulation");
 
 
-  let oneSizeFitsAllClicked = false;
-  let itVariesClicked = false;
-  let overallMandateClicked = false;
-  let overallEmployeeChoiceClicked = false;
-  let yesMustBeInTheOfficeClicked = false;
-  let noMustBeInTheOfficeClicked = false;
-  let specifyDepartmentsClicked = false;
-  let percentPopulationClicked = false;
+//   let oneSizeFitsAllClicked = false;
+//   let itVariesClicked = false;
+//   let overallMandateClicked = false;
+//   let overallEmployeeChoiceClicked = false;
+//   let yesMustBeInTheOfficeClicked = false;
+//   let noMustBeInTheOfficeClicked = false;
+//   let specifyDepartmentsClicked = false;
+//   let percentPopulationClicked = false;
 
-  let lastAddedScrollSpy = 'policyApplicability';
-
-  
-
-  oneSizeFitsAll.addEventListener("click", () => {
-    if (oneSizeFitsAllClicked === false) {
-      if (itVariesClicked === true) {
-        itVariesClicked = false
-        itVaries.classList.remove("btn-primary");
-        itVaries.classList.add("btn-outline-secondary");
-      } else {
-        addNextQuestion("scrollSpyPolicyType", "policyApplicability", "item-2")
-      }
-      oneSizeFitsAllClicked = true;
-      oneSizeFitsAll.classList.remove("btn-outline-secondary");
-      oneSizeFitsAll.classList.add("btn-primary");
-    }
-  });
-
-  itVaries.addEventListener("click", () => {
-    if (itVariesClicked === false) {
-      if (oneSizeFitsAllClicked === true) {
-        oneSizeFitsAllClicked = false
-        oneSizeFitsAll.classList.remove("btn-primary");
-        oneSizeFitsAll.classList.add("btn-outline-secondary");
-      } else {
-        addNextQuestion("scrollSpyPolicyType", "policyApplicability", "item-2")
-      }
-      itVariesClicked = true;
-      itVaries.classList.remove("btn-outline-secondary");
-      itVaries.classList.add("btn-primary");
-    }
-  });
-
-  overallMandate.addEventListener("click", () => {
-    if (overallMandateClicked === false) {
-      if (overallEmployeeChoiceClicked === true) {
-        overallEmployeeChoiceClicked = false
-        overallEmployeeChoice.classList.remove("btn-primary");
-        overallEmployeeChoice.classList.add("btn-outline-secondary");
-      } else {
-        addNextQuestion("scrollSpyMustBeInOffice", "scrollSpyPolicyType", "item-3")
-      }
-      overallMandateClicked = true;
-      overallMandate.classList.remove("btn-outline-secondary");
-      overallMandate.classList.add("btn-primary");
-      
-    }
-  });
-
-  overallEmployeeChoice.addEventListener("click", () => {
-    if (overallEmployeeChoiceClicked === false) {
-      if (overallMandateClicked === true) {
-        overallMandateClicked = false
-        overallMandate.classList.remove("btn-primary");
-        overallMandate.classList.add("btn-outline-secondary");
-      } else {
-        addNextQuestion("scrollSpyMustBeInOffice", "scrollSpyPolicyType", "item-3")
-      }
-      overallEmployeeChoiceClicked = true;
-      overallEmployeeChoice.classList.remove("btn-outline-secondary");
-      overallEmployeeChoice.classList.add("btn-primary");
-      
-    }
-  });
-
-  yesMustBeInTheOffice.addEventListener("click", () => {
-    if (yesMustBeInTheOfficeClicked === false) {
-      if (noMustBeInTheOfficeClicked === true) {
-        noMustBeInTheOfficeClicked = false
-        noMustBeInTheOffice.classList.remove("btn-primary");
-        noMustBeInTheOffice.classList.add("btn-outline-secondary");
-      } 
-      addNextQuestion("scrollSpyMustBeInOffice", "scrollSpyPolicyType", "item-4")
-      console.log("noMustBeInTheOfficeClicked", noMustBeInTheOfficeClicked)
-      console.log("yesMustBeInTheOfficeClicked", yesMustBeInTheOfficeClicked)
-      yesMustBeInTheOfficeClicked = true;
-      yesMustBeInTheOffice.classList.remove("btn-outline-secondary");
-      yesMustBeInTheOffice.classList.add("btn-primary");
-    }
-  });
-
-  noMustBeInTheOffice.addEventListener("click", () => {
-    if (noMustBeInTheOfficeClicked === false) {
-      if (yesMustBeInTheOfficeClicked === true) {
-        yesMustBeInTheOfficeClicked = false
-        yesMustBeInTheOffice.classList.remove("btn-primary");
-        yesMustBeInTheOffice.classList.add("btn-outline-secondary");
-        hideQuestion("scrollSpyAmountMustBeInOffice","item-4", "item-3")
-      } else {
-        // addNextQuestion("scrollspyMustBeInOffice", "scrollspyPolicyType", "item-3")
-      }
-      console.log("noMustBeInTheOfficeClicked", noMustBeInTheOfficeClicked)
-      console.log("yesMustBeInTheOfficeClicked", yesMustBeInTheOfficeClicked)
-      noMustBeInTheOfficeClicked = true;
-      noMustBeInTheOffice.classList.remove("btn-outline-secondary");
-      noMustBeInTheOffice.classList.add("btn-primary");
-    }
-  });
-
-  specifyDepartments.addEventListener("click", () => {
-    if (specifyDepartmentsClicked === false) {
-      if (percentPopulationClicked === true) {
-        percentPopulationClicked = false
-        percentPopulation.classList.remove("btn-primary");
-        percentPopulation.classList.add("btn-outline-secondary");
-        hideQuestion("scrollSpyMustBeInOffice","item-6", "item-5")
-        // hideQuestion("scrollSpyAmountMustBeInOffice","item-4", "item-3")
-      } else {
-        // addNextQuestion("scrollspyMustBeInOffice", "scrollspyPolicyType", "item-3")
-      }
-      specifyDepartmentsClicked = true;
-      specifyDepartments.classList.remove("btn-outline-secondary");
-      specifyDepartments.classList.add("btn-primary");
-      addNextQuestion("scrollSpyAmountMustBeInOffice", "scrollSpyMustBeInOffice", "item-5")
-    }
-  });
-
-  percentPopulation.addEventListener("click", () => {
-    if (percentPopulationClicked === false) {
-      if (specifyDepartmentsClicked === true) {
-        specifyDepartmentsClicked = false
-        specifyDepartments.classList.remove("btn-primary");
-        specifyDepartments.classList.add("btn-outline-secondary");
-        hideQuestion("scrollSpyMustBeInOffice","item-5", "item-6")
-      } else {
-        // addNextQuestion("scrollspyMustBeInOffice", "scrollspyPolicyType", "item-3")
-      }
-      percentPopulationClicked = true;
-      percentPopulation.classList.remove("btn-outline-secondary");
-      percentPopulation.classList.add("btn-primary");
-      addNextQuestion("scrollSpyAmountMustBeInOffice", "scrollSpyMustBeInOffice", "item-6")
-    }
-  });
+//   let lastAddedScrollSpy = 'policyApplicability';
 
   
-});
+
+//   oneSizeFitsAll.addEventListener("click", () => {
+//     if (oneSizeFitsAllClicked === false) {
+//       if (itVariesClicked === true) {
+//         itVariesClicked = false
+//         itVaries.classList.remove("btn-primary");
+//         itVaries.classList.add("btn-outline-secondary");
+//       } else {
+//         addNextQuestion("scrollSpyPolicyType", "policyApplicability", "item-2")
+//       }
+//       oneSizeFitsAllClicked = true;
+//       oneSizeFitsAll.classList.remove("btn-outline-secondary");
+//       oneSizeFitsAll.classList.add("btn-primary");
+//     }
+//   });
+
+//   itVaries.addEventListener("click", () => {
+//     if (itVariesClicked === false) {
+//       if (oneSizeFitsAllClicked === true) {
+//         oneSizeFitsAllClicked = false
+//         oneSizeFitsAll.classList.remove("btn-primary");
+//         oneSizeFitsAll.classList.add("btn-outline-secondary");
+//       } else {
+//         addNextQuestion("scrollSpyPolicyType", "policyApplicability", "item-2")
+//       }
+//       itVariesClicked = true;
+//       itVaries.classList.remove("btn-outline-secondary");
+//       itVaries.classList.add("btn-primary");
+//     }
+//   });
+
+//   overallMandate.addEventListener("click", () => {
+//     if (overallMandateClicked === false) {
+//       if (overallEmployeeChoiceClicked === true) {
+//         overallEmployeeChoiceClicked = false
+//         overallEmployeeChoice.classList.remove("btn-primary");
+//         overallEmployeeChoice.classList.add("btn-outline-secondary");
+//       } else {
+//         addNextQuestion("scrollSpyMustBeInOffice", "scrollSpyPolicyType", "item-3")
+//       }
+//       overallMandateClicked = true;
+//       overallMandate.classList.remove("btn-outline-secondary");
+//       overallMandate.classList.add("btn-primary");
+      
+//     }
+//   });
+
+//   overallEmployeeChoice.addEventListener("click", () => {
+//     if (overallEmployeeChoiceClicked === false) {
+//       if (overallMandateClicked === true) {
+//         overallMandateClicked = false
+//         overallMandate.classList.remove("btn-primary");
+//         overallMandate.classList.add("btn-outline-secondary");
+//       } else {
+//         addNextQuestion("scrollSpyMustBeInOffice", "scrollSpyPolicyType", "item-3")
+//       }
+//       overallEmployeeChoiceClicked = true;
+//       overallEmployeeChoice.classList.remove("btn-outline-secondary");
+//       overallEmployeeChoice.classList.add("btn-primary");
+      
+//     }
+//   });
+
+//   yesMustBeInTheOffice.addEventListener("click", () => {
+//     if (yesMustBeInTheOfficeClicked === false) {
+//       if (noMustBeInTheOfficeClicked === true) {
+//         noMustBeInTheOfficeClicked = false
+//         noMustBeInTheOffice.classList.remove("btn-primary");
+//         noMustBeInTheOffice.classList.add("btn-outline-secondary");
+//       } 
+//       addNextQuestion("scrollSpyMustBeInOffice", "scrollSpyPolicyType", "item-4")
+//       console.log("noMustBeInTheOfficeClicked", noMustBeInTheOfficeClicked)
+//       console.log("yesMustBeInTheOfficeClicked", yesMustBeInTheOfficeClicked)
+//       yesMustBeInTheOfficeClicked = true;
+//       yesMustBeInTheOffice.classList.remove("btn-outline-secondary");
+//       yesMustBeInTheOffice.classList.add("btn-primary");
+//     }
+//   });
+
+//   noMustBeInTheOffice.addEventListener("click", () => {
+//     if (noMustBeInTheOfficeClicked === false) {
+//       if (yesMustBeInTheOfficeClicked === true) {
+//         yesMustBeInTheOfficeClicked = false
+//         yesMustBeInTheOffice.classList.remove("btn-primary");
+//         yesMustBeInTheOffice.classList.add("btn-outline-secondary");
+//         hideQuestion("scrollSpyAmountMustBeInOffice","item-4", "item-3")
+//       } else {
+//         // addNextQuestion("scrollspyMustBeInOffice", "scrollspyPolicyType", "item-3")
+//       }
+//       console.log("noMustBeInTheOfficeClicked", noMustBeInTheOfficeClicked)
+//       console.log("yesMustBeInTheOfficeClicked", yesMustBeInTheOfficeClicked)
+//       noMustBeInTheOfficeClicked = true;
+//       noMustBeInTheOffice.classList.remove("btn-outline-secondary");
+//       noMustBeInTheOffice.classList.add("btn-primary");
+//     }
+//   });
+
+//   specifyDepartments.addEventListener("click", () => {
+//     if (specifyDepartmentsClicked === false) {
+//       if (percentPopulationClicked === true) {
+//         percentPopulationClicked = false
+//         percentPopulation.classList.remove("btn-primary");
+//         percentPopulation.classList.add("btn-outline-secondary");
+//         hideQuestion("scrollSpyMustBeInOffice","item-6", "item-5")
+//         // hideQuestion("scrollSpyAmountMustBeInOffice","item-4", "item-3")
+//       } else {
+//         // addNextQuestion("scrollspyMustBeInOffice", "scrollspyPolicyType", "item-3")
+//       }
+//       specifyDepartmentsClicked = true;
+//       specifyDepartments.classList.remove("btn-outline-secondary");
+//       specifyDepartments.classList.add("btn-primary");
+//       addNextQuestion("scrollSpyAmountMustBeInOffice", "scrollSpyMustBeInOffice", "item-5")
+//     }
+//   });
+
+//   percentPopulation.addEventListener("click", () => {
+//     if (percentPopulationClicked === false) {
+//       if (specifyDepartmentsClicked === true) {
+//         specifyDepartmentsClicked = false
+//         specifyDepartments.classList.remove("btn-primary");
+//         specifyDepartments.classList.add("btn-outline-secondary");
+//         hideQuestion("scrollSpyMustBeInOffice","item-5", "item-6")
+//       } else {
+//         // addNextQuestion("scrollspyMustBeInOffice", "scrollspyPolicyType", "item-3")
+//       }
+//       percentPopulationClicked = true;
+//       percentPopulation.classList.remove("btn-outline-secondary");
+//       percentPopulation.classList.add("btn-primary");
+//       addNextQuestion("scrollSpyAmountMustBeInOffice", "scrollSpyMustBeInOffice", "item-6")
+//     }
+//   });
+
+  
+// });
 
 
 const addNextQuestion = (newScrollSpyId, oldScrollSpyId, questionSectionID) => {

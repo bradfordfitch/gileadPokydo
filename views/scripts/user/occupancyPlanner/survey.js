@@ -25,27 +25,34 @@ document.querySelectorAll(".policies").forEach((policy) => {
             policy.classList.add("selected")
             policy.innerHTML = 'Selected <i class="bi bi-check-circle"></i>'
 
+            console.log("Shorthand: ", shorthand)
             document.getElementById(`card-${shorthand}`).classList.add('selectedCard')
         } else {
-            policy.classList.remove("btn-dark")
-            policy.classList.remove("selected")
-            policy.classList.add("btn-outline-dark")
+            // policy.classList.remove("btn-dark")
+            // policy.classList.remove("selectedCard")
+            // policy.classList.add("btn-outline-dark")
+            // policy.innerHTML = 'Select'
+            turnOffSelected();
         }
     })
 })
 
 const turnOffSelected = () => {
-    const selected = document.querySelector(".selected")
+    const selected = document.querySelector(".selectedCard")
 
     if (selected) {
+        selected.classList.remove("selectedCard")
+        
+        const button = selected.querySelector('.selected')
         console.log("Found one selected...turning it off")
-        selected.classList.remove("selected")
-        selected.classList.remove("btn-dark")
-        selected.classList.add("btn-outline-dark")
-        selected.innerHTML = 'Select'
+        
+        button.classList.remove("btn-dark")
+        button.classList.add("btn-outline-dark")
+        button.innerHTML = 'Select'
      
-        const shorthand = selected.getAttribute("shorthand")
-        document.getElementById(`card-${shorthand}`).classList.remove('selectedCard')
+        // const shorthand = button.getAttribute("shorthand")
+        // console.log("Shorthand: ", shorthand)
+        // document.getElementById(`card-${shorthand}`).classList.remove('selectedCard')
     }
 }
 
@@ -80,7 +87,7 @@ const savePolicy = (shorthand) => {
 }
 
 const retrieveCalculationMethods = () => {
-    // console.log("retrieving calculation methods")
+    console.log("retrieving calculation methods")
     const loadingMessage = document.getElementById("loadingMessage")
     loadingMessage.classList.remove("d-none")
     
@@ -150,35 +157,48 @@ const displayCalculationMethods = (calculationMethods) => {
 
 const createCalculationMethodCard = (method, isRecommended) => {
     const {shortName, sharing, description, needsMoreData, dataRequirements, pros, cons, url } = method;
-    
+
     const card = document.createElement('div')
     card.className = 'col-12 mb-3'
+
+    let actionButtonHtml;
+
+    if (shortName === '100% Assigned') {
+        actionButtonHtml = `
+            <form action="${url}" method="POST">
+                <button type="submit" class="btn methods btn-outline-dark">Select</button>
+            </form>
+        `;
+    } else {
+        actionButtonHtml = `
+            <a class="button btn methods btn-outline-dark" href="${url}" class="btn policies">Select</a>
+        `;
+    }
+
     card.innerHTML = `
         <div class="card">
             <div class="card-body">
-              <h4 class="card-title">${shortName}</h4>
-              <p class="card-text">${description}</p>
-              <hr>
-              <div class="row"> 
-                <div class="col-12 col-xxl-4 dataRequirements d-none">
-
+                <h4 class="card-title">${shortName}</h4>
+                <p class="card-text">${description}</p>
+                <hr>
+                <div class="row">
+                    <div class="col-12 col-xxl-4 dataRequirements d-none">
+                    </div>
+                    <div class="col-6 col-xxl-4">
+                        <h5>Pros</h5>
+                        <ul class="pros">
+                        </ul>
+                    </div>
+                    <div class="col-6 col-xxl-4">
+                        <h5>Cons</h5>
+                        <ul class="cons">
+                        </ul>
+                    </div>
                 </div>
-                <div class="col-6 col-xxl-4">
-                    <h5>Pros</h5>
-                    <ul class="pros">
-                    </ul>
-                </div>
-                <div class="col-6 col-xxl-4">
-                    <h5>Cons</h5>
-                    <ul class="cons">
-                    </ul>
-                </div>
-              </div>
-              
-              <a class="button btn methods btn-outline-dark" href="${url}" class="btn policies">Select</a>
+                ${actionButtonHtml}
             </div>
         </div>
-    `
+    `;
 
     const prosSection = card.querySelector('.pros')
     pros.forEach(pro => {

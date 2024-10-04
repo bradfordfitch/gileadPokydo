@@ -675,6 +675,11 @@ const scenarioSchema = new Schema({
         type: String,
         enum: ["fullTimeInOffice", "fullEmployeeChoice", "minDays", "specificDaysAndMinDays", "specificDaysOnly"]
       },
+      policyVariation: {
+        type: String,
+        enum: ["overallPeak", "dotwPeak", 'none'],
+        default: 'none'
+      },
       hasShift: {
         type: Boolean,
         default: false
@@ -685,11 +690,26 @@ const scenarioSchema = new Schema({
         riskThreshold: {type: Number, default: 95 },
         rawPeak: {type: Number, default: 60 },
         dotwPeak: {
-          mon: {type: Number, default: 60 },
-          tues: {type: Number, default: 60 },
-          wed: {type: Number, default: 60 },
-          thur: {type: Number, default: 60 },
-          fri: {type: Number, default: 60 }
+          mon: {
+            include: {type: Boolean, default: true},
+            value: {type: Number, default: 60 }
+          },
+          tues: {
+            include: {type: Boolean, default: true},
+            value: {type: Number, default: 60 }
+          },
+          wed: {
+            include: {type: Boolean, default: true},
+            value: {type: Number, default: 60 }
+          },
+          thur: {
+            include: {type: Boolean, default: true},
+            value: {type: Number, default: 60 }
+          },
+          fri: {
+            include: {type: Boolean, default: true},
+            value: {type: Number, default: 60 }
+          }
         }
       }
     }
