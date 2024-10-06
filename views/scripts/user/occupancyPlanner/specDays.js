@@ -1,0 +1,397 @@
+const scenarioId = document.getElementById("data").getAttribute("scenario-id");
+let hasShift = document.getElementById("data").getAttribute("hasShift");
+let numShifts = Number(document.getElementById("data").getAttribute("numShifts"));
+let weightedAverageDays = document.getElementById("data").getAttribute("weightedAverageDays");
+let wfhDataIsValid = true;
+let portionsAreValid = true
+
+// Event Listener for making input changes
+document.querySelectorAll(".wfhPreference").forEach(setting => {
+    let changeTimer;  // Timer identifier
+    const changeDelay = 2000; // 1.5 seconds delay
+
+    setting.addEventListener("input", () => {
+        clearTimeout(changeTimer); // Clear any previous timer
+        changeTimer = setTimeout(() => {
+            checkTotalWfh();
+            if (wfhDataIsValid) {
+                updateWeightedAverageBadge(calcWeightedAverage())
+            }
+            packageData();
+        }, changeDelay);
+    });
+});
+
+const calcWeightedAverage = () => {
+    const zeroDays = Number(document.getElementById("0wfh").value)
+    const oneDay = Number(document.getElementById("1wfh").value)
+    const twoDays = Number(document.getElementById("2wfh").value)
+    const threeDays = Number(document.getElementById("3wfh").value)
+    const fourDays = Number(document.getElementById("4wfh").value)
+    const fiveDays = Number(document.getElementById("5wfh").value)
+
+    weightedAverageDays = (0 * zeroDays / 100 + 1 * oneDay / 100 + 2 * twoDays / 100 + 3 * threeDays / 100 + 4 * fourDays / 100 + 5 * fiveDays / 100).toFixed(2)
+
+    return weightedAverageDays
+}
+
+const updateWeightedAverageBadge = (wAvg) => {
+    const badge = document.getElementById("avgDaysBadge")
+    badge.innerText = `wAVG: ${wAvg} days/wk`
+
+    badge.classList.remove('text-bg-secondary')
+    badge.classList.add('text-bg-success')
+
+    setTimeout(() => {
+        badge.classList.remove('text-bg-success')
+        badge.classList.add('text-bg-secondary')
+    }, 3000)
+
+}
+
+const checkTotalWfh = () => {
+    const zeroDays = Number(document.getElementById("0wfh").value)
+    const oneDay = Number(document.getElementById("1wfh").value)
+    const twoDays = Number(document.getElementById("2wfh").value)
+    const threeDays = Number(document.getElementById("3wfh").value)
+    const fourDays = Number(document.getElementById("4wfh").value)
+    const fiveDays = Number(document.getElementById("5wfh").value)
+
+    const total = zeroDays + oneDay + twoDays + threeDays + fourDays + fiveDays
+
+    console.log("Total: ", total)
+
+    if (total > 100 || total < 99) {
+        if (wfhDataIsValid === true) {
+            wfhDataIsValid = false
+            showAlert(`Your work from home appetite data total is ${total}%. Please make sure it sums up to 100%`, 'warning', true)
+        }
+    } else {
+        wfhDataIsValid = true;
+        showAlert('', 'success', false, true)
+    }
+}
+
+// Change DotW Label Button based on status of form-check
+document.querySelectorAll(".form-check-input").forEach(checkBox => {
+    checkBox.addEventListener('change', () => {
+        const dotw = checkBox.getAttribute("dotw")
+        const dotwLabel = document.getElementById(`${dotw}Label`)
+        if (checkBox.checked) {
+            dotwLabel.classList.remove('btn-outline-secondary')
+            dotwLabel.classList.add('btn-primary')
+        } else {
+            dotwLabel.classList.remove('btn-primary')
+            dotwLabel.classList.add('btn-outline-secondary')
+        }
+        packageData();
+    })
+})
+
+
+
+document.getElementById("staggeredRadio").addEventListener("change", () => {
+    if (document.getElementById("staggeredShifts").checked) {
+        hasShift = true
+        console.log("Staggered Shifts! No. Shifts:", numShifts)
+        displayShifts(numShifts)
+    } else {
+        hasShift = false;
+        // document.getElementById("p1").value = 100
+        // document.getElementById("p2").value = 0
+        // document.getElementById("p3").value = 0
+        // document.getElementById("p4").value = 0
+        numShifts = 1;
+        displayShifts(numShifts)
+    }
+    packageData();
+})
+
+document.querySelectorAll(".portion").forEach(input => {
+    let changeTimer;  // Timer identifier
+    const changeDelay = 2000; // 1.5 seconds delay
+
+    input.addEventListener("input", () => {
+        clearTimeout(changeTimer); // Clear any previous timer
+        changeTimer = setTimeout(() => {
+            checkPortionValidity();
+            if (portionsAreValid) {
+                console.log("Yay portions are valid")
+            }
+            packageData();
+        }, changeDelay);
+    });
+})
+
+const checkPortionValidity = () => {
+    if (hasShift) {
+        let total = 0
+        if (numShifts == 1) {
+            total = Number(document.getElementById("p1").value)
+        }
+
+        if (numShifts == 2) {
+            total = Number(document.getElementById("p1").value) + Number(document.getElementById("p2").value)
+        }
+
+        if (numShifts == 3) {
+            total = Number(document.getElementById("p1").value) + Number(document.getElementById("p2").value) + Number(document.getElementById("p3").value)
+        }
+
+        if (numShifts == 4) {
+            total = Number(document.getElementById("p1").value) + Number(document.getElementById("p2").value) + Number(document.getElementById("p3").value) + Number(document.getElementById("p4").value)
+        }
+
+        console.log("Portion Total: ", total)
+
+        if (total > 100 || total < 99) {
+            if (portionsAreValid === true) {
+                document.querySelectorAll('.portion').forEach(input => {
+                    input.style.backgroundColor = '#FF7F7F'
+                })
+
+                portionsAreValid = false
+                showAlert(`Your shift portios sum up to ${total}%. Please make sure it sums up to 100%`, 'warning', true)
+            }
+        } else {
+            portionsAreValid = true;
+            showAlert('', 'success', false, true)
+            document.querySelectorAll('.portion').forEach(input => {
+                input.style.backgroundColor = 'white'
+            })
+        }
+    }
+}
+
+
+const packageData = () => {
+    let data;
+
+    if (portionsAreValid && wfhDataIsValid) {
+        let shifts = [];
+        if (numShifts >= 1 || hasShift === false) {
+            shifts.push({
+                portion: Number(document.getElementById('p1').value),
+                mon: document.getElementById('p1MonCheckBox').checked,
+                tues: document.getElementById('p1TuesCheckBox').checked,
+                wed: document.getElementById('p1WedCheckBox').checked,
+                thur: document.getElementById('p1ThurCheckBox').checked,
+                fri: document.getElementById('p1FriCheckBox').checked
+            })
+        }
+
+        if (numShifts >= 2) {
+            shifts.push({
+                portion: Number(document.getElementById('p2').value),
+                mon: document.getElementById('p2MonCheckBox').checked,
+                tues: document.getElementById('p2TuesCheckBox').checked,
+                wed: document.getElementById('p2WedCheckBox').checked,
+                thur: document.getElementById('p2ThurCheckBox').checked,
+                fri: document.getElementById('p2FriCheckBox').checked
+            })
+        }
+        
+        if (numShifts >= 3) {
+            shifts.push({
+                portion: Number(document.getElementById('p3').value),
+                mon: document.getElementById('p3MonCheckBox').checked,
+                tues: document.getElementById('p3TuesCheckBox').checked,
+                wed: document.getElementById('p3WedCheckBox').checked,
+                thur: document.getElementById('p3ThurCheckBox').checked,
+                fri: document.getElementById('p3FriCheckBox').checked
+            })
+        }
+
+        if (numShifts == 4) {
+            shifts.push({
+                portion: Number(document.getElementById('p4').value),
+                mon: document.getElementById('p4MonCheckBox').checked,
+                tues: document.getElementById('p4TuesCheckBox').checked,
+                wed: document.getElementById('p4WedCheckBox').checked,
+                thur: document.getElementById('p4ThurCheckBox').checked,
+                fri: document.getElementById('p4FriCheckBox').checked
+            })
+        }
+        
+        data = {
+            hasShift,
+            wfhPreference: {
+                zeroDays: Number(document.getElementById("0wfh").value),
+                oneDay: Number(document.getElementById("1wfh").value),
+                twoDays: Number(document.getElementById("2wfh").value),
+                threeDays: Number(document.getElementById("3wfh").value),
+                fourDays: Number(document.getElementById("4wfh").value),
+                fiveDays: Number(document.getElementById("5wfh").value)
+            },
+            shifts
+        }
+
+        console.log(data);
+    }
+}
+
+
+document.getElementById("addShiftButton").addEventListener("click", () => {
+    // numShifts += 1;
+    shiftChange(1)
+})
+
+document.getElementById("removeShiftButton").addEventListener("click", () => {
+    // numShifts += 1;
+    shiftChange(-1)
+})
+
+const shiftChange = (numChange) => {
+    numShifts += numChange;
+    console.log("numShifts: ", numShifts)
+    displayShifts();
+}
+
+const displayShifts = () => {
+    console.log("*****************")
+    console.log("*****************")
+    console.log("*****************")
+    console.log("Hit displayShifts")
+    if(hasShift) {
+        // console.log("displayShift function. hasShift === true")
+        document.getElementById("portionColumn").classList.remove("d-none");
+
+        // console.log("numShifts: ", numShifts)
+        // console.log("numshifts == 1 ", numShifts == 1)
+
+        if (numShifts == 1) {
+            console.log("No. Shifts: 1")
+            document.getElementById("removeShiftButton").classList.add("d-none")
+            document.getElementById("addShiftButton").classList.remove("d-none")
+            document.querySelectorAll('.shift1').forEach(thingy => {
+                thingy.classList.remove("d-none")
+            })
+            document.querySelectorAll('.shift2').forEach(thingy => {
+                document.getElementById("p2").value = 0
+                document.getElementById("p3").value = 0
+                document.getElementById("p4").value = 0
+                thingy.classList.add("d-none")
+            })
+            document.querySelectorAll('.shift3').forEach(thingy => {
+                document.getElementById("p2").value = 0
+                document.getElementById("p3").value = 0
+                document.getElementById("p4").value = 0
+                thingy.classList.add("d-none")
+            })
+            document.querySelectorAll('.shift4').forEach(thingy => {
+                document.getElementById("p2").value = 0
+                document.getElementById("p3").value = 0
+                document.getElementById("p4").value = 0
+                thingy.classList.add("d-none")
+            })
+        } 
+    
+        if (numShifts == 2) {
+            console.log("No. Shifts: 2")
+            document.getElementById("addShiftButton").classList.remove("d-none")
+            document.getElementById("removeShiftButton").classList.remove("d-none")
+
+            document.getElementById("p2").value = 0
+
+            document.querySelectorAll('.shift2').forEach(thingy => {
+                thingy.classList.remove("d-none")
+            })
+            document.querySelectorAll('.shift3').forEach(thingy => {
+                document.getElementById("p3").value = 0
+                document.getElementById("p4").value = 0
+                thingy.classList.add("d-none")
+            })
+            document.querySelectorAll('.shift4').forEach(thingy => {
+                document.getElementById("p3").value = 0
+                document.getElementById("p4").value = 0
+                thingy.classList.add("d-none")
+            })
+        }
+    
+        if (numShifts == 3) {
+            console.log("No. Shifts: 3")
+            document.getElementById("addShiftButton").classList.remove("d-none")
+            document.getElementById("removeShiftButton").classList.remove("d-none")
+
+            document.getElementById("p3").value = 0
+
+            document.querySelectorAll('.shift3').forEach(thingy => {
+                thingy.classList.remove("d-none")
+            })
+            document.querySelectorAll('.shift4').forEach(thingy => {
+                document.getElementById("p4").value = 0
+                thingy.classList.add("d-none")
+            })
+        }
+    
+        if (numShifts == 4) {
+            console.log("No. Shifts: 4")
+            document.getElementById("addShiftButton").classList.add("d-none")
+            document.getElementById("removeShiftButton").classList.remove("d-none")
+
+            document.getElementById("p4").value = 0
+
+            document.querySelectorAll('.shift4').forEach(thingy => {
+                thingy.classList.remove("d-none")
+            })
+        }
+    } else {
+        console.log("Not shifted")
+        document.getElementById("portionColumn").classList.add("d-none");
+        document.querySelectorAll(".shift1").forEach(thingy => {
+            if (!thingy.classList.contains("d-none")) {
+                thingy.classList.add("d-none")
+            }  
+        })
+        document.querySelectorAll(".shift2").forEach(thingy => {
+            if (!thingy.classList.contains("d-none")) {
+                thingy.classList.add("d-none")
+            }  
+        })
+        document.querySelectorAll(".shift3").forEach(thingy => {
+            if (!thingy.classList.contains("d-none")) {
+                thingy.classList.add("d-none")
+            }  
+        })
+        document.querySelectorAll(".shift4").forEach(thingy => {
+            if (!thingy.classList.contains("d-none")) {
+                thingy.classList.add("d-none")
+            }  
+        })
+        document.getElementById("removeShiftButton").classList.add("d-none")
+        document.getElementById("addShiftButton").classList.add("d-none")
+    }
+}
+
+
+const showAlert = (message, type, isLoading = false, showIcon = false) => {
+    const alertPlaceholder = document.getElementById('alertPlaceholder');
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${type} fade show`;
+    alert.role = 'alert';
+
+    // Add the checkmark icon if `showIcon` is true
+    if (showIcon) {
+        message = `<i class="fa-solid fa-check"></i> ` + message;
+    }
+
+    if (isLoading) {
+        message += ` <div class="spinner-border spinner-border-sm" role="status"></div>`;
+    }
+
+    alert.innerHTML = `
+        ${message}
+    `;
+  
+    // Clear previous alerts
+    while (alertPlaceholder.firstChild) {
+        alertPlaceholder.removeChild(alertPlaceholder.firstChild);
+    }
+    alertPlaceholder.appendChild(alert);
+  
+    if (!isLoading) {
+        setTimeout(() => {
+            alert.remove();
+        }, 3000);
+    }
+};

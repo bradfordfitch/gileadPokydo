@@ -3,7 +3,7 @@
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
 <h1 class="mb-3"><a class="me-3" href="<%- isMasterProject === true ? `/user/assumptions/presets/${scenarioId}` : flow === 'Headcount' ? `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats` : `/user/projects/${projectId}/scenarios/${scenarioId}/area` %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Occupancy Planner</h1>
-<h5>Select from the following in-office policies the one that best describes your organization.</h5>
+<p>Select from the following in-office policies the one that best describes your organization.</p>
 
 <hr>
 
@@ -59,7 +59,7 @@
 <hr class="" id="potentialCalculationsHr">
 
 <h3 class="calculationMethodHeaders <%= currentSelectedPolicy.length === 0 ? 'd-none' : '' %>">Viable Calculation Methods</h3>
-<h5 class="calculationMethodHeaders <%= currentSelectedPolicy.length === 0 ? 'd-none' : '' %>">Select the seat calculation method that best fits your needs.</h5>
+<p class="calculationMethodHeaders <%= currentSelectedPolicy.length === 0 ? 'd-none' : '' %>">Select the seat calculation method that best fits your needs.</p>
 
 <h4 class="d-none" id="loadingMessage"> <span class="badge text-bg-warning rounded-pill">Retrieving potential seat calculation methods <span class="spinner-border spinner-border-sm" role="status"></span></span> </h4> 
 <h4 id="recommendedOptionsBadge" class="btn btn-success <%= currentSelectedPolicy.length === 0 ? 'd-none' : '' %>">Recommended</h4>

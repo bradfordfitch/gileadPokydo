@@ -550,6 +550,15 @@ const orderSchema = new Schema({
   order: Number
 })
 
+const shiftSchema = new Schema({
+  portion: Number,
+  mon: {type: Boolean, default: false},
+  tues: {type: Boolean, default: false},
+  wed: {type: Boolean, default: false},
+  thur: {type: Boolean, default: false},
+  fri: {type: Boolean, default: false}
+})
+
 const scenarioSchema = new Schema({
     name: { type: String, required: true },
     master: { type: Boolean, default: false },
@@ -710,7 +719,17 @@ const scenarioSchema = new Schema({
             include: {type: Boolean, default: true},
             value: {type: Number, default: 60 }
           }
-        }
+        },
+        wfhPreference: {
+          zeroDays: {type: Number, default: 15 },
+          oneDay: {type: Number, default: 10 },
+          twoDays: {type: Number, default: 15 },
+          threeDays: {type: Number, default: 15 },
+          fourDays: {type: Number, default: 10 },
+          fiveDays: {type: Number, default: 35 },
+        },
+        shifts: [shiftSchema],
+        minDays: {type: Number, default: 2 }
       }
     }
   },
@@ -866,7 +885,8 @@ module.exports = {
   Policy: mongoose.model("Policy", policySchema),
   Survey: mongoose.model("Survey", surveySchema),
   QuestionOption: mongoose.model("QuestionOption", questionOptionSchema),
-  Question: mongoose.model("Question", questionSchema)
+  Question: mongoose.model("Question", questionSchema),
+  Shift: mongoose.model("Shift", shiftSchema)
 };
 
 // projectSchema.virtual('planningYear').get(function () {

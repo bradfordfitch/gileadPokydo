@@ -178,19 +178,19 @@ const createCalculationMethodCard = (method, isRecommended) => {
     card.innerHTML = `
         <div class="card">
             <div class="card-body">
-                <h4 class="card-title">${shortName}</h4>
+                <h4 class="card-title"><u>${shortName}</u></h4>
                 <p class="card-text">${description}</p>
                 <hr>
                 <div class="row">
                     <div class="col-12 col-xxl-4 dataRequirements d-none">
                     </div>
                     <div class="col-6 col-xxl-4">
-                        <h5>Pros</h5>
+                        <h6>Pros</h6>
                         <ul class="pros">
                         </ul>
                     </div>
                     <div class="col-6 col-xxl-4">
-                        <h5>Cons</h5>
+                        <h6>Cons</h6>
                         <ul class="cons">
                         </ul>
                     </div>
@@ -219,7 +219,7 @@ const createCalculationMethodCard = (method, isRecommended) => {
         dataRequirementsSection.classList.remove("d-none");
         
         dataRequirementsSection.innerHTML = `
-        <h5>Data Requirements</h5>
+        <h6>Data Requirements</h6>
         <p>${dataRequirements}</p>
 
         <hr class="d-xxl-none">

@@ -37,7 +37,8 @@ const {
   Scenario,
   Department,
   Attribute,
-  Image
+  Image,
+  Shift
 } = require("./models/project");
 const {
   User,
@@ -8622,12 +8623,12 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedI
   //   scenario.policySurvey.inputs.dotwPeak.fri = {include: true, value: 60}
   // }
 
-  await scenario.save();
+  // await scenario.save();
 
-  console.log("******************************")
-  console.log("******************************")
-  console.log("******************************")
-  console.log("Policy Survey Inputs On Render: ", scenario.policySurvey.inputs)
+  // console.log("******************************")
+  // console.log("******************************")
+  // console.log("******************************")
+  // console.log("Policy Survey Inputs On Render: ", scenario.policySurvey.inputs)
   
   res.render("user/occupancyPlanner/peakAttendance.ejs", { scenarioId, policySurvey: scenario.policySurvey });
 }))
@@ -8671,6 +8672,45 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLo
   await scenario.save();
 
   res.json({status: "success"})
+}))
+
+// Specific Days Only
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  let shifts;
+  if (scenario.policySurvey.inputs.shifts && scenario.policySurvey.inputs.shifts.length > 0) {
+    console.log("Shifts exist")
+    shifts = scenario.policySurvey.inputs.shifts
+  } else {
+    console.log("No shifts currently...creating one")
+    const firstShift = new Shift({
+      portion: 100, 
+      mon: true, 
+      tues: true, 
+      wed: true, 
+      thur: true, 
+      fri: true
+    })
+
+    scenario.policySurvey.inputs.shifts.push(firstShift)
+    await scenario.save();
+  }
+
+  const { zeroDays, oneDay, twoDays, threeDays, fourDays, fiveDays } = scenario.policySurvey.inputs.wfhPreference
+
+  const weightedAverageDays = (0 * zeroDays / 100 + 1 * oneDay / 100 + 2 * twoDays / 100 + 3 * threeDays / 100 + 4 * fourDays / 100 + 5 * fiveDays / 100).toFixed(2)
+
+  // console.log("Shifts: ", scenario.policySurvey.inputs.shifts)
+  
+  res.render("user/occupancyPlanner/empSeg_specDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays });
 }))
 
 // Save Policy Variation
