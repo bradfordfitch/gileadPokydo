@@ -8744,6 +8744,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
   // Figure out how many required EDGE and MIDDLE days there are
 
   // Grab the respective probabilities for non-required edge/middle days
+  // NOTE: 6 Day Options are by WFH days, NOT in-office days
   const probabilityTable = [
     // Zero Required Middle Days
     [
@@ -8752,20 +8753,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // Full Employee Choice
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: .6667,
+          fourDays: .3333,
+          fiveDays: 0      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: .5,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0  
         }
       },
 
@@ -8773,20 +8774,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M0 E1
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: .6667,
+          threeDays: .3333,
+          fourDays: 0,
+          fiveDays: 0      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: 0,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0  
         }
       },
 
@@ -8794,20 +8795,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M0 E2
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: .6667,
+          twoDays: .3333,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: 1,
+          fourDays: 1,
+          fiveDays: 1  
         }
       }
     ],
@@ -8818,20 +8819,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M1 E0
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: .5,
+          fourDays: 0,
+          fiveDays: 0      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: .5,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0  
         }
       },
 
@@ -8839,20 +8840,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M1 E1
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: .5,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: 0,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0  
         }
       },
 
@@ -8860,20 +8861,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M1 E2
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: .5,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: 1,
+          fourDays: 1,
+          fiveDays: 1  
         }
       }
     ],
@@ -8884,20 +8885,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M2 E0
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: .5,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0  
         }
       },
 
@@ -8905,20 +8906,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M2 E1
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: 0,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0  
         }
       },
 
@@ -8926,20 +8927,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M2 E2
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: 0,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: 1,
+          fourDays: 1,
+          fiveDays: 1  
         }
       }
     ],
@@ -8950,20 +8951,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M3 E0
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: 1,
+          fourDays: 1,
+          fiveDays: 1      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: .5,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0  
         }
       },
 
@@ -8971,20 +8972,20 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       // M3 E1
       {
         middle: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36      
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: 1,
+          fourDays: 1,
+          fiveDays: 1      
         },
         edge: {
-          zeroDays: 17,
-          oneDay: 9,
-          twoDays: 15,
-          threeDays: 14,
-          fourDays: 9,
-          fiveDays: 36  
+          zeroDays: 1,
+          oneDay: 0,
+          twoDays: 0,
+          threeDays: 0,
+          fourDays: 0,
+          fiveDays: 0  
         }
       },
 
