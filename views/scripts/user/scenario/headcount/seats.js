@@ -188,25 +188,25 @@ const myHybridPlannerModal = new bootstrap.Modal(hybridPlannerModal);
 // });
 
 
-const addNextQuestion = (newScrollSpyId, oldScrollSpyId, questionSectionID) => {
+// const addNextQuestion = (newScrollSpyId, oldScrollSpyId, questionSectionID) => {
     
-  document.getElementById(oldScrollSpyId).classList.remove("active")
+//   document.getElementById(oldScrollSpyId).classList.remove("active")
   
-  document.getElementById(newScrollSpyId).classList.remove("d-none")
-  document.getElementById(newScrollSpyId).classList.add("active")
+//   document.getElementById(newScrollSpyId).classList.remove("d-none")
+//   document.getElementById(newScrollSpyId).classList.add("active")
 
-  document.getElementById(questionSectionID).classList.remove("d-none")
-  // const questionContainer = document.getElementById("questionContainer")
-}
+//   document.getElementById(questionSectionID).classList.remove("d-none")
+//   // const questionContainer = document.getElementById("questionContainer")
+// }
 
 
-const hideQuestion = (oldScrollSpyId, oldQuestionSectionID, newActiveScrollSpy) => {
-  document.getElementById(oldQuestionSectionID).classList.add("d-none")
-  document.getElementById(oldScrollSpyId).classList.remove("active")
-  document.getElementById(oldScrollSpyId).classList.add("d-none")
+// const hideQuestion = (oldScrollSpyId, oldQuestionSectionID, newActiveScrollSpy) => {
+//   document.getElementById(oldQuestionSectionID).classList.add("d-none")
+//   document.getElementById(oldScrollSpyId).classList.remove("active")
+//   document.getElementById(oldScrollSpyId).classList.add("d-none")
 
-  document.getElementById(newActiveScrollSpy).classList.add("active")
-}
+//   document.getElementById(newActiveScrollSpy).classList.add("active")
+// }
 
 // End Hybrid Planner Stuff
 

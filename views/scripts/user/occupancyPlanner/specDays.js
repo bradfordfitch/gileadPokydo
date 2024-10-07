@@ -5,6 +5,22 @@ let weightedAverageDays = document.getElementById("data").getAttribute("weighted
 let wfhDataIsValid = true;
 let portionsAreValid = true
 
+let saveInputsInProgress = false;
+
+function beginSaveInputsOperation() {
+    if (saveInputsInProgress) {
+        console.log('Please wait for the calculation operation to finish.');
+        return false;
+    } else {
+        saveInputsInProgress = true;
+        return true;
+    }
+}
+
+function endSaveInputsOperation() {
+    saveInputsInProgress = false;
+}
+
 // Event Listener for making input changes
 document.querySelectorAll(".wfhPreference").forEach(setting => {
     let changeTimer;  // Timer identifier
@@ -17,7 +33,7 @@ document.querySelectorAll(".wfhPreference").forEach(setting => {
             if (wfhDataIsValid) {
                 updateWeightedAverageBadge(calcWeightedAverage())
             }
-            packageData();
+            saveData(packageData())
         }, changeDelay);
     });
 });
@@ -84,7 +100,7 @@ document.querySelectorAll(".form-check-input").forEach(checkBox => {
             dotwLabel.classList.remove('btn-primary')
             dotwLabel.classList.add('btn-outline-secondary')
         }
-        packageData();
+        saveData(packageData());
     })
 })
 
@@ -104,7 +120,7 @@ document.getElementById("staggeredRadio").addEventListener("change", () => {
         numShifts = 1;
         displayShifts(numShifts)
     }
-    packageData();
+    saveData(packageData());
 })
 
 document.querySelectorAll(".portion").forEach(input => {
@@ -118,7 +134,7 @@ document.querySelectorAll(".portion").forEach(input => {
             if (portionsAreValid) {
                 console.log("Yay portions are valid")
             }
-            packageData();
+            saveData(packageData());
         }, changeDelay);
     });
 })
@@ -226,10 +242,42 @@ const packageData = () => {
             shifts
         }
 
-        console.log(data);
+        return data
     }
 }
 
+
+const saveData = (data) => {
+    if (!beginSaveInputsOperation()) {
+        return;
+    }
+
+    lockInputs();
+
+    showAlert("Saving your assumptions", "primary", true)
+
+    fetch(`/user/scenarios/${scenarioId}/occupancyPlanner/specificDaysOnly/employeeSegmentation/save`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ data })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        showAlert('Saved', 'success');
+    })
+    .catch(error => {
+        console.log(error);
+        showAlert('Error saving', 'danger');
+    })
+    .finally(() => {
+        endSaveInputsOperation();
+        unlockInputs();
+    });
+}
 
 document.getElementById("addShiftButton").addEventListener("click", () => {
     // numShifts += 1;
@@ -395,3 +443,21 @@ const showAlert = (message, type, isLoading = false, showIcon = false) => {
         }, 3000);
     }
 };
+
+
+// Protect form while saving
+const lockInputs = () => {
+    console.log("Locking inputs");
+    document.querySelectorAll('input').forEach(input => {
+      input.disabled = true; // Disable the input
+    //   console.log("Input disabled: ", input);
+    });
+}
+  
+const unlockInputs = () => {
+    console.log("Unlocking inputs");
+    document.querySelectorAll('input').forEach(input => {
+      input.disabled = false; // Enable the input
+    //   console.log("Input enabled: ", input);
+    });
+}

@@ -8674,7 +8674,9 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLo
   res.json({status: "success"})
 }))
 
+////////////////////// 
 // Specific Days Only
+//////////////////////
 app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
@@ -8711,6 +8713,320 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
   // console.log("Shifts: ", scenario.policySurvey.inputs.shifts)
   
   res.render("user/occupancyPlanner/empSeg_specDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays });
+}))
+
+// Save Assumptions, Return Sharing Ratio
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  if (!req.body.data) {
+    return res.json({ status: "error", message: "Required body not found" });
+  }
+
+  const { hasShift, wfhPreference, shifts } = req.body.data
+
+  scenario.policySurvey.hasShift = hasShift;
+  scenario.policySurvey.inputs.wfhPreference = wfhPreference;
+  scenario.policySurvey.inputs.shifts = shifts
+
+  await scenario.save();
+
+  console.log("Policy Survey:");
+  console.log(scenario.policySurvey);
+
+  // Figure out how many required EDGE and MIDDLE days there are
+
+  // Grab the respective probabilities for non-required edge/middle days
+  const probabilityTable = [
+    // Zero Required Middle Days
+    [
+      // Zero Required Edge Days
+      // M0 E0
+      // Full Employee Choice
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      },
+
+      // One Required Edge Day
+      // M0 E1
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      },
+
+      // Two Required Edge Days
+      // M0 E2
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      }
+    ],
+
+    // One Required Middle Day
+    [
+      // Zero Required Edge Days
+      // M1 E0
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      },
+
+      // One Required Edge Day
+      // M1 E1
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      },
+
+      // Two Required Edge Days
+      // M1 E2
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      }
+    ],
+
+    // Two Required Middle Day
+    [
+      // Zero Required Edge Days
+      // M2 E0
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      },
+
+      // One Required Edge Day
+      // M2 E1
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      },
+
+      // Two Required Edge Days
+      // M2 E2
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      }
+    ],
+
+    // Three Required Middle Day
+    [
+      // Zero Required Edge Days
+      // M3 E0
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      },
+
+      // One Required Edge Day
+      // M3 E1
+      {
+        middle: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36      
+        },
+        edge: {
+          zeroDays: 17,
+          oneDay: 9,
+          twoDays: 15,
+          threeDays: 14,
+          fourDays: 9,
+          fiveDays: 36  
+        }
+      },
+
+      // Two Required Edge Days
+      // Five days in office
+      // M3 E2
+      {
+        middle: {
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: 1,
+          fourDays: 1,
+          fiveDays: 1      
+        },
+        edge: {
+          zeroDays: 1,
+          oneDay: 1,
+          twoDays: 1,
+          threeDays: 1,
+          fourDays: 1,
+          fiveDays: 1  
+        }
+      }
+    ]
+  ]
+  
+
+  // Calculate the expected show-up for each day of the week
+
+  // Rinse and repeat for each shift
+
+  // Total for each day of the week
+
+  // Find the max show-up dotw
+
+  // Use show-up to calculate sharing ratio
+
+  // console.log("Hit save assumptions for specific day policy")
+  // console.log("Body: ", req.body)
+
+  res.json({status: "success"})
 }))
 
 // Save Policy Variation
