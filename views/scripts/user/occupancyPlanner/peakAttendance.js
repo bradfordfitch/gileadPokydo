@@ -330,7 +330,7 @@ acceptSharingRatioButton.addEventListener("click", () => {
     if (dsrIsValid === true) {
         saveSharingRatio(sharingRatio);
     } else {
-        showAlert("Invalid sharing ratio", "danger")
+        showAlert("Invalid sharing ratio. Sharing ratios should be be between 1.00:1.00 and 3.00:1.00", "danger")
     }
 })
 

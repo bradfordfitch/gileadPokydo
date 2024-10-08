@@ -729,6 +729,7 @@ const scenarioSchema = new Schema({
           fiveDays: {type: Number, default: 35 },
         },
         shifts: [shiftSchema],
+        compliance: {type: Number, default: 100 },
         minDays: {type: Number, default: 2 }
       }
     }

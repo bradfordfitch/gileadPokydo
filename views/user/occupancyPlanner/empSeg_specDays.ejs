@@ -83,10 +83,10 @@
 <h5>2. <span class="h6">Are required days in the office the <u>same for everyone</u> or are they <u>staggered into shifts</u>?</span></h5>
 
 <div class="btn-group" role="group" id="staggeredRadio">
-    <input type="radio" class="btn-check" name="btnradio" id="sameDays" checked>
+    <input type="radio" class="btn-check" name="btnradio" id="sameDays" <%= policySurvey.hasShift === false ? 'checked' : '' %>>
     <label class="btn btn-outline-secondary" for="sameDays">Same for Everyone</label>
   
-    <input type="radio" class="btn-check" name="btnradio" id="staggeredShifts">
+    <input type="radio" class="btn-check" name="btnradio" id="staggeredShifts" <%= policySurvey.hasShift === true ? 'checked' : '' %>>
     <label class="btn btn-outline-secondary" for="staggeredShifts">Staggered Shifts</label>
 </div>
 
@@ -102,10 +102,10 @@
                     <div class="row">
                         <!-- <div class="col-12 h4"></div> -->
                         <div class="col-12 mt-0 mb-0 h6">Required Days</div>
-                        <div class="col-12 mt-4 mb-0 h6 shift1 <%= policySurvey.hasShift === true ? '' : 'd-none' %>" >Shift 1</div>
-                        <div class="col-12 mt-4 mb-0 h6 shift2 <%= policySurvey.hasShift === true ? '' : 'd-none' %>">Shift 2</div>
-                        <div class="col-12 mt-4 mb-0 h6 shift3 <%= policySurvey.hasShift === true ? '' : 'd-none' %>">Shift 3</div>
-                        <div class="col-12 mt-4 mb-0 h6 shift4 <%= policySurvey.hasShift === true ? '' : 'd-none' %>">Shift 4</div>
+                        <div class="col-12 mt-4 mb-0 h6 shift1 <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length >= 1 ? '' : 'd-none' %>" >Shift 1</div>
+                        <div class="col-12 mt-4 mb-0 h6 shift2 <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length >= 2 ? '' : 'd-none' %>">Shift 2</div>
+                        <div class="col-12 mt-4 mb-0 h6 shift3 <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length >= 3 ? '' : 'd-none' %>">Shift 3</div>
+                        <div class="col-12 mt-4 mb-0 h6 shift4 <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length >= 4 ? '' : 'd-none' %>">Shift 4</div>
                     </div>
                 </div>
                 <div id="portionColumn" class="col <%= policySurvey.hasShift === true ? '' : 'd-none' %>">
@@ -113,7 +113,7 @@
                         <div class="col-12 h6">
                             % of Pop
                         </div>
-                        <div class="col-12 mt-1 mb-0 px-0 shift1 <%= policySurvey.inputs.shifts.length === 1 ? '' : 'd-none' %>">
+                        <div class="col-12 mt-1 mb-0 px-0 shift1 <%= policySurvey.inputs.shifts.length >= 1 ? '' : 'd-none' %>">
                             <div class="input-group mt-2">
                                 <input min="0" max="100" id="p1" type="number" class="form-control portion text-end shift1" value="<%= policySurvey.inputs.shifts[0]['portion'] %>">
                                 <span class="input-group-text">%</span>
@@ -237,8 +237,8 @@
             </div>
             <div class="col-2 mt-2">
                 <div class="row">
-                    <button id="removeShiftButton" class="btn btn-sm btn-secondary col <%= policySurvey.hasShift && policySurvey.inputs.shifts.length > 1 ? '' : 'd-none' %>"><strong>-</strong> Shift</button>
-                    <button id="addShiftButton" class="ms-1 btn btn-sm btn-secondary col <%= policySurvey.hasShift && policySurvey.inputs.shifts.length === 4 ? '' : 'd-none' %>"><strong>+</strong> Shift</button>
+                    <button id="removeShiftButton" class="btn btn-sm btn-secondary col <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length > 1 ? '' : 'd-none' %>"><strong>-</strong> Shift</button>
+                    <button id="addShiftButton" class="ms-1 btn btn-sm btn-secondary col <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length < 4 ? '' : 'd-none' %>"><strong>+</strong> Shift</button>
                 </div>
                 
             </div>
@@ -246,6 +246,41 @@
         </div>
     </div>    
 </div>
+
+<hr>
+
+<h5>4. <span class="h6">What level of compliance should we assume on mandated days?</span></h5>
+<div class="row mb-4">
+    <div class="col-2 px-2 px-xl-3">
+        <div class="card card-body px-1 px-lg-2 px-xxl-3">
+            <h6 class="text-center">Compliance</h6>
+            <div class="input-group mt-2">
+                <input min="0" max="100" id="compliance" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.compliance %>">
+                <span class="input-group-text">%</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<hr>
+
+<div class="row" id="resutingCalculations">
+    <div class="h6">Expected Attendance by Day of the Week</div>
+    <div class="col-12 col-lg-8 col-xl-6 col-xxl-4 d-flex">
+        <canvas class="my-3" id="showUpChart" width="400" height="300"></canvas>
+    </div>
+    
+    <div class="row">
+        <div class="col-4">
+            <div class="card card-body mb-2">
+                <div id="sharingRatio" class="col-12 text-center h4"></div>
+                <h6 class="h6 text-center">Proposed Sharing Ratio</h6>
+                <button class="btn btn-success btn-sm" id="acceptSharingRatio">Accept Sharing Ratio</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 
 
 <div 

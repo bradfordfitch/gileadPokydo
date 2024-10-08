@@ -1,9 +1,10 @@
 const scenarioId = document.getElementById("data").getAttribute("scenario-id");
-let hasShift = document.getElementById("data").getAttribute("hasShift");
+let hasShift = document.getElementById("data").getAttribute("hasShift") === 'true';
 let numShifts = Number(document.getElementById("data").getAttribute("numShifts"));
 let weightedAverageDays = document.getElementById("data").getAttribute("weightedAverageDays");
 let wfhDataIsValid = true;
 let portionsAreValid = true
+let sharingRatio = 1;
 
 let saveInputsInProgress = false;
 
@@ -117,10 +118,38 @@ document.getElementById("staggeredRadio").addEventListener("change", () => {
         // document.getElementById("p2").value = 0
         // document.getElementById("p3").value = 0
         // document.getElementById("p4").value = 0
+        console.log("NOT SHIFTED")
         numShifts = 1;
         displayShifts(numShifts)
     }
     saveData(packageData());
+})
+
+document.querySelectorAll(".portion").forEach(input => {
+    let changeTimer;  // Timer identifier
+    const changeDelay = 2000; // 1.5 seconds delay
+
+    input.addEventListener("input", () => {
+        clearTimeout(changeTimer); // Clear any previous timer
+        changeTimer = setTimeout(() => {
+            checkPortionValidity();
+            if (portionsAreValid) {
+                console.log("Yay portions are valid")
+            }
+            saveData(packageData());
+        }, changeDelay);
+    });
+})
+
+// Compliance Listener 
+let complianceChangeTimer;  // Timer identifier
+const complianceChangeDelay = 2000; // 1.5 seconds delay
+
+document.getElementById("compliance").addEventListener("input", () => {
+    clearTimeout(complianceChangeTimer); // Clear any previous timer
+    complianceChangeTimer = setTimeout(() => {
+        saveData(packageData());
+    }, complianceChangeDelay);
 })
 
 document.querySelectorAll(".portion").forEach(input => {
@@ -239,13 +268,80 @@ const packageData = () => {
                 fourDays: Number(document.getElementById("4wfh").value),
                 fiveDays: Number(document.getElementById("5wfh").value)
             },
-            shifts
+            shifts,
+            compliance: Number(document.getElementById("compliance").value)
         }
 
+        console.log("data:")
+        console.log(data)
         return data
     }
 }
 
+function createShowUpChart(data) {
+    const ctx = document.getElementById('showUpChart').getContext('2d');
+
+    // Data for each day of the week
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    const showUpData = [data.mon, data.tues, data.wed, data.thur, data.fri];
+
+    // Find the maximum value(s) for highlighting
+    const maxShowUp = Math.max(...showUpData);
+
+    // Set background colors, highlighting the max days
+    const backgroundColors = showUpData.map(value => 
+        value === maxShowUp ? 'rgba(255, 99, 132, 0.6)' : 'rgba(54, 162, 235, 0.6)'
+    );
+    
+    const borderColors = showUpData.map(value => 
+        value === maxShowUp ? 'rgba(255, 99, 132, 1)' : 'rgba(54, 162, 235, 1)'
+    );
+
+    // Create the Chart.js bar chart
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: days,
+            datasets: [{
+                label: 'Expected Show-Up %',
+                data: showUpData,
+                backgroundColor: backgroundColors,
+                borderColor: borderColors,
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    display: false, // Hide the y-axis
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false // Hide legend if it's not needed
+                },
+                tooltip: {
+                    callbacks: {
+                        label: (context) => `${context.raw}%`
+                    }
+                },
+                // This plugin will display the values above the bars
+                datalabels: {
+                    anchor: 'end',
+                    align: 'end',
+                    formatter: (value) => `${value}%`,
+                    color: '#000',
+                    font: {
+                        weight: 'bold',
+                        size: 12
+                    }
+                }
+            }
+        },
+        plugins: [ChartDataLabels] // Register the ChartDataLabels plugin
+    });
+}
 
 const saveData = (data) => {
     if (!beginSaveInputsOperation()) {
@@ -267,7 +363,14 @@ const saveData = (data) => {
         if (!response.ok) {
             throw new Error('Network response was not ok');
         }
+        return response.json(); // Parse the JSON from the response
+    })
+    .then(data => {
+        console.log("Data Received: ", data.outputData); // Access outputData from parsed JSON
         showAlert('Saved', 'success');
+        createShowUpChart(data.outputData);
+        document.getElementById("sharingRatio").innerText = `${data.outputData.sharingRatio} : 1.00`
+        sharingRatio = data.outputData.sharingRatio
     })
     .catch(error => {
         console.log(error);
@@ -314,6 +417,9 @@ const displayShifts = () => {
             document.querySelectorAll('.shift1').forEach(thingy => {
                 thingy.classList.remove("d-none")
             })
+
+            document.getElementById("p1").value = 100;
+
             document.querySelectorAll('.shift2').forEach(thingy => {
                 document.getElementById("p2").value = 0
                 document.getElementById("p3").value = 0
@@ -460,4 +566,64 @@ const unlockInputs = () => {
       input.disabled = false; // Enable the input
     //   console.log("Input enabled: ", input);
     });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    saveData(packageData());
+})
+
+const saveSharingRatio = (dsr) => {
+    fetch(`/user/scenarios/${scenarioId}/occupancyPlanner/saveSharingRatio`, {
+        method: 'PUT', 
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ sharingRatio: dsr })
+    })
+    .then(response => {
+        if (!response.ok) {
+          throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(response => {
+        const { projectId, isMasterProject, flow } = response;
+
+        // Redirection logic based on isMasterProject and flow
+        if (isMasterProject) {
+            window.location.href = `/user/assumptions/presets/${scenarioId}`;
+        } else {
+            if (flow === "Headcount") {
+                window.location.href = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`;
+            } else {
+                window.location.href = `/user/projects/${projectId}/scenarios/${scenarioId}/area`;
+            }
+        }
+    })
+    .catch(error => {
+        console.log(error)
+        showAlert(`Error updating`, 'danger');
+    })
+    .finally(() => {
+        endOperation();
+        showAlert(`Sharing ratio saved to scenario`, 'success');
+    });
+}
+
+const acceptSharingRatioButton = document.getElementById("acceptSharingRatio")
+acceptSharingRatioButton.addEventListener("click", () => {
+    checkSharingRatioValidity(sharingRatio)
+    if (dsrIsValid === true) {
+        saveSharingRatio(sharingRatio);
+    } else {
+        showAlert("Invalid sharing ratio. Sharing ratios should be be between 1.00:1.00 and 3.00:1.00", "danger")
+    }
+})
+
+const checkSharingRatioValidity = (dsr) => {
+    if (dsr && dsr >= 1 && dsr <= 3) {
+        dsrIsValid = true
+    } else {
+        dsrIsValid = false
+    }
 }
