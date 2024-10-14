@@ -151,6 +151,7 @@ const checkBoxes = document.querySelectorAll(".form-check-input").forEach(checkB
     })
 })
 
+// 
 
 
 // Package Data for Calculations
@@ -177,6 +178,7 @@ const savePackagedData = (packagedData) => {
         return;
     }
 
+    lockInputs();
     showAlert("Saving your assumptions", "primary", true)
 
     fetch(`/user/scenarios/${scenarioId}/occupancyPlanner/peakAttendance/save`, {
@@ -198,6 +200,7 @@ const savePackagedData = (packagedData) => {
     })
     .finally(() => {
         endSaveInputsOperation();
+        unlockInputs();
     });
 }
 
@@ -207,6 +210,7 @@ const calculateSharing = (packagedData) => {
     if (Object.keys(packagedData).includes('overallPeak')) {
         document.getElementById("planningShowUp").classList.add("d-none");
         sharingRatio = (1 / (packagedData['overallPeak']/100)).toFixed(2)
+        document.getElementById("sharingExplainer").innerText = `${sharingRatio} people for every 1 individual seat`
         document.getElementById("sharingRatio").innerText = `${sharingRatio} : 1.00`
     } else {
         if (document.getElementById("planningShowUp").classList.contains("d-none")) {
@@ -224,6 +228,7 @@ const calculateSharing = (packagedData) => {
 
         const planningShowUp = Math.round(showUpSum / numDays)
         sharingRatio = (1 / (planningShowUp / 100)).toFixed(2)
+        document.getElementById("sharingExplainer").innerText = `${sharingRatio} people for every 1 individual seat`
         document.getElementById("planningShowUp").innerText = `AVG: ${planningShowUp}%`
         document.getElementById("sharingRatio").innerText = `${sharingRatio} : 1.00`
 
@@ -249,8 +254,19 @@ document.querySelectorAll(".setting").forEach(setting => {
     let typingTimer;  // Timer identifier
     const typingDelay = 1500; // 1.5 seconds delay
 
-    setting.addEventListener("input", () => {
+    setting.addEventListener("input", function() {
         clearTimeout(typingTimer); // Clear any previous timer
+
+        // Validate the input value
+        if (this.value > 100) {
+            this.value = 100;
+            showAlert("Attendance cannot be above 100%", "warning");
+        } else if (this.value < 0) {
+            this.value = 0;
+            showAlert("Attendance cannot be below 0%", "warning");
+        }
+
+        // Set the timer for delayed execution of save and calculation functions
         typingTimer = setTimeout(() => {
             const packagedData = packageData(currentMethod);
             savePackagedData(packagedData);
@@ -349,3 +365,20 @@ document.addEventListener("DOMContentLoaded", () => {
         calculateSharing(packageData(currentMethod))
     }
 })
+
+// Protect form while saving
+const lockInputs = () => {
+    console.log("Locking inputs");
+    document.querySelectorAll('input').forEach(input => {
+      input.disabled = true; // Disable the input
+    //   console.log("Input disabled: ", input);
+    });
+}
+  
+const unlockInputs = () => {
+    console.log("Unlocking inputs");
+    document.querySelectorAll('input').forEach(input => {
+      input.disabled = false; // Enable the input
+    //   console.log("Input enabled: ", input);
+    });
+}

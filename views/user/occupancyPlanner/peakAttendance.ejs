@@ -6,7 +6,7 @@
 <h5>Peak Occupancy: Choose from the following two methods to calculate peak occupancy</h5>
 
 <div class="row">
-    <div class="col-6 d-grid">
+    <div class="col-6 col-xl-4 d-grid">
         <div class="card methodCard <%= policySurvey.policyVariation && policySurvey.policyVariation === 'overallPeak' ? 'selectedCard' : '' %>" id="card-overall-peak">
             <div class="card-body">
               <h4 class="card-title">Overall Peak</h4>
@@ -15,7 +15,7 @@
             </div>
         </div>
     </div>
-    <div class="col-6 d-grid">
+    <div class="col-6 col-xl-4 d-grid">
         <div class="card methodCard <%= policySurvey.policyVariation && policySurvey.policyVariation === 'dotwPeak' ? 'selectedCard' : '' %>"  id="card-dotw-peak">
             <div class="card-body">
               <h4 class="card-title">Day of the Week Peaks</h4>
@@ -26,7 +26,10 @@
     </div>
 </div>
 
-<hr> 
+<div class="row my-0">
+    <div class="col-12 col-xl-8"><hr> </div>
+</div>
+
 
 <div class="row mt-3 inputSections <%= policySurvey.policyVariation && policySurvey.policyVariation === 'overallPeak' ? '' : 'd-none' %>" id="overallPeakSection" shorthand="overall-peak">
     <div class="col-4 d-grid">
@@ -34,7 +37,7 @@
             <h5>Overall Peak</h5>
             <p class="h-100">What is the peak percentage of employees that show-up to the office?</p>
             <div class="row">
-                <div class="col-12 col-lg-6 col-xxl-4">
+                <div class="col-12 col-lg-6 col-xxl-3">
                     <div class="input-group mt-2">
                         <input min="0" max="100" id="rawPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.rawPeak %>">
                         <span class="input-group-text">%</span>
@@ -57,11 +60,11 @@
                     </div>
                 </div>
                 <div class="col-2">
-                    <div class="row text-center">
+                    <div class="row text-center justify-content-center">
                         <div class="col-12">
                             <button id="monLabel" class="btn btn-sm <%= policySurvey.inputs.dotwPeak.mon.include === true ? 'btn-primary' : 'btn-outline-secondary' %>">Mon<span class="d-none d-lg-inline">day</span></button>
                         </div>
-                        <div class="col-12 ">
+                        <div class="col-12 col-xxl-10">
                             <div class="input-group mt-2">
                                 <input min="0" max="100" id="monPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.mon.value %>">
                                 <span class="input-group-text">%</span>
@@ -73,11 +76,11 @@
                     </div>
                 </div>
                 <div class="col-2">
-                    <div class="row text-center">
+                    <div class="row text-center justify-content-center">
                         <div class="col-12">
                             <button id="tuesLabel" class="btn btn-sm <%= policySurvey.inputs.dotwPeak.tues.include === true ? 'btn-primary' : 'btn-outline-secondary' %>">Tues<span class="d-none d-lg-inline">day</span></button>
                         </div>
-                        <div class="col-12">
+                        <div class="col-12 col-xxl-10">
                             <div class="input-group mt-2">
                                 <input min="0" max="100" id="tuesPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.tues.value %>">
                                 <span class="input-group-text">%</span>
@@ -89,11 +92,11 @@
                     </div>
                 </div>
                 <div class="col-2">
-                    <div class="row text-center">
+                    <div class="row text-center justify-content-center">
                         <div class="col-12">
                             <button id="wedLabel" class="btn btn-sm <%= policySurvey.inputs.dotwPeak.wed.include === true ? 'btn-primary' : 'btn-outline-secondary' %>">Wed<span class="d-none d-lg-inline">nesday</span></button>
                         </div>
-                        <div class="col-12">
+                        <div class="col-12 col-xxl-10">
                             <div class="input-group mt-2">
                                 <input min="0" max="100" id="wedPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.wed.value %>">
                                 <span class="input-group-text">%</span>
@@ -105,11 +108,11 @@
                     </div>
                 </div>
                 <div class="col-2">
-                    <div class="row text-center">
+                    <div class="row text-center justify-content-center">
                         <div class="col-12">
                             <button id="thurLabel" class="btn btn-sm <%= policySurvey.inputs.dotwPeak.thur.include === true ? 'btn-primary' : 'btn-outline-secondary' %>">Thur<span class="d-none d-lg-inline">sday</span></button>
                         </div>
-                        <div class="col-12">
+                        <div class="col-12 col-xxl-10">
                             <div class="input-group mt-2">
                                 <input min="0" max="100" id="thurPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.thur.value %>">
                                 <span class="input-group-text">%</span>
@@ -121,11 +124,11 @@
                     </div>
                 </div>
                 <div class="col-2">
-                    <div class="row text-center">
+                    <div class="row text-center justify-content-center">
                         <div class="col-12">
                             <button id="friLabel" class="btn btn-sm <%= policySurvey.inputs.dotwPeak.fri.include === true ? 'btn-primary' : 'btn-outline-secondary' %>">Fri<span class="d-none d-lg-inline">day</span></button>
                         </div>
-                        <div class="col-12">
+                        <div class="col-12 col-xxl-10">
                             <div class="input-group mt-2">
                                 <input min="0" max="100" id="friPeak" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.dotwPeak.fri.value %>">
                                 <span class="input-group-text">%</span>
@@ -142,12 +145,28 @@
     </div>    
 </div>
 
-<div class="row" id="resutingCalculations">
+
+
+<!-- <div class="row" id="resutingCalculations">
     
     <div id="sharingRatio" class="col-12 h4"></div>
+    <p id="sharingExplainer" class="text-center"></p>
+</div> -->
+
+<div class="row mt-3" id="resutingCalculations">
+
+    <!-- Sharing Ratio Card -->
+    <div class="col-12 col-sm-10 col-md-8 col-lg-6 col-xl-4 col-xxl-3">
+        <div class="card card-body mb-2">
+            <h3 class="text-center">Sharing Ratio: <span id="sharingRatio"></span></h3>
+            <p id="sharingExplainer" class="text-center"></p>
+            <button class="btn btn-success btn-sm w-auto" id="acceptSharingRatio">Accept Sharing Ratio</button>
+        </div>
+    </div>
+
 </div>
 
-<button class="btn btn-success btn-sm" id="acceptSharingRatio">Accept Sharing Ratio</button>
+<!-- <button class="btn btn-success btn-sm" id="acceptSharingRatio">Accept Sharing Ratio</button> -->
 
 <div 
     id="data" 

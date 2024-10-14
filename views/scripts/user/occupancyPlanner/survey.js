@@ -14,6 +14,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
 document.querySelectorAll(".policies").forEach((policy) => {
     policy.addEventListener("click", () => {
+        
+        if (currentSelectedPolicy.length === 0) {
+            document.querySelectorAll('.calculationHrs').forEach(hrs => {
+                hrs.classList.remove("d-none")
+            })
+        }
+
         if (policy.classList.contains("btn-outline-dark")) {
             const shorthand = policy.getAttribute("shorthand")
             console.log("Shorthand: ", shorthand)

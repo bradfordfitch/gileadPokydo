@@ -1,0 +1,320 @@
+<% layout('layouts/boilerplate') %>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<% layout('layouts/boilerplate') %>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<h1 class="mb-3"><a class="me-3" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Occupancy Planner</h1>
+<h5>Employee Segmentation for Specific Days and Minimum Days</h5>
+
+<hr class="mt-1">
+
+<h5>1. <span class="h6">What is the overall appetite of employees for working from home, regardless of current policy?</span> <span id="avgDaysBadge" class="badge text-bg-secondary">wAVG: <%= weightedAverageDays %> days/wk</span></h5>
+
+<div class="col-12 col-xxl-10">
+    <div class="row">
+        <div class="col-2 h6">100% In-Office</div>    
+        <div class="col-8"></div>    
+        <div class="col-2 text-end h6">100% Remote</div>        
+    </div>
+    
+    <div class="row">
+        <div class="col-2 px-2 px-xl-3">
+            <div class="card card-body px-1 px-lg-2 px-xxl-3">
+                <h6 class="text-center">0 Days WFH</h6>
+                <div class="input-group mt-2">
+                    <input min="0" max="100" id="0wfh" type="number" class="form-control wfhPreference setting text-end" value="<%= policySurvey.inputs.wfhPreference.zeroDays %>">
+                    <span class="input-group-text">%</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-2 px-2 px-xl-3">
+            <div class="card card-body px-1 px-lg-2 px-xxl-3">
+                <h6 class="text-center">1 Day WFH</h6>
+                <div class="input-group mt-2">
+                    <input min="0" max="100" id="1wfh" type="number" class="form-control wfhPreference setting text-end" value="<%= policySurvey.inputs.wfhPreference.oneDay %>">
+                    <span class="input-group-text">%</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-2 px-2 px-xl-3">
+            <div class="card card-body px-1 px-lg-2 px-xxl-3">
+                <h6 class="text-center">2 Days WFH</h6>
+                <div class="input-group mt-2">
+                    <input min="0" max="100" id="2wfh" type="number" class="form-control wfhPreference setting text-end" value="<%= policySurvey.inputs.wfhPreference.twoDays %>">
+                    <span class="input-group-text">%</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-2 px-2 px-xl-3">
+            <div class="card card-body px-1 px-lg-2 px-xxl-3">
+                <h6 class="text-center">3 Days WFH</h6>
+                <div class="input-group mt-2">
+                    <input min="0" max="100" id="3wfh" type="number" class="form-control wfhPreference setting text-end" value="<%= policySurvey.inputs.wfhPreference.threeDays %>">
+                    <span class="input-group-text">%</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-2 px-2 px-xl-3">
+            <div class="card card-body px-1 px-lg-2 px-xxl-3">
+                <h6 class="text-center">4 Days WFH</h6>
+                <div class="input-group mt-2">
+                    <input min="0" max="100" id="4wfh" type="number" class="form-control wfhPreference setting text-end" value="<%= policySurvey.inputs.wfhPreference.fourDays %>">
+                    <span class="input-group-text">%</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-2 px-2 px-xl-3">
+            <div class="card card-body px-1 px-lg-2 px-xxl-3">
+                <h6 class="text-center">5 Days WFH</h6>
+                <div class="input-group mt-2">
+                    <input min="0" max="100" id="5wfh" type="number" class="form-control wfhPreference setting text-end" value="<%= policySurvey.inputs.wfhPreference.fiveDays %>">
+                    <span class="input-group-text">%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<hr>
+
+<h5>2. <span class="h6">How many days per week are employees required to be <u>in the office</u>?</span></h5>
+
+<div class="row mb-4">
+    <div class="col-xxl-2 col-3 px-2 px-xl-3">
+        <div class="card card-body px-1 px-lg-2 px-xxl-3">
+            <h6 class="text-center">In-Office</h6>
+            <div class="input-group mt-2">
+                <input min="2" max="4" id="minDays" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.minDays %>">
+                <span class="input-group-text">days/wk</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<hr>
+
+<h5>3. <span class="h6">Are required days in the office the <u>same for everyone</u> or are they <u>staggered into shifts</u>?</span></h5>
+
+<div class="btn-group" role="group" id="staggeredRadio">
+    <input type="radio" class="btn-check" name="btnradio" id="sameDays" <%= policySurvey.hasShift === false ? 'checked' : '' %>>
+    <label class="btn btn-outline-secondary" for="sameDays">Same for Everyone</label>
+  
+    <input type="radio" class="btn-check" name="btnradio" id="staggeredShifts" <%= policySurvey.hasShift === true ? 'checked' : '' %>>
+    <label class="btn btn-outline-secondary" for="staggeredShifts">Staggered Shifts</label>
+</div>
+
+<hr>
+
+<h5>4. <span class="h6">What days must employees be in the office?</span></h5>
+
+<div class="row mt-3 inputSections" id="dotwSection" shorthand="dotw-peak">
+    <div class="col-12 col-xl-10 col-xxl-8">
+        <div class="card card-body pt-3 grey-fill ">
+            <div class="row">
+                <div class="col-2">
+                    <div class="row">
+                        <!-- <div class="col-12 h4"></div> -->
+                        <div class="col-12 mt-0 mb-0 h6">Required Days</div>
+                        <div class="col-12 mt-4 mb-0 h6 shift1 <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length >= 1 ? '' : 'd-none' %>" >Shift 1</div>
+                        <div class="col-12 mt-4 mb-0 h6 shift2 <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length >= 2 ? '' : 'd-none' %>">Shift 2</div>
+                        <div class="col-12 mt-4 mb-0 h6 shift3 <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length >= 3 ? '' : 'd-none' %>">Shift 3</div>
+                        <div class="col-12 mt-4 mb-0 h6 shift4 <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length >= 4 ? '' : 'd-none' %>">Shift 4</div>
+                    </div>
+                </div>
+                <div id="portionColumn" class="col <%= policySurvey.hasShift === true ? '' : 'd-none' %>">
+                    <div class="row text-center">
+                        <div class="col-12 h6">
+                            % of Pop
+                        </div>
+                        <div class="col-12 mt-1 mb-0 px-0 shift1 <%= policySurvey.inputs.shifts.length >= 1 ? '' : 'd-none' %>">
+                            <div class="input-group mt-2">
+                                <input min="0" max="100" id="p1" type="number" class="form-control portion text-end shift1" value="<%= policySurvey.inputs.shifts[0]['portion'] %>">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-12 my-0 px-0 shift2 <%= policySurvey.inputs.shifts.length >= 2 ? '' : 'd-none' %>">
+                            <div class="input-group mt-2">
+                                <input min="0" max="100" id="p2" type="number" class="form-control portion text-end shift2" value="<%= policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['portion'] %>">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-12 my-0 px-0 shift3 <%= policySurvey.inputs.shifts.length >= 3 ? '' : 'd-none' %>">
+                            <div class="input-group mt-2">
+                                <input min="0" max="100" id="p3" type="number" class="form-control portion text-end shift3" value="<%= policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['portion'] %>">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-12 my-0 px-0 shift4 <%= policySurvey.inputs.shifts.length >= 4 ? '' : 'd-none' %>">
+                            <div class="input-group mt-2">
+                                <input min="0" max="100" id="p4" type="number" class="form-control portion text-end shift4" value="<%= policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['portion'] %>">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button id="monLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['mon'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Mon<span class="d-none d-lg-inline">day</span></button>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p1MonCheckBox" class="form-check-input checkBoxSetting p-3" shift="1" dotw="mon" type="checkbox" <%= policySurvey.inputs.shifts[0]['mon'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p2MonCheckBox" class="form-check-input checkBoxSetting p-3 shift2 <%= policySurvey.inputs.shifts.length >= 2 ? '' : 'd-none' %>" shift="2" dotw="mon" type="checkbox" <%= policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['mon'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p3MonCheckBox" class="form-check-input checkBoxSetting p-3 shift3 <%= policySurvey.inputs.shifts.length >= 3 ? '' : 'd-none' %>" shift="3" dotw="mon" type="checkbox" <%= policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['mon'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p4MonCheckBox" class="form-check-input checkBoxSetting p-3 shift4 <%= policySurvey.inputs.shifts.length >= 4 ? '' : 'd-none' %>" shift="4" dotw="mon" type="checkbox" <%= policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['mon'] === true ? 'checked' : '' %>>
+                        </div>
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button id="tuesLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['tues'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Tues<span class="d-none d-lg-inline">day</span></button>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p1TuesCheckBox" class="form-check-input checkBoxSetting p-3" shift="1" dotw="tues" type="checkbox" <%= policySurvey.inputs.shifts[0]['tues'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p2TuesCheckBox" class="form-check-input checkBoxSetting p-3 shift2 <%= policySurvey.inputs.shifts.length >= 2 ? '' : 'd-none' %>" shift="2" dotw="tues" type="checkbox" <%= policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['tues'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p3TuesCheckBox" class="form-check-input checkBoxSetting p-3 shift3 <%= policySurvey.inputs.shifts.length >= 3 ? '' : 'd-none' %>" shift="3" dotw="tues" type="checkbox" <%= policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['tues'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p4TuesCheckBox" class="form-check-input checkBoxSetting p-3 shift4 <%= policySurvey.inputs.shifts.length >= 4 ? '' : 'd-none' %>" shift="4" dotw="tues" type="checkbox" <%= policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['tues'] === true ? 'checked' : '' %>>
+                        </div>                        
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button id="wedLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['wed'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Wed<span class="d-none d-lg-inline">nesday</span></button>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p1WedCheckBox" class="form-check-input checkBoxSetting p-3" shift="1" dotw="wed" type="checkbox" <%= policySurvey.inputs.shifts[0]['wed'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p2WedCheckBox" class="form-check-input checkBoxSetting p-3 shift2 <%= policySurvey.inputs.shifts.length >= 2 ? '' : 'd-none' %>" shift="2" dotw="wed" type="checkbox" <%= policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['wed'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p3WedCheckBox" class="form-check-input checkBoxSetting p-3 shift3 <%= policySurvey.inputs.shifts.length >= 3 ? '' : 'd-none' %>" shift="3" dotw="wed" type="checkbox" <%= policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['wed'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p4WedCheckBox" class="form-check-input checkBoxSetting p-3 shift4 <%= policySurvey.inputs.shifts.length >= 4 ? '' : 'd-none' %>" shift="4" dotw="wed" type="checkbox" <%= policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['wed'] === true ? 'checked' : '' %>>
+                        </div>                        
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button id="thurLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['thur'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Thur<span class="d-none d-lg-inline">sday</span></button>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p1ThurCheckBox" class="form-check-input checkBoxSetting p-3" shift="1" dotw="thur" type="checkbox" <%= policySurvey.inputs.shifts[0]['thur'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p2ThurCheckBox" class="form-check-input checkBoxSetting p-3 shift2 <%= policySurvey.inputs.shifts.length >= 2 ? '' : 'd-none' %>" shift="2" dotw="thur" type="checkbox" <%= policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['thur'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p3ThurCheckBox" class="form-check-input checkBoxSetting p-3 shift3 <%= policySurvey.inputs.shifts.length >= 3 ? '' : 'd-none' %>" shift="3" dotw="thur" type="checkbox" <%= policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['thur'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p4ThurCheckBox" class="form-check-input checkBoxSetting p-3 shift4 <%= policySurvey.inputs.shifts.length >= 4 ? '' : 'd-none' %>" shift="4" dotw="thur" type="checkbox" <%= policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['thur'] === true ? 'checked' : '' %>>
+                        </div>                        
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="row text-center">
+                        <div class="col-12">
+                            <button id="friLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['fri'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Fri<span class="d-none d-lg-inline">day</span></button>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p1FriCheckBox" class="form-check-input checkBoxSetting p-3" shift="1" dotw="fri" type="checkbox" <%= policySurvey.inputs.shifts[0]['fri'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p2FriCheckBox" class="form-check-input checkBoxSetting p-3 shift2 <%= policySurvey.inputs.shifts.length >= 2 ? '' : 'd-none' %>" shift="2" dotw="fri" type="checkbox" <%= policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['fri'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p3FriCheckBox" class="form-check-input checkBoxSetting p-3 shift3 <%= policySurvey.inputs.shifts.length >= 3 ? '' : 'd-none' %>" shift="3" dotw="fri" type="checkbox" <%= policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['fri'] === true ? 'checked' : '' %>>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <input id="p4FriCheckBox" class="form-check-input checkBoxSetting p-3 shift4 <%= policySurvey.inputs.shifts.length >= 4 ? '' : 'd-none' %>" shift="4" dotw="fri" type="checkbox" <%= policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['fri'] === true ? 'checked' : '' %>>
+                        </div>                        
+                    </div>
+                </div>
+            </div>
+            <div class="col-2 mt-2">
+                <div class="row">
+                    <button id="removeShiftButton" class="btn btn-sm btn-secondary col <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length > 1 ? '' : 'd-none' %>"><strong>-</strong> Shift</button>
+                    <button id="addShiftButton" class="ms-1 btn btn-sm btn-secondary col <%= policySurvey.hasShift === true && policySurvey.inputs.shifts.length < 4 ? '' : 'd-none' %>"><strong>+</strong> Shift</button>
+                </div>
+                
+            </div>
+            
+        </div>
+    </div>    
+</div>
+
+<hr>
+
+<h5>5. <span class="h6">What level of compliance should we assume on mandated days?</span></h5>
+<div class="row mb-4">
+    <div class="col-2 px-2 px-xl-3">
+        <div class="card card-body px-1 px-lg-2 px-xxl-3">
+            <h6 class="text-center">Compliance</h6>
+            <div class="input-group mt-2">
+                <input min="0" max="100" id="compliance" type="number" class="form-control setting text-end" value="<%= policySurvey.inputs.compliance %>">
+                <span class="input-group-text">%</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<hr>
+
+<div class="row" id="resutingCalculations">
+    <div class="h6">Expected Attendance by Day of the Week</div>
+    <div class="col-12 col-lg-8 col-xl-6 col-xxl-4 d-flex">
+        <canvas class="my-3" id="showUpChart" width="400" height="300"></canvas>
+    </div>
+    
+    <div class="row">
+        <div class="col-4">
+            <div class="card card-body mb-2">
+                <div id="sharingRatio" class="col-12 text-center h4"></div>
+                <h6 class="h6 text-center">Proposed Sharing Ratio</h6>
+                <button class="btn btn-success btn-sm" id="acceptSharingRatio">Accept Sharing Ratio</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<div 
+    id="data" 
+    style="display: none;" 
+    scenario-id="<%= scenarioId %>"
+    hasShift="<%= policySurvey.hasShift %>"
+    numShifts="<%= policySurvey.inputs.shifts.length %>"
+    weightedAverageDays="<%= weightedAverageDays %>"
+    maxSpecifiedDays = "<%= maxSpecifiedDays %>"
+    >
+</div>
+
+<script src="/scripts/user/occupancyPlanner/specDaysMinDays.js"></script>
+
+<style>
+    .btn-primary {
+        background-color: rgb(13, 110, 253) !important;
+        color: white;
+    }
+</style>

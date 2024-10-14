@@ -2,12 +2,8 @@
 
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
-<h1>Occupancy Planner</h1>
-<h5 class="d-flex justify-content-between align-items-center">
-    Employee Segmentation
-    <span class="btn btn-success d-none">Save Assumptions</span>
-</h5>
-  
+<h1 class="mb-3"><a class="me-3" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Occupancy Planner</h1>
+<h5>Employee Segmentation for Specific Days in Office</h5>
 
 <hr class="mt-1">
 
@@ -142,7 +138,7 @@
                 <div class="col">
                     <div class="row text-center">
                         <div class="col-12">
-                            <button id="monLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['mon'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Mon<span class="d-none d-lg-inline">day</span></button>
+                            <button id="monLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['mon'] === true || (policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['mon'] === true) || (policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['mon'] === true) || (policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['mon'] === true) ? 'btn-primary' : 'btn-outline-secondary' %>">Mon<span class="d-none d-lg-inline">day</span></button>
                         </div>
                         <div class="col-12 mt-2">
                             <input id="p1MonCheckBox" class="form-check-input checkBoxSetting p-3" dotw="mon" type="checkbox" <%= policySurvey.inputs.shifts[0]['mon'] === true ? 'checked' : '' %>>
@@ -161,7 +157,7 @@
                 <div class="col">
                     <div class="row text-center">
                         <div class="col-12">
-                            <button id="tuesLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['tues'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Tues<span class="d-none d-lg-inline">day</span></button>
+                            <button id="tuesLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['tues'] === true || (policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['tues'] === true) || (policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['tues'] === true) || (policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['tues'] === true) ? 'btn-primary' : 'btn-outline-secondary' %>">Tues<span class="d-none d-lg-inline">day</span></button>
                         </div>
                         <div class="col-12 mt-2">
                             <input id="p1TuesCheckBox" class="form-check-input checkBoxSetting p-3" dotw="tues" type="checkbox" <%= policySurvey.inputs.shifts[0]['tues'] === true ? 'checked' : '' %>>
@@ -180,7 +176,7 @@
                 <div class="col">
                     <div class="row text-center">
                         <div class="col-12">
-                            <button id="wedLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['wed'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Wed<span class="d-none d-lg-inline">nesday</span></button>
+                            <button id="wedLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['wed'] === true || (policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['wed'] === true) || (policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['wed'] === true) || (policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['wed'] === true) ? 'btn-primary' : 'btn-outline-secondary' %>">Wed<span class="d-none d-lg-inline">nesday</span></button>
                         </div>
                         <div class="col-12 mt-2">
                             <input id="p1WedCheckBox" class="form-check-input checkBoxSetting p-3" dotw="wed" type="checkbox" <%= policySurvey.inputs.shifts[0]['wed'] === true ? 'checked' : '' %>>
@@ -199,7 +195,7 @@
                 <div class="col">
                     <div class="row text-center">
                         <div class="col-12">
-                            <button id="thurLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['thur'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Thur<span class="d-none d-lg-inline">sday</span></button>
+                            <button id="thurLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['thur'] === true || (policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['thur'] === true) || (policySurvey.inputs.shifts[2] &&  policySurvey.inputs.shifts[2]['thur']) === true || (policySurvey.inputs.shifts[3] &&  policySurvey.inputs.shifts[3]['thur'] === true) ? 'btn-primary' : 'btn-outline-secondary' %>">Thur<span class="d-none d-lg-inline">sday</span></button>
                         </div>
                         <div class="col-12 mt-2">
                             <input id="p1ThurCheckBox" class="form-check-input checkBoxSetting p-3" dotw="thur" type="checkbox" <%= policySurvey.inputs.shifts[0]['thur'] === true ? 'checked' : '' %>>
@@ -218,7 +214,7 @@
                 <div class="col">
                     <div class="row text-center">
                         <div class="col-12">
-                            <button id="friLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['fri'] === true ? 'btn-primary' : 'btn-outline-secondary' %>">Fri<span class="d-none d-lg-inline">day</span></button>
+                            <button id="friLabel" class="btn btn-sm <%= policySurvey.inputs.shifts[0]['fri'] === true || (policySurvey.inputs.shifts[1] && policySurvey.inputs.shifts[1]['fri'] === true) || (policySurvey.inputs.shifts[2] && policySurvey.inputs.shifts[2]['fri'] === true) || (policySurvey.inputs.shifts[3] && policySurvey.inputs.shifts[3]['fri'] === true) ? 'btn-primary' : 'btn-outline-secondary' %>">Fri<span class="d-none d-lg-inline">day</span></button>
                         </div>
                         <div class="col-12 mt-2">
                             <input id="p1FriCheckBox" class="form-check-input checkBoxSetting p-3" dotw="fri" type="checkbox" <%= policySurvey.inputs.shifts[0]['fri'] === true ? 'checked' : '' %>>

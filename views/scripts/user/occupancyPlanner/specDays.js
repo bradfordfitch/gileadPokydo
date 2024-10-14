@@ -22,19 +22,88 @@ function endSaveInputsOperation() {
     saveInputsInProgress = false;
 }
 
+let checkedDays = {
+    p1: 0,
+    p2: 0,
+    p3: 0,
+    p4: 0
+};
+
+const updateDayLabel = (dotw) => {
+    // Update the DotW label button based on current state across all shifts for that day
+    const dotwLabel = document.getElementById(`${dotw}Label`);
+    const allCheckBoxesForDay = document.querySelectorAll(`.form-check-input[dotw='${dotw}']`);
+    const isAnyChecked = Array.from(allCheckBoxesForDay).some(cb => cb.checked);
+
+    if (isAnyChecked) {
+        dotwLabel.classList.remove('btn-outline-secondary');
+        dotwLabel.classList.add('btn-primary');
+    } else {
+        dotwLabel.classList.remove('btn-primary');
+        dotwLabel.classList.add('btn-outline-secondary');
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll('.form-check-input[shift="1"]').forEach(day => {
+        console.log(day)
+        if (day.checked) {
+            checkedDays['p1'] += 1
+        }
+    })
+
+    document.querySelectorAll('.form-check-input[shift="2"]').forEach(day => {
+        if (day.checked) {
+            checkedDays['p2'] += 1
+        }
+    })
+
+    document.querySelectorAll('.form-check-input[shift="3"]').forEach(day => {
+        if (day.checked) {
+            checkedDays['p3'] += 1
+        }
+    })
+
+    document.querySelectorAll('.form-check-input[shift="4"]').forEach(day => {
+        if (day.checked) {
+            checkedDays['p4'] += 1
+        }
+    })
+
+    // console.log("Checked Days:")
+    // console.log(checkedDays)
+
+    updateDayLabel('mon');
+    updateDayLabel('tues');
+    updateDayLabel('wed');
+    updateDayLabel('thur');
+    updateDayLabel('fri');
+})
+
 // Event Listener for making input changes
 document.querySelectorAll(".wfhPreference").forEach(setting => {
     let changeTimer;  // Timer identifier
     const changeDelay = 2000; // 1.5 seconds delay
 
-    setting.addEventListener("input", () => {
+    setting.addEventListener("input", function() {
         clearTimeout(changeTimer); // Clear any previous timer
+
+        // Validate the input value
+        if (this.value > 100) {
+            this.value = 100;
+            showAlert("Attendance cannot be above 100%", "warning");
+        } else if (this.value < 0) {
+            this.value = 0;
+            showAlert("Attendance cannot be below 0%", "warning");
+        }
+
         changeTimer = setTimeout(() => {
             checkTotalWfh();
             if (wfhDataIsValid) {
                 updateWeightedAverageBadge(calcWeightedAverage())
+                saveData(packageData())
             }
-            saveData(packageData())
+            
         }, changeDelay);
     });
 });
@@ -79,8 +148,11 @@ const checkTotalWfh = () => {
     console.log("Total: ", total)
 
     if (total > 100 || total < 99) {
+        // console.log("Not in bounds")
+        // console.log("wfhDataIsValid: ", wfhDataIsValid)
         if (wfhDataIsValid === true) {
             wfhDataIsValid = false
+            // console.log("wfhDataIsValid: ", wfhDataIsValid)
             showAlert(`Your work from home appetite data total is ${total}%. Please make sure it sums up to 100%`, 'warning', true)
         }
     } else {
@@ -91,17 +163,53 @@ const checkTotalWfh = () => {
 
 // Change DotW Label Button based on status of form-check
 document.querySelectorAll(".form-check-input").forEach(checkBox => {
+    let changeTimer;  // Timer identifier
+    const changeDelay = 2000; // 1.5 seconds delay
+
     checkBox.addEventListener('change', () => {
-        const dotw = checkBox.getAttribute("dotw")
-        const dotwLabel = document.getElementById(`${dotw}Label`)
-        if (checkBox.checked) {
-            dotwLabel.classList.remove('btn-outline-secondary')
-            dotwLabel.classList.add('btn-primary')
-        } else {
-            dotwLabel.classList.remove('btn-primary')
-            dotwLabel.classList.add('btn-outline-secondary')
-        }
-        saveData(packageData());
+        clearTimeout(changeTimer); // Clear any previous timer
+
+        const dotw = checkBox.getAttribute("dotw");
+        const shift = `p${checkBox.getAttribute('shift')}`; // 'p1', 'p2', etc.
+        
+        // Update the DotW label button based on current state across all shifts for that day
+        updateDayLabel(dotw);
+
+        changeTimer = setTimeout(() => {
+            // Manage checkedDays counter for shift limits
+            if (checkBox.checked) {
+                if (checkedDays[shift] > 5) {
+                    // Exceeds max allowed days, uncheck the box and show alert
+                    checkBox.checked = false;
+                    showAlert(`You can only select up to 5 days.`, 'warning', false, false);
+                } else {
+                    // Increase count if it's within allowed limits
+                    checkedDays[shift]++;
+
+                    // Save data or perform additional actions
+                    saveData(packageData());
+                }
+            } else {
+                // Decrease count if the checkbox is unchecked
+                checkedDays[shift]--;
+
+                // Save data or perform additional actions
+                saveData(packageData());
+            }
+        }, changeDelay)
+
+        // changeTimer = setTimeout(() => {
+        //     const dotw = checkBox.getAttribute("dotw")
+        //     const dotwLabel = document.getElementById(`${dotw}Label`)
+        //     if (checkBox.checked) {
+        //         dotwLabel.classList.remove('btn-outline-secondary')
+        //         dotwLabel.classList.add('btn-primary')
+        //     } else {
+        //         dotwLabel.classList.remove('btn-primary')
+        //         dotwLabel.classList.add('btn-outline-secondary')
+        //     }
+        //     saveData(packageData());
+        // }, changeDelay)
     })
 })
 
@@ -129,8 +237,18 @@ document.querySelectorAll(".portion").forEach(input => {
     let changeTimer;  // Timer identifier
     const changeDelay = 2000; // 1.5 seconds delay
 
-    input.addEventListener("input", () => {
+    input.addEventListener("input", function() {
         clearTimeout(changeTimer); // Clear any previous timer
+
+        // Validate the input value
+        if (this.value > 100) {
+            this.value = 100;
+            showAlert("Attendance cannot be above 100%", "warning");
+        } else if (this.value < 0) {
+            this.value = 1;
+            showAlert("Attendance cannot be below 0%", "warning");
+        }
+
         changeTimer = setTimeout(() => {
             checkPortionValidity();
             if (portionsAreValid) {
@@ -278,8 +396,16 @@ const packageData = () => {
     }
 }
 
+// Declare a variable to hold the chart instance
+let showUpChartInstance;
+
 function createShowUpChart(data) {
     const ctx = document.getElementById('showUpChart').getContext('2d');
+
+    // Destroy the existing chart instance if it exists
+    if (showUpChartInstance) {
+        showUpChartInstance.destroy();
+    }
 
     // Data for each day of the week
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -297,8 +423,8 @@ function createShowUpChart(data) {
         value === maxShowUp ? 'rgba(255, 99, 132, 1)' : 'rgba(54, 162, 235, 1)'
     );
 
-    // Create the Chart.js bar chart
-    new Chart(ctx, {
+    // Create the Chart.js bar chart and assign it to the chart instance variable
+    showUpChartInstance = new Chart(ctx, {
         type: 'bar',
         data: {
             labels: days,
@@ -312,6 +438,11 @@ function createShowUpChart(data) {
         },
         options: {
             responsive: true,
+            layout: {
+                padding: {
+                    top: 20 // Adjust this value as needed to fit your labels
+                }
+            },
             scales: {
                 y: {
                     display: false, // Hide the y-axis
@@ -342,6 +473,7 @@ function createShowUpChart(data) {
         plugins: [ChartDataLabels] // Register the ChartDataLabels plugin
     });
 }
+
 
 const saveData = (data) => {
     if (!beginSaveInputsOperation()) {
@@ -627,3 +759,19 @@ const checkSharingRatioValidity = (dsr) => {
         dsrIsValid = false
     }
 }
+
+// Select all inputs with the class 'form-control'
+const inputs = document.querySelectorAll('.form-control');
+
+// Add an event listener to each input
+inputs.forEach(input => {
+    input.addEventListener('input', (event) => {
+        const value = parseFloat(event.target.value);
+
+        // || event.target.value.length === 0
+        if (value < 0 || value > 100 ) {
+            event.target.value = 0;
+            showAlert("Value must be between 0% and 100%", 'danger');
+        }
+    });
+});
