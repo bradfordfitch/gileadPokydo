@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Schema = mongoose.Schema
 const passportLocalMongoose = require('passport-local-mongoose')
 
-const errorSchema = new Schema({
+const bugSchema = new Schema({
     date: { type: Date, default: Date.now },
     user: {
         type: Schema.Types.ObjectId,
@@ -15,11 +15,11 @@ const errorSchema = new Schema({
     }
 })
 
-const errorLogsSchema = new Schema({
-    errors: [errorSchema]
+const bugLogsSchema = new Schema({
+    bugs: [bugSchema]
 })
 
 module.exports = {
-    ErrorLog: mongoose.model("ErrorLog", errorSchema),
-    ErrorLogs: mongoose.model("ErrorLogs", errorLogsSchema)
+    Bug: mongoose.model("ErrorLog", bugSchema),
+    BugLogs: mongoose.model("ErrorLogs", bugLogsSchema)
 };
