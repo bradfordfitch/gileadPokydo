@@ -107,9 +107,6 @@ const authenticateToken = (req, res, next) => {
   });
 };
 
-
-
-
 // Email API
 const sgMail = require('@sendgrid/mail');
 sgMail.setApiKey(process.env.SENDGRID_API_KEY);
@@ -118,7 +115,7 @@ const crypto = require('crypto');
 const ejsMate = require("ejs-mate");
 const session = require('express-session');
 const flash = require('connect-flash');
-const ExpressError = require('./utils/fixExpressError.js');
+const ExpressError = require('./utils/ErrorHandler.js');
 
 // For Image Storage
 const multer = require("multer");
@@ -10668,15 +10665,67 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLogge
   res.json({ status: "success", projectId: project._id, isMasterProject: project.master === true, flow: scenario.flow });
 }));
 
+///////////////////////
+// Error and Port Stuff
+///////////////////////
+
+app.get('/admin/bugLogs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  try {
+    // Retrieve the single BugLogs document with all bug entries
+    const bugLogs = await BugLogs.findOne({}).populate('bugs.user'); // Populate user if you want user details
+    res.render('admin/bugLogs', { bugLogs });
+  } catch (err) {
+    console.error('Failed to retrieve bug logs:', err);
+    res.status(500).send('Error retrieving bug logs.');
+  }
+}));
+
+
+// app.get('/trigger-error', async (req, res, next) => {
+//   try {
+//     // Simulate an async error by rejecting a Promise
+//     await Promise.reject(new Error('This is a test async error!'));
+//   } catch (err) {
+//     next(err); // Pass the error to the error-handling middleware
+//   }
+// });
+
+
 app.all('*', (req, res, next) => {
   next(new ExpressError('Page Not Found', 404))
 })
 
-app.use((err, req, res, next) => {
+// app.use((err, req, res, next) => {
+//   const { statusCode = 500 } = err;
+//   if (!err.message) err.message = 'Sorry, something went wrong.'
+//   res.status(statusCode).render('error', { err })
+// })
+
+app.use(async (err, req, res, next) => {
   const { statusCode = 500 } = err;
-  if (!err.message) err.message = 'Sorry, something went wrong.'
-  res.status(statusCode).render('error', { err })
-})
+  if (!err.message) err.message = 'Sorry, something went wrong.';
+
+  // Create a new Bug entry
+  const bug = new Bug({
+    user: req.user ? req.user._id : null,
+    message: err.message,
+  });
+
+  try {
+    // Find the single BugLogs document and push the new bug entry to it
+    await BugLogs.findOneAndUpdate(
+      {},
+      { $push: { bugs: bug } },
+      { upsert: true, new: true }
+    );
+
+  } catch (dbError) {
+    console.error('Failed to log error to BugLogs:', dbError);
+  }
+
+  res.status(statusCode).render('error', { err: {} });
+});
+
 
 const port = process.env.PORT || 3000
 

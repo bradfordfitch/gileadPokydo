@@ -1,5 +1,5 @@
 const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema, editUserSchema, attributeSchema } = require('../schemas')
-const ExpressError = require('../utils/fixExpressError.js');
+const ExpressError = require('../utils/ErrorHandler.js');
 
 //// PROJECT
 const validateProject = (req, res, next) => {
