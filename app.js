@@ -45,6 +45,10 @@ const {
   Company,
   UserLog
 } = require('./models/user');
+const {
+  ErrorLog,
+  ErrorLogs
+} = require('./models/errorLog');
 const { isLoggedIn, storeReturnTo } = require('./middleware.js');
 
 const MongoStore = require("connect-mongo");
