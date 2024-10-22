@@ -559,6 +559,19 @@ const shiftSchema = new Schema({
   fri: {type: Boolean, default: false}
 })
 
+const areaSchema = new Schema({
+  netArea: Number,
+  usableArea: Number,
+  rentableArea: Number
+}, { _id: false }); // No _id for subdocuments
+
+const seatingSchema = new Schema({
+  name: String,
+  size: Number,
+  id: String,
+  qty: Number
+}, { _id: false }); // Define seating sub-schema without _id
+
 const scenarioSchema = new Schema({
     name: { type: String, required: true },
     master: { type: Boolean, default: false },
@@ -602,6 +615,7 @@ const scenarioSchema = new Schema({
     ],
     planningPopulation: { type: Number, default: 0 },
     currentPopulation: { type: Number, default: 0 },
+    sharingPopulation: {type: Number, default: 0},
     totalArea: {
       net: { type: Number, default: 0 },
       usable: { type: Number, default: 0 },
@@ -615,6 +629,18 @@ const scenarioSchema = new Schema({
         enum: ["Square Feet", "Square Meters"],
         default: "Square Feet"
       }
+    },
+    categoryTotals: {
+      type: Map,
+      of: areaSchema // Keys are space categories, and values are area objects
+    },
+    workstations: {
+      type: Map,
+      of: seatingSchema
+    },
+    offices: {
+      type: Map,
+      of: seatingSchema
     },
     dynamicArea: Number,
     dynamicHeadcount: Number,

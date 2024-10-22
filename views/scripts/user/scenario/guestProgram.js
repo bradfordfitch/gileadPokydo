@@ -6,6 +6,8 @@ const myLoginModal = new bootstrap.Modal(loginModal);
 
 const passwordMessage = document.getElementById("passwordMessage");
 
+console.log("Guest Program Script Page")
+
 document.addEventListener("DOMContentLoaded", () => {
     myLoginModal.show();
 });
@@ -16,6 +18,8 @@ document.addEventListener("DOMContentLoaded", () => {
   
     loginButton.addEventListener("click", async () => {
         const password = passwordInput.value;
+
+        console.log("Trying to login")
   
         try {
             const response = await fetch(`/api/scenarios/${scenarioId}/guestProgramLogin`, {

@@ -480,15 +480,6 @@ document.querySelectorAll('.decrement').forEach(element => {
     });
   });
 
-
-
-
-
-
-
-
-
-
 // UPDATE SCENARIO ASSUMPTIONS AUTO IN SCENARIO
 let scenarioDebounceTimer;
 

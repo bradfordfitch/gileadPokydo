@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const { Scenario, Project, Space } = require("../models/project");
+const calculator = require("./calculator")
 
 module.exports.deleteSpace = async (req, res) => {
   const { projectId, scenarioId, spaceId } = req.params;
@@ -29,7 +30,7 @@ module.exports.deleteSpace = async (req, res) => {
     // Save the scenario
     await scenario.save();
 
-    
+    await calculator.updateCategoryOrder(scenarioId);
 
     if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
       console.log("This is an ajax delete of space")

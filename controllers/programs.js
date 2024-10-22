@@ -380,6 +380,7 @@ module.exports.calcAreas = async (spaces, scenario, departments) => {
       rentableArea: 0
     };
   }
+
   comboMombo.categoryTotals["Individual"]["netArea"] = individualSpace.totalArea.netArea;
   comboMombo.categoryTotals["Individual"]["usableArea"] = individualSpace.totalArea.usableArea;
   comboMombo.categoryTotals["Individual"]["rentableArea"] = individualSpace.totalArea.rentableArea;
@@ -462,7 +463,10 @@ module.exports.calcAreas = async (spaces, scenario, departments) => {
 
 
 const calcIndividualSpace = async (departments, scenario) => {
-  // console.log("Hit calc individual space");
+  console.log("************************");
+  console.log("************************");
+  console.log("************************");
+  console.log("Hit calc individual space");
   // console.log("Scenario Design Assumptions: ", scenario.designAssumptions)
   const { openCirculation, enclosedCirculation, lossFactor, individualAllocation } = scenario.designAssumptions;
 

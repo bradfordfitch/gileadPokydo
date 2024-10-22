@@ -70,9 +70,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const name = nameWithHyphens.replace(/-/g, ' ');
         const id = department.getAttribute("departmentId")
         department.addEventListener("click", async () => {
+            showAlert("Grabbing department data", "primary", true)
             departmentModalElement.setAttribute('departmentId', id);
             await getDepartmentModalInfo(id);
             displayModal(name, id);
+            showAlert("", "success", false, true)
             calculateSeatTotals();
             setTimeout(populateExplainer, 3000)
         })
@@ -170,6 +172,7 @@ async function saveDepartment() {
     await updateDepartment(id, data);
     await updateSeatTotals();
     await flipTeamList(id);
+    showAlert('', 'success', false, true); 
 }
 
 
@@ -645,7 +648,7 @@ const updateDepartment = async (id, data) => {
         throw new Error('Network response was not ok');
       }
         //   console.log("Department tied to specialty space")
-        showAlert('Department updated successfully', 'success');  
+        showAlert('', 'success', false, true);  
         return response.json();
       
     })
@@ -692,12 +695,14 @@ const createNewDepartmentListItem = (id, department) => {
                 </span>
             </div>
             <!-- Content for list item -->
-            <span class="badge text-bg-light rounded-pill">
-                ${department.individualWorkSeating.percentAssigned > 0 ? `${department.individualWorkSeating.percentAssigned}% assigned | ${department.seats.workstations.assigned} wks | ${department.seats.offices.assigned} off` : ''}
-            </span>
-            <span class="badge text-bg-light rounded-pill">
-                ${(100 - department.individualWorkSeating.percentAssigned) > 0 ? `${100 - department.individualWorkSeating.percentAssigned}% shared | ${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off` : ''}
-            </span>
+            ${department.individualWorkSeating.percentAssigned > 0 ? 
+                `<span class="badge text-bg-light rounded-pill">
+                    ${department.individualWorkSeating.percentAssigned}% assigned | ${department.seats.workstations.assigned} wks | ${department.seats.offices.assigned} off
+                </span>` : ''}
+            ${(100 - department.individualWorkSeating.percentAssigned) > 0 ? 
+                `<span class="badge text-bg-light rounded-pill">
+                    ${100 - department.individualWorkSeating.percentAssigned}% shared | ${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off
+                </span>` : ''}
         </div>
         <span class="btn btn-sm btn-success customizeButton" departmentName="${department.name.replace(/\s+/g, '-')}" departmentId="${department.id}" data-bs-toggle="tooltip" title="Customize Seat Assumptions for ${department.name}">
             Customize <i class="fa-regular fa-pen-to-square"></i>
@@ -728,9 +733,11 @@ const createNewDepartmentListItem = (id, department) => {
         const name = nameWithHyphens.replace(/-/g, ' ');
         const id = department.getAttribute("departmentId")
         department.addEventListener("click", async () => {
+            showAlert("Grabbing department data", "primary", true)
             departmentModalElement.setAttribute('departmentId', id);
             await getDepartmentModalInfo(id);
             displayModal(name, id);
+            showAlert("", "success", false, true)
             calculateSeatTotals();
             setTimeout(populateExplainer, 3000)
         })
@@ -881,17 +888,23 @@ const updateSeatTotals = async () => {
   });
 }
 
-const showAlert = (message, type, isLoading = false) => {
+const showAlert = (message, type, isLoading = false, showIcon = false) => {
     const alertPlaceholder = document.getElementById('alertPlaceholder');
     const alert = document.createElement('div');
-    alert.className = `alert alert-${type} alert-dismissible fade show`;
+    alert.className = `alert alert-${type} fade show`;
     alert.role = 'alert';
+
+    // Add the checkmark icon if `showIcon` is true
+    if (showIcon) {
+        message = `<i class="fa-solid fa-check"></i> ` + message;
+    }
+
     if (isLoading) {
         message += ` <div class="spinner-border spinner-border-sm" role="status"></div>`;
     }
+
     alert.innerHTML = `
         ${message}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     `;
   
     // Clear previous alerts
@@ -905,7 +918,7 @@ const showAlert = (message, type, isLoading = false) => {
             alert.remove();
         }, 3000);
     }
-  };
+};
 
 
 

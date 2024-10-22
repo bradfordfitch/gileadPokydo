@@ -196,7 +196,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
       <li class="nav-item">
         <a
           class="menu nav-link rounded-5"
-          id="collaborative-tab"
+          id="spaceLibary-tab"
           data-bs-toggle="tab"
           href="#spaceLibrary"
           >Space Library</a
@@ -825,8 +825,10 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   <div class="row" id="categoryRow">
                     <% for (let i = 0; i < categoryOrder.length; i++) { %>
                       <% const sequentialCategoryObject = categoryOrder.find(cat => cat.order === i); %>
+                      <%  %>
                       <% if (sequentialCategoryObject) { %>
                         <% const category = programHelper.find(cat => cat.categoryName === sequentialCategoryObject.category); %>
+                        <% console.log(sequentialCategoryObject.category) %>
                         <% if (category) { %>
                           <div class="col-xl-4 col-lg-6 col-12" id="parentCategoryCard-<%= category.categoryName.replace(/\s+/g, '-') %>">
                             <div class="card mb-4 categoryCard" spaceCategory="<%= category.categoryName.replace(/\s+/g, '-')%>" id="card-<%= category.categoryName.replace(/\s+/g, '-') %>">
@@ -1063,6 +1065,8 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               </div>
                             </div>
                           </div> 
+                        <% } else {%> 
+                          <% console.log("DIDN'T FIND CATEGORY") %>
                         <% } %>
                       <% } %>
                     <% } %>

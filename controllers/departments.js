@@ -1,11 +1,12 @@
 const { Department, Scenario } = require('../models/project');
-
+const programFunctions = require("./programs");
+const spaceFunctions = require("./spaces")
 
 module.exports.deleteDepartment = async (req, res, next) => {
     const { projectId, scenarioId, departmentId } = req.params;
     await Department.findByIdAndDelete(departmentId);
 
-    const scenario = await Scenario.findById(scenarioId).populate("departments");
+    let scenario = await Scenario.findById(scenarioId).populate("departments");
 
     scenario.summaryStats.workstations.assigned = 0;
     scenario.summaryStats.workstations.shared = 0;
@@ -15,6 +16,9 @@ module.exports.deleteDepartment = async (req, res, next) => {
     scenario.summaryStats.offices.shared = 0;
     scenario.summaryStats.offices.all = 0;
 
+    scenario.currentPopulation = 0
+    scenario.planningPopulation = 0
+
     scenario.departments.forEach(department => {
       scenario.summaryStats.workstations.assigned += department.seats.workstations.assigned;
       scenario.summaryStats.workstations.shared += department.seats.workstations.shared;
@@ -23,20 +27,57 @@ module.exports.deleteDepartment = async (req, res, next) => {
       scenario.summaryStats.offices.assigned += department.seats.offices.assigned;
       scenario.summaryStats.offices.shared += department.seats.offices.shared;
       scenario.summaryStats.offices.all += department.seats.offices.assigned + department.seats.offices.shared;
+
+      scenario.currentPopulation += department.currentHeadcount
+      scenario.planningPopulation += department.planningHeadcount
     })
 
     await scenario.save();
-    // try {
-    //   await axios.put(
-    //     `/user/projects/${projectId}/scenarios/${scenarioId}/updatePlanningPopulation`
-    //   );
-    //   console.log("Planning population updated successfully");
-    // } catch (error) {
-    //   console.error(
-    //     "Error updating planning population",
-    //     error.response ? error.response.data : error.message
-    //   );
-    // }
+
+    scenario = await Scenario.findById(scenario).populate('departments');
+
+    const { spaces } = scenario;   
+      
+    // Get Initial Quantities
+    await spaceFunctions.getInitialQty(spaces, scenario);
+
+    const spacesWithQty = spaces.filter((space) => {
+      return space.finalQty > 0 ;
+    });
+
+    spaces.forEach((space) => {
+        if (space.size.fixed === false) {
+          programFunctions.getDynamicAreaClone(space, scenario)
+        } 
+    })
+
+    // Calc Areas
+    const comboMombo = await programFunctions.calcAreas(
+      spacesWithQty,
+      scenario,
+      scenario.departments
+    );
+
+    const { individualQty, collaboration } =
+        comboMombo;
+
+    scenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
+    scenario.summaryStats.workstations.shared = individualQty.workstation.shared;
+    scenario.summaryStats.workstations.all = individualQty.workstation.all;
+
+    scenario.summaryStats.offices.assigned = individualQty.office.assigned;
+    scenario.summaryStats.offices.shared = individualQty.office.shared;
+    scenario.summaryStats.offices.all = individualQty.office.all;
+
+    scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
+    scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
+
+    scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
+    scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
+
+    // Use the setupDepartmentSeats controller function
+    await scenario.save();
+    
     req.flash('success', 'Department deleted')
     res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
 }
@@ -86,7 +127,10 @@ module.exports.fillIndividualWorkSeating = async (req, res, defaultSeating, depa
 module.exports.setupDepartmentSeats = async (departments, scenario) => {
   const { dsr, percentAssigned, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating;
 
+  let outputDepartments = []
   for (const department of departments) {
+    // console.log("Department:")
+    // console.log(department)
     if (department.individualWorkSeating.useDefault) {
       if (scenario.designAssumptions.individualAllocation === "Advanced") {
         // Store these in the object just in case
@@ -216,7 +260,10 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
     } else {
       console.log(department.name, " doesn't use useDefault");
     }
+    outputDepartments.push(department)
   }
+
+  return outputDepartments;
 }
 
 
