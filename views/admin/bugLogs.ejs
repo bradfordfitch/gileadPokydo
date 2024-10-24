@@ -21,6 +21,18 @@
       <% }) %>
     </tbody>
   </table>
+
+  <!-- Pagination controls -->
+  <nav>
+    <ul class="pagination">
+      <% for (let i = 1; i <= totalPages; i++) { %>
+        <li class="page-item <%= i === currentPage ? 'active' : '' %>">
+          <a class="page-link" href="/admin/bugLogs?page=<%= i %>"><%= i %></a>
+        </li>
+      <% } %>
+    </ul>
+  </nav>
 <% } else { %>
   <p>No error logs found.</p>
 <% } %>
+

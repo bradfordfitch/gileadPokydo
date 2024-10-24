@@ -136,11 +136,11 @@
   data-scenario-id="<%= scenarioId %>" 
   data-category-totals="<%- JSON.stringify(categoryTotals).replace(/"/g, '&quot;') %>"
   missingCollaborationData="<%= missingCollaborationData %>"
-  projectName = "<%= project.name %>"
-  scenarioName = "<%= scenario.name %>"
+  projectName = "<%= projectName %>"
+  scenarioName = "<%= scenarioName %>"
   categoryColors="<%= JSON.stringify(categoryColors) %>"
-  totalRentable="<%= scenario.totalArea.rentable %>"
-  totalUsable="<%= scenario.totalArea.usable %>"
+  totalRentable="<%= totalRentable %>"
+  totalUsable="<%= totalUsable %>"
   >
 </div>
 
@@ -171,16 +171,16 @@
 <div class="p-lg-3 p-1">
   <div class="row">
     <div class="mb-1 px-3 py-2">
-      <h1 class="mb-3 ps-1"><a class="me-3" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a><%= scenario.name %></h1>
+      <h1 class="mb-3 ps-1"><a class="me-3" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a><%= scenarioName %></h1>
       
       <div style="display: flex; justify-content: space-between; align-items: center;">
         <h4>
-            <%= Math.round(scenario.totalArea.rentable).toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %> | 
-            <%= Math.round(scenario.totalArea.usable).toLocaleString("en-US") %> <%= project.shortUsableUnitOfMeasurement %> | 
-            <%= Math.round(scenario.totalArea.net).toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %>
+            <%= Math.round(totalRentable).toLocaleString("en-US") %> <%= shortRentableUnitOfMeasurement %> | 
+            <%= Math.round(totalUsable).toLocaleString("en-US") %> <%= shortUsableUnitOfMeasurement %> | 
+            <%= Math.round(totalNet).toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %>
         </h4>
         <span class="h4">
-            <%= scenario.designAssumptions.numFloors %> Floor<%= scenario.designAssumptions.numFloors > 1 ? 's' : '' %>
+            <%= numFloors %> Floor<%= numFloors > 1 ? 's' : '' %>
         </span>
       </div>
     </div>
@@ -195,9 +195,11 @@
               <div class="row">
                   <div class="col-6">
                       <h4>Category Totals</h4>
-                      <% for (let category in categoryTotals) { %>
-                        <div spaceCategory="<%= category.replace(/\s+/g, '-')%>" class="categoryTotals py-1 px-3"><%= category %>: <%= categoryTotals[category].rentableArea.toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %></div>
-                      <% } %>
+                      <% categoryTotals.forEach((totals, category) => { %>
+                        <div spaceCategory="<%= category.replace(/\s+/g, '-') %>" class="categoryTotals py-1 px-3">
+                          <%= category %>: <%= totals.rentableArea.toLocaleString("en-US") %> <%= shortRentableUnitOfMeasurement %>
+                        </div>
+                      <% }) %>
                   </div>
                   <div class="col-6 mt-3 mb-0">
                       <canvas class="p-0 m-0" id="myDoughnutChart"></canvas>
@@ -214,7 +216,7 @@
           <li class="nav-item">
             <a class="menu nav-link  rounded-5 active" aria-current="true" href="#efficiency" data-bs-toggle="tab">Efficiency</a>
           </li>
-          <% if (project.currentRentable) { %>
+          <% if (currentRentable) { %>
             <li class="nav-item">
               <a class="menu nav-link rounded-5" href="#spaceSavings" data-bs-toggle="tab">Space Savings</a>
             </li>
@@ -237,7 +239,7 @@
                 <div class="row mb-3">
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100">
-                      <h2><%= scenario.dynamicHeadcount %></h2>
+                      <h2><%= dynamicHeadcount %></h2>
                       <h5>Population</h5>
                     </div>
                   </div>
@@ -248,8 +250,8 @@
                     </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <div class="card card-body d-flex align-items-center pb-2 <% (scenario.dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty) ? 'h-100' : '' %>">
-                      <h2 class="mb-1"><%= ((scenario.dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)).toFixed(2) %> : 1 <%= ((scenario.dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? '' : '.00' %></h2>
+                    <div class="card card-body d-flex align-items-center pb-2 <% (dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty) ? 'h-100' : '' %>">
+                      <h2 class="mb-1"><%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)).toFixed(2) %> : 1 <%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? '' : '.00' %></h2>
                       <h5 class="text-center mb-0">Sharing Ratio</h5>
                       <p id="halfP" class="mb-0">Entire Population</p>
                     </div>
@@ -258,20 +260,20 @@
                 <div class="row">
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100">
-                      <h2><%= Math.round(scenario.dynamicArea / scenario.dynamicHeadcount) %></h2>
+                      <h2><%= Math.round(dynamicArea / dynamicHeadcount) %></h2>
                       <h5>RSF/Employee</h5>
                     </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100">
-                      <h2><%= Math.round(scenario.dynamicArea / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) %></h2>
+                      <h2><%= Math.round(dynamicArea / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) %></h2>
                       <h5>RSF/Seat</h5>
                     </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if ((scenario.dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty)) {%>
+                    <% if ((dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty)) {%>
                       <div class="card card-body d-flex align-items-center h-100">
-                        <h2 class="mb-1"><%= ((scenario.dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty)).toFixed(2) %> : 1.00</h2>
+                        <h2 class="mb-1"><%= ((dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty)).toFixed(2) %> : 1.00</h2>
                         <h5 class="text-center mb-0">Sharing Ratio</h5>
                         <p id="halfP" class="mb-0">Sharing Population Only</p>
                       </div>
@@ -285,41 +287,41 @@
                 <div class="row mb-3">
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100">
-                      <h2><%= project.currentRentable ? project.currentRentable.toLocaleString("en-US") : '' %></h2>
-                      <h5>Current <%= project.shortRentableUnitOfMeasurement %></h5>
+                      <h2><%= currentRentable ? currentRentable.toLocaleString("en-US") : '' %></h2>
+                      <h5>Current <%= shortRentableUnitOfMeasurement %></h5>
                     </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100">
-                      <h2><%= Math.round(scenario.totalArea.rentable).toLocaleString("en-US") %></h2>
-                      <h5>Future <%= project.shortRentableUnitOfMeasurement %></h5>
+                      <h2><%= Math.round(totalRentable).toLocaleString("en-US") %></h2>
+                      <h5>Future <%= shortRentableUnitOfMeasurement %></h5>
                     </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center pb-2 h-100">
-                      <h2><%= project.currentRentable ? (project.currentRentable-Math.round(scenario.totalArea.rentable)).toLocaleString("en-US") : '' %></h2>
+                      <h2><%= currentRentable ? (currentRentable-Math.round(totalRentable)).toLocaleString("en-US") : '' %></h2>
                       <h5>Space Savings</h5>
                     </div>
                   </div>
                 </div>
-                <% if (project.currentNumFloors && (scenario.designAssumptions.numFloors !== project.currentNumFloors)) { %>
+                <% if (currentNumFloors && (numFloors !== currentNumFloors)) { %>
                   <div class="row">
                     <div class="col-4 d-flex flex-column">
                       <div class="card card-body d-flex align-items-center h-100">
-                        <h2><%= project.currentNumFloors %></h2>
+                        <h2><%= currentNumFloors %></h2>
                         <h5 class="text-center">Current # Floors</h5>
                       </div>
                     </div>
                     <div class="col-4 d-flex flex-column">
                       <div class="card card-body d-flex align-items-center h-100">
-                        <h2><%= scenario.designAssumptions.numFloors %></h2>
+                        <h2><%= numFloors %></h2>
                         <h5 class="text-center">Future # Floors</h5>
                       </div>
                     </div>
                     <div class="col-4 d-flex flex-column">
                       <div class="card card-body d-flex align-items-center h-100">
-                        <h2><%= project.currentNumFloors - scenario.designAssumptions.numFloors %></h2>
-                        <h5 class="text-center"><%= project.currentNumFloors > scenario.designAssumptions.numFloors ? 'Fewer Floors' : 'More Floors'  %></h5>
+                        <h2><%= currentNumFloors - numFloors %></h2>
+                        <h5 class="text-center"><%= currentNumFloors > numFloors ? 'Fewer Floors' : 'More Floors'  %></h5>
                       </div>
                     </div>
                   </div>
@@ -449,19 +451,19 @@
                 <div class="row h-100">
                   <div class="col-4 d-flex flex-column">
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= scenario.designAssumptions.openCirculation %>%</h2>
+                        <h2 class="mb-1"><%= openCirculation %>%</h2>
                         <h5 class="text-center mb-0">Open Circulation</h5>
                       </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                      <h2 class="mb-1"><%= scenario.designAssumptions.enclosedCirculation %>%</h2>
+                      <h2 class="mb-1"><%= enclosedCirculation %>%</h2>
                       <h5 class="text-center mb-0">Enclosed Circulation</h5>
                       </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-2">
-                      <h2 class="mb-1"><%= scenario.designAssumptions.lossFactor %>%</h2>
+                      <h2 class="mb-1"><%= lossFactor %>%</h2>
                       <h5 class="text-center mb-0">Loss Factor</h5>
                       </div>
                   </div>
@@ -509,9 +511,9 @@
                     <tr>
                       <th scope="col">Space</th>
                       <th class="text-center" scope="col">Qty</th>
-                      <th class="text-center" scope="col"><%= project.shortNetUnitOfMeasurement %></th>
-                      <th class="text-center" scope="col"><%= project.shortUsableUnitOfMeasurement %></th>
-                      <th class="text-center" scope="col"><%= project.shortRentableUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= shortRentableUnitOfMeasurement %></th>
                     </tr>
                   </thead>
                   <tbody class="table-group-divider programTables">
@@ -519,15 +521,15 @@
                       <tr>
                         <td>
                           <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= workstation.object._id %>?program=area" style="display: block; color: inherit; text-decoration: none;">
-                            <%= workstation.object.fullName %> - <%= workstation.object.size.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %>
+                            <%= workstation.object.fullName %> - <%= workstation.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %>
                           </a>
                         </td>
                         <td class="text-center"><%= workstation.totalQty.toLocaleString("en-US") %></td>
                         <% const nsf = Math.round(workstation.object.size.size * workstation.totalQty) %>
                         <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
-                        <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.openCirculation / 100)) %>
+                        <% const usf = Math.round(nsf / (1 - openCirculation / 100)) %>
                         <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
-                        <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor / 100)) %>
+                        <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
                         <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
                       </tr>
                     <% }) %>
@@ -543,9 +545,9 @@
                     <tr>
                       <th scope="col">Space</th>
                       <th class="text-center" scope="col">Qty</th>
-                      <th class="text-center" scope="col"><%= project.shortNetUnitOfMeasurement %></th>
-                      <th class="text-center" scope="col"><%= project.shortUsableUnitOfMeasurement %></th>
-                      <th class="text-center" scope="col"><%= project.shortRentableUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= shortRentableUnitOfMeasurement %></th>
                     </tr>
                   </thead>
                   <tbody class="table-group-divider programTables">
@@ -553,15 +555,15 @@
                       <tr>
                         <td>
                           <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= office.object._id %>?program=area" style="display: block; color: inherit; text-decoration: none;">
-                            <%= office.object.fullName %> - <%= office.object.size.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %>
+                            <%= office.object.fullName %> - <%= office.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %>
                           </a>
                         </td>
                         <td class="text-center"><%= office.totalQty.toLocaleString("en-US") %></td>
                         <% const nsf = Math.round(office.object.size.size * office.totalQty) %>
                         <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
-                        <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.enclosedCirculation / 100)) %>
+                        <% const usf = Math.round(nsf / (1 - enclosedCirculation / 100)) %>
                         <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
-                        <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor / 100)) %>
+                        <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
                         <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
                       </tr>
                     <% }) %>
@@ -579,16 +581,16 @@
                   <tr>
                     <th scope="col">Space</th>
                     <th class="text-center" scope="col">Qty</th>
-                    <th class="text-center" scope="col"><%= project.shortNetUnitOfMeasurement %></th>
-                    <th class="text-center" scope="col"><%= project.shortUsableUnitOfMeasurement %></th>
-                    <th class="text-center" scope="col"><%= project.shortRentableUnitOfMeasurement %></th>
+                    <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
+                    <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
+                    <th class="text-center" scope="col"><%= shortRentableUnitOfMeasurement %></th>
                   </tr>
                 </thead>
                 <tbody class="table-group-divider">
                   <% for (const s of categoryObject.noSubcategory) {%>
-                  <tr data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="<%= s.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation ? s.composition+" % of "+s.subcategory+" seats will be a "+s.name : (s.usePrimary === true ? (s.primaryAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.primaryAllocationDescription) : (s.alternativeAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.alternativeAllocationDescription))  %>">
+                  <tr data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="<%= s.category === "Collaboration" && collaborationAllocation ? s.composition+" % of "+s.subcategory+" seats will be a "+s.name : (s.usePrimary === true ? (s.primaryAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.primaryAllocationDescription) : (s.alternativeAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.alternativeAllocationDescription))  %>">
                     <td>
-                      <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= s._id %>?program=area" style="display: block; color: inherit; text-decoration: none;"><%=s.fullName%> - <%= s.size.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></a>
+                      <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= s._id %>?program=area" style="display: block; color: inherit; text-decoration: none;"><%=s.fullName%> - <%= s.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></a>
                     </td>
                     <td class="qty-cell">
                       <i class="bi bi-dash-circle decrement d-none" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Reduce quantity of <%= s.name %> by 1" space-quantity="<%= s.finalQty %>" data-space-id="<%= s._id %>"></i>
@@ -612,16 +614,16 @@
                     <tr>
                       <th  scope="col">Space</th>
                       <th class="text-center" scope="col">Qty</th>
-                      <th class="text-center" scope="col"><%= project.shortNetUnitOfMeasurement %></th>
-                      <th class="text-center" scope="col"><%= project.shortUsableUnitOfMeasurement %></th>
-                      <th class="text-center" scope="col"><%= project.shortRentableUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
+                      <th class="text-center" scope="col"><%= shortRentableUnitOfMeasurement %></th>
                     </tr>
                   </thead>
                   <tbody class="table-group-divider">
                     <% for (const s of spaces) {%>
-                    <tr data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="<%= s.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation ? s.composition+" % of "+s.subcategory+" seats will be a "+s.name : (s.usePrimary === true ? (s.primaryAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.primaryAllocationDescription) : (s.alternativeAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.alternativeAllocationDescription))  %>">
+                    <tr data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="<%= s.category === "Collaboration" && collaborationAllocation ? s.composition+" % of "+s.subcategory+" seats will be a "+s.name : (s.usePrimary === true ? (s.primaryAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.primaryAllocationDescription) : (s.alternativeAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.alternativeAllocationDescription))  %>">
                       <td>
-                        <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= s._id %>?program=area" style="display: block; color: inherit; text-decoration: none;"><%=s.fullName%> - <%= s.size.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></a>
+                        <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= s._id %>?program=area" style="display: block; color: inherit; text-decoration: none;"><%=s.fullName%> - <%= s.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></a>
                       </td>
                       <td class="qty-cell">
                         <i class="bi bi-dash-circle decrement d-none" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Reduce quantity of <%= s.name %> by 1" space-quantity="<%= s.finalQty %>" data-space-id="<%= s._id %>"></i>
@@ -660,8 +662,8 @@
                             <td>Workstations</td>
                             <td><%= (workstations.assigned + workstations.shared) %></td>
                             <% const nsfWorkstations = Math.round(workstations.object.size.size * (workstations.assigned + workstations.shared)) %>
-                            <% const usfWorkstations = Math.round(nsfWorkstations / (1 - scenario.designAssumptions.openCirculation/100)) %>
-                            <% const rsfWorkstations = Math.round(usfWorkstations * (1 + scenario.designAssumptions.lossFactor/100)) %>
+                            <% const usfWorkstations = Math.round(nsfWorkstations / (1 - openCirculation/100)) %>
+                            <% const rsfWorkstations = Math.round(usfWorkstations * (1 + lossFactor/100)) %>
                             <td><%= nsfWorkstations %></td>
                             <td><%= usfWorkstations %></td>
                             <td><%= rsfWorkstations %></td>
@@ -675,8 +677,8 @@
                             <td>Offices</td>
                             <td><%= (offices.assigned + offices.shared) %></td>
                             <% const nsfOffices = Math.round(offices.object.size.size * (offices.assigned + offices.shared)) %>
-                            <% const usfOffices = Math.round(nsfOffices / (1 - scenario.designAssumptions.enclosedCirculation/100)) %>
-                            <% const rsfOffices = Math.round(usfOffices * (1 + scenario.designAssumptions.lossFactor/100)) %>
+                            <% const usfOffices = Math.round(nsfOffices / (1 - enclosedCirculation/100)) %>
+                            <% const rsfOffices = Math.round(usfOffices * (1 + lossFactor/100)) %>
                             <td><%= nsfOffices %></td>
                             <td><%= usfOffices %></td>
                             <td><%= rsfOffices %></td>
@@ -900,17 +902,17 @@
         <div class="tab-pane fade" id="financials">
           <div class="col-xl-1 col-md-2 col-3 mb-3">
             <label for="currency" class="form-label h6">Currency</label>
-            <input type="text" class="form-control" id="currency" value="<%= project.currency ? project.currency : '' %>" list="currencyList"/>
+            <input type="text" class="form-control" id="currency" value="<%= currency ? currency : '' %>" list="currencyList"/>
             <datalist id="currencyList">
-                <option value="$" <%= project.currency === "$" ? 'selected' : '' %>>USD</option>
-                <option value="€" <%= project.currency === "€" ? 'selected' : '' %>>EUR</option>
-                <option value="¥" <%= project.currency === "¥" ? 'selected' : '' %>>JPY / CNY</option>
-                <option value="£" <%= project.currency === "£" ? 'selected' : '' %>>GBP</option>
-                <option value="A$" <%= project.currency === "A$" ? 'selected' : '' %>>AUD</option>
-                <option value="C$" <%= project.currency === "C$" ? 'selected' : '' %>>CAD</option>
-                <option value="CHF" <%= project.currency === "CHF" ? 'selected' : '' %>>CHF</option>
-                <option value="kr" <%= project.currency === "kr" ? 'selected' : '' %>>SEK</option>
-                <option value="NZ$" <%= project.currency === "Z$" ? 'selected' : '' %>>NZD</option>
+                <option value="$" <%= currency === "$" ? 'selected' : '' %>>USD</option>
+                <option value="€" <%= currency === "€" ? 'selected' : '' %>>EUR</option>
+                <option value="¥" <%= currency === "¥" ? 'selected' : '' %>>JPY / CNY</option>
+                <option value="£" <%= currency === "£" ? 'selected' : '' %>>GBP</option>
+                <option value="A$" <%= currency === "A$" ? 'selected' : '' %>>AUD</option>
+                <option value="C$" <%= currency === "C$" ? 'selected' : '' %>>CAD</option>
+                <option value="CHF" <%= currency === "CHF" ? 'selected' : '' %>>CHF</option>
+                <option value="kr" <%= currency === "kr" ? 'selected' : '' %>>SEK</option>
+                <option value="NZ$" <%= currency === "Z$" ? 'selected' : '' %>>NZD</option>
             </datalist>
           </div>
   
@@ -928,9 +930,9 @@
                   id="rentalRate"
                   aria-describedby="rentalRateCurrencyLabel" 
                   min="0"
-                  value="<%= (scenario.financials.rentalRate && scenario.financials.rentalRate > 0) ? scenario.financials.rentalRate : '' %>"
+                  value="<%= (rentalRate && rentalRate > 0) ? rentalRate : '' %>"
                   />
-                  <span class="input-group-text" id="rentalRateCurrencyLabel"><span class="insertCurrency">$</span>/<%= project.shortRentableUnitOfMeasurement %></span>
+                  <span class="input-group-text" id="rentalRateCurrencyLabel"><span class="insertCurrency">$</span>/<%= shortRentableUnitOfMeasurement %></span>
                 </div>
   
                 <label for="leaseTerm" class="form-label h6" id="leaseTermLabel">Lease Term</label>
@@ -942,7 +944,7 @@
                   id="leaseTerm"
                   aria-describedby="years" 
                   min="0"
-                  value="<%= (scenario.financials.leaseTerm && scenario.financials.leaseTerm > 0) ? scenario.financials.leaseTerm : '' %>"
+                  value="<%= (leaseTerm && leaseTerm > 0) ? leaseTerm : '' %>"
                   />
                   <span class="input-group-text" id="years">years</span>
                 </div>
@@ -961,9 +963,9 @@
                   id="costToBuild" 
                   aria-describedby="costToBuildLabel" 
                   min="0"
-                  value="<%= (scenario.financials.costToBuild && scenario.financials.costToBuild > 0) ? scenario.financials.costToBuild : '' %>"
+                  value="<%= (costToBuild && costToBuild > 0) ? costToBuild : '' %>"
                   />
-                  <span class="input-group-text" id="costToBuildLabel"><span class="insertCurrency">$</span>/<%= project.shortUsableUnitOfMeasurement %></span>
+                  <span class="input-group-text" id="costToBuildLabel"><span class="insertCurrency">$</span>/<%= shortUsableUnitOfMeasurement %></span>
                 </div>
   
                 <label for="costSpaceAttributes" class="form-label h6" >Space Components</label>
@@ -1008,12 +1010,12 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td id="financialsCurrency"><%= project.currency %></td>
-                        <td id="financialsLeaseCost"><%= scenario.financials.leaseCost %></td>
-                        <td id="financialsRentalRate"><%= scenario.financials.rentalRate %></td>
-                        <td id="financialsLeaseTerm"><%= scenario.financials.leaseTerm %></td>
-                        <td id="financialsBuildOutCost"><%= scenario.financials.buildOutCost %></td>
-                        <td id="financialsCostToBuild"><%= scenario.financials.costToBuild %></td>
+                        <td id="financialsCurrency"><%= currency %></td>
+                        <td id="financialsLeaseCost"><%=leaseCost %></td>
+                        <td id="financialsRentalRate"><%= rentalRate %></td>
+                        <td id="financialsLeaseTerm"><%= leaseTerm%></td>
+                        <td id="financialsBuildOutCost"><%= buildOutCost %></td>
+                        <td id="financialsCostToBuild"><%= costToBuild %></td>
                         <td id="financialsSpaceComponentsCost"><%= totalAttributeCost %></td>
                         <td id="financialsTotalCost"></td>
                     </tr>

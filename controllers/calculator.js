@@ -2,6 +2,33 @@ const mongoose = require('mongoose');
 const { Scenario, Project, Space } = require("../models/project");
 const department = require("./departments")
 
+const clearCategoryTotals = async (scenarioId) => {
+    const scenario = await Scenario.findById(scenarioId).populate("departments")
+    // Clear all entries in the categoryTotals map
+    if (scenario.categoryTotals instanceof Map) {
+        scenario.categoryTotals.clear();
+    }
+    await scenario.save();
+}
+
+const clearCategoryTotalsExceptIndividual = async (scenarioId) => {
+    const scenario = await Scenario.findById(scenarioId).populate("departments");
+
+    // Check if categoryTotals is a Map
+    if (scenario.categoryTotals instanceof Map) {
+        // Iterate over the map and remove entries that are not "Individual"
+        scenario.categoryTotals.forEach((value, key) => {
+            if (key !== 'Individual') {
+                scenario.categoryTotals.delete(key);
+            }
+        });
+    }
+
+    await scenario.save();
+}
+
+
+
 // Things that need to update on the scenario object AFTER: Department/Headcount Change
 // Assume the department changes already handled
 const calcPopulations = async (scenarioId) => {
@@ -242,7 +269,12 @@ const calcIndividualSpace = async (scenarioId) => {
       }
       
     // Now you can safely check and set 'Individual' in categoryTotals
-    if (!scenario.categoryTotals.get('Individual')) {
+    if (scenario.categoryTotals.get('Individual')) {
+        scenario.categoryTotals.get('Individual').netArea = 0;
+        scenario.categoryTotals.get('Individual').usableArea = 0;
+        scenario.categoryTotals.get('Individual').rentableArea = 0;
+    } else {
+        // If 'Individual' doesn't exist, create it
         scenario.categoryTotals.set('Individual', {
             netArea: 0,
             usableArea: 0,
@@ -496,7 +528,11 @@ const getDynamicArea = (space, scenario, allocationUnitValues) => {
 
 const getNetArea = (space) => { // Mark as async
     if (space.size.fixed === true) {
-        space.netArea = Math.round(space.finalQty * space.size.size);
+        if (space.onByDefault === true) {
+            space.netArea = Math.round(space.finalQty * space.size.size);
+        } else {
+            space.netArea = 0;
+        }
     }
 };
 
@@ -520,24 +556,28 @@ const calcAreas = async (scenarioId) => {
     const scenario = await Scenario.findById(scenarioId);
     const { spaces } = scenario
 
+    const individualArea = scenario.categoryTotals.get("Individual");
+
     let totalArea = {
-      net: 0,
-      usable: 0,
-      rentable: 0
+      net: individualArea.netArea,
+      usable: individualArea.usableArea,
+      rentable: individualArea.rentableArea
     }
-    
-    console.log("Scenario Category Totals:")
+
+    console.log("Scenario Category Totals Before Adding other categories:")
     console.log(scenario.categoryTotals)
 
     for (let space of spaces) {
-        if (space.category !== "Individual") {
+        if (space.category !== "Individual" && space.onByDefault === true) {
             // Initialize category total if it does not exist
-            if (!scenario.categoryTotals[space.category]) {
-                scenario.categoryTotals[space.category] = {
+            if (!scenario.categoryTotals.get(space.category)) {
+                console.log(`Space Category: ${space.category} not in categoryTotals. Creating it`)
+                // If 'Individual' doesn't exist, create it
+                scenario.categoryTotals.set(space.category, {
                     netArea: 0,
                     usableArea: 0,
                     rentableArea: 0
-                };
+                });
             }
 
             // Assume these functions modify the space object directly
@@ -551,9 +591,13 @@ const calcAreas = async (scenarioId) => {
             totalArea.rentable += space.rentableArea;
 
             // Update the category totals
-            scenario.categoryTotals[space.category].netArea += space.netArea;
-            scenario.categoryTotals[space.category].usableArea += space.usableArea;
-            scenario.categoryTotals[space.category].rentableArea += space.rentableArea;
+            // scenario.categoryTotals[space.category].netArea += space.netArea;
+            // scenario.categoryTotals[space.category].usableArea += space.usableArea;
+            // scenario.categoryTotals[space.category].rentableArea += space.rentableArea;
+
+            scenario.categoryTotals.get(space.category).netArea += space.netArea;
+            scenario.categoryTotals.get(space.category).usableArea += space.usableArea;
+            scenario.categoryTotals.get(space.category).rentableArea += space.rentableArea;
         }
     }    
 
@@ -562,16 +606,32 @@ const calcAreas = async (scenarioId) => {
     scenario.totalArea.usable = totalArea.usable;
     scenario.totalArea.rentable = totalArea.rentable;
     await scenario.save(); // Attempt to save the scenario
+
+    // console.log("Scenario Category Totals:")
+    // console.log(scenario.categoryTotals)
 };
 
 // Save summary stats
 // workstations?? ALREADY DONE
 // collaboration?? ALREADY DONE
 
+/////////////////////
 // Exported Functions
+/////////////////////
+
+// If you need to calculate EVERYTHING
 module.exports.calcProgramFromSeats = async (scenarioId) => {
+    await clearCategoryTotals(scenarioId);
     await calcPopulations(scenarioId);
     await calcIndividualSpace(scenarioId);
+    await getInitialQty(scenarioId);
+    await calculateDynamicAreaSpaces(scenarioId);
+    await calcAreas(scenarioId);
+}
+
+// Calculate program when you DON'T need to recalculate seats
+module.exports.calcProgramFromSpaces = async (scenarioId) => {
+    await clearCategoryTotalsExceptIndividual(scenarioId);
     await getInitialQty(scenarioId);
     await calculateDynamicAreaSpaces(scenarioId);
     await calcAreas(scenarioId);
@@ -604,7 +664,7 @@ module.exports.updateCategoryOrder = async (scenarioId) => {
     } else {
         
         let adjustForDeletion = 0;
-        
+
         for (let i = 0; i < scenario.categoryOrder.length; i++) {
             
             const currentCategory = scenario.categoryOrder[i];

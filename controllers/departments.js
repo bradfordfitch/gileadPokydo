@@ -1,85 +1,17 @@
 const { Department, Scenario } = require('../models/project');
 const programFunctions = require("./programs");
-const spaceFunctions = require("./spaces")
+const spaceFunctions = require("./spaces");
+const calculator = require("./calculator");
 
 module.exports.deleteDepartment = async (req, res, next) => {
-    const { projectId, scenarioId, departmentId } = req.params;
-    await Department.findByIdAndDelete(departmentId);
+  console.log("Hit delete department")
+  const { projectId, scenarioId, departmentId } = req.params;
+  await Department.findByIdAndDelete(departmentId);
 
-    let scenario = await Scenario.findById(scenarioId).populate("departments");
+  await calculator.calcProgramFromSeats(scenarioId);
 
-    scenario.summaryStats.workstations.assigned = 0;
-    scenario.summaryStats.workstations.shared = 0;
-    scenario.summaryStats.workstations.all = 0;
-
-    scenario.summaryStats.offices.assigned = 0;
-    scenario.summaryStats.offices.shared = 0;
-    scenario.summaryStats.offices.all = 0;
-
-    scenario.currentPopulation = 0
-    scenario.planningPopulation = 0
-
-    scenario.departments.forEach(department => {
-      scenario.summaryStats.workstations.assigned += department.seats.workstations.assigned;
-      scenario.summaryStats.workstations.shared += department.seats.workstations.shared;
-      scenario.summaryStats.workstations.all += department.seats.workstations.assigned + department.seats.workstations.shared;
-
-      scenario.summaryStats.offices.assigned += department.seats.offices.assigned;
-      scenario.summaryStats.offices.shared += department.seats.offices.shared;
-      scenario.summaryStats.offices.all += department.seats.offices.assigned + department.seats.offices.shared;
-
-      scenario.currentPopulation += department.currentHeadcount
-      scenario.planningPopulation += department.planningHeadcount
-    })
-
-    await scenario.save();
-
-    scenario = await Scenario.findById(scenario).populate('departments');
-
-    const { spaces } = scenario;   
-      
-    // Get Initial Quantities
-    await spaceFunctions.getInitialQty(spaces, scenario);
-
-    const spacesWithQty = spaces.filter((space) => {
-      return space.finalQty > 0 ;
-    });
-
-    spaces.forEach((space) => {
-        if (space.size.fixed === false) {
-          programFunctions.getDynamicAreaClone(space, scenario)
-        } 
-    })
-
-    // Calc Areas
-    const comboMombo = await programFunctions.calcAreas(
-      spacesWithQty,
-      scenario,
-      scenario.departments
-    );
-
-    const { individualQty, collaboration } =
-        comboMombo;
-
-    scenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
-    scenario.summaryStats.workstations.shared = individualQty.workstation.shared;
-    scenario.summaryStats.workstations.all = individualQty.workstation.all;
-
-    scenario.summaryStats.offices.assigned = individualQty.office.assigned;
-    scenario.summaryStats.offices.shared = individualQty.office.shared;
-    scenario.summaryStats.offices.all = individualQty.office.all;
-
-    scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-    scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
-
-    scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-    scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
-
-    // Use the setupDepartmentSeats controller function
-    await scenario.save();
-    
-    req.flash('success', 'Department deleted')
-    res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
+  req.flash('success', 'Department deleted')
+  res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
 }
 
 

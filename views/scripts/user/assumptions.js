@@ -1307,7 +1307,7 @@ function toggleOnByDefault(spaceId) {
     return;
   }
   showAlert('Updating...', 'primary', true);
-  let collaborationAllocation = '';
+  
   fetch(`/api/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/removeSpaceFromScenario`, {
       method: 'PUT'
   })
@@ -1318,7 +1318,6 @@ function toggleOnByDefault(spaceId) {
     return response.json();
   })
   .then(data => {
-    
       console.log("Hit headcount get")
       const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
       return fetch(urlGet, {
@@ -1327,7 +1326,6 @@ function toggleOnByDefault(spaceId) {
               'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
           }
       });
-      
   })
   .then(response => response.json()) // Assuming this fetch is successful but might not get the latest
   .then(data => {

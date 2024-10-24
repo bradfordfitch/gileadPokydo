@@ -51,9 +51,12 @@
               <div class="col-6">
                 <h4>Category Totals</h4>
                 <!-- Hold for workstations and offices -->
-                <% for (let category in categoryTotals) { %>
-                  <div spaceCategory="<%= category.replace(/\s+/g, '-')%>" class="categoryTotals py-1 px-3"><%= category %>: <%= categoryTotals[category].rentableArea.toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %></div>
-                <% } %>
+                <% categoryTotals.forEach((totals, category) => { %>
+                  <div spaceCategory="<%= category.replace(/\s+/g, '-') %>" class="categoryTotals py-1 px-3">
+                    <%= category %>: <%= totals.rentableArea.toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %>
+                  </div>
+                <% }) %>
+                
               </div>
               <div class="col-6 mt-3 mb-0">
                 <canvas class="p-0 m-0" id="myDoughnutChart"></canvas>
@@ -100,13 +103,13 @@
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100 text-center">
-                      <h2><%= individualQty.workstation.all + individualQty.office.all %></h2>
+                      <h2><%= scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all %></h2>
                       <h5 class="text-center">Individual Seats</h5>
                     </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <div class="card card-body d-flex align-items-center pb-2 text-center <% sharingPopulation / (individualQty.workstation.shared + individualQty.office.shared) ? 'h-100' : '' %>">
-                      <h2 class="mb-1"><%= (scenario.planningPopulation / (individualQty.workstation.all + individualQty.office.all)).toFixed(2) %> : 1.00</h2>
+                    <div class="card card-body d-flex align-items-center pb-2 text-center <% sharingPopulation / (scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared) ? 'h-100' : '' %>">
+                      <h2 class="mb-1"><%= (scenario.planningPopulation / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %> : 1.00</h2>
                       <h5 class="text-center mb-0">Sharing Ratio</h5>
                       <p id="halfP" class="mb-0">Entire Population</p>
                     </div>
@@ -121,14 +124,14 @@
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100 text-center">
-                      <h2><%= Math.round(scenario.totalArea.rentable / (individualQty.workstation.all + individualQty.office.all)) %></h2>
+                      <h2><%= Math.round(scenario.totalArea.rentable / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)) %></h2>
                       <h5>RSF/Seat</h5>
                     </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (sharingPopulation / (individualQty.workstation.shared + individualQty.office.shared)) {%>
+                    <% if (sharingPopulation / (scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared)) {%>
                       <div class="card card-body d-flex align-items-center h-100 text-center">
-                        <h2 class="mb-1"><%= Math.max(1,(sharingPopulation / (individualQty.workstation.shared + individualQty.office.shared))).toFixed(2) %> : 1.00</h2>
+                        <h2 class="mb-1"><%= Math.max(1,(sharingPopulation / (scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared))).toFixed(2) %> : 1.00</h2>
                         <h5 class="text-center mb-0">Sharing Ratio</h5>
                         <p id="halfP" class="mb-0">Sharing Population Only</p>
                       </div>
@@ -190,7 +193,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= individualQty.workstation.assigned %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.assigned %></h2>
                         <h5 class="text-center mb-0">Assigned Workstations</h5>
                       </div>
                     
@@ -198,7 +201,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= individualQty.office.assigned %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.offices.assigned %></h2>
                         <h5 class="text-center mb-0">Assigned Offices</h5>
                       </div>
                   
@@ -206,7 +209,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= individualQty.workstation.assigned + individualQty.office.assigned %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned %></h2>
                         <h5 class="text-center mb-0">Assigned Seats</h5>
                       </div>
                     
@@ -216,7 +219,7 @@
                   <div class="col-4 d-flex flex-column">
                    
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= individualQty.workstation.shared %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.shared %></h2>
                         <h5 class="text-center mb-0">Shared Workstations</h5>
                       </div>
                
@@ -224,7 +227,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= individualQty.office.shared %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.offices.shared %></h2>
                         <h5 class="text-center mb-0">Shared Offices</h5>
                       </div>
                  
@@ -232,7 +235,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= individualQty.workstation.shared + individualQty.office.shared %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared %></h2>
                         <h5 class="text-center mb-0">Shared Seats</h5>
                       </div>
                
@@ -244,25 +247,25 @@
               <div class="col">
                 <div class="row h-100 mb-3">
                   <div class="col-4 d-flex flex-column">
-                    <% if (collaboration.meetingRooms && collaboration.meetingRooms.qty > 0) {%>
+                    <% if (scenario.summaryStats.meetingRooms.settings && scenario.summaryStats.meetingRooms.settings > 0) {%>
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= collaboration.meetingRooms.qty %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.meetingRooms.settings %></h2>
                         <h5 class="text-center mb-0">Meeting Rooms</h5>
                       </div>
                     <% } %>
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (collaboration.meetingRooms && collaboration.meetingRooms.qty > 0) {%>
+                    <% if (scenario.summaryStats.meetingRooms.settings && scenario.summaryStats.meetingRooms.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= collaboration.meetingRooms.seats %></h2>
+                          <h2 class="mb-1"><%= scenario.summaryStats.meetingRooms.seats %></h2>
                           <h5 class="text-center mb-0">Total Seats</h5>
                         </div>
                       <% } %>
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (collaboration.meetingRooms && collaboration.meetingRooms.qty > 0) {%>
+                    <% if (scenario.summaryStats.meetingRooms.settings && scenario.summaryStats.meetingRooms.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-2">
-                          <h2 class="mb-1"><%= (collaboration.meetingRooms.seats / (individualQty.workstation.all + individualQty.office.all)).toFixed(2)%> : 1.00</h2>
+                          <h2 class="mb-1"><%= (scenario.summaryStats.meetingRooms.seats / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2)%> : 1.00</h2>
                           <h5 class="text-center mb-0">Collaboration Ratio</h5>
                           <p id="halfP" class="text-center mb-0">Exl. Open Collaboration</p>
                         </div>
@@ -272,25 +275,25 @@
                 
                 <div class="row h-100">
                   <div class="col-4 d-flex flex-column">
-                    <% if (collaboration.openCollab && collaboration.openCollab.qty > 0) {%>
+                    <% if (scenario.summaryStats.openCollabs.settings && scenario.summaryStats.openCollabs.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= collaboration.openCollab.qty %></h2>
+                          <h2 class="mb-1"><%= scenario.summaryStats.openCollabs.settings %></h2>
                           <h5 class="text-center mb-0">Open Settings</h5>
                         </div>
                     <% } %>
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (collaboration.openCollab && collaboration.openCollab.qty > 0) {%>
+                    <% if (scenario.summaryStats.openCollabs.settings && scenario.summaryStats.openCollabs.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= collaboration.openCollab.seats %></h2>
+                          <h2 class="mb-1"><%= scenario.summaryStats.openCollabs.seats %></h2>
                           <h5 class="text-center mb-0">Total Seats</h5>
                         </div>
                       <% } %>
                   </div>
                   <div class="col-4 d-flex flex-column">
-                    <% if (collaboration.openCollab && collaboration.openCollab.qty > 0) {%>
+                    <% if (scenario.summaryStats.openCollabs.settings && scenario.summaryStats.openCollabs.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-2">
-                          <h2 class="mb-1"><%= ((collaboration.meetingRooms.seats + collaboration.openCollab.seats)  / (individualQty.workstation.all + individualQty.office.all)).toFixed(2)%> : 1.00</h2>
+                          <h2 class="mb-1"><%= ((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats)  / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2)%> : 1.00</h2>
                           <h5 class="text-center mb-0">Collaboration Ratio</h5>
                           <p id="halfP" class="text-center mb-0">Inc. Open Collaboration</p>
                         </div>
@@ -491,9 +494,9 @@
         </div>
         <div class="tab-pane fade show active" id="program">
           <div class="col-12">
-            <% if (individualQty.workstation.all > 0 || individualQty.office.all > 0) {%>
+            <% if (scenario.summaryStats.workstations.all > 0 || scenario.summaryStats.offices.all > 0) {%>
               <h4>Individual</h4>
-              <% if (individualQty.workstation.all > 0) {%>
+              <% if (scenario.summaryStats.workstations.all > 0) {%>
                 <h6>Workstations</h6>
                 <table class="table mb-3">
                   <thead>
@@ -506,28 +509,27 @@
                     </tr>
                   </thead>
                   <tbody class="table-group-divider">
-                    <% for (const key in workstations) { %>
-                      <% const workstation = workstations[key]; %>
-                      <% console.log("Workstation: ", workstation) %>
+                    <% workstations.forEach((workstation, key) => { %>
                       <tr>
                         <td>
-                          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= workstation.id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;"><%= workstation.name %> - <%= workstation.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></a>
+                          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= workstation.id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;">
+                            <%= workstation.name %> - <%= workstation.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %>
+                          </a>
                         </td>
                         <td class="text-center"><%= workstation.qty.toLocaleString("en-US") %></td>
-                        <% const nsf = Math.round(workstation.size * workstation.qty) %>
+                        <% const nsf = Math.round(workstation.size * workstation.qty); %>
                         <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
-                        <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.openCirculation/100)) %>
-                        
+                        <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.openCirculation / 100)); %>
                         <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
-                        <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor/100)) %>
-                        <!-- < console.log("RSF: ",rsf) %> -->
+                        <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor / 100)); %>
                         <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
                       </tr>
-                    <% } %>
+                    <% }) %>
                   </tbody>
+                  
                 </table>
               <% } %>
-              <% if (individualQty.office.all > 0) {%>
+              <% if (scenario.summaryStats.offices.all > 0) {%>
                 <h6>Offices</h6>
                 <table class="table mb-3">
                   <thead>
@@ -540,22 +542,24 @@
                     </tr>
                   </thead>
                   <tbody class="table-group-divider">
-                    <% for (const key in offices) { %>
-                      <% const office = offices[key]; %>
+                    <% offices.forEach((office, key) => { %>
                       <tr>
                         <td>
-                          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= office.id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;"><%= office.name %> - <%= office.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></a>
+                          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= office.id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;">
+                            <%= office.name %> - <%= office.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %>
+                          </a>
                         </td>
                         <td class="text-center"><%= office.qty.toLocaleString("en-US") %></td>
-                        <% const nsf = Math.round(office.size * office.qty) %>
+                        <% const nsf = Math.round(office.size * office.qty); %>
                         <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
-                        <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.enclosedCirculation/100)) %>
+                        <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.enclosedCirculation / 100)); %>
                         <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
-                        <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor/100)) %>
+                        <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor / 100)); %>
                         <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
                       </tr>
-                    <% } %>
+                    <% }) %>
                   </tbody>
+                  
                 </table>
               <% } %>
             <% } %>
@@ -643,7 +647,7 @@
               </thead>
               <tbody>
                 <% // Individual Workstations %>
-                <% if (individualQty.workstation.all > 0) { %>
+                <% if (scenario.summaryStats.workstations.all > 0) { %>
                   <% for (const key in workstations) { %>
                     <% const workstation = workstations[key]; %>
                     <tr>
@@ -661,7 +665,7 @@
                 <% } %>
                 
                 <% // Individual Offices %>
-                <% if (individualQty.office.all > 0) { %>
+                <% if (scenario.summaryStats.offices.all > 0) { %>
                   <% for (const key in offices) { %>
                     <% const office = offices[key]; %>
                     <tr>
@@ -801,7 +805,7 @@
   
         <div class="tab-pane fade" id="individualSeats">
           <div class="row">
-            <% if (Object.keys(workstations).length > 0) { %>
+            <% if (workstations.size > 0) { %>
               <div class="col-xs-12 col-xl-6">
                 <table class="table" style="width: 100%;">
                   <thead>
@@ -813,13 +817,20 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <% Object.entries(workstations).forEach(([workstationId, workstation]) => {
+                    <% workstations.forEach((workstation, workstationId) => {
                       let totalAssigned = 0;
                       let totalShared = 0;
                       let totalWorkstations = 0;
-        
-                      Object.values(departmentsData).forEach(dept => {
-                        Object.values(dept.roles).forEach(role => {
+          
+                      // Loop through each department in departmentsData
+                      Object.keys(departmentsData).forEach(deptName => {
+                        const dept = departmentsData[deptName];
+                        
+                        // Loop through each role in the department
+                        Object.keys(dept.roles).forEach(roleName => {
+                          const role = dept.roles[roleName];
+          
+                          // Loop through the workstations in the role
                           role.workstations.forEach(ws => {
                             if (ws.name === workstation.name) {
                               totalAssigned += ws.assignedQty;
@@ -836,13 +847,13 @@
                         <td class="text-center"><%= totalShared %></td>
                         <td class="text-center"><%= totalWorkstations %></td>
                       </tr>
-                    <% }); %>
+                    <% }) %>
                   </tbody>
                 </table>
               </div>
             <% } %>
-        
-            <% if (Object.keys(offices).length > 0) { %>
+
+            <% if (offices.size > 0) { %>
               <div class="col-xs-12 col-xl-6">
                 <table class="table" style="width: 100%;">
                   <thead>
@@ -854,13 +865,20 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <% Object.entries(offices).forEach(([officeId, office]) => {
+                    <% offices.forEach((office, officeId) => {
                       let totalAssigned = 0;
                       let totalShared = 0;
                       let totalOffices = 0;
-        
-                      Object.values(departmentsData).forEach(dept => {
-                        Object.values(dept.roles).forEach(role => {
+
+                      // Loop through each department in departmentsData
+                      Object.keys(departmentsData).forEach(deptName => {
+                        const dept = departmentsData[deptName];
+                        
+                        // Loop through each role in the department
+                        Object.keys(dept.roles).forEach(roleName => {
+                          const role = dept.roles[roleName];
+
+                          // Loop through the offices in the role
                           role.offices.forEach(off => {
                             if (off.name === office.name) {
                               totalAssigned += off.assignedQty;
@@ -877,7 +895,7 @@
                         <td class="text-center"><%= totalShared %></td>
                         <td class="text-center"><%= totalOffices %></td>
                       </tr>
-                    <% }); %>
+                    <% }) %>
                   </tbody>
                 </table>
               </div>

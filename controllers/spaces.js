@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const { Scenario, Project, Space } = require("../models/project");
-const calculator = require("./calculator")
+const calculator = require("./calculator");
 
 module.exports.deleteSpace = async (req, res) => {
   const { projectId, scenarioId, spaceId } = req.params;

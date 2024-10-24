@@ -348,11 +348,11 @@ const verifyUser = async (req, res, next) => {
   // Is account associated with project
   let isAccountAssociated = false;
   if (project.master === true) {
-    console.log('master project')
-    console.log("account.assumptions._id")
-    console.log(account.assumptions._id)
-    console.log("project._id")
-    console.log(project._id)
+    // console.log('master project')
+    // console.log("account.assumptions._id")
+    // console.log(account.assumptions._id)
+    // console.log("project._id")
+    // console.log(project._id)
     isAccountAssociated = account.assumptions._id.toString() === project._id.toString()
   }
 
@@ -671,25 +671,6 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
 //   })(req, res, next);
 // });
 
-
-
-
-// Used to boot someone 
-// app.post('/force-login', async (req, res) => {
-//   const { userId } = req.body;
-
-//   const user = await User.findById(userId);
-//   if (!user) {
-//     return res.status(400).json({ error: 'User not found' });
-//   }
-
-//   const userIp = req.ip; // Get the user's IP address
-//   user.ipAddress = userIp; // Update the user's IP address
-//   await user.save();
-
-//   res.json({ success: true });
-// });
-
 app.post('/force-login', async (req, res) => {
   const { userId } = req.body;
 
@@ -749,7 +730,7 @@ const scenarioCheckout = async (req, res, next) => {
 };
 
 
-app.post('/force-checkout/:projectId/:scenarioId', async (req, res) => {
+app.post('/force-checkout/:projectId/:scenarioId', catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   try {
@@ -772,7 +753,7 @@ app.post('/force-checkout/:projectId/:scenarioId', async (req, res) => {
     req.flash('error', 'An error occurred while forcing the checkout.');
     res.redirect('back');
   }
-});
+}));
 
 
 
@@ -1766,11 +1747,8 @@ app.put("/user/projects/:projectId/updateProjectAccess", checkSession, isLoggedI
   const { projectId } = req.params;
   const { userIds = [] } = req.body; // Extract userIds from req.body, default to an empty array if not present
 
-  console.log("userIds")
-  console.log(userIds)
-
- 
-
+  // console.log("userIds")
+  // console.log(userIds)
 
   const project = await Project.findById(projectId).populate('users');
   if (!project) {
@@ -1862,60 +1840,6 @@ app.post("/user/projects", checkSession, isLoggedIn, isActive, checkProjectCap, 
   req.flash('success', 'Successfully made a new project')
   res.redirect(`/user/projects/${project._id}`);
 }));
-
-// Send New User Email to Accept Project
-// app.put("/user/projects/:projectId/inviteUser/:emailAddress", verifyUser, isLoggedIn, async (req, res) => {
-//   const { projectId, emailAddress } = req.params;
-
-//   const project = await Project.findById(projectId);
-//   if (!project) {
-//     req.flash('error', "Project doesn't exist.");
-//     return res.redirect('/user');
-//   }
-
-//   const originalCreator = project.users[0]
-//   console.log(originalCreator)
-
-//   if (!originalCreator.equals(req.user._id)) {
-//     req.flash('error', "You must be the original creator of this project to add a user to it.");
-//     return res.redirect('/user');
-// }
-
-//   const newUser = await User.findOne({ email: emailAddress.toLowerCase() });
-//   if (!newUser) {
-//       req.flash('error', 'No account with that email address exists.');
-//       return res.redirect('/user');
-//   }
-
-//   // Send the email
-//   const acceptUrl = `https://pokydo.com/${project._id}/addUser/${emailAddress}`;
-//   const message = {
-//       to: emailAddress,
-//       from: 'contact@pokydo.com',
-//       subject: `Action Required: ${req.user.fullName} wants to share a project with you`,
-//       text: `To accept this project, please click on the following link: ${acceptUrl}`,
-//       html: `<strong>To accept this project, please click on the following link:</strong> <a href="${acceptUrl}">Accept Project</a>`
-//   };
-
-//   try {
-//       await sgMail.send(message);
-//       req.flash('success', `A link was sent to ${emailAddress}. If they accept, they will have access to this project until you either delete the project or revoke their access to the project.`);
-//       return res.redirect('/user/projects');
-//   } catch (error) {
-//       console.error('Failed to send the password reset email', error);
-//       req.flash('danger', 'Failed to send the share project email');
-//       return res.redirect('/user/projects');
-//   }
-
-// });
-
-
-// // Actually Add User to Project
-// app.post("/user/projects/:projectId/inviteUser/:emailAddress", isLoggedIn, async (req, res) => {
-
-// })
-
-// Remove User from Project
 
 // Edit a project
 app.get("/user/projects/:projectId/edit", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -2010,7 +1934,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/checkAccessStatus", isL
 // Update share access
 app.put("/user/projects/:projectId/scenarios/:scenarioId/shareAccess", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit share access")
-  const { projectId, scenarioId } = req.params;
+  const { scenarioId } = req.params;
   const { sharingEnabled, password } = req.body;
 
   try {
@@ -2099,23 +2023,7 @@ app.post("/api/scenarios/:scenarioId/guestProgramLogin", catchAsync(async (req, 
 
 
 
-// app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, catchAsync(async (req, res) => {
-//   console.log("Hit retrieve guest program");
-  
-//   const { scenarioId } = req.params;
 
-//   try {
-//     const scenario = await Scenario.findById(scenarioId);
-//     if (!scenario) {
-//       return res.status(404).json({ message: "Scenario not found" });
-//     }
-
-//     // Return the program data
-//     res.status(200).json({ program: scenario.name });
-//   } catch (error) {
-//     res.status(500).json({ message: "An error occurred", error });
-//   }
-// }));
 
 app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, catchAsync(async (req, res) => {
   console.log("Hit retrieve guest program")
@@ -2200,7 +2108,7 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
     // }
   })
 
-  console.log("total RSF: ", totalRSF)
+  // console.log("total RSF: ", totalRSF)
   // console.log(attributes)
 
   let planningPopulation = 0;
@@ -2214,8 +2122,8 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
     sharingPopulation = scenario.dynamicHeadcount - (scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned);
   }
 
-  console.log("Planning Population: ", planningPopulation)
-  console.log("Sharing Population: ", sharingPopulation)
+  // console.log("Planning Population: ", planningPopulation)
+  // console.log("Sharing Population: ", sharingPopulation)
   
 
   let kpis = {
@@ -2383,8 +2291,7 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
     console.log("Workstations: ", individualSpace.workstations)
     console.log("Offices: ", individualSpace.offices)
 } else {
-    const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
-    const { workstations, offices } = comboMombo;
+    const { workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId);
 
 
     console.log("Assigned Workstations: ", workstations.assigned.spaces);
@@ -2794,6 +2701,8 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   // console.log(defaultAssumption)
 
   const { scenario } = req.body;
+  console.log("Scenario from body: ")
+  console.log(scenario)
   scenario.originalAssumptions = "";
 
   const { source, id } = scenarios.grabScenarioAssumptions(req.body.assumptions);
@@ -2801,36 +2710,11 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   console.log("Id: ", id);
 
   let newScenario = new Scenario(scenario);
-
-  // Convert string inputs with commas back to numbers
-  if (scenario.flow === "Area") {
-    newScenario.targetArea.area = parseInt(req.body.scenario.targetArea.area.replace(/,/g, ''), 10);
-    newScenario.targetArea.unit = project.unitOfMeasurement;
-    newScenario.dynamicHeadcount = 0;
-    newScenario.dynamicArea = 0;
-  }
+  const newScenarioId = newScenario._id
 
   if (scenario.flow === "Headcount" && req.body.populationType === "single") {
     req.body.lumpPopulation = parseInt(req.body.lumpPopulation.replace(/,/g, ''), 10);
   }
-
-  
-  // const { scenario } = req.body;
-  // scenario.originalAssumptions = ""
-
-  // const { source, name } = scenarios.grabScenarioAssumptions(req.body.assumptions)
-  // console.log("Source: ", source)
-  // console.log("Name: ", name)
-
-  // const newScenario = new Scenario(scenario);
-
-  // // If inputting area, save area details
-  // if (scenario.flow === "Area") {
-  //   newScenario.targetArea.area = scenario.targetArea.area;
-  //   newScenario.targetArea.unit = project.unitOfMeasurement;
-  //   newScenario.dynamicHeadcount = 0;
-  //   newScenario.dynamicArea = 0;
-  // }
 
   let assumptions;
   let spaces;
@@ -2840,26 +2724,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   let categoryColors;
   let categoryOrder;
 
-  if (source === "default") {
-    // assumptions = await scenarios.grabDefaultAssumptions(project.unitOfMeasurement, userId);
-    // spaces = await scenarios.grabDefaultSpaces(project.unitOfMeasurement, userId);
-    // seating = await scenarios.grabDefaultSeating(project.unitOfMeasurement, userId);
-    // attributes = await scenarios.grabAttributes(project.unitOfMeasurement, userId);
-    
-    // const userMasterProject = await Project.findOne({
-    //     master: true,
-    //     users: userId // Adjusted to match projects where the user is in the 'users' array
-    // }).populate({
-    //     path: 'scenarios'
-    // });
-    
-    // if (!userMasterProject) {
-    //     return res.status(404).send("Master project not found for the current user.");
-    // }
-  
-    // Find the master scenario related to the unit of measurement within the user's master project
-    // const defaultScenario = userMasterProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === project.unitOfMeasurement);
-    
+  if (source === "default") {    
     assumptions = defaultAssumption.designAssumptions;
     spaces = defaultAssumption.spaces;
     seating = defaultAssumption.defaultSeating;
@@ -2934,6 +2799,18 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   newScenario.categoryOrder = categoryOrder;
   newScenario.financials = financials;
 
+  if (scenario.flow === "Area") {
+    const targetArea = parseInt(scenario.targetArea.area.replace(/,/g, ''), 10);
+    console.log("Target Area: ", targetArea)
+    newScenario.targetArea.area = targetArea;
+    newScenario.targetArea.unit = project.unitOfMeasurement;
+  }
+
+  await newScenario.save();
+  newScenario = await Scenario.findById(newScenarioId)
+
+  console.log("New scenario created")
+
   // Attribute Image Accounting:
   if (attributes.length > 0) {
     for (const attribute of attributes) {
@@ -2948,7 +2825,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   }
     
   // If scenario.flow === headcount && using a lump sum population, create a department called 'Planning Population'
-  if (scenario.flow === "Headcount" && req.body.populationType === "single") {
+  if (newScenario.flow === "Headcount" && req.body.populationType === "single") {
     const defaultSeating = newScenario.defaultSeating;
     const {
       dsr,
@@ -2990,124 +2867,51 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
         }
       }
     }
-      
-    // Set Department Seats
-    // const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-    // const assignedPopulation = department.planningHeadcount - sharingPopulation;
-    
-    // const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
-    // const assignedWorkstations = assignedPopulation - assignedOffices;
-    
-    // department.seats.offices.assigned = assignedOffices
-    // department.seats.workstations.assigned = assignedWorkstations
-
-    // const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
-    // const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
-    // const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
-    // let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
-    // const checkNumSharedSeats = sharedWorkstations + sharedOffices;
-    // if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
-    //   sharedOffices = Math.floor(sharedOffices);
-    // } else {
-    //   sharedOffices = Math.round(sharedOffices);
-    // }
-
-    // department.seats.workstations.shared = sharedWorkstations;
-    // department.seats.offices.shared = sharedOffices;
-
-    // department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
-    // department.seats.offices.total = assignedOffices + sharedOffices;
-
-    // Do we need to calculate the areas part of the object rn?
-    // newScenario.planningPopulation = req.body.lumpPopulation
 
     const newDepartment = new Department(department);
     await newDepartment.save();
 
-    newScenario.currentPopulation = newDepartment.currentHeadcount
-    newScenario.planningPopulation = newDepartment.planningHeadcount
-
     newScenario.departments.push(newDepartment);
 
-    // await newScenario.save();
+    await newScenario.save();
+    
+    newScenario = await Scenario.findById(newScenarioId)
 
     await departments.setupDepartmentSeats([newDepartment], newScenario);
     
-    // Seating Calcs
-    spaceFunctions.calcIndividualSpaceQty(newScenario);
-    
     await newScenario.save();
-    // Re-run scenario to get the latest department data
-    newScenario = await Scenario.findById(newScenario._id).populate('departments');
 
-    const { spaces } = newScenario;   
-    
-    // Get Initial Quantities
-    await spaceFunctions.getInitialQty(spaces, newScenario);
-
-    
-    
-    const spacesWithQty = spaces.filter((space) => {
-      return space.finalQty > 0 ;
-    });
-
-    // let spacesWithQty;
-    // if (newScenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
-    //   spacesWithQty = spaces.filter((space) => {
-    //   return (space.finalQty > 0) || (space.category === "Collaboration" && space.onByDefault === true);
-    //   });
-    // } else {
-    //   spacesWithQty = spaces.filter((space) => {
-    //   return space.finalQty > 0;
-    //   });
-    // }
-
-    // const spacesNoQty = spaces.filter((space) => {
-    //   return space.onByDefault === false;
-    // })
-
-    spaces.forEach((space) => {
-      if (space.size.fixed === false) {
-        programFunctions.getDynamicAreaClone(space, newScenario)
-      } 
-    })
- 
-    console.log("New Scenario Before calcAreas: ", newScenario.totalArea)
-    console.log("Spaces with QTY: ", spacesWithQty.length)
-    // Calc Areas
-    const comboMombo = await programFunctions.calcAreas(
-      spacesWithQty,
-      newScenario,
-      newScenario.departments
-    );
-    console.log("New Scenario AFTER calcAreas: ", newScenario.totalArea)
-    console.log("Spaces with QTY: ", spacesWithQty.length)
-    spacesWithQty.forEach(space => {
-      console.log(space.fullName, ": ", space.finalQty)
-    })
-
-    const { individualQty, collaboration } = comboMombo;
-
-    newScenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
-    newScenario.summaryStats.workstations.shared = individualQty.workstation.shared;
-    newScenario.summaryStats.workstations.all = individualQty.workstation.all;
-
-    newScenario.summaryStats.offices.assigned = individualQty.office.assigned;
-    newScenario.summaryStats.offices.shared = individualQty.office.shared;
-    newScenario.summaryStats.offices.all = individualQty.office.all;
-
-    newScenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-    newScenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
-
-    newScenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-    newScenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
+    await calculator.calcProgramFromSeats(newScenarioId);
   }
 
+  if (newScenario.flow === "Area") { 
+    const comboMombo = await area.solveForHeadcount(newScenario.targetArea.area, newScenarioId)
+    const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+    newScenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+    newScenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+    newScenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+    newScenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+    newScenario.summaryStats.offices.shared = offices.shared.totalQty;
+    newScenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+    newScenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+    newScenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+    newScenario.summaryStats.openCollabs.settings = openCollab.qty
+    newScenario.summaryStats.openCollabs.seats = openCollab.seats
+    
+    newScenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+
+    await newScenario.save();
+  }
+
+  newScenario = await Scenario.findById(newScenarioId)
   project.scenarios.push(newScenario);
 
-
   const urlFlow = newScenario.flow.toLowerCase();
-  await newScenario.save();
+  // await newScenario.save();
   await project.save();
 
   req.flash('success', 'New scenario created')
@@ -3120,7 +2924,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
 
 app.put("/user/projects/:projectId/scenarios/:scenarioId/resetToOriginal", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;   
-  const scenario = await Scenario.findById(scenarioId);
+  let scenario = await Scenario.findById(scenarioId);
   console.log("Original Assumptions:")
   console.log(scenario.originalAssumptions)
   const originalAssumptions = await Scenario.findById(scenario.originalAssumptions)
@@ -3135,6 +2939,37 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/resetToOriginal", isLog
     scenario.categoryOrder = originalAssumptions.categoryOrder;
   
     await scenario.save();
+
+    if (scenario.flow === "Area") {
+      scenario = await Scenario.findById(scenarioId)
+  
+      const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+      // console.log("COMBO MOMBO")
+      // console.log(comboMombo)
+  
+      const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+  
+      scenario = await Scenario.findById(scenarioId)
+  
+      scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+      scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+      scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+  
+      scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+      scenario.summaryStats.offices.shared = offices.shared.totalQty;
+      scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+  
+      scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+  
+      scenario.summaryStats.openCollabs.settings = openCollab.qty
+      scenario.summaryStats.openCollabs.seats = openCollab.seats
+      
+      scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+      await scenario.save();
+    } else {
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
 
     req.flash('success', 'Scenario assumptions were successfully reset to the original assumptions at scenario creation.')
   } else {
@@ -3459,7 +3294,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
   await departments.setupDepartmentSeats([newDepartment], scenario);
   await scenario.save();
   
-  calculator.calcProgramFromSeats(scenarioId)
+  await calculator.calcProgramFromSeats(scenarioId);
   
 
   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount?highlighted=${newDepartment._id}`);
@@ -3599,66 +3434,14 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn,
   if (department) {
     // Update the department document directly since it's a separate collection
     await Department.findByIdAndUpdate(department._id, req.body.department);
+    await scenario.save();
 
     scenario = await Scenario.findById(scenario).populate('departments');
 
     departments.setupDepartmentSeats(scenario.departments, scenario);
-
-    let currentPopulation = 0
-    let planningPopulation = 0
-
-    scenario.departments.forEach(department => {
-      // console.log("Current Pop:", department.currentHeadcount)
-      // console.log("Planning Pop:", department.planningHeadcount)
-      currentPopulation += department.currentHeadcount
-      planningPopulation += department.planningHeadcount
-    })
-
-    scenario.currentPopulation = currentPopulation
-    scenario.planningPopulation = planningPopulation
-
     await scenario.save();
-    scenario = await Scenario.findById(scenario).populate('departments');
 
-    const { spaces } = scenario;   
-      
-    // Get Initial Quantities
-    await spaceFunctions.getInitialQty(spaces, scenario);
-
-    const spacesWithQty = spaces.filter((space) => {
-      return space.finalQty > 0 ;
-    });
-
-    spaces.forEach((space) => {
-        if (space.size.fixed === false) {
-          programFunctions.getDynamicAreaClone(space, scenario)
-        } 
-    })
-
-    // Calc Areas
-    const comboMombo = await programFunctions.calcAreas(
-      spacesWithQty,
-      scenario,
-      scenario.departments
-    );
-
-    const { individualQty, collaboration } = comboMombo;
-
-    scenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
-    scenario.summaryStats.workstations.shared = individualQty.workstation.shared;
-    scenario.summaryStats.workstations.all = individualQty.workstation.all;
-
-    scenario.summaryStats.offices.assigned = individualQty.office.assigned;
-    scenario.summaryStats.offices.shared = individualQty.office.shared;
-    scenario.summaryStats.offices.all = individualQty.office.all;
-
-    scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-    scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
-
-    scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-    scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats    
-
-    await scenario.save();
+    await calculator.calcProgramFromSeats(scenarioId);
 
     console.log("Department updated successfully");
     res.redirect(
@@ -3699,60 +3482,10 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:de
   await scenario.save();
   scenario = await Scenario.findById(scenario).populate('departments');
 
-  console.log("scenario.departments: ")
-  console.log(scenario.departments)
-
-  let currentPopulation = 0
-  let planningPopulation = 0
-
-  scenario.departments.forEach(department => {
-    currentPopulation += department.currentHeadcount
-    planningPopulation += department.planningHeadcount
-  })
-
-  scenario.currentPopulation = currentPopulation
-  scenario.planningPopulation = planningPopulation
-
-  const { spaces } = scenario;   
-    
-  // Get Initial Quantities
-  await spaceFunctions.getInitialQty(spaces, scenario);
-
-  const spacesWithQty = spaces.filter((space) => {
-    return space.finalQty > 0 ;
-  });
-
-  spaces.forEach((space) => {
-      if (space.size.fixed === false) {
-        programFunctions.getDynamicAreaClone(space, scenario)
-      } 
-  })
-
-  // Calc Areas
-  const comboMombo = await programFunctions.calcAreas(
-    spacesWithQty,
-    scenario,
-    scenario.departments
-  );
-
-  const { individualQty, collaboration } = comboMombo;
-
-  scenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
-  scenario.summaryStats.workstations.shared = individualQty.workstation.shared;
-  scenario.summaryStats.workstations.all = individualQty.workstation.all;
-
-  scenario.summaryStats.offices.assigned = individualQty.office.assigned;
-  scenario.summaryStats.offices.shared = individualQty.office.shared;
-  scenario.summaryStats.offices.all = individualQty.office.all;
-
-  scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-  scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
-
-  scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-  scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
-  
-
+  departments.setupDepartmentSeats(scenario.departments, scenario);
   await scenario.save();
+
+  await calculator.calcProgramFromSeats(scenarioId);
 
   res.json({ status: "success" });
 }));
@@ -3760,7 +3493,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:de
 app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, departmentId } = req.params;
     
-  const scenario = await Scenario.findById(scenarioId);
+  let scenario = await Scenario.findById(scenarioId);
   const { dsr, percentAssigned, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating;
 
 
@@ -3780,47 +3513,13 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departme
   
   Object.assign(department, updatedDepartment);
   
-
-  // Update Totals in Scenario
-  
-  // Set Department Seats
-  const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-  const assignedPopulation = department.planningHeadcount - sharingPopulation;
-  
-  const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
-  const assignedWorkstations = assignedPopulation - assignedOffices;
-  
-  department.seats.offices.assigned = assignedOffices
-  department.seats.workstations.assigned = assignedWorkstations
-
-  const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
-  const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
-  const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
-  let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
-  const checkNumSharedSeats = sharedWorkstations + sharedOffices;
-  if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
-    sharedOffices = Math.floor(sharedOffices);
-  } else {
-    sharedOffices = Math.round(sharedOffices);
-  }
-
-  department.seats.workstations.shared = sharedWorkstations;
-  department.seats.offices.shared = sharedOffices;
-
-  department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
-  department.seats.offices.total = assignedOffices + sharedOffices;
-
-  // Do we need to calculate the areas part of the object rn?
-  scenario.summaryStats.workstations.assigned += assignedWorkstations;
-  scenario.summaryStats.workstations.shared += sharedWorkstations;
-  scenario.summaryStats.workstations.all += assignedWorkstations + sharedWorkstations;
-
-  scenario.summaryStats.offices.assigned += assignedOffices;
-  scenario.summaryStats.offices.shared += sharedOffices;
-  scenario.summaryStats.offices.all += assignedOffices + sharedOffices;
-  
-  await department.save();
   await scenario.save();
+  scenario = await Scenario.findById(scenario).populate('departments');
+
+  departments.setupDepartmentSeats(scenario.departments, scenario);
+  await scenario.save();
+
+  await calculator.calcProgramFromSeats(scenarioId);
   
   res.json({ status: "success" });
 }));
@@ -3888,42 +3587,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/special
 
   await scenario.save();
 
-  scenario = await Scenario.findById(scenario).populate('departments');
-
-  let currentPopulation = 0
-  let planningPopulation = 0
-
-  scenario.departments.forEach(department => {
-    currentPopulation += department.currentHeadcount
-    planningPopulation += department.planningHeadcount
-  })
-
-  scenario.currentPopulation = currentPopulation
-  scenario.planningPopulation = planningPopulation
-
-  const { spaces } = scenario;   
-    
-  // Get Initial Quantities
-  await spaceFunctions.getInitialQty(spaces, scenario);
-
-  const spacesWithQty = spaces.filter((space) => {
-    return space.finalQty > 0 ;
-  });
-
-  spaces.forEach((space) => {
-      if (space.size.fixed === false) {
-        programFunctions.getDynamicAreaClone(space, scenario)
-      } 
-  })
-
-  // Calc Areas
-  await programFunctions.calcAreas(
-    spacesWithQty,
-    scenario,
-    scenario.departments
-  );
-
-  await scenario.save();
+  await calculator.calcProgramFromSeats(scenarioId);
 
   res.json({status: "success"});
 }));
@@ -4164,149 +3828,43 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/togglePr
   const { projectId, scenarioId, spaceId } = req.params;
   let scenario = await Scenario.findById(scenarioId);
 
-  
-  // Functions I'm taking from spaces and program controllers
-  const calculateTotalIndividualSeats = (scenario) => {
-    let total = 0;
-    scenario.departments.forEach(d => {
-      if (d.seats) {
-        total += (d.seats.workstations.total + d.seats.offices.total)
-      } else {
-        total += d.qtyIndividualSeats
-      }
-    })
-    return total;
-  }
-  
-  const calculateSharingPopulation = (scenario) => {
-    let total = 0;
-    scenario.departments.forEach(d => {
-      total += d.sharingPopulation
-    })
-    return total;
-  }
-
-  const getAllocationUnitValue = async (space, scenario) => {
-      const totalIndividualSeats = calculateTotalIndividualSeats(scenario);
-      const sharingPopulation = calculateSharingPopulation(scenario);
-  
-      let allocationUnitValue;
-      const allocationUnit = space.usePrimary
-        ? space.primaryAllocation.allocationUnit
-        : space.alternativeAllocation.allocationUnit;
-  
-      switch (allocationUnit) {
-        case "individual seats":
-          allocationUnitValue = totalIndividualSeats;
-          break;
-        case "headcount":
-          allocationUnitValue = scenario.planningPopulation;
-          break;
-        case "sharing population":
-          allocationUnitValue = sharingPopulation;
-          break;
-        case "building":
-          allocationUnitValue = 1;
-          break;
-        case "floors":
-          allocationUnitValue = scenario.designAssumptions.numFloors;
-          break;
-        case "specific departments":
-          allocationUnitValue = 0;
-          break;
-        default:
-          throw new Error(`Unknown allocation unit: ${allocationUnit}`);
-      }
-      return allocationUnitValue;
-  };
-
-  const getUsableArea = (space, scenario) => {
-  
-    let { openEnclosed, netArea } = space;
-    const { openCirculation, enclosedCirculation } = scenario.designAssumptions;
-    if (openEnclosed === "Open") {
-      space.usableArea = Math.round(netArea / (1 - openCirculation / 100));
-    } else {
-      space.usableArea = Math.round(netArea / (1 - enclosedCirculation / 100)); 
-    }
-  };
-  
-  const getRentableArea = (space, scenario) => {
-    const { lossFactor } = scenario.designAssumptions;
-    space.rentableArea = Math.round(space.usableArea * (1 + lossFactor / 100));
-  };
-
   // Find the space within the scenario
   const space = scenario.spaces.id(spaceId);
   if (space) {
     // Toggle the usePrimary value
     space.usePrimary = !space.usePrimary;
 
-    const allocation = space.usePrimary === true ? space.primaryAllocation : space.alternativeAllocation;
-    
-    // let allocationType;
-    // if (allocation) {
-    //   allocationType = allocation.allocationType;
-    // }
-    const allocationUnitValue = await getAllocationUnitValue(space, scenario);
-    // console.log("allocation unit value: ", allocationUnitValue)
-    // console.log("Allocation multiplier", allocation.multiplier)
-    
-    const initialQty = Math.round(allocation.multiplier * allocationUnitValue);
-    space.qty.initialQty = initialQty === 0 ? 1 : initialQty;
-    space.netArea = space.size.size * space.qty.initialQty
-    
-    //  
-
-    // if (allocationType === "Quantity") {
-    //   const initialQty = Math.round(allocation.multiplier * allocationUnitValue);
-    //   space.qty.initialQty = initialQty === 0 ? 1 : initialQty;
-    // } else if (allocationType === "Size") {
-    //   space.size.size = Math.round(allocation.multiplier * allocationUnitValue);
-    //   space.qty.initialQty = 1;
-    // }
-
-    getUsableArea(space, scenario);
-    getRentableArea(space, scenario);
-
-    scenario.markModified("spaces");
-
-    // Calculate Program Stuff
+    scenario.markModified("spaces")
     await scenario.save();
 
-    scenario = await Scenario.findById(scenario);
-
-    const { spaces } = scenario;   
+    if (scenario.flow === "Area") {
+      scenario = await Scenario.findById(scenarioId)
+  
+      const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+  
+      const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+  
+      scenario = await Scenario.findById(scenarioId)
+  
+      scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+      scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+      scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+  
+      scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+      scenario.summaryStats.offices.shared = offices.shared.totalQty;
+      scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+  
+      scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+  
+      scenario.summaryStats.openCollabs.settings = openCollab.qty
+      scenario.summaryStats.openCollabs.seats = openCollab.seats
       
-    // Get Initial Quantities
-    await spaceFunctions.getInitialQty(spaces, scenario);
-
-    const spacesWithQty = spaces.filter((space) => {
-      return space.finalQty > 0 ;
-    });
-
-    spaces.forEach((space) => {
-        if (space.size.fixed === false) {
-          programFunctions.getDynamicAreaClone(space, scenario)
-        } 
-    })
-
-    // Calc Areas
-    const comboMombo = await programFunctions.calcAreas(
-      spacesWithQty,
-      scenario,
-      scenario.departments
-    );
-
-    const { collaboration } = comboMombo;
-
-    scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-    scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
-
-    scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-    scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
-    
-    await scenario.save();
+      scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+      await scenario.save();
+    } else {
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
 
     res.json({ status: "success", updatedUsePrimary: space.usePrimary });
   } else {
@@ -4314,83 +3872,17 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/togglePr
   }
 }));
 
-app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSpaceFromScenario", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSpaceFromScenario", isLoggedIn, verifyUser, async (req, res) => {
   console.log("HIT THE REMOVE SCENARIO SPACE PUT **************");
   const { scenarioId, spaceId } = req.params;
   
-  // Functions I'm taking from spaces and program controllers
-  const calculateTotalIndividualSeats = (scenario) => {
-    let total = 0;
-    scenario.departments.forEach(d => {
-      if (d.seats) {
-        total += (d.seats.workstations.total + d.seats.offices.total)
-      } else {
-        total += d.qtyIndividualSeats
-      }
-    })
-    return total;
-  }
-  
-  const calculateSharingPopulation = (scenario) => {
-    let total = 0;
-    scenario.departments.forEach(d => {
-      total += d.sharingPopulation
-    })
-    return total;
-  }
-
-  const getAllocationUnitValue = async (space, scenario) => {
-      const totalIndividualSeats = calculateTotalIndividualSeats(scenario);
-      const sharingPopulation = calculateSharingPopulation(scenario);
-  
-      let allocationUnitValue;
-      const allocationUnit = space.usePrimary
-        ? space.primaryAllocation.allocationUnit
-        : space.alternativeAllocation.allocationUnit;
-  
-      switch (allocationUnit) {
-        case "individual seats":
-          allocationUnitValue = totalIndividualSeats;
-          break;
-        case "headcount":
-          allocationUnitValue = scenario.planningPopulation;
-          break;
-        case "sharing population":
-          allocationUnitValue = sharingPopulation;
-          break;
-        case "building":
-          allocationUnitValue = 1;
-          break;
-        case "floors":
-          allocationUnitValue = scenario.designAssumptions.numFloors;
-          break;
-        case "specific departments":
-          allocationUnitValue = 0;
-          break;
-        default:
-          throw new Error(`Unknown allocation unit: ${allocationUnit}`);
-      }
-      return allocationUnitValue;
-  };
-
-  const getUsableArea = (space, scenario) => {
-  
-    let { openEnclosed, netArea } = space;
-    const { openCirculation, enclosedCirculation } = scenario.designAssumptions;
-    if (openEnclosed === "Open") {
-      space.usableArea = Math.round(netArea / (1 - openCirculation / 100));
-    } else {
-      space.usableArea = Math.round(netArea / (1 - enclosedCirculation / 100)); 
-    }
-  };
-  
-  const getRentableArea = (space, scenario) => {
-    const { lossFactor } = scenario.designAssumptions;
-    space.rentableArea = Math.round(space.usableArea * (1 + lossFactor / 100));
-  };
-
   // Fetch the latest version of the scenario
   const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    res.status(404).json({ status: "error", message: "Scenario not found" });
+    return;
+  }
 
   // Find the space within the scenario
   const space = scenario.spaces.id(spaceId);
@@ -4399,40 +3891,69 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
     return;
   }
 
-  // Make your updates
   space.onByDefault = !space.onByDefault;
-  if (space.onByDefault === false) {
-    space.qty.initialQty = 0;
-    space.qty.escalations = 0;
-  } else {
-    const allocation = space.usePrimary === true ? space.primaryAllocation : space.alternativeAllocation;
-    
-    let allocationType;
-    if (allocation) {
-      allocationType = allocation.allocationType;
-    }
-    const allocationUnitValue = await getAllocationUnitValue(space, scenario);
-    
-    if (allocationType === "Quantity") {
-      const initialQty = Math.round(allocation.multiplier * allocationUnitValue);
-      space.qty.initialQty = initialQty === 0 ? 1 : initialQty;
-    } else if (allocationType === "Size") {
-      space.size.size = Math.round(allocation.multiplier * allocationUnitValue);
-      space.qty.initialQty = 1;
-    }
 
-    getUsableArea(space, scenario);
-    getRentableArea(space, scenario);
+  scenario.markModified("spaces");
 
-    scenario.markModified("spaces");
-  }
-
-  // Attempt to save the updated scenario
   await scenario.save();
-    
+
+  const userId = req.user._id;
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+
+  const presets = account.assumptions.scenarios     
+  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+  if (!isAssumptionPreset) {
+    if (scenario.flow === "Area") {
+      scenario = await Scenario.findById(scenarioId)
+        
+      // Target Area
+      scenario.targetArea.area = req.body.scenario.targetArea.area
+
+      await scenario.save();
+
+      scenario = await Scenario.findById(scenarioId)
+
+      const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+      const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+      scenario = await Scenario.findById(scenarioId)
+
+      scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+      scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+      scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+      scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+      scenario.summaryStats.offices.shared = offices.shared.totalQty;
+      scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+      scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+      scenario.summaryStats.openCollabs.settings = openCollab.qty
+      scenario.summaryStats.openCollabs.seats = openCollab.seats
+      
+      scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+      await scenario.save();
+    } else {
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
+  } else {
+    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+  }
+  
+  console.log("End remove space / toggle onByDefault")
   res.json({ status: "success" });
   
-}));
+});
 
 // Seat Allocation for Headcount Route
 app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -4502,46 +4023,14 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", isLog
   Object.assign(scenario, form);
 
   await departments.setupDepartmentSeats(scenario.departments, scenario)
-
-  
-
-  
-
-  // const {
-  //   dsr,
-  //   percentAssigned,
-  //   assignedPercentEnclosed,
-  //   sharedPercentEnclosed,
-  //   defaultWorkstation,
-  //   defaultOffice,
-  // } = defaultSeating;
-
-  // const departments = scenario.departments;
-
-  // if (departments) {
-  //   for (let department of departments) {
-  //     // console.log("Current Index: ", department.name)
-
-  //     if (department.individualWorkSeating.useDefault) {
-  //       department.individualWorkSeating.dsr = dsr;
-  //       department.individualWorkSeating.percentAssigned = percentAssigned;
-  //       (department.individualWorkSeating.assignedPercentEnclosed =
-  //         assignedPercentEnclosed),
-  //         (department.individualWorkSeating.sharedPercentEnclosed =
-  //           sharedPercentEnclosed),
-  //         (department.individualWorkSeating.defaultWorkstation = defaultWorkstation),
-  //         (department.individualWorkSeating.defaultOffice = defaultOffice);
-  //       await department.save();
-  //     } else {
-  //       // Fill in here the logic to get the workstation and office stuff manually
-  //       console.log(department.name, " does not have useDefault");
-  //     }
-  //   }
-  // }
-
- 
-
   await scenario.save();
+
+  scenario = await Scenario.findById(scenario).populate('departments');
+
+  departments.setupDepartmentSeats(scenario.departments, scenario);
+  await scenario.save();
+
+  await calculator.calcProgramFromSeats(scenarioId);
 
   // Check if the request is an AJAX request
   if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
@@ -4588,131 +4077,17 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", 
     form.defaultOffice = defaultOfficeObj;
   }
 
-  // form.defaultWorkstation = scenario.defaultSeating.defaultWorkstation;
-  // form.defaultOffice = scenario.defaultSeating.defaultOffice;
-
-  // console.log("Default seating after update? ", defaultSeating)
-
   scenario.defaultSeating = form;
 
   if (req.body.individualAllocation) {
     scenario.designAssumptions.individualAllocation = req.body.individualAllocation;
   } 
 
-  // console.log(form);
-  
-  const {
-    dsr,
-    percentAssigned,
-    assignedPercentEnclosed,
-    sharedPercentEnclosed,
-    defaultWorkstation,
-    defaultOffice,
-  } = form
-
-  // const departments = scenario.departments;
-
-  // if (departments) {
-  //   departments.forEach(department => {
-  //     if (department.individualWorkSeating.useDefault && department.individualWorkSeating.useDefault === true) {
-  //       if (scenario.designAssumptions.individualAllocation === "Standard") {
-  //         department.individualWorkSeating.dsr = dsr;
-  //         department.individualWorkSeating.percentAssigned = percentAssigned;
-  //         department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed;
-  //         department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed;
-  //         department.individualWorkSeating.defaultWorkstation = defaultWorkstation;
-  //         department.individualWorkSeating.defaultOffice = defaultOffice;
-  
-  //         // Set Department Seats
-  //         const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-  //         const assignedPopulation = department.planningHeadcount - sharingPopulation;
-  
-  //         const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
-  //         const assignedWorkstations = assignedPopulation - assignedOffices;
-  
-  //         department.seats.offices.assigned = assignedOffices
-  //         department.seats.workstations.assigned = assignedWorkstations
-  
-  //         const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
-  //         const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
-  //         const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
-  //         let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
-  //         const checkNumSharedSeats = sharedWorkstations + sharedOffices;
-  //         if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
-  //           sharedOffices = Math.floor(sharedOffices);
-  //         } else {
-  //           sharedOffices = Math.round(sharedOffices);
-  //         }
-  
-  //         department.seats.workstations.shared = sharedWorkstations;
-  //         department.seats.offices.shared = sharedOffices;
-  
-  //         department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
-  //         department.seats.offices.total = assignedOffices + sharedOffices;
-  
-  //         department.save();
-  //       } else {
-  //         const workstationsWithComposition = scenario.spaces.filter(s => s.subcategory === 'Workstation' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
-  //         const officesWithComposition = scenario.spaces.filter(s => s.subcategory === 'Office' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
-
-  //         // Set Department Seats
-  //         const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-  //         const assignedPopulation = department.planningHeadcount - sharingPopulation;
-
-  //         department.individualWorkSeating.dsr = dsr;
-  //         department.individualWorkSeating.percentAssigned = percentAssigned;
-
-  //         const assignedSeats = assignedPopulation;
-  //         const sharedSeats = Math.floor(sharingPopulation / dsr);
-
-  //         department.seats.offices.assigned = 0;
-  //         department.seats.workstations.assigned = 0;
-
-  //         department.seats.workstations.shared = 0;
-  //         department.seats.offices.shared = 0;
-  
-  //         department.seats.workstations.total = 0;  
-  //         department.seats.offices.total = 0;
-
-  //         department.individualWorkSeating.workstations = []
-  //         department.individualWorkSeating.offices = []
-
-  //         workstationsWithComposition.forEach(space => {
-  //           const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
-  //           const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
-            
-  //           department.seats.workstations.assigned += assignedQty;
-  //           department.seats.workstations.shared += sharedQty;
-  //           department.seats.workstations.total += (assignedQty + sharedQty);  
-            
-  //           department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
-  //         })
-
-  //         officesWithComposition.forEach(space => {
-  //           const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
-  //           const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
-
-  //           department.seats.offices.assigned += assignedQty;
-  //           department.seats.offices.shared += sharedQty;
-  //           department.seats.offices.total += (assignedQty + sharedQty);
-
-  //           department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
-  //         })
-
-  //         department.save();
-  //       }
-        
-  //     } else {
-  //       // Fill in here the logic to get the workstation and office stuff manually
-  //       console.log(department.name, " doesn't use useDefault");
-  //     }
-  //   })
-  // }
-
   await departments.setupDepartmentSeats(scenario.departments, scenario)
 
-  // console.log(departments)
   await scenario.save();
+
+  await calculator.calcProgramFromSeats(scenarioId);
 
   res.json({ success: true, message: 'Update successful' });
 }));
@@ -4738,38 +4113,6 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
   const unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement
   req.body.scenario.designAssumptions.unitOfMeasurement = unitOfMeasurement
   
-  // For updating composition of meeting rooms, if using target collab ratio
-  // if (scenario.designAssumptions.collaborationAllocation === 'Target Collaboration Ratio') {
-  //   if(!req.body.spaces) throw new ExpressError('Invalid spaces', 400);  
-  //   const { spaces } = req.body;
-
-  //   for (let spaceId in spaces) {
-  //     if (spaces.hasOwnProperty(spaceId)) {
-  //       const space = scenario.spaces.id(spaceId);
-  //       if (!space) {
-  //           return res.status(404).send("Space not found");
-  //       }
-
-  //       // Initialize alternativeAllocation if it doesn't exist in the space object
-  //       if (!space.alternativeAllocation) {
-  //           space.alternativeAllocation = {};
-  //           // Optionally set default values for space's alternativeAllocation
-  //       }
-
-  //       let allocation = spaces[spaceId].alternativeAllocation;
-  //       if (allocation && allocation.x) {
-  //           let xValue = allocation.x;
-  //           space.alternativeAllocation.x = xValue;
-  //           space.alternativeAllocation.allocationType = "Composition";
-  //           space.usePrimary = false; // Set usePrimary to false
-  //           console.log(`Space ID: ${spaceId}, X Value: ${xValue}`);
-  //       } else {
-  //           console.log(`Space ID: ${spaceId} does not have a valid 'x' allocation.`);
-  //       }
-  //     }
-  //   }
-  // }
-  
   if (req.body.scenario.designAssumptions.numFloors === undefined) {
     req.body.scenario.designAssumptions.numFloors = 1;
   }
@@ -4781,7 +4124,11 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
   //   scenario.defaultSeating.defaultOffice = scenario.spaces.id(req.body.defaultOffice)
   // }
 
+  await scenario.save();
+
   if (scenario.flow === "Area") {
+    scenario = await Scenario.findById(scenarioId)
+
     let workstation = scenario.spaces.id(req.body.defaultWorkstation)
     let office = scenario.spaces.id(req.body.defaultOffice)
 
@@ -4793,63 +4140,40 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     scenario.defaultSeating.defaultOffice = office
     
     // Target Area
-    scenario.targetArea = req.body.scenario.targetArea
-  } 
+    scenario.targetArea.area = req.body.scenario.targetArea.area
 
-  // const departments = scenario.departments;
+    await scenario.save();
 
-  // if (departments.length > 0) {
-  //   console.log("*******")
-  //   console.log("*******")
-  //   console.log("*******")
-  //   console.log("*******")
-  //   console.log("Just hit department loop")
-  //   for (let department of departments) {
-  //     // console.log("Current Index: ", department.name)
+    scenario = await Scenario.findById(scenarioId)
 
-  //     if (department.individualWorkSeating.useDefault === true) {
-  //       department.individualWorkSeating.defaultWorkstation = workstation,
-  //       department.individualWorkSeating.defaultOffice = office;
-  //       await department.save();
-  //     }
-  //   }
-  // }
-  
-  await scenario.save();
+    const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+    // console.log("COMBO MOMBO")
+    // console.log(comboMombo)
 
-  scenario = await Scenario.findById(scenario);
-  const { spaces } = scenario;   
+    const { turnedOnSpaces, workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+    scenario = await Scenario.findById(scenarioId)
+
+    scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+    scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+    scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+    scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+    scenario.summaryStats.offices.shared = offices.shared.totalQty;
+    scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+    scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+    scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+    scenario.summaryStats.openCollabs.settings = openCollab.qty
+    scenario.summaryStats.openCollabs.seats = openCollab.seats
     
-  // Get Initial Quantities
-  await spaceFunctions.getInitialQty(spaces, scenario);
+    scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+    await scenario.save();
+  } else {
+    await calculator.calcProgramFromSeats(scenarioId);
+  }
 
-  const spacesWithQty = spaces.filter((space) => {
-    return space.finalQty > 0 ;
-  });
-
-  spaces.forEach((space) => {
-      if (space.size.fixed === false) {
-        programFunctions.getDynamicAreaClone(space, scenario)
-      } 
-  })
-
-  // Calc Areas
-  const comboMombo = await programFunctions.calcAreas(
-    spacesWithQty,
-    scenario,
-    scenario.departments
-  );
-
-  const { collaboration } = comboMombo;
-
-  scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-  scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
-
-  scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-  scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
-  
-  await scenario.save();
- 
   console.log("************")
   console.log("************")
   console.log("************")
@@ -4883,25 +4207,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     return res.redirect(`/user/projects/${projectId}`);
   }
 
-  await departments.setupDepartmentSeats(scenario.departments, scenario)
   const { spaces } = scenario;
 
-  // Make sure you have latest headcount info prior to subsequent calculations
-  let planningPopulation = 0;
-  let currentPopulation = 0;
-  for (const department of scenario.departments) {
-    currentPopulation += department.currentHeadcount;
-    planningPopulation += department.planningHeadcount;
-  }
-  scenario.currentPopulation = currentPopulation;
-  scenario.planningPopulation = planningPopulation;
-
-
-  // Seating Calcs
-  spaceFunctions.calcIndividualSpaceQty(scenario);
   
-
-  await spaceFunctions.getInitialQty(spaces, scenario);
   const spacesWithQty = spaces.filter((space) => {
     return space.finalQty > 0 ;
   });
@@ -5014,42 +4322,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     totalAttributeCost += attributes[category].totalCost; // Add this category's total cost to the overall total
   });
 
-  // console.log(attributes)
-  // console.log("Total Attribute Cost: ", totalAttributeCost)
-
-
   // Calc Sharing Population
-  let sharingPopulation = 0
-  scenario.departments.forEach(department => sharingPopulation += department.sharingPopulation)
-
   const programHelper = programFunctions.organizeSpaces(spacesWithQty);
-
-  console.log("New Scenario Before calcAreas: ", scenario.totalArea)
-  console.log("Spaces with QTY: ", spacesWithQty.length)
-  const comboMombo = await programFunctions.calcAreas(spacesWithQty, scenario, scenario.departments);
-  console.log("New Scenario AFTER calcAreas: ", scenario.totalArea)
-  console.log("Spaces with QTY: ", spacesWithQty.length)
-  const { categoryTotals, individualQty, individualArea, workstations, offices, collaboration } =
-    comboMombo;
-
-  // console.log("Workstations: ")
-  // console.log(workstations)
-  // console.log("Offices: ")
-  // console.log(offices)
-
-  scenario.summaryStats.workstations.assigned = individualQty.workstation.assigned;
-  scenario.summaryStats.workstations.shared = individualQty.workstation.shared;
-  scenario.summaryStats.workstations.all = individualQty.workstation.assigned + individualQty.workstation.shared;
-
-  scenario.summaryStats.offices.assigned = individualQty.office.assigned;
-  scenario.summaryStats.offices.shared = individualQty.office.shared;
-  scenario.summaryStats.offices.all = individualQty.office.assigned + individualQty.office.shared;
-
-  scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-  scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
-
-  scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-  scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
  
   // Department Summary
   // Using this to organize departments a bit when user uses multiple roles
@@ -5168,32 +4442,28 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     }
   });
 
-  // console.log("departmentsData: ", departmentsData)
-  // console.log("Roles: ", departmentsData['Planning Population']['roles'])
-  // console.log("Workstations: ", departmentsData['Planning Population']['roles']['No Role']['workstations'])
-  // console.log("Offices: ", departmentsData['Planning Population']['roles']['No Role']['offices'])
-  
-  // End Department Summary
- 
-  await scenario.save();
+  // console.log("****************")
+  // console.log("Category Totals:")
+  // console.log(scenario.categoryTotals)
 
-  // console.log("DEPARTMENT DATA:")
-  // console.log(departmentsData)
+  console.log("****************")
+  console.log("Workstations:")
+  console.log(scenario.workstations)
+  console.log("****************")
+  console.log("Offices:")
+  console.log(scenario.offices)
 
   res.render("user/scenario/headcount/program", {
     projectId,
     scenarioId,
     scenario,
-    spacesWithQty,
     programHelper,
     departments: scenario.departments,
-    categoryTotals,
-    individualQty,
-    workstations,
-    offices,
+    categoryTotals: scenario.categoryTotals,
+    workstations: scenario.workstations,
+    offices: scenario.offices,
     project,
-    sharingPopulation,
-    collaboration,
+    sharingPopulation: scenario.sharingPopulation,
     departmentsData,
     spacesThatNeedMoreInfo,
     needMoreInfo,
@@ -5333,10 +4603,13 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
 
   console.log('Hit get program')
   
-  const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
   const { spaces } = scenario;
-  const { turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff } = comboMombo;
+  const turnedOffSpaces = spaces.filter(space => space.onByDefault === false)
+  const turnedOnSpaces = spaces.filter(space => space.onByDefault === true)
 
+  const programHelper = area.organizeSpaces(turnedOnSpaces);
+
+  const { workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId);
 
   // START Stuff for parsing workstation totals now that it's more complicated due to advanced assumptions
   function combineWorkstations(workstations) {
@@ -5495,51 +4768,70 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
     totalAttributeCost += attributes[category].totalCost; // Add this category's total cost to the overall total
   });
 
-  // Now totalAttributeCost contains the total cost of all attributes across all categories
-  // console.log("Total Attribute Cost:", totalAttributeCost);
-  // console.log("Attributes Object:", JSON.stringify(attributes, null, 2)); // Log the detailed attributes object
+  // Collab Objects
+  const meetingRoomArray = turnedOnSpaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Enclosed')
+  const openCollabArray = turnedOnSpaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Open')
 
+  const meetingRooms = {
+    array: meetingRoomArray,
+    seatTarget: Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio * scenario.designAssumptions.percentEnclosedCollaboration / 100),
+    qty: scenario.summaryStats.meetingRooms.settings,
+    seats: scenario.summaryStats.meetingRooms.seats
+  }
 
-  // console.log("***********")
-  // console.log("Attributes Object:")
-  // console.log(attributes)
-  // for (let category in attributes) {
-  //   console.log("Key: ", category)
-  //   console.log("Value: ", attributes[category])
-  //   console.log("***********")
-  // }
+  const openCollab = {
+      array: openCollabArray,
+      seatTarget: Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio) - Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio * scenario.designAssumptions.percentEnclosedCollaboration / 100),
+      qty: scenario.summaryStats.openCollabs.settings,
+      seats: scenario.summaryStats.openCollabs.seats
+  }
 
-  console.log("MISSING Collab Data?")
-  console.log(missingCollaborationData)
+  console.log("Program Helper")
+  console.log(programHelper)
 
-  scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
-  scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
-  scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
-
-  scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
-  scenario.summaryStats.offices.shared = offices.shared.totalQty;
-  scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
-
-  scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
-  scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
-
-  scenario.summaryStats.openCollabs.settings = openCollab.qty
-  scenario.summaryStats.openCollabs.seats = openCollab.seats
-
-  // console.log("Workstations: ", workstations)
-  // console.log("Assigned: ", workstations["assigned"]["spaces"][0])
-  // console.log("Shared: ", workstations["shared"]["spaces"][0])
-
-  // console.log("Offices: ", offices)
-  // console.log("Assigned: ", offices["assigned"]["spaces"][0])
-  // console.log("Shared: ", offices["shared"]["spaces"][0])
-
-
-  // console.log("Scenario: ", scenario)
-
-  await scenario.save();
-
-  res.render("user/scenario/area/program", { project, projectId, scenario, scenarioId, spaces, turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff, scenarioHasAttributes, attributes, missingCollaborationData, categoryColors: scenario.categoryColors, totalAttributeCost, combinedWorkstations, combinedOffices });
+  res.render("user/scenario/area/program", {
+    projectName: project.name,
+    shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
+    shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
+    shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
+    currency: project.currency ? project.currency : '$',
+    currentRentable: project.currentRentable ? project.currentRentable : '',
+    currentNumFloors: project.currentNumFloors ? project.currentNumFloors : '',
+    numFloors: scenario.designAssumptions.numFloors, 
+    projectId,
+    scenarioName: scenario.name, 
+    totalRentable: scenario.totalArea.rentable,
+    totalUsable: scenario.totalArea.usable,
+    totalNet: scenario.totalArea.net,
+    openCirculation: scenario.designAssumptions.openCirculation,
+    enclosedCirculation: scenario.designAssumptions.enclosedCirculation,
+    lossFactor: scenario.designAssumptions.lossFactor,
+    collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
+    rentalRate: scenario.financials.rentalRate,
+    leaseTerm: scenario.financials.leaseTerm,
+    leaseCost: scenario.financials.leaseCost,
+    costToBuild: scenario.financials.costToBuild,
+    buildOutCost: scenario.financials.buildOutCost,
+    dynamicHeadcount: scenario.dynamicHeadcount,
+    dynamicArea: scenario.dynamicArea,
+    scenarioId, 
+    spaces, 
+    turnedOnSpaces, 
+    turnedOffSpaces, 
+    workstations, 
+    offices, 
+    meetingRooms, 
+    openCollab, 
+    programHelper,
+    categoryTotals: scenario.categoryTotals,
+    scenarioHasAttributes,  
+    attributes, 
+    missingCollaborationData, 
+    categoryColors: scenario.categoryColors, 
+    totalAttributeCost, 
+    combinedWorkstations, 
+    combinedOffices 
+  });
 }));
 
 // Seat Allocation for Headcount Route BY DEPARTMENT
@@ -5751,6 +5043,8 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/departments/:department
   
   await department.save();
   await scenario.save();
+  
+  await calculator.calcProgramFromSeats(scenarioId);
 
   // scenario = await Scenario.findById(scenarioId).populate("departments");
   res.json({ success: true });
@@ -5779,7 +5073,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", i
 }));
 
 // AREA
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, verifyUser, async (req, res) => {
   console.log("*****************")
   console.log("*****************")
   console.log("*****************")
@@ -5800,17 +5094,40 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
     return res.redirect(`/user/projects/${projectId}`);
   }
   
-  const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
-  // console.log("COMBO MOMBO")
-  // console.log(comboMombo)
   const { spaces } = scenario;
-  const { turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff } = comboMombo;
 
+  const turnedOffSpaces = spaces.filter(space => space.onByDefault === false)
+  const turnedOnSpaces = spaces.filter(space => space.onByDefault === true)
 
+  const uniqueCategories = Array.from(new Set(spaces.map(space => space.category)));
+
+  const categoriesWithAllOff = uniqueCategories.filter(category => 
+  spaces
+      .filter(space => space.category === category)
+      .every(space => space.onByDefault === false)
+  );
+
+  const meetingRoomArray = turnedOnSpaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Enclosed')
+  const openCollabArray = turnedOnSpaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Open')
+
+  const meetingRooms = {
+    array: meetingRoomArray,
+    seatTarget: Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio * scenario.designAssumptions.percentEnclosedCollaboration / 100),
+    qty: scenario.summaryStats.meetingRooms.settings,
+    seats: scenario.summaryStats.meetingRooms.seats
+  }
+
+  const openCollab = {
+      array: openCollabArray,
+      seatTarget: Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio) - Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio * scenario.designAssumptions.percentEnclosedCollaboration / 100),
+      qty: scenario.summaryStats.openCollabs.settings,
+      seats: scenario.summaryStats.openCollabs.seats
+  }
 
   let usingSpecialtyAllocation = false
   let specialtyAllocationSpaces = []
 
+  // Check that there are no spaces with specific departments turned on
   turnedOnSpaces.forEach(space => {
     if (space.usePrimary) {
       if (space.primaryAllocation) {
@@ -5829,34 +5146,47 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
     }
   })
 
-  scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
-  scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
-  scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+  const programHelper = area.organizeSpaces(turnedOnSpaces);
 
-  scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
-  scenario.summaryStats.offices.shared = offices.shared.totalQty;
-  scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
-
-  scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
-  scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
-
-  scenario.summaryStats.openCollabs.settings = openCollab.qty
-  scenario.summaryStats.openCollabs.seats = openCollab.seats
-  
-  scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
-
-  console.log("***************")
-  console.log("Category Order")
-  console.log("***************")
-  console.log(scenario.categoryOrder)
-
-  await scenario.save();
-
-  // Re-fetch the scenario to get updated dynamicArea...no idea why it's necessary but it is
-  const updatedScenario = await Scenario.findById(scenarioId);
-
-  res.render("user/scenario/area/assumptions", { project, projectId, scenario: updatedScenario, scenarioId, spaces, turnedOnSpaces, turnedOffSpaces, workstations, offices, meetingRooms, openCollab, programHelper, categoryTotals, categoriesWithAllOff, usingSpecialtyAllocation, specialtyAllocationSpaces, categoryColors: scenario.categoryColors, categoryOrder: scenario.categoryOrder });
-}));
+  res.render("user/scenario/area/assumptions", {
+    projectName: project.name, 
+    unitOfMeasurement: project.unitOfMeasurement,
+    shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
+    projectId, 
+    scenarioName: scenario.name,
+    areaPerFloor: scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? 25000 : 2300,
+    numFloors: scenario.designAssumptions.numFloors,
+    dynamicArea: scenario.dynamicArea,
+    targetArea: scenario.targetArea.area,
+    dynamicHeadcount: scenario.dynamicHeadcount,
+    individualAllocation: scenario.designAssumptions.individualAllocation,
+    defaultWorkstationId: scenario.defaultSeating.defaultWorkstation._id.toString(),
+    defaultOfficeId: scenario.defaultSeating.defaultOffice._id.toString(),
+    percentAssigned: scenario.defaultSeating.percentAssigned,
+    dsr: scenario.defaultSeating.dsr,
+    assignedPercentEnclosed: scenario.defaultSeating.assignedPercentEnclosed,
+    sharedPercentEnclosed: scenario.defaultSeating.sharedPercentEnclosed,
+    collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
+    percentEnclosedCollaboration: scenario.designAssumptions.percentEnclosedCollaboration,
+    targetCollaborationRatio: scenario.designAssumptions.targetCollaborationRatio ? scenario.designAssumptions.targetCollaborationRatio : .8,
+    openCirculation: scenario.designAssumptions.openCirculation,
+    enclosedCirculation: scenario.designAssumptions.enclosedCirculation,
+    lossFactor: scenario.designAssumptions.lossFactor,
+    categoryTotals: scenario.categoryTotals, 
+    categoryColors: scenario.categoryColors, 
+    categoryOrder: scenario.categoryOrder, 
+    scenarioId,
+    spaces,
+    turnedOffSpaces,
+    totalSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    meetingRooms, 
+    openCollab,
+    categoriesWithAllOff, 
+    usingSpecialtyAllocation, 
+    specialtyAllocationSpaces, 
+    programHelper
+  });
+});
 
 // 2.9.24 AJAX GET FOR AREA ASSUMPTIONS
 app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -5871,31 +5201,32 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, 
   if(!scenario) {
     return res.status(404).json({ error: "Cannot find that scenario" });
   }
-  
-  const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId);
-  const { workstations, offices, meetingRooms, openCollab } = comboMombo;
 
-  // Calculate dynamicArea and dynamicHeadcount if needed, or fetch them directly if they're already calculated
-  // Assuming these values are computed or updated within comboMombo or elsewhere
+  const turnedOnSpaces = scenario.spaces.filter(space => space.onByDefault === true);
 
-  // Here you might calculate or update additional scenario stats as necessary
-  // ...
+  // Collab Objects
+  const meetingRoomArray = turnedOnSpaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Enclosed')
+  const openCollabArray = turnedOnSpaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Open')
+
+  const meetingRooms = {
+    array: meetingRoomArray,
+    seatTarget: Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio * scenario.designAssumptions.percentEnclosedCollaboration / 100),
+    qty: scenario.summaryStats.meetingRooms.settings,
+    seats: scenario.summaryStats.meetingRooms.seats
+  }
+
+  const openCollab = {
+      array: openCollabArray,
+      seatTarget: Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio) - Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio * scenario.designAssumptions.percentEnclosedCollaboration / 100),
+      qty: scenario.summaryStats.openCollabs.settings,
+      seats: scenario.summaryStats.openCollabs.seats
+  }
 
   // Construct a JSON response with just the needed data
   res.json({
     dynamicArea: scenario.dynamicArea,
     dynamicHeadcount: scenario.dynamicHeadcount,
-    workstations: {
-      assigned: workstations.assigned.totalQty,
-      shared: workstations.shared.totalQty,
-      total: workstations.assigned.totalQty + workstations.shared.totalQty
-    },
-    offices: {
-      assigned: offices.assigned.totalQty,
-      shared: offices.shared.totalQty,
-      total: offices.assigned.totalQty + offices.shared.totalQty
-    },
-    totalSeats: workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty,
+    totalSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
     unitOfMeasurement: project.unitOfMeasurement,
     collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
     meetingRooms: meetingRooms,
@@ -5906,7 +5237,9 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, 
 
 // AJAX GET FOR HEADCOUNT
 app.get("/api/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
-    const { projectId, scenarioId } = req.params;
+  console.log("Hit AJAX GET FOR HEadcount")  
+  
+  const { projectId, scenarioId } = req.params;
     
     const scenario = await Scenario.findById(scenarioId).populate("departments");
     
@@ -5915,9 +5248,9 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/headcount", isLogge
       return res.redirect(`/user/projects/${projectId}`);
     }
 
-    const { spaces, departments } = scenario;
+    const { spaces } = scenario;
 
-    await spaceFunctions.getInitialQty(spaces, scenario);
+    // await spaceFunctions.getInitialQty(spaces, scenario);
     
     let spacesWithQty;
     if (scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
@@ -5942,24 +5275,17 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/headcount", isLogge
       return space.onByDefault === false;
     })
 
-    const comboMombo = await programFunctions.calcAreas(
-      spacesWithQty,
-      scenario,
-      departments
-    );
-
-    scenario.markModified("spaces");
-    await scenario.save();
+    console.log("End get headcount program info")
   
   res.json({
     spacesWithQty: spacesWithQty,
-    spacesNoQty: spacesNoQty,
+    spacesNoQty,
     collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
     meetingRooms: meetingRooms,
     meetingRoomTarget: scenario.collaborationInfo.meetingRooms.targeting,
     openCollab: openCollab,
     openCollabTarget: scenario.collaborationInfo.openCollaboration.targeting,
-    categoryTotals: comboMombo.categoryTotals
+    categoryTotals: scenario.categoryTotals
     // spaces: scenario.spaces
   });
 }));
@@ -6014,6 +5340,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/retrieveCollab", is
 
 // Ajax GET Category Spaces
 app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpaces/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit get category spaces")
   const { scenarioId, spaceId } = req.params;
     
   const scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -6374,7 +5701,6 @@ app.put("/user/scenarios/:scenarioId/updateCategoryOrder", isLoggedIn, verifyUse
   
   // Category Order Stuff - Make sure the spaces array is ordered with latest order
   if (!(scenario.categoryOrder && scenario.categoryOrder.length > 0)) {
-    // console.log("No categoryOrder array. Make it now")
     scenario.categoryOrder = []
     // If there isn't a defined order, initialize the categoryOrder in the order of how spaces appear in spaces array
     let categories = [];
@@ -6391,17 +5717,11 @@ app.put("/user/scenarios/:scenarioId/updateCategoryOrder", isLoggedIn, verifyUse
     // console.log("We have categoryOrder object:")
   }
 
-  // console.log("Category Order:")
-  // console.log(scenario.categoryOrder)
-
   // Step 1: Create a category to order mapping
   const categoryOrderMap = scenario.categoryOrder.reduce((acc, curr) => {
     acc[curr.category] = curr.order;
     return acc;
   }, {});
-
-  // console.log("After reduce:")
-  // console.log(scenario.categoryOrder)
 
   // Step 2: Sort the spaces based on the category order
   const orderedSpaces = scenario.spaces.sort((a, b) => {
@@ -6412,10 +5732,6 @@ app.put("/user/scenarios/:scenarioId/updateCategoryOrder", isLoggedIn, verifyUse
     // Compare the order numbers
     return orderA - orderB;
   });
-
-  // console.log("orderedSpaces:")
-  // const preview = orderedSpaces.slice(0,5);
-  // console.log(preview)
 
   scenario.spaces = orderedSpaces;
     
@@ -6450,7 +5766,7 @@ app.get("/user/assumptions/:scenarioId/ajax", isLoggedIn, verifyUser, catchAsync
     });
 }));
 
-// Save Default Assumptions NOT SPACES... that's seperate
+// Save Assumptions Presets NOT SPACES... that's seperate
 app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.defaultWorkstation) throw new ExpressError('Invalid default workstation', 400);    
   if(!req.body.defaultOffice) throw new ExpressError('Invalid default office', 400);    
@@ -6505,40 +5821,6 @@ app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsyn
     scenario.defaultSeating.defaultOffice = defaultOfficeObj;
   }
 
-  // For updating composition of meeting rooms, if using target collab ratio
-    // Assuming 'space' is your object
-
-  // if (scenario.designAssumptions.collaborationAllocation === 'Target Collaboration Ratio') {
-  //   if(!req.body.spaces) throw new ExpressError('Invalid spaces', 400);  
-  //   const { spaces } = req.body;
-        
-  //   for (let spaceId in spaces) {
-  //     if (spaces.hasOwnProperty(spaceId)) {
-  //       const space = scenario.spaces.id(spaceId);
-  //       if (!space) {
-  //           return res.status(404).send("Space not found");
-  //       }
-
-  //       // Initialize alternativeAllocation if it doesn't exist in the space object
-  //       if (!space.alternativeAllocation) {
-  //           space.alternativeAllocation = {};
-  //           // Optionally set default values for space's alternativeAllocation
-  //       }
-
-  //       let allocation = spaces[spaceId].alternativeAllocation;
-  //       if (allocation && allocation.x) {
-  //           let xValue = allocation.x;
-  //           space.alternativeAllocation.x = xValue;
-  //           space.alternativeAllocation.allocationType = "Composition";
-  //           space.usePrimary = false; // Set usePrimary to false
-  //           console.log(`Space ID: ${spaceId}, X Value: ${xValue}`);
-  //       } else {
-  //           console.log(`Space ID: ${spaceId} does not have a valid 'x' allocation.`);
-  //       }
-  //     }
-  //   }
-  // }
-
   await scenario.save();
 
   // Check if the request is an AJAX request
@@ -6564,7 +5846,6 @@ app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsyn
 // Update individual seating compositions
 app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   try {
-    console.log("Hit")
     const { scenarioId } = req.params;
     const { data } = req.body;
 
@@ -6573,8 +5854,6 @@ app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLogge
     if (!scenario) {
       return res.status(404).send('Scenario not found');
     }
-
-    const { dsr, percentAssigned, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating
 
     // Process each data entry and update the appropriate space
     for (let item of data) {
@@ -6589,104 +5868,59 @@ app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLogge
       }
     }
 
-    await departments.setupDepartmentSeats(scenario.departments, scenario)
+    const userId = req.user._id;
+    const user = await User.findById(userId).populate("account")
+    // Get account via account id and populate scenarios WITHIN assumptions project
+    const account = await Company.findById(user.account._id).populate({
+                                                              path: 'assumptions',
+                                                              populate: {
+                                                                path: 'scenarios'
+                                                              }
+                                                            });
 
-    // const departments = scenario.departments;
+    const presets = account.assumptions.scenarios     
+    const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
 
-    // if (departments) {
-    //   departments.forEach(department => {
-    //     if (department.individualWorkSeating.useDefault && department.individualWorkSeating.useDefault === true) {
-    //       if (scenario.designAssumptions.individualAllocation === "Advanced") {
-    //         const workstationsWithComposition = scenario.spaces.filter(s => s.subcategory === 'Workstation' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
-    //         const officesWithComposition = scenario.spaces.filter(s => s.subcategory === 'Office' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
-
-    //         // Set Department Seats
-    //         const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-    //         const assignedPopulation = department.planningHeadcount - sharingPopulation;
-
-    //         department.individualWorkSeating.dsr = dsr;
-    //         department.individualWorkSeating.percentAssigned = percentAssigned;
-
-    //         const assignedSeats = assignedPopulation;
-    //         const sharedSeats = Math.floor(sharingPopulation / dsr);
-
-    //         department.seats.offices.assigned = 0;
-    //         department.seats.workstations.assigned = 0;
-
-    //         department.seats.workstations.shared = 0;
-    //         department.seats.offices.shared = 0;
+    if (!isAssumptionPreset) {
+      if (scenario.flow === "Area") {
+        scenario = await Scenario.findById(scenarioId)
+          
+        // Target Area
+        scenario.targetArea.area = req.body.scenario.targetArea.area
+  
+        await scenario.save();
+  
+        scenario = await Scenario.findById(scenarioId)
+  
+        const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+  
+        const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+  
+        scenario = await Scenario.findById(scenarioId)
+  
+        scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+        scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+        scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+  
+        scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+        scenario.summaryStats.offices.shared = offices.shared.totalQty;
+        scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+  
+        scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+        scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+  
+        scenario.summaryStats.openCollabs.settings = openCollab.qty
+        scenario.summaryStats.openCollabs.seats = openCollab.seats
+        
+        scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+        await scenario.save();
+      } else {
+        await calculator.calcProgramFromSeats(scenarioId);
+      }
+    } else {
+      console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+    }
     
-    //         department.seats.workstations.total = 0;  
-    //         department.seats.offices.total = 0;
-
-    //         workstationsWithComposition.forEach(space => {
-    //           const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
-    //           const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
-              
-    //           department.seats.workstations.assigned += assignedQty;
-    //           department.seats.workstations.shared += sharedQty;
-    //           department.seats.workstations.total += (assignedQty + sharedQty);  
-              
-    //           department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
-    //         })
-
-    //         officesWithComposition.forEach(space => {
-    //           const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
-    //           const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
-
-    //           department.seats.offices.assigned += assignedQty;
-    //           department.seats.offices.shared += sharedQty;
-    //           department.seats.offices.total += (assignedQty + sharedQty);
-
-    //           department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
-    //         })
-
-    //         department.save();
-    //       } else {
-    //         department.individualWorkSeating.dsr = dsr;
-    //         department.individualWorkSeating.percentAssigned = percentAssigned;
-    //         department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed;
-    //         department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed;
-    //         department.individualWorkSeating.defaultWorkstation = defaultWorkstation;
-    //         department.individualWorkSeating.defaultOffice = defaultOffice;
-    
-    //         // Set Department Seats
-    //         const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-    //         const assignedPopulation = department.planningHeadcount - sharingPopulation;
-    
-    //         const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
-    //         const assignedWorkstations = assignedPopulation - assignedOffices;
-    
-    //         department.seats.offices.assigned = assignedOffices
-    //         department.seats.workstations.assigned = assignedWorkstations
-    
-    //         const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
-    //         const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
-    //         const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
-    //         let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
-    //         const checkNumSharedSeats = sharedWorkstations + sharedOffices;
-    //         if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
-    //           sharedOffices = Math.floor(sharedOffices);
-    //         } else {
-    //           sharedOffices = Math.round(sharedOffices);
-    //         }
-    
-    //         department.seats.workstations.shared = sharedWorkstations;
-    //         department.seats.offices.shared = sharedOffices;
-    
-    //         department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
-    //         department.seats.offices.total = assignedOffices + sharedOffices;
-    
-    //         department.save();
-    //       }
-    //     } else {
-    //       // Fill in here the logic to get the workstation and office stuff manually
-    //       console.log(department.name, " doesn't use useDefault");
-    //     }
-    //   })
-    // }
-
-    // console.log(departments)
 
     // Save the updated scenario
     await scenario.save();
@@ -6701,7 +5935,6 @@ app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAs
   if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);    
   if(!req.body.defaultWorkstation) throw new ExpressError('Invalid default workstation', 400);    
   if(!req.body.defaultOffice) throw new ExpressError('Invalid default office', 400);   
-  
   
   const userId = req.user._id;
   
@@ -7863,87 +7096,6 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId
   }
 }));
 
-
-
-
-
-
-
-// app.put("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", isLoggedIn, verifyUser, validateAttribute, catchAsync(async (req, res) => {  
-//   console.log("Hit put route for attributes for assumptions");
-//   const { scenarioId, projectId, componentId } = req.params;
-
-//   // Find the scenario by ID and populate spaces
-//   const scenario = await Scenario.findById(scenarioId).populate('spaces');
-
-//   // Check if the scenario exists
-//   if (!scenario) {
-//     return res.status(404).send("Scenario not found");
-//   }
-
-//   const project = await Project.findById(projectId);
-
-//   // Check if the project exists
-//   if (!project) {
-//     return res.status(404).send("Project not found");
-//   }
-
-//   const component = scenario.attributes.id(componentId);
-
-//   // Check if the component exists
-//   if (!component) {
-//     return res.status(404).send("Component not found");
-//   }
-
-//   // Update the component with new data
-//   Object.assign(component, req.body.attribute);
-
-//   // Handle the case where no spaces are associated or the field is missing
-//   const associatedSpacesInput = req.body.associatedSpaces || [];
-//   const associatedSpaceIds = new Set(associatedSpacesInput.includes('none') ? [] : associatedSpacesInput.map(id => id.toString()));
-//   console.log("Associated space ids: ", associatedSpaceIds)
-
-//   // Iterate over each space to update its attributes
-//   scenario.spaces.forEach(space => {
-//     const existingIndex = space.attributes.findIndex(attr => attr._id.equals(componentId));
-
-//     if (associatedSpaceIds.has(space._id.toString())) {
-//       // If the space should have the component and it's not already associated, add it
-//       if (existingIndex === -1) {
-//         let componentWithQty = component;
-//         componentWithQty.qty = req.body.attributeQuantities[space._id];
-//         space.attributes.push(componentWithQty);
-//       } else {
-//         let existingComponent = space.attributes.find(att => att._id.toString() === componentId)
-//         existingComponent.qty = req.body.attributeQuantities[space._id];
-//       }
-//     } else {
-//       // If the space should not have the component but it's currently associated, remove it
-//       if (existingIndex !== -1) {
-//         space.attributes.splice(existingIndex, 1);
-//       }
-//     }
-//   });
-
-//   // Save the scenario document to persist changes
-//   await scenario.save();
-
-//   // Redirect based on project and scenario conditions
-//   if (project.master) {
-//     if (scenario.master === true) {
-//       const unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement;
-//       if (unitOfMeasurement === 'Square Feet') {
-//         return res.redirect(`/user/assumptions/default/squareFeet#attributes`);
-//       }
-//       if (unitOfMeasurement === 'Square Meters') {
-//         return res.redirect(`/user/assumptions/default/squareMeters#attributes`);
-//       }
-//     }
-//     return res.redirect(`/user/assumptions/presets/${scenarioId}#attributes`);
-//   }
-// }));
-
-
 // Component Edit Page
 app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId, componentId } = req.params;
@@ -8297,22 +7449,62 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLog
     space.attributes = [];
   }
   
-  
-  // if (req.body.attributes) {
-  //   space.attributes = req.body.attributes.map(attribute => {
-  //       const existingAttribute = scenario.attributes.id(attribute.id);
-  //       if (existingAttribute) {
-  //           existingAttribute.qty = attribute.qty; // Ensure attribute qty is updated based on input
-  //           return existingAttribute;
-  //       }
-  //   });
-  // }
-
-  console.log("Space attributes:")
-  console.log(space.attributes);
-  
   await scenario.save();
   await calculator.updateCategoryOrder(scenarioId);
+
+  // Check to see if these are an assumption preset or a scenario, if scenario calc program
+  const userId = req.user._id;
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+
+  const presets = account.assumptions.scenarios     
+  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+  if (!isAssumptionPreset) {
+    if (scenario.flow === "Area") {
+      scenario = await Scenario.findById(scenarioId)
+        
+      // Target Area
+      scenario.targetArea.area = req.body.scenario.targetArea.area
+
+      await scenario.save();
+
+      scenario = await Scenario.findById(scenarioId)
+
+      const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+      const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+      scenario = await Scenario.findById(scenarioId)
+
+      scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+      scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+      scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+      scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+      scenario.summaryStats.offices.shared = offices.shared.totalQty;
+      scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+      scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+      scenario.summaryStats.openCollabs.settings = openCollab.qty
+      scenario.summaryStats.openCollabs.seats = openCollab.seats
+      
+      scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+      await scenario.save();
+    } else {
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
+  } else {
+    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+  }
   
   if (project.master) {
     if (scenario.master === true) {
@@ -8383,33 +7575,46 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/escalat
   // Make sure escalations field exists and is a number
   space.qty.escalations = (space.qty.escalations || 0) + delta;
 
+  scenario.markModified("spaces");
+
   await scenario.save();
 
-  scenario = await Scenario.findById(scenario);
+  if (scenario.flow === "Area") {
+    scenario = await Scenario.findById(scenarioId)
+      
+    // Target Area
+    scenario.targetArea.area = req.body.scenario.targetArea.area
 
-  const { spaces } = scenario;   
+    await scenario.save();
 
-  const spacesWithQty = spaces.filter((space) => {
-    return space.finalQty > 0 ;
-  });
+    scenario = await Scenario.findById(scenarioId)
 
-  // Calc Areas
-  const comboMombo = await programFunctions.calcAreas(
-    spacesWithQty,
-    scenario,
-    scenario.departments
-  );
+    const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
 
-  const { collaboration } = comboMombo;
+    const { workstations, offices, meetingRooms, openCollab } = comboMombo;
 
-  scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-  scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
+    scenario = await Scenario.findById(scenarioId)
 
-  scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-  scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
+    scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+    scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+    scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+    scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+    scenario.summaryStats.offices.shared = offices.shared.totalQty;
+    scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+    scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+    scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+    scenario.summaryStats.openCollabs.settings = openCollab.qty
+    scenario.summaryStats.openCollabs.seats = openCollab.seats
+    
+    scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+    await scenario.save();
+  } else {
+    await calculator.calcProgramFromSeats(scenarioId);
+  }
   
-  await scenario.save();
-
   // Send back the updated space information
   res.json({
     success: true,
@@ -8450,41 +7655,58 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/collabo
   // Save the updated scenario
   await scenario.save();
 
+  const userId = req.user._id;
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
 
+  const presets = account.assumptions.scenarios     
+  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
 
-  scenario = await Scenario.findById(scenario);
+  if (!isAssumptionPreset) {
+    if (scenario.flow === "Area") {
+      scenario = await Scenario.findById(scenarioId)
+        
+      // Target Area
+      scenario.targetArea.area = req.body.scenario.targetArea.area
 
-  const { spaces } = scenario;   
-    
-  // Get Initial Quantities
-  await spaceFunctions.getInitialQty(spaces, scenario);
+      await scenario.save();
 
-  const spacesWithQty = spaces.filter((space) => {
-    return space.finalQty > 0 ;
-  });
+      scenario = await Scenario.findById(scenarioId)
 
-  spaces.forEach((space) => {
-      if (space.size.fixed === false) {
-        programFunctions.getDynamicAreaClone(space, scenario)
-      } 
-  })
+      const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
 
-  // Calc Areas
-  const comboMombo = await programFunctions.calcAreas(
-    spacesWithQty,
-    scenario,
-    scenario.departments
-  );
+      const { workstations, offices, meetingRooms, openCollab } = comboMombo;
 
-  const { collaboration } = comboMombo;
+      scenario = await Scenario.findById(scenarioId)
 
-  scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-  scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
+      scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+      scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+      scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
 
-  scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-  scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
-  
-  await scenario.save();
+      scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+      scenario.summaryStats.offices.shared = offices.shared.totalQty;
+      scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+      scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+      scenario.summaryStats.openCollabs.settings = openCollab.qty
+      scenario.summaryStats.openCollabs.seats = openCollab.seats
+      
+      scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+      await scenario.save();
+    } else {
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
+  } else {
+    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+  }
 
   // Send back the updated space information
   res.json({
@@ -8523,39 +7745,59 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/toggleO
     space.onByDefault = onByDefault;
     await scenario.save();
 
-    scenario = await Scenario.findById(scenario);
-  
-    const { spaces } = scenario;   
-      
-    // Get Initial Quantities
-    await spaceFunctions.getInitialQty(spaces, scenario);
-  
-    const spacesWithQty = spaces.filter((space) => {
-      return space.finalQty > 0 ;
-    });
-  
-    spaces.forEach((space) => {
-        if (space.size.fixed === false) {
-          programFunctions.getDynamicAreaClone(space, scenario)
-        } 
-    })
-  
-    // Calc Areas
-    const comboMombo = await programFunctions.calcAreas(
-      spacesWithQty,
-      scenario,
-      scenario.departments
-    );
-  
-    const { collaboration } = comboMombo;
-  
-    scenario.summaryStats.meetingRooms.settings = collaboration.meetingRooms.qty
-    scenario.summaryStats.meetingRooms.seats = collaboration.meetingRooms.seats
-  
-    scenario.summaryStats.openCollabs.settings = collaboration.openCollab.qty
-    scenario.summaryStats.openCollabs.seats = collaboration.openCollab.seats
-    
-    await scenario.save();
+    // Check to see if these are an assumption preset or a scenario, if scenario calc program
+    const userId = req.user._id;
+    const user = await User.findById(userId).populate("account")
+    // Get account via account id and populate scenarios WITHIN assumptions project
+    const account = await Company.findById(user.account._id).populate({
+                                                              path: 'assumptions',
+                                                              populate: {
+                                                                path: 'scenarios'
+                                                              }
+                                                            });
+
+    const presets = account.assumptions.scenarios     
+    const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+    if (!isAssumptionPreset) {
+      if (scenario.flow === "Area") {
+        scenario = await Scenario.findById(scenarioId)
+          
+        // Target Area
+        scenario.targetArea.area = req.body.scenario.targetArea.area
+
+        await scenario.save();
+
+        scenario = await Scenario.findById(scenarioId)
+
+        const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+        const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+        scenario = await Scenario.findById(scenarioId)
+
+        scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+        scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+        scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+        scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+        scenario.summaryStats.offices.shared = offices.shared.totalQty;
+        scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+        scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+        scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+        scenario.summaryStats.openCollabs.settings = openCollab.qty
+        scenario.summaryStats.openCollabs.seats = openCollab.seats
+        
+        scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+        await scenario.save();
+      } else {
+        await calculator.calcProgramFromSeats(scenarioId);
+      }
+    } else {
+      console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+    }
 
     res.json({ status: "success" });
   } else {
@@ -8604,6 +7846,60 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn
   scenario.defaultSeating.dsr = 1;
 
   await scenario.save();
+
+  // Check to see if these are an assumption preset or a scenario, if scenario calc program
+  const userId = req.user._id;
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+
+  const presets = account.assumptions.scenarios     
+  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+  if (!isAssumptionPreset) {
+    if (scenario.flow === "Area") {
+      scenario = await Scenario.findById(scenarioId)
+        
+      // Target Area
+      scenario.targetArea.area = req.body.scenario.targetArea.area
+
+      await scenario.save();
+
+      scenario = await Scenario.findById(scenarioId)
+
+      const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+      const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+      scenario = await Scenario.findById(scenarioId)
+
+      scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+      scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+      scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+      scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+      scenario.summaryStats.offices.shared = offices.shared.totalQty;
+      scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+      scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+      scenario.summaryStats.openCollabs.settings = openCollab.qty
+      scenario.summaryStats.openCollabs.seats = openCollab.seats
+      
+      scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+      await scenario.save();
+    } else {
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
+  } else {
+    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+  }
 
   const project = await Project.findOne({ scenarios: scenarioId });
   
@@ -9137,13 +8433,9 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
 
   console.log("Has Shift: ", scenario.policySurvey.hasShift)
 
-
-
   const { zeroDays, oneDay, twoDays, threeDays, fourDays, fiveDays } = scenario.policySurvey.inputs.wfhPreference
 
   const weightedAverageDays = (0 * zeroDays / 100 + 1 * oneDay / 100 + 2 * twoDays / 100 + 3 * threeDays / 100 + 4 * fourDays / 100 + 5 * fiveDays / 100).toFixed(2)
-
-  // console.log("Shifts: ", scenario.policySurvey.inputs.shifts)
   
   res.render("user/occupancyPlanner/empSeg_specDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays });
 }))
@@ -9489,8 +8781,6 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
     let requiredMiddleDays = 0
     let requiredEdgeDays = 0
 
-    
-
     if (shifts[0]['mon'] === true) {
       requiredEdgeDays += 1;
     }
@@ -9630,7 +8920,6 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
       console.log(`Shift ${i + 1}:`)
       let probMon = 0, probTues = 0, probWed = 0, probThur = 0, probFri = 0;
       let requiredMiddleDays = 0, requiredEdgeDays = 0;
-      
     
       if (shifts[i]['mon'] === true) requiredEdgeDays += 1;
       if (shifts[i]['tues'] === true) requiredMiddleDays += 1;
@@ -9721,15 +9010,6 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
     
   }
   
-  console.log("*********************")
-  console.log("*********************")
-  console.log("*********************")
-  console.log("Monday expected show-up: ", expShowUpMon)
-  console.log("Tuesday expected show-up: ", expShowUpTues)
-  console.log("Wednesday expected show-up: ", expShowUpWed)
-  console.log("Thursday expected show-up: ", expShowUpThur)
-  console.log("Friday expected show-up: ", expShowUpFri)
-
   // Find the max show-up dotw
   const max = Math.max(expShowUpMon, expShowUpTues, expShowUpWed, expShowUpThur, expShowUpFri)
   // console.log(max)
@@ -9746,12 +9026,6 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
     thur: Math.round(expShowUpThur),
     fri: Math.round(expShowUpFri)
   }
-
-  console.log("Output data: ")
-  console.log(outputData)
-
-  // console.log("Hit save assumptions for specific day policy")
-  // console.log("Body: ", req.body)
 
   res.json({outputData})
 }))
@@ -9921,15 +9195,6 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentati
   expShowUpThur = expShowUpMiddle
   expShowUpFri = expShowUpEdge
 
-  console.log("*********************")
-  console.log("*********************")
-  console.log("*********************")
-  console.log("Monday expected show-up: ", expShowUpMon)
-  console.log("Tuesday expected show-up: ", expShowUpTues)
-  console.log("Wednesday expected show-up: ", expShowUpWed)
-  console.log("Thursday expected show-up: ", expShowUpThur)
-  console.log("Friday expected show-up: ", expShowUpFri)
-
   const sharingRatio = (1 / (expShowUpMiddle / 100)).toFixed(2)
 
   const outputData = {
@@ -9972,8 +9237,6 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSe
       maxSpecifiedDays = subtotal
     }
   }
-
-  console.log("Max Specified Days: ", maxSpecifiedDays)
   
   res.render("user/occupancyPlanner/empSeg_specDaysMinDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays, maxSpecifiedDays });
 }))
@@ -10001,11 +9264,6 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employ
   const hasShift = req.body.data.hasShift === true
   const compliance = Number(req.body.data.compliance)
   const minDays = Number(req.body.data.minDays)
-
-  console.log("Compliance: ", compliance)
-
-  console.log("hasShift from req.body: ", hasShift)
-  console.log("hasShift Variable Type: ", typeof hasShift)
 
   scenario.policySurvey.hasShift = hasShift;
   scenario.policySurvey.inputs.wfhPreference = wfhPreference;
@@ -10811,15 +10069,6 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employ
     }
     
   }
-  
-  console.log("*********************")
-  console.log("*********************")
-  console.log("*********************")
-  console.log("Monday expected show-up: ", expShowUpMon)
-  console.log("Tuesday expected show-up: ", expShowUpTues)
-  console.log("Wednesday expected show-up: ", expShowUpWed)
-  console.log("Thursday expected show-up: ", expShowUpThur)
-  console.log("Friday expected show-up: ", expShowUpFri)
 
   // Find the max show-up dotw
   const max = Math.max(expShowUpMon, expShowUpTues, expShowUpWed, expShowUpThur, expShowUpFri)
@@ -10867,8 +10116,6 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
 
   const weightedAverageDays = (0 * zeroDays / 100 + 1 * oneDay / 100 + 2 * twoDays / 100 + 3 * threeDays / 100 + 4 * fourDays / 100 + 5 * fiveDays / 100).toFixed(2)
 
-  
-  
   res.render("user/occupancyPlanner/empSeg_empChoice.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays });
 }))
 
@@ -10890,21 +10137,9 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
     return res.json({ status: "error", message: "Required body not found" });
   }
 
-  // console.log("************")
-  // console.log("************")
-  // console.log("************")
-  // console.log("Body:")
-  // console.log(req.body.data)
-  // console.log("************")
-  // console.log("************")
-  // console.log("************")
   const { wfhPreference } = req.body.data
   scenario.policySurvey.inputs.wfhPreference = wfhPreference;
   await scenario.save();
-
-  // console.log("Policy Survey:");
-  // console.log(scenario.policySurvey);
-
 
   // Grab the respective probabilities for non-required edge/middle days
   // NOTE: 6 Day Options are by WFH days, NOT in-office days
@@ -10977,17 +10212,6 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
       probabilityTable['edge']['fourDays'] * wfhPreference['fourDays'] +
       probabilityTable['edge']['fiveDays'] * wfhPreference['fiveDays'] 
 
- 
-  
-  console.log("*********************")
-  console.log("*********************")
-  console.log("*********************")
-  console.log("Monday expected show-up: ", expShowUpMon)
-  console.log("Tuesday expected show-up: ", expShowUpTues)
-  console.log("Wednesday expected show-up: ", expShowUpWed)
-  console.log("Thursday expected show-up: ", expShowUpThur)
-  console.log("Friday expected show-up: ", expShowUpFri)
-
   // Find the max show-up dotw
   const max = Math.max(expShowUpMon, expShowUpTues, expShowUpWed, expShowUpThur, expShowUpFri)
   // console.log(max)
@@ -11042,7 +10266,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLogge
   const { scenarioId } = req.params;
   
   // Find the master scenario
-  const scenario = await Scenario.findById(scenarioId);
+  let scenario = await Scenario.findById(scenarioId);
 
   if (!scenario) {
     return res.json({ status: "error", message: "Scenario not found" });
@@ -11055,6 +10279,59 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLogge
 
   await scenario.save();
 
+  // Check to see if these are an assumption preset or a scenario, if scenario calc program
+  const userId = req.user._id;
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+
+  const presets = account.assumptions.scenarios     
+  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+  if (!isAssumptionPreset) {
+    if (scenario.flow === "Area") {
+      scenario = await Scenario.findById(scenarioId)
+        
+      // Target Area
+      scenario.targetArea.area = req.body.scenario.targetArea.area
+
+      await scenario.save();
+
+      scenario = await Scenario.findById(scenarioId)
+
+      const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+      const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+      scenario = await Scenario.findById(scenarioId)
+
+      scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+      scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+      scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+      scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+      scenario.summaryStats.offices.shared = offices.shared.totalQty;
+      scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+      scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+      scenario.summaryStats.openCollabs.settings = openCollab.qty
+      scenario.summaryStats.openCollabs.seats = openCollab.seats
+      
+      scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+      await scenario.save();
+    } else {
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
+  } else {
+    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+  }
 
   const project = await Project.findOne({ scenarios: scenarioId });
   
@@ -11084,14 +10361,44 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLogge
 
 app.get('/admin/bugLogs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   try {
-    // Retrieve the single BugLogs document with all bug entries
-    const bugLogs = await BugLogs.findOne({}).populate('bugs.user'); // Populate user if you want user details
-    res.render('admin/bugLogs', { bugLogs });
+    const page = parseInt(req.query.page) || 1;
+    const limit = 25;
+    const skip = (page - 1) * limit;
+
+    // Retrieve the BugLogs document
+    const bugLogs = await BugLogs.findOne({});
+
+    if (bugLogs) {
+      // Sort the bugs array by date (most recent first)
+      const sortedBugs = bugLogs.bugs.sort((a, b) => b.date - a.date);
+
+      // Paginate the sorted bugs array
+      const paginatedBugs = sortedBugs.slice(skip, skip + limit);
+
+      // Populate the user field for the paginated bugs
+      await BugLogs.populate(bugLogs, { 
+        path: 'bugs.user', 
+        match: { _id: { $in: paginatedBugs.map(bug => bug.user) } }
+      });
+
+      const totalBugs = sortedBugs.length;
+      const totalPages = Math.ceil(totalBugs / limit);
+
+      res.render('admin/bugLogs', {
+        bugLogs: { bugs: paginatedBugs },
+        currentPage: page,
+        totalPages
+      });
+    } else {
+      res.render('admin/bugLogs', { bugLogs: null, currentPage: 1, totalPages: 1 });
+    }
   } catch (err) {
     console.error('Failed to retrieve bug logs:', err);
     res.status(500).send('Error retrieving bug logs.');
   }
 }));
+
+
 
 
 // app.get('/trigger-error', async (req, res, next) => {

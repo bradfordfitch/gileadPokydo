@@ -66,10 +66,10 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   data-project-id="<%= projectId %>" 
   data-scenario-id="<%= scenarioId %>" 
   categoryColors="<%= JSON.stringify(categoryColors) %>"
-  projectName = "<%= project.name %>"
-  scenarioName = "<%= scenario.name %>"
-  unitOfMeasurement="<%= project.unitOfMeasurement %>"
-  areaPerFloor="<%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? 25000 : 2300 %>">
+  projectName="<%= projectName %>"
+  scenarioName="<%= scenarioName %>"
+  unitOfMeasurement="<%= unitOfMeasurement %>"
+  areaPerFloor="<%= areaPerFloor %>"
   >
 </div>
 
@@ -80,7 +80,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 <!-- Placeholder for the alert -->
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
-<div class="mainContainer" style="padding-bottom: 65px;" data-project-id="<%= project._id %>" data-scenario-id="<%= scenario._id %>">
+<div class="mainContainer" style="padding-bottom: 65px;" data-project-id="<%= projectId %>" data-scenario-id="<%= scenarioId %>">
   <!-- Breadcrumb -->
 
 
@@ -104,8 +104,8 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   <div class="card card-body grey-fill mx-2 pb-0">
       <div class="row">
           <div class="col-12 col-xxl-3 pe-1 mb-3">
-              <h4 class="mb-0"><%= project.name %></h4>
-              <h2><%= scenario.name %></h2>
+              <h4 class="mb-0"><%= projectName %></h4>
+              <h2><%= scenarioName %></h2>
           </div>
           <div class="col-12 col-md-4 col-xxl-2 px-1 mb-3">
               <div class="card card-body">
@@ -117,16 +117,16 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   id="floors"
                   name="scenario[designAssumptions][numFloors]"
                   aria-describedby="floorHelp"
-                  value="<%= scenario.designAssumptions.numFloors %>" />  
-                  <% const areaPerFloor = scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? 25000 : 2300 %>
-                  <% if (Math.ceil(scenario.dynamicArea / areaPerFloor) > Math.floor(scenario.dynamicArea / areaPerFloor)) { %>
-                    <% if(Math.floor(scenario.dynamicArea / areaPerFloor) === 0) { %>
+                  value="<%= numFloors %>" />  
+                  
+                  <% if (Math.ceil(dynamicArea / areaPerFloor) > Math.floor(dynamicArea / areaPerFloor)) { %>
+                    <% if(Math.floor(dynamicArea / areaPerFloor) === 0) { %>
                       <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: 1 </p>
                     <% } else { %>
-                      <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <%= Math.floor(scenario.dynamicArea / areaPerFloor) %> - <%= Math.ceil(scenario.dynamicArea / areaPerFloor) %></p>
+                      <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <%= Math.floor(dynamicArea / areaPerFloor) %> - <%= Math.ceil(dynamicArea / areaPerFloor) %></p>
                     <% } %>
                   <% } else { %>
-                    <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <%= Math.floor(scenario.dynamicArea / areaPerFloor) %> </p>
+                    <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <%= Math.floor(dynamicArea / areaPerFloor) %> </p>
                   <% } %>  
               </div>
           </div>
@@ -143,13 +143,13 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               id="targetArea"
                               name="scenario[targetArea][area]"
                               aria-describedby="targetArea"
-                              value="<%= scenario.targetArea.area %>" />
+                              value="<%= targetArea %>" />
                           </div>
                           <div class="col-4 m-0 px-0 py-1 text-start">
-                            <h5 class="m-0"><%= scenario.targetArea.unit === "Square Feet" ? 'RSF' : 'RSqM' %></h5>
+                            <h5 class="m-0"><%= unitOfMeasurement === "Square Feet" ? 'RSF' : 'RSqM' %></h5>
                           </div>
                         </div>
-                        <div class="btn btn-danger mt-2 d-none" id="tooSmallArea"><%= project.unitOfMeasurement === "Square Feet" ? "This tool is designed for office footprints of at least 10,000 rentable square feet" : "This tool is designed for office footprints of at least 900 rentable square meters" %></div>
+                        <div class="btn btn-danger mt-2 d-none" id="tooSmallArea"><%= unitOfMeasurement === "Square Feet" ? "This tool is designed for office footprints of at least 10,000 rentable square feet" : "This tool is designed for office footprints of at least 900 rentable square meters" %></div>
                       </div>
                       <div class="col-1 d-flex m-0 p-0 align-items-center justify-content-center">
                           <hr class="vertical-hr">
@@ -157,7 +157,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                       <div class="col text-center">
                           <h4>Actual Area</h4>
                           <div class="m-0 px-0 py-1">
-                            <h5 id="actualAreaDisplay" class="m-0"><%= Math.round(scenario.dynamicArea).toLocaleString("en-US") %> <%= scenario.targetArea.unit === "Square Feet" ? 'RSF' : 'RSqM' %></h5>
+                            <h5 id="actualAreaDisplay" class="m-0"><%= Math.round(dynamicArea).toLocaleString("en-US") %> <%= unitOfMeasurement === "Square Feet" ? 'RSF' : 'RSqM' %></h5>
                           </div>
                       </div>
                   </div>
@@ -166,7 +166,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
           <div class="col-12 col-xxl-3 ps-1 pe-md-2 mb-3 d-flex">
               <div class="card card-body">
                   <h4>Projected Headcount</h4>
-                  <h5 id="projectedHeadcountDisplay"><%= scenario.dynamicHeadcount ? scenario.dynamicHeadcount : 0 %> people | <%= workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty %> Seats</h5>
+                  <h5 id="projectedHeadcountDisplay"><%= dynamicHeadcount ? dynamicHeadcount : 0 %> people | <%= totalSeats %> Seats</h5>
               </div>
           </div>
       </div>
@@ -230,7 +230,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                       name="scenario[designAssumptions][individualAllocation]"
                       type="radio"
                       value="Standard"
-                      <%= scenario.designAssumptions.individualAllocation === "Standard" ? "checked" : "" %>
+                      <%= individualAllocation === "Standard" ? "checked" : "" %>
                       />
                     <label class="btn btn-outline-primary flex-grow-1" for="individualStandard">
                       Standard
@@ -241,7 +241,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                       name="scenario[designAssumptions][individualAllocation]"
                       type="radio"
                       value="Advanced" 
-                      <%= scenario.designAssumptions.individualAllocation === "Advanced" ? "checked" : "" %>
+                      <%= individualAllocation === "Advanced" ? "checked" : "" %>
                       />
                     <label class="btn btn-outline-primary flex-grow-1" for="individualAdvanced">
                       Advanced
@@ -249,7 +249,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   </div>
                 </div>
                 <div id="standardSeatingAllocationSection" >
-                  <div class="card card-body pb-1 m-1 mb-2 hideIfAdvanced <%= scenario.designAssumptions.individualAllocation === "Standard" ? "" : "d-none" %>">
+                  <div class="card card-body pb-1 m-1 mb-2 hideIfAdvanced <%= individualAllocation === "Standard" ? "" : "d-none" %>">
                     <div class="row">
                       <h4 class="card-title">Set a Default Workstation & Office</h4>
                       <!-- Default Workstation Dropdown -->
@@ -263,7 +263,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                           name="defaultWorkstation">
                           <% spaces.filter(function(space) { return space.subcategory ===
                           'Workstation'; }).forEach(function(space) { %>
-                            <option value="<%= space._id %>" <%= space._id.toString() === scenario.defaultSeating.defaultWorkstation._id.toString() ? 'selected' : '' %>><%= space.fullName %></option>
+                            <option value="<%= space._id %>" <%= space._id.toString() === defaultWorkstationId ? 'selected' : '' %>><%= space.fullName %></option>
                           <% }) %>
                         </select>
                       </div>
@@ -274,7 +274,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         <select class="form-select scenario-setting" id="defaultOffice" name="defaultOffice">
                           <% spaces.filter(function(space) { return space.subcategory ===
                           'Office'; }).forEach(function(space) { %>
-                            <option value="<%= space._id %>" <%= space._id.toString() === scenario.defaultSeating.defaultOffice._id.toString() ? 'selected' : '' %>><%= space.fullName %></option>
+                            <option value="<%= space._id %>" <%= space._id.toString() === defaultOfficeId ? 'selected' : '' %>><%= space.fullName %></option>
                           <% }) %>
                         </select>
                       </div>
@@ -290,9 +290,9 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                           What portion of population needs an assigned seat?
                         </p>
                         <div class="row">
-                          <div class="col-xxl-4 col-lg-6">
+                          <div class="col-6 col-xl-5 col-xxl-4">
                             <div class="input-group">
-                              <input type="number" name="scenario[defaultSeating][percentAssigned]" class="form-control scenario-setting" id="seatAssignmentInput" value="<%= scenario.defaultSeating.percentAssigned %>" min="0" max="100" aria-label="Seat assignment percentage">
+                              <input type="number" name="scenario[defaultSeating][percentAssigned]" class="form-control scenario-setting" id="seatAssignmentInput" value="<%= percentAssigned %>" min="0" max="100" aria-label="Seat assignment percentage">
                               <span class="input-group-text">% assigned</span>
                             </div>
                           </div>
@@ -304,7 +304,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                           min="0"
                           max="100"
                           step="5"
-                          value="<%= scenario.defaultSeating.percentAssigned %>" />
+                          value="<%= percentAssigned %>" />
                         <div class="row">
                           <div class="col-4 ">
                             <strong>0% Assigned</strong>
@@ -329,17 +329,15 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             <p class="lead d-flex align-items-center">
                               Specify a Desk Sharing Ratio (DSR)
                             </p>
-                            <div class="row">
-                              <div class="col-xl-4">
+                              <div class="col-xxl-3 col-xl-4 col-lg-6 col-sm-3 col-12">
                                 <div class="input-group">
-                                  <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= scenario.defaultSeating.dsr %>" step="0.01" min="1" aria-label="Level of sharing">
+                                  <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= dsr %>" step="0.01" min="1" aria-label="Level of sharing">
                                   <span class="input-group-text">: 1.00</span>
                                 </div>
                               </div>
                               <div class="col-xl-8 d-flex align-items-end pb-1">
-                                <span id="sharingRatioText" class="fw-light"><%= scenario.defaultSeating.dsr %> people for every 1 individual seat (workstations + offices)</span>
+                                <span id="sharingRatioText" class="fw-light"><%= dsr %> people for every 1 individual seat (workstations + offices)</span>
                               </div>
-                            </div>
                             <input
                               type="range"
                               id="levelOfSharingSlider"
@@ -347,7 +345,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               min="1"
                               max="3"
                               step="0.01"
-                              value="<%= scenario.defaultSeating.dsr %>" />
+                              value="<%= dsr %>" />
                             <div class="row">
                               <div class="col-4" >
                                 <strong>No Sharing</strong>
@@ -365,7 +363,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                     </div>  
                       
                     <!-- Seating Mix -->
-                    <div class="col-12 hideIfAdvanced <%= scenario.designAssumptions.individualAllocation === "Standard" ? "" : "d-none" %>">
+                    <div class="col-12 hideIfAdvanced <%= individualAllocation === "Standard" ? "" : "d-none" %>">
                       <div class="card card-body pb-1 m-1 ">
                         <div class="row d-grid">
                           <div class="col-12">
@@ -379,7 +377,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                 <div class="col-12 mt-1"><strong>Assigned Population:</strong></div>
                                 <div class="col-6 col-xl-5 col-xxl-4">
                                   <div class="input-group mt-2">
-                                    <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][assignedPercentEnclosed]" value="<%= scenario.defaultSeating.assignedPercentEnclosed %>" id="assignedPopulationInput" min="0" max="100">
+                                    <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][assignedPercentEnclosed]" value="<%= assignedPercentEnclosed %>" id="assignedPopulationInput" min="0" max="100">
                                     <span class="input-group-text">% Offices</span>
                                   </div>
                                 </div>
@@ -392,7 +390,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                   min="0"
                                   max="100"
                                   step="5"
-                                  value="<%= scenario.defaultSeating.assignedPercentEnclosed %>" />
+                                  value="<%= assignedPercentEnclosed %>" />
                                 <div class="row mt-0">
                                   <div class="col">
                                     <strong>0% Offices</strong>
@@ -413,7 +411,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                 <div class="col-12 mt-1"><strong>Sharing Population:</strong></div>
                                 <div class="col-6 col-xl-5 col-xxl-4">
                                     <div class="input-group mt-2">
-                                      <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][sharedPercentEnclosed]" id="sharingPopulationInput" value="<%= scenario.defaultSeating.sharedPercentEnclosed %>" min="0" max="100" >
+                                      <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][sharedPercentEnclosed]" id="sharingPopulationInput" value="<%= sharedPercentEnclosed %>" min="0" max="100" >
                                       <span class="input-group-text">% Offices</span>
                                     </div>
                                 </div>
@@ -426,7 +424,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                   min="0"
                                   max="100"
                                   step="5"
-                                  value="<%= scenario.defaultSeating.sharedPercentEnclosed %>" />
+                                  value="<%= sharedPercentEnclosed %>" />
                                 <div class="row mt-0">
                                   <div class="col">
                                     <strong>0% Offices</strong>
@@ -447,7 +445,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   </div>
                 </div>
           
-                <div id="advancedSeatingAllocationSection" class="mt-xl-3 <%= scenario.designAssumptions.individualAllocation === "Standard" ? "d-none" : "" %>">
+                <div id="advancedSeatingAllocationSection" class="mt-xl-3 <%= individualAllocation === "Standard" ? "d-none" : "" %>">
                   
                   <div class="row">
                     <div class="col-xxl-6 col-12">
@@ -586,7 +584,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             name="scenario[designAssumptions][collaborationAllocation]"
                             type="radio"
                             value="Allocation Ratio"
-                            <%= scenario.designAssumptions.collaborationAllocation === "Allocation Ratio" ? "checked" : "" %>
+                            <%= collaborationAllocation === "Allocation Ratio" ? "checked" : "" %>
                             />
                         <label class="btn btn-outline-primary flex-grow-1 px-5" for="btnradio1">
                             Allocation Ratio
@@ -599,7 +597,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             
                             type="radio"
                             value="Target Collaboration Ratio" 
-                            <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? "checked" : "" %>
+                            <%= collaborationAllocation === "Target Collaboration Ratio" ? "checked" : "" %>
                             />
                         <label class="btn btn-outline-primary flex-grow-1" for="btnradio2">
                             Target Collaboration Ratio
@@ -614,7 +612,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                           <label class="col-12 h5 form-label " for="targetCollaborationRatio">Target Collaboration Ratio</label>                                  
                                           <div class="col-4 col-xl-3">
                                               <div class="input-group">
-                                                  <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".01" min="0" type="number" value="<%= scenario.designAssumptions.targetCollaborationRatio ? scenario.designAssumptions.targetCollaborationRatio : 0.8 %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting"  aria-label="compositionMeetingRoomS1" aria-describedby="targetCollaborationRatioLabel">
+                                                  <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".01" min="0" type="number" value="<%= targetCollaborationRatio %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting"  aria-label="compositionMeetingRoomS1" aria-describedby="targetCollaborationRatioLabel">
                                                   <span class="input-group-text" id="targetCollaborationRatioLabel">: 1.00</span>
                                               </div>    
                                           </div>
@@ -632,7 +630,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                 min="0"
                                                 max="100"
                                                 step="5"
-                                                value="<%= scenario.designAssumptions.percentEnclosedCollaboration %>"
+                                                value="<%= percentEnclosedCollaboration %>"
                                                   />
                                               <span class="input-group-text" id="percentEnclosedCollaborationNumberLabel">%</span>
                                             </div>  
@@ -812,7 +810,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                     <h3>Space Library</h3>
                     <span class="dropend ms-3 mb-1">
                       <a
-                        href="/user/projects/<%= project._id %>/scenarios/<%= scenario._id %>/spaces/new"
+                        href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/new"
                         type="button"
                         class="btn btn-sm btn-outline-secondary">
                         + New Space
@@ -823,19 +821,23 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   
                   <!-- Category Cards -->
                   <div class="row" id="categoryRow">
+                    
                     <% for (let i = 0; i < categoryOrder.length; i++) { %>
                       <% const sequentialCategoryObject = categoryOrder.find(cat => cat.order === i); %>
                       <%  %>
                       <% if (sequentialCategoryObject) { %>
                         <% const category = programHelper.find(cat => cat.categoryName === sequentialCategoryObject.category); %>
-                        <% console.log(sequentialCategoryObject.category) %>
-                        <% if (category) { %>
+                        
+                        <% if (category && category.categoryName !== 'Individual') { %>
+                          <% const currentCategoryTotals = categoryTotals.get(category.categoryName) %> 
+                         
                           <div class="col-xl-4 col-lg-6 col-12" id="parentCategoryCard-<%= category.categoryName.replace(/\s+/g, '-') %>">
                             <div class="card mb-4 categoryCard" spaceCategory="<%= category.categoryName.replace(/\s+/g, '-')%>" id="card-<%= category.categoryName.replace(/\s+/g, '-') %>">
                               <div class="card-header color-cycle-header">
                                 <div class="row">
-                                  <div class="col-10 categoryCardHeader" data-bs-toggle="tooltip" data-bs-placement="bottom" title="<%= categoryTotals[category.categoryName].usableArea.toLocaleString("en-us") %> USF | <%= categoryTotals[category.categoryName].rentableArea.toLocaleString("en-us") %> NSF">
-                                    <span class="h4 m-0 p-0"><%= category.categoryName %> </span> <span id="categoryTotal-<%= category.categoryName %>"><%= categoryTotals[category.categoryName].rentableArea.toLocaleString("en-us") %></span> <%= project.shortRentableUnitOfMeasurement %> <span class='btn btn-danger btn-sm m-0 px-1 py-0 missingCollabInfo <%= (category.categoryName === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || missingOpenCollabData === true)) ? "" : 'd-none' %>'>Missing Info</span>
+                                  <div class="col-10 categoryCardHeader" data-bs-toggle="tooltip" data-bs-placement="bottom" title="<%= currentCategoryTotals ? currentCategoryTotals.usableArea.toLocaleString('en-us') : 'N/A' %> USF | <%= currentCategoryTotals ? currentCategoryTotals.netArea.toLocaleString('en-us') : 'N/A' %> NSF">
+                                    <span class="h4 m-0 p-0"><%= category.categoryName %> </span> <span id="categoryTotal-<%= category.categoryName %>"><%= currentCategoryTotals ? currentCategoryTotals.rentableArea.toLocaleString("en-us") : 'N/A' %></span>
+                                    <%= shortRentableUnitOfMeasurement %> <span class='btn btn-danger btn-sm m-0 px-1 py-0 missingCollabInfo <%= (category.categoryName === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || missingOpenCollabData === true)) ? "" : 'd-none' %>'>Missing Info</span>
                                   </div>
                                   <div class="col-2 d-flex justify-content-end align-items-center" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Customize Category Color">
                                     <button class="btn btn-light btn-sm customizeColor" type="button" spaceCategory="<%=category.categoryName.replace(/\s+/g, '-')%>" categoryColor="<%= category.color ? category.color : 'none' %>" >
@@ -868,7 +870,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                     <span class="badge text-bg-light"><%= space.size.dimension.length > 0 ? space.size.dimension : '' %></span>
                                                   </div>
                                                 <% } %>
-                                                <% if (space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {%>
+                                                <% if (space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio") {%>
                                                   <% if (space.composition != null) {%>
                                                     <%= space.composition %>% of <u><%= space.subcategory %> seats</u> will be a<%= space.name[0].toLowerCase() === 'a' || space.name[0].toLowerCase() === 'e' || space.name[0].toLowerCase() === 'o' || space.name[0].toLowerCase() === 'i' || space.name[0].toLowerCase() === 'u' ? 'n' : '' %> <%= space.name %>
                                                   <% } else { %>
@@ -883,7 +885,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                               <div class="col-12">
                                                 <!-- Additional Info (hidden initially) -->
                                                 <div class="additional-info">
-                                                  <% if (space.category !== "Collaboration" || scenario.designAssumptions.collaborationAllocation === "Allocation Ratio") { %>
+                                                  <% if (space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio") { %>
                                                     <div class="row">
                                                       <% if (space.usePrimary) { %>
                                                         <% if (space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0) { %>
@@ -955,7 +957,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                     <span class="badge text-bg-light"><%= space.size.dimension.length > 0 ? space.size.dimension : '' %></span>
                                                   </div>
                                                 <% } %>
-                                                <% if (space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {%>
+                                                <% if (space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio") {%>
                                                   <% if (space.composition != null) {%>
                                                     <%= space.composition %>% of <u><%= space.subcategory %> seats</u> will be a<%= space.name[0].toLowerCase() === 'a' || space.name[0].toLowerCase() === 'e' || space.name[0].toLowerCase() === 'o' || space.name[0].toLowerCase() === 'i' || space.name[0].toLowerCase() === 'u' ? 'n' : '' %> <%= space.name %>
                                                   <% } else { %>
@@ -970,7 +972,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                               <div class="col-12">
                                                 <!-- Additional Info (hidden initially) -->
                                                 <div class="additional-info">
-                                                  <% if (space.category !== "Collaboration" || scenario.designAssumptions.collaborationAllocation === "Allocation Ratio") { %>
+                                                  <% if (space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio") { %>
                                                     <div class="row">
                                                       <% if (space.usePrimary) { %>
                                                         <% if (space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0) { %>
@@ -1065,8 +1067,6 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               </div>
                             </div>
                           </div> 
-                        <% } else {%> 
-                          <% console.log("DIDN'T FIND CATEGORY") %>
                         <% } %>
                       <% } %>
                     <% } %>
@@ -1158,7 +1158,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             min="0"
                             max="60"
                             step="5"
-                            value="<%= scenario.designAssumptions.openCirculation %>" />
+                            value="<%= openCirculation %>" />
                           <span class="input-group-text" id="openCircHelp">%</span>
                         </div>  
                       </div>
@@ -1170,7 +1170,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         min="0"
                         max="60"
                         step="5"
-                        value="<%= scenario.designAssumptions.openCirculation %>" />
+                        value="<%= openCirculation %>" />
                     </div>
                     <div id="openCircHelp" class="form-text">Typical Range: 35-55%</div>
                   </div>
@@ -1190,7 +1190,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               min="0"
                               max="60"
                               step="5"
-                              value="<%= scenario.designAssumptions.enclosedCirculation %>" />
+                              value="<%= enclosedCirculation %>" />
                           <span class="input-group-text" id="encCircHelp">%</span>
                         </div>  
                       </div>
@@ -1203,7 +1203,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         min="0"
                         max="60"
                         step="5"
-                        value="<%= scenario.designAssumptions.enclosedCirculation %>" />
+                        value="<%= enclosedCirculation %>" />
                     </div>
                     <div id="encCircHelp" class="form-text">Typical Range: 25-45%</div>
                   </div>
@@ -1223,7 +1223,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               min="0"
                               max="60"
                               step="5"
-                              value="<%= scenario.designAssumptions.lossFactor %>" />
+                              value="<%= lossFactor %>" />
                           <span class="input-group-text" id="lossFactorHelp">%</span>
                         </div>
                       </div>
@@ -1236,7 +1236,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         min="0"
                         max="60"
                         step="5"
-                        value="<%= scenario.designAssumptions.lossFactor %>" />
+                        value="<%= lossFactor %>" />
                     </div>
                     <div id="lossFactorHelp" class="form-text">
                       Loss factor varies by building type.
@@ -1293,7 +1293,6 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 </div>
 
 <script src="/scripts/user/scenario/area/assumptions.js"></script>
-<script src="/scripts/searchLogic.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
 
 

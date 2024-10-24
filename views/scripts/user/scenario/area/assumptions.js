@@ -433,14 +433,6 @@ function updateLossFactorSliderInput(value) {
   document.getElementById("lossFactorSlider").value = value;
 }
 
-// function updatePercentEnclosedCollaborationNumberInput(value) {
-//   document.getElementById("percentEnclosedCollaborationNumber").value = value;
-// }
-
-// function updatePercentEnclosedCollaborationSliderInput(value) {
-//   document.getElementById("percentEnclosedCollaborationSlider").value = value;
-// }
-
 // Function(s) used in form code to update the complimentary value
 function updateTextInput(inputId, value) {
   document.getElementById(inputId).value = value;
@@ -461,29 +453,6 @@ function updateLevelOfSharing(value) {
   document.getElementById('levelOfSharingSlider').value = value;
   document.getElementById('sharingRatioText').innerText = `${value} people for every 1 individual seat (workstations + offices)`;
 }
-
-// Utilities
-
-  // Highlight Updated Space After A Few Seconds
-  // document.addEventListener("DOMContentLoaded", () => {
-  //   const urlParams = new URLSearchParams(window.location.search);
-  //   const highlightedSpaceId = urlParams.get('highlight');
-  //   if (highlightedSpaceId) {
-  //     const highlightedSpaceElement = document.querySelector(`#space-${highlightedSpaceId}`);
-  //     if (highlightedSpaceElement) {
-  //       // Scroll to the element
-  //       highlightedSpaceElement.scrollIntoView({ behavior: "smooth", block: "center" });
-
-  //       // Add Bootstrap 'alert-success' class to highlight the element
-  //       highlightedSpaceElement.classList.add('bg-success');
-
-  //       // Remove the highlight after 2 seconds
-  //       setTimeout(() => {
-  //         highlightedSpaceElement.classList.remove('bg-success');
-  //       }, 2000);
-  //     }
-  //   }
-  // });
 
   // Make the escalation buttons pulse (i.e. 'beat') upon hover
   $(document).ready(function(){
@@ -518,19 +487,7 @@ function updateLevelOfSharing(value) {
         if (tabToActivate) {
             new bootstrap.Tab(tabToActivate).show();
         }
-    }
-
-    // Highlight the element corresponding to the 'highlight' query string parameter
-    // if (highlightId) {
-    //     const elementToHighlight = document.getElementById(highlightId);
-    //     if (elementToHighlight) {
-    //         // Add highlight styling
-    //         elementToHighlight.classList.add('highlight-class'); // Replace 'highlight-class' with your actual highlight class
-    //         // Optionally, scroll to the element
-    //         elementToHighlight.scrollIntoView();
-    //     }
-    // }
-  
+    } 
    
     // *******************************************************
     // Grey Out level of sharing card if percent assigned is 100
@@ -675,7 +632,7 @@ function updateLevelOfSharing(value) {
       }
     })
     .then(data => {
-      console.log("Getting Space Info")
+      // console.log("Getting Space Info")
       
       return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/categorySpaces/${spaceId}`, {
           method: 'GET',
@@ -694,11 +651,11 @@ function updateLevelOfSharing(value) {
       const space = categorySpaces.space
       const spaces = categorySpaces.spaces
       
-      console.log("categorySpaces")
-      console.log(categorySpaces)
+      // console.log("categorySpaces")
+      // console.log(categorySpaces)
 
-      console.log("spaces:")
-      console.log(spaces)
+      // console.log("spaces:")
+      // console.log(spaces)
 
       // Update Category Total for Card
       let categoryTotalId = `categoryTotal-${space.category.replace(/\s+/g, '-')}`;
@@ -1245,7 +1202,7 @@ function updateLevelOfSharing(value) {
     })
     .then(areaData => {
       
-      console.log("AREA DATA RECEIVED", areaData);
+      // console.log("AREA DATA RECEIVED", areaData);
       document.getElementById('actualAreaDisplay').textContent = `${Math.round(areaData.dynamicArea).toLocaleString("en-US")} ${areaData.unitOfMeasurement === "Square Feet" ? 'RSF' : 'RSqM'}`;
       
       let estimatedFloors;
@@ -2774,7 +2731,7 @@ function updateLevelOfSharing(value) {
     console.log("Locking inputs");
     document.querySelectorAll(`.${specificClass}`).forEach(input => {
       input.disabled = true; // Disable the input
-      console.log("Input disabled: ", input);
+      // console.log("Input disabled: ", input);
     });
   }
   
@@ -2782,7 +2739,7 @@ function updateLevelOfSharing(value) {
     console.log("Unlocking inputs");
     document.querySelectorAll(`.${specificClass}`).forEach(input => {
       input.disabled = false; // Enable the input
-      console.log("Input enabled: ", input);
+      // console.log("Input enabled: ", input);
     });
   }
 
@@ -2836,13 +2793,20 @@ function updateLevelOfSharing(value) {
 
 // Level of Sharing
   // Number
+  // document.getElementById('levelOfSharingInput').addEventListener('input', function() {
+  //   updateLevelOfSharing(this.value);
+  // });
+
   document.getElementById('levelOfSharingInput').addEventListener('input', function() {
-    updateLevelOfSharing(this.value);
+    document.getElementById('levelOfSharingSlider').value = this.value
+    document.getElementById('sharingRatioText').innerText = `${this.value} people for every 1 individual seat (workstations + offices)`;
   });
+  
 
   // Slider
   document.getElementById('levelOfSharingSlider').addEventListener('input', function() {
-    updateLevelOfSharing(this.value);
+    document.getElementById('levelOfSharingInput').value = this.value
+    document.getElementById('sharingRatioText').innerText = `${this.value} people for every 1 individual seat (workstations + offices)`;
   });
 
 // Percent Offices - Assigned
