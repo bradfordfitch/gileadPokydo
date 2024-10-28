@@ -656,33 +656,37 @@
                 </thead>
                 <tbody>
                     <% // Individual Workstations %>
-                    <% if ((workstations.assigned + workstations.shared) > 0) { %>
+                    <% if ((workstations.assigned.totalQty + workstations.shared.totalQty) > 0) {%>
+                      <% combinedWorkstations.forEach(workstation => { %>
                         <tr>
-                            <td>Individual</td>
-                            <td>Workstations</td>
-                            <td><%= (workstations.assigned + workstations.shared) %></td>
-                            <% const nsfWorkstations = Math.round(workstations.object.size.size * (workstations.assigned + workstations.shared)) %>
-                            <% const usfWorkstations = Math.round(nsfWorkstations / (1 - openCirculation/100)) %>
-                            <% const rsfWorkstations = Math.round(usfWorkstations * (1 + lossFactor/100)) %>
-                            <td><%= nsfWorkstations %></td>
-                            <td><%= usfWorkstations %></td>
-                            <td><%= rsfWorkstations %></td>
+                          <td>Workstation</td>
+                          <td><%= workstation.object.style ? workstation.object.style : '' %> <%= workstation.object.size.dimensionL && workstation.object.size.dimensionW ? workstation.object.size.dimensionL : '' %><%= workstation.object.size.dimensionL && workstation.object.size.dimensionW ? 'x' : '' %><%= workstation.object.size.dimensionL && workstation.object.size.dimensionW ? workstation.object.size.dimensionW : '' %> <%= workstation.object.name %> - <%= workstation.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                          <td class="text-center"><%= workstation.totalQty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(workstation.object.size.size * workstation.totalQty) %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - openCirculation / 100)) %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
                         </tr>
+                      <% }) %>
                     <% } %>
-        
+
                     <% // Individual Offices %>
-                    <% if ((offices.assigned + offices.shared) > 0) { %>
+                    <% if ((offices.assigned.totalQty + offices.shared.totalQty) > 0) {%>
+                      <% combinedOffices.forEach(office => { %>
                         <tr>
-                            <td>Individual</td>
-                            <td>Offices</td>
-                            <td><%= (offices.assigned + offices.shared) %></td>
-                            <% const nsfOffices = Math.round(offices.object.size.size * (offices.assigned + offices.shared)) %>
-                            <% const usfOffices = Math.round(nsfOffices / (1 - enclosedCirculation/100)) %>
-                            <% const rsfOffices = Math.round(usfOffices * (1 + lossFactor/100)) %>
-                            <td><%= nsfOffices %></td>
-                            <td><%= usfOffices %></td>
-                            <td><%= rsfOffices %></td>
+                          <td>Office</td>
+                          <td><%= office.object.style ? office.object.style : '' %> <%= office.object.size.dimensionL && office.object.size.dimensionW ? office.object.size.dimensionL : '' %><%= office.object.size.dimensionL && office.object.size.dimensionW ? 'x' : '' %><%= office.object.size.dimensionL && office.object.size.dimensionW ? office.object.size.dimensionW : '' %> <%= office.object.name %> - <%= office.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                          <td class="text-center"><%= office.totalQty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(office.object.size.size * office.totalQty) %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - enclosedCirculation / 100)) %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
                         </tr>
+                      <% }) %>
                     <% } %>
         
                     <% // All other spaces %>

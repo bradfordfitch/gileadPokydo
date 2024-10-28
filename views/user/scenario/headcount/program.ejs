@@ -647,40 +647,35 @@
               </thead>
               <tbody>
                 <% // Individual Workstations %>
-                <% if (scenario.summaryStats.workstations.all > 0) { %>
-                  <% for (const key in workstations) { %>
-                    <% const workstation = workstations[key]; %>
-                    <tr>
-                      <td>Workstation</td>
-                      <td><%= workstation.name %></td>
-                      <td><%= workstation.qty %></td>
-                      <% const nsfWorkstation = Math.round(workstation.size * workstation.qty) %>
-                      <% const usfWorkstation = Math.round(nsfWorkstation / (1 - scenario.designAssumptions.openCirculation/100)) %>
-                      <% const rsfWorkstation = Math.round(usfWorkstation * (1 + scenario.designAssumptions.lossFactor/100)) %>
-                      <td><%= nsfWorkstation.toLocaleString("en-US") %></td>
-                      <td><%= usfWorkstation.toLocaleString("en-US") %></td>
-                      <td><%= rsfWorkstation.toLocaleString("en-US") %></td>
-                    </tr>
-                  <% } %>
-                <% } %>
+                <% workstations.forEach((workstation, key) => { %>
+                  <tr>
+                    <td>Workstation</td>
+                    <td><%= workstation.name %> - <%= workstation.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></td>
+                    <td class="text-center"><%= workstation.qty.toLocaleString("en-US") %></td>
+                    <% const nsf = Math.round(workstation.size * workstation.qty); %>
+                    <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                    <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.openCirculation / 100)); %>
+                    <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                    <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor / 100)); %>
+                    <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                  </tr>
+                <% }) %>
+
                 
                 <% // Individual Offices %>
-                <% if (scenario.summaryStats.offices.all > 0) { %>
-                  <% for (const key in offices) { %>
-                    <% const office = offices[key]; %>
-                    <tr>
-                      <td>Office</td>
-                      <td><%= office.name %></td>
-                      <td><%= office.qty %></td>
-                      <% const nsfOffice = Math.round(office.size * office.qty) %>
-                      <% const usfOffice = Math.round(nsfOffice / (1 - scenario.designAssumptions.enclosedCirculation/100)) %>
-                      <% const rsfOffice = Math.round(usfOffice * (1 + scenario.designAssumptions.lossFactor/100)) %>
-                      <td><%= nsfOffice.toLocaleString("en-US") %></td>
-                      <td><%= usfOffice.toLocaleString("en-US") %></td>
-                      <td><%= rsfOffice.toLocaleString("en-US") %></td>
-                    </tr>
-                  <% } %>
-                <% } %>
+                <% offices.forEach((office, key) => { %>
+                  <tr>
+                    <td>Office</td>
+                    <td><%= office.name %> - <%= office.size.toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %></td>
+                    <td class="text-center"><%= office.qty.toLocaleString("en-US") %></td>
+                    <% const nsf = Math.round(office.size * office.qty); %>
+                    <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                    <% const usf = Math.round(nsf / (1 - scenario.designAssumptions.enclosedCirculation / 100)); %>
+                    <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                    <% const rsf = Math.round(usf * (1 + scenario.designAssumptions.lossFactor / 100)); %>
+                    <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                  </tr>
+                <% }) %>
           
                 <% // Other Spaces %>
                 <% for (const categoryObject of programHelper) { %>

@@ -1694,6 +1694,7 @@ function deleteSpace(spaceId) {
     // If beginOperation returns false, it means an operation is already in progress.
     return;
   }
+  myModal.hide()
   console.log("Hit delete space function")
   console.log("Space ID to remove: ", spaceId)
   showAlert('Deleting space...', 'primary', true);
@@ -1714,7 +1715,7 @@ function deleteSpace(spaceId) {
     return response.json();
   })
   .then(data => {
-    myModal.hide()
+    
     showAlert('Space Deleted', 'success');
   })
   .catch(error => {

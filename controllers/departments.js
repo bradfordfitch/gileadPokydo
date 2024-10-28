@@ -59,7 +59,7 @@ module.exports.fillIndividualWorkSeating = async (req, res, defaultSeating, depa
 module.exports.setupDepartmentSeats = async (departments, scenario) => {
   const { dsr, percentAssigned, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating;
 
-  let outputDepartments = []
+  // let outputDepartments = []
   for (const department of departments) {
     // console.log("Department:")
     // console.log(department)
@@ -192,10 +192,11 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
     } else {
       console.log(department.name, " doesn't use useDefault");
     }
-    outputDepartments.push(department)
+    // outputDepartments.push(department)
   }
-
-  return outputDepartments;
+  
+  scenario.markModified("departments");
+  // return outputDepartments;
 }
 
 

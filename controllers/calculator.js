@@ -2,18 +2,16 @@ const mongoose = require('mongoose');
 const { Scenario, Project, Space } = require("../models/project");
 const department = require("./departments")
 
-const clearCategoryTotals = async (scenarioId) => {
-    const scenario = await Scenario.findById(scenarioId).populate("departments")
+const clearCategoryTotals = async (scenario) => {
     // Clear all entries in the categoryTotals map
     if (scenario.categoryTotals instanceof Map) {
         scenario.categoryTotals.clear();
     }
-    await scenario.save();
+
+    scenario.markModified(scenario.categoryTotals)
 }
 
-const clearCategoryTotalsExceptIndividual = async (scenarioId) => {
-    const scenario = await Scenario.findById(scenarioId).populate("departments");
-
+const clearCategoryTotalsExceptIndividual = async (scenario) => {
     // Check if categoryTotals is a Map
     if (scenario.categoryTotals instanceof Map) {
         // Iterate over the map and remove entries that are not "Individual"
@@ -24,19 +22,21 @@ const clearCategoryTotalsExceptIndividual = async (scenarioId) => {
         });
     }
 
-    await scenario.save();
+    scenario.markModified("categoryTotals")
 }
 
 
 
 // Things that need to update on the scenario object AFTER: Department/Headcount Change
 // Assume the department changes already handled
-const calcPopulations = async (scenarioId) => {
-    const scenario = await Scenario.findById(scenarioId).populate("departments")
-
+const calcPopulations = async (scenario) => {
+    
     let currentPopulation = 0
     let planningPopulation = 0
     let sharingPopulation = 0
+
+    // console.log("Departments:")
+    // console.log(scenario.departments)
 
     if (scenario.departments.length > 0) {
         scenario.departments.forEach(department => {
@@ -49,14 +49,10 @@ const calcPopulations = async (scenarioId) => {
     scenario.currentPopulation = currentPopulation
     scenario.planningPopulation = planningPopulation
     scenario.sharingPopulation = sharingPopulation
-
-    await scenario.save();
 }
 
 
-const calcIndividualSpace = async (scenarioId) => {
-    const scenario = await Scenario.findById(scenarioId).populate("departments")
-
+const calcIndividualSpace = async (scenario) => {
     console.log("************************");
     console.log("************************");
     console.log("************************");
@@ -297,9 +293,8 @@ const calcIndividualSpace = async (scenarioId) => {
     scenario.workstations = individualSpace.workstations
     scenario.offices = individualSpace.offices
 
-    await scenario.save();
-
-    // return individualSpace
+    scenario.markModified("departments")
+    scenario.markModified("categoryTotals")
 };
 
 const getUsableIndividual = (space, netArea, openCirculation, enclosedCirculation) => {
@@ -420,8 +415,7 @@ const calcCollabSpace = (space, individualSeats, targetCollaborationRatio, perce
     }
 }
 
-const getInitialQty = async (scenarioId) => {
-    const scenario = await Scenario.findById(scenarioId);
+const getInitialQty = async (scenario) => {
     const { spaces } = scenario
 
     const allocationUnitValues = getAllAllocationUnitValues(scenario);
@@ -472,12 +466,10 @@ const getInitialQty = async (scenarioId) => {
     }
     
     scenario.markModified("spaces");
-    await scenario.save();
 }
 
 // Get Dynamic Area Sizes
-const calculateDynamicAreaSpaces = async (scenarioId) => {
-    const scenario = await Scenario.findById(scenarioId);
+const calculateDynamicAreaSpaces = async (scenario) => {
     const { spaces } = scenario;
 
     const allocationUnitValues = getAllAllocationUnitValues(scenario);
@@ -492,7 +484,6 @@ const calculateDynamicAreaSpaces = async (scenarioId) => {
     })
 
     scenario.markModified("spaces");
-    await scenario.save();
 }
 
 const getDynamicArea = (space, scenario, allocationUnitValues) => {
@@ -552,8 +543,7 @@ const getRentableArea = (space, scenario) => {
 };
 
 // Calc Areas
-const calcAreas = async (scenarioId) => {
-    const scenario = await Scenario.findById(scenarioId);
+const calcAreas = async (scenario) => {
     const { spaces } = scenario
 
     const individualArea = scenario.categoryTotals.get("Individual");
@@ -605,10 +595,6 @@ const calcAreas = async (scenarioId) => {
     scenario.totalArea.net = totalArea.net;
     scenario.totalArea.usable = totalArea.usable;
     scenario.totalArea.rentable = totalArea.rentable;
-    await scenario.save(); // Attempt to save the scenario
-
-    // console.log("Scenario Category Totals:")
-    // console.log(scenario.categoryTotals)
 };
 
 // Save summary stats
@@ -621,20 +607,30 @@ const calcAreas = async (scenarioId) => {
 
 // If you need to calculate EVERYTHING
 module.exports.calcProgramFromSeats = async (scenarioId) => {
-    await clearCategoryTotals(scenarioId);
-    await calcPopulations(scenarioId);
-    await calcIndividualSpace(scenarioId);
-    await getInitialQty(scenarioId);
-    await calculateDynamicAreaSpaces(scenarioId);
-    await calcAreas(scenarioId);
+    const scenario = await Scenario.findById(scenarioId).populate("departments");
+
+    await clearCategoryTotals(scenario);
+    await calcPopulations(scenario);
+    await calcIndividualSpace(scenario);
+    await getInitialQty(scenario);
+    await calculateDynamicAreaSpaces(scenario);
+    await calcAreas(scenario);
+
+    // Now save once after all the updates
+    await scenario.save(); 
 }
 
 // Calculate program when you DON'T need to recalculate seats
 module.exports.calcProgramFromSpaces = async (scenarioId) => {
-    await clearCategoryTotalsExceptIndividual(scenarioId);
-    await getInitialQty(scenarioId);
-    await calculateDynamicAreaSpaces(scenarioId);
-    await calcAreas(scenarioId);
+    const scenario = await Scenario.findById(scenarioId).populate("departments");
+
+    await clearCategoryTotalsExceptIndividual(scenario);
+    await getInitialQty(scenario);
+    await calculateDynamicAreaSpaces(scenario);
+    await calcAreas(scenario);
+
+    // Now save once after all the updates
+    await scenario.save(); 
 }
 
 // Program page stuff
