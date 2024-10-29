@@ -430,6 +430,16 @@ const getInitialQty = async (scenario) => {
         return space.category === "Collaboration"  && space.onByDefault === true;
     });
 
+    scenario.collaborationInfo.meetingRooms.actual = 0
+    scenario.collaborationInfo.openCollaboration.actual = 0
+    scenario.collaborationInfo.total.actual = 0
+
+    scenario.summaryStats.meetingRooms.settings = 0 
+    scenario.summaryStats.meetingRooms.seats = 0
+        
+    scenario.summaryStats.openCollabs.settings = 0
+    scenario.summaryStats.openCollabs.seats = 0
+
     collaborationSpace.forEach((space) => {
         space.qty.initialQty = calcCollabSpace(space,
             individualSeats,
