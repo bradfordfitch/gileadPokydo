@@ -2162,6 +2162,9 @@ async function displaySpace(spaceId) {
 
       // Second fetch attempt, immediately after the first
       categorySpaces = await fetchCategorySpaces(url, maxRetries);
+
+      console.log("Category Spacecs")
+      console.log(categorySpaces)
       updateUI(categorySpaces); // Update UI with the data from the second fetch
   } catch (error) {
       console.error('Error:', error);
