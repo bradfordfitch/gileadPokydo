@@ -83,7 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // Event Listener for making input changes
 document.querySelectorAll(".wfhPreference").forEach(setting => {
     let changeTimer;  // Timer identifier
-    const changeDelay = 2000; // 1.5 seconds delay
+    const changeDelay = 3500; // 1.5 seconds delay
 
     setting.addEventListener("input", function() {
         clearTimeout(changeTimer); // Clear any previous timer
@@ -154,6 +154,8 @@ const checkTotalWfh = () => {
             wfhDataIsValid = false
             // console.log("wfhDataIsValid: ", wfhDataIsValid)
             showAlert(`Your work from home appetite data total is ${total}%. Please make sure it sums up to 100%`, 'warning', true)
+        } else {
+            showAlert(`Your work from home appetite data total is ${total}%. Please make sure it sums up to 100%`, 'warning', true)
         }
     } else {
         wfhDataIsValid = true;
@@ -164,7 +166,7 @@ const checkTotalWfh = () => {
 // Change DotW Label Button based on status of form-check
 document.querySelectorAll(".form-check-input").forEach(checkBox => {
     let changeTimer;  // Timer identifier
-    const changeDelay = 2000; // 1.5 seconds delay
+    const changeDelay = 3500; // 1.5 seconds delay
 
     checkBox.addEventListener('change', () => {
         clearTimeout(changeTimer); // Clear any previous timer
@@ -235,7 +237,7 @@ document.getElementById("staggeredRadio").addEventListener("change", () => {
 
 document.querySelectorAll(".portion").forEach(input => {
     let changeTimer;  // Timer identifier
-    const changeDelay = 2000; // 1.5 seconds delay
+    const changeDelay = 3500; // 1.5 seconds delay
 
     input.addEventListener("input", function() {
         clearTimeout(changeTimer); // Clear any previous timer
@@ -253,8 +255,11 @@ document.querySelectorAll(".portion").forEach(input => {
             checkPortionValidity();
             if (portionsAreValid) {
                 console.log("Yay portions are valid")
+                saveData(packageData());
+            } else {
+                console.log("Portions not valid")
             }
-            saveData(packageData());
+            
         }, changeDelay);
     });
 })
@@ -270,21 +275,21 @@ document.getElementById("compliance").addEventListener("input", () => {
     }, complianceChangeDelay);
 })
 
-document.querySelectorAll(".portion").forEach(input => {
-    let changeTimer;  // Timer identifier
-    const changeDelay = 2000; // 1.5 seconds delay
+// document.querySelectorAll(".portion").forEach(input => {
+//     let changeTimer;  // Timer identifier
+//     const changeDelay = 3500; // 1.5 seconds delay
 
-    input.addEventListener("input", () => {
-        clearTimeout(changeTimer); // Clear any previous timer
-        changeTimer = setTimeout(() => {
-            checkPortionValidity();
-            if (portionsAreValid) {
-                console.log("Yay portions are valid")
-            }
-            saveData(packageData());
-        }, changeDelay);
-    });
-})
+//     input.addEventListener("input", () => {
+//         clearTimeout(changeTimer); // Clear any previous timer
+//         changeTimer = setTimeout(() => {
+//             checkPortionValidity();
+//             if (portionsAreValid) {
+//                 console.log("Yay portions are valid")
+//             }
+//             saveData(packageData());
+//         }, changeDelay);
+//     });
+// })
 
 const checkPortionValidity = () => {
     if (hasShift) {
@@ -314,7 +319,7 @@ const checkPortionValidity = () => {
                 })
 
                 portionsAreValid = false
-                showAlert(`Your shift portios sum up to ${total}%. Please make sure it sums up to 100%`, 'warning', true)
+                showAlert(`Your shift portions sum up to ${total}%. Please make sure it sums up to 100%`, 'warning', true)
             }
         } else {
             portionsAreValid = true;
@@ -754,9 +759,13 @@ acceptSharingRatioButton.addEventListener("click", () => {
 
 const checkSharingRatioValidity = (dsr) => {
     if (dsr && dsr >= 1 && dsr <= 3) {
-        dsrIsValid = true
+        dsrIsValid = true;
+        acceptSharingRatioButton.disabled = false;
+        console.log("DSR is valid");
     } else {
-        dsrIsValid = false
+        dsrIsValid = false;
+        acceptSharingRatioButton.disabled = true;
+        console.log("DSR not valid");
     }
 }
 

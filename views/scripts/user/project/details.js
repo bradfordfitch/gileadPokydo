@@ -245,6 +245,7 @@ document.addEventListener("DOMContentLoaded", function() {
         const lumpPopulationDiv = document.getElementById('lumpPopulationInput');
         const lumpPopulationInput = document.getElementById('lumpPopulation');
         const selectedValue = document.querySelector('input[name="scenario[flow]"]:checked').value;
+        const startingLocation = document.getElementById("startingLocation")
 
         // Check if "Area" is selected
         if (selectedValue === "Area") {
@@ -252,6 +253,7 @@ document.addEventListener("DOMContentLoaded", function() {
             lumpPopulationDiv.classList.add('d-none');
             lumpPopulationInput.required = false; // Not required when "Area" is selected
             targetArea.required = true;
+            startingLocation.classList.remove("d-none")
         } else {
             headcountDiv.classList.remove('d-none');
             // Further check for "One Large Population" or "Multiple Teams" under "Headcount"
@@ -259,9 +261,11 @@ document.addEventListener("DOMContentLoaded", function() {
             targetArea.required = false;
 
             if (isOneLargePopulationSelected) {
+                startingLocation.classList.remove("d-none")
                 lumpPopulationDiv.classList.remove('d-none');
                 lumpPopulationInput.required = true; // Make required when "One Large Population" is selected
             } else {
+                startingLocation.classList.add("d-none")
                 lumpPopulationDiv.classList.add('d-none');
                 lumpPopulationInput.required = false; // Not required when "Multiple Teams" is selected
             }
@@ -618,3 +622,10 @@ document.getElementById('helpButton').addEventListener('click', function() {
       videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
     }
   });
+
+
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const startingLocation = document.getElementById("startingLocation")
+    
+  })

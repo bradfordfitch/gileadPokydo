@@ -858,7 +858,7 @@
                                                     <% if (meetingRooms[i].composition && meetingRooms[i].composition > 0) { %>
                                                       <td class="table-active pb-1 leftRightBottomBorder">
                                                       <div class="input-group">
-                                                          <input id="meetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= Math.round(meetingRooms[i].composition) %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                                          <input space-id="<%= meetingRooms[i]._id %>" id="meetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= Math.round(meetingRooms[i].composition) %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
                                                           <span class="input-group-text" id="basic-addon2">%</span>
                                                       </div>  
                                                       <p id="meetingRoomExplainer<%= i %>" class="halfP my-0 text-center"><%= Math.round(meetingRooms[i].composition) %>% of <u>meeting room seats</u> will be a <%= meetingRooms[i].fullName %></p>
@@ -866,7 +866,7 @@
                                                       <% } else {%>
                                                         <td class="table-active pb-1 leftRightBottomBorder">
                                                         <div class="input-group">
-                                                            <input id="missingMeetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= meetingRooms.length > 0 ? Math.round(100 / meetingRooms.length) : 0 %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                                            <input space-id="<%= meetingRooms[i]._id %>" id="missingMeetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= meetingRooms.length > 0 ? Math.round(100 / meetingRooms.length) : 0 %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
                                                             <span class="input-group-text" id="basic-addon2">%</span>
                                                         </div>
                                                         <p id="meetingRoomExplainer<%= i %>" class="my-0 text-center halfP">Missing composition. Currently using a placeholder.</p>
@@ -920,7 +920,7 @@
                                                   <% if (openCollab[i].composition && openCollab[i].composition > 0) { %>
                                                     <td class="table-active pb-1 leftRightBottomBorder">
                                                         <div class="input-group">
-                                                        <input type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= Math.round(openCollab[i].composition)  %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                                                        <input space-id="<%= openCollab[i]._id %>" type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= Math.round(openCollab[i].composition)  %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                                                         <span class="input-group-text" id="basic-addon2">%</span>
                                                         </div>
                                                         <p id="openCollabExplainer<%= i %>" class="my-0 halfP text-center"><%= Math.round(openCollab[i].composition) %>% of <u>open collaboration seats</u> will be a <%= openCollab[i].fullName %></p>
@@ -928,7 +928,7 @@
                                                   <% } else { %>
                                                       <td class="table-active pb-1 leftRightBottomBorder">
                                                           <div class="input-group">
-                                                          <input type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= openCollab.length > 0 ? Math.round(100 / openCollab.length) : 0 %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                                                          <input space-id="<%= openCollab[i]._id %>" type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= openCollab.length > 0 ? Math.round(100 / openCollab.length) : 0 %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition  collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                                                           <span class="input-group-text" id="basic-addon2">%</span>
                                                           </div>  
                                                           <p id="openCollabExplainer<%= i %>" class="my-0 halfP text-center">Missing composition. Currently using a placeholder.</p>

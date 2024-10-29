@@ -58,7 +58,8 @@ module.exports.scenarioSchema = Joi.object({
     }),
     assumptions: Joi.string().required().escapeHTML(),
     populationType: Joi.string().optional().valid("single", "multiple").escapeHTML(),
-    lumpPopulation: Joi.string().optional().allow(null, '')
+    lumpPopulation: Joi.string().optional().allow(null, ''),
+    startingLocation: Joi.string().optional().valid("assumptions", "program").escapeHTML()
 });
 
 

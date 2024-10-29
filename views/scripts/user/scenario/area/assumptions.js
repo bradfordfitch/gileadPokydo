@@ -1617,39 +1617,45 @@ function updateLevelOfSharing(value) {
       input.addEventListener('input', (event) => {
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
-          updateCollabComposition(event.target);
-        }, 500); // Adjust the delay as needed
+          updateCollabComposition();
+        }, 2000); // Adjust the delay as needed
       });
     });
   });
 
+  const packageCollaborationCompositionData = () => {
+    const data = []
+
+    document.querySelectorAll(".collaborationComposition").forEach(space => {
+      const currentSpaceId = space.getAttribute("space-id")
+      data.push({spaceId: currentSpaceId, composition: space.value})
+    })
+
+    return data
+  }
+
   // Collaboration Composition Stuff
-  function updateCollabComposition(inputElement) {
+  function updateCollabComposition() {
     if (!beginOperation()) {
       // If beginOperation returns false, it means an operation is already in progress.
       return;
     }
+    lockInputs('collaborationComposition')
     showAlert('Updating collaboration composition...', 'primary', true);
-    const nameRegex = /spaces\[(.+?)\]\[composition\]/;
-    const matches = inputElement.name.match(nameRegex);
-    console.log(inputElement.name)
+    
+    const data = packageCollaborationCompositionData();
 
-    if (!matches) {
-      console.error('Invalid input name format');
-      return;
-    }
+    console.log("data")
+    console.log(data)
 
-    const spaceId = matches[1];
-    const value = inputElement.value;
-
-    const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/collaborationAllocation`;
+    const url = `/user/projects/${projectId}/scenarios/${scenarioId}/collaborationAllocation`;
 
     fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ composition: value }),
+      body: JSON.stringify({data}),
     })
     .then(response => {
       if (!response.ok) {
@@ -1842,6 +1848,7 @@ function updateLevelOfSharing(value) {
     })
     .finally(() => {
       endOperation();
+      unlockInputs('collaborationComposition')
     });
   }
 
@@ -1901,7 +1908,7 @@ function updateLevelOfSharing(value) {
         const compositionInputId = isMissingComposition ? `missingMeetingRoomComp${i}` : `meetingRoomComp${i}`;
         compositionTd.innerHTML = `
             <div class="input-group">
-                <input id="${compositionInputId}" type="number" name="spaces[${room._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : room.composition)}" data-space-id="${room._id}" class="form-control text-end" aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                <input space-id="${room._id}" id="${compositionInputId}" type="number" name="spaces[${room._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : room.composition)}" data-space-id="${room._id}" class="form-control text-end collaborationComposition" aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
                 <span class="input-group-text">%</span>
             </div>
             <p id="meetingRoomExplainer${i}" class="halfP my-0 text-center">${Math.round(isMissingComposition ? backupComposition : room.composition)}% of <u>meeting room seats</u> will be a ${room.fullName}</p>
@@ -1978,7 +1985,7 @@ function updateLevelOfSharing(value) {
           const compositionInputId = isMissingComposition ? `missingOpenCollabComp${i}` : `openCollabComp${i}`;
           compositionTd.innerHTML = `
               <div class="input-group">
-                  <input id="${compositionInputId}" type="number" name="spaces[${setting._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : setting.composition)}" data-space-id="${setting._id}" class="form-control text-end" aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                  <input space-id="${setting._id}" id="${compositionInputId}" type="number" name="spaces[${setting._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : setting.composition)}" data-space-id="${setting._id}" class="form-control text-end collaborationComposition" aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                   <span class="input-group-text">%</span>
               </div>
               <p id="openCollabExplainer${i}" class="halfP my-0 text-center">${Math.round(isMissingComposition ? backupComposition : setting.composition)}% of <u>open collaboration seats</u> will be a ${setting.fullName}</p>
@@ -2007,8 +2014,8 @@ function updateLevelOfSharing(value) {
       input.addEventListener('input', (event) => {
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
-          updateCollabComposition(event.target);
-        }, 500); // Adjust the delay as needed
+          updateCollabComposition();
+        }, 2000); // Adjust the delay as needed
       });
     });
   }

@@ -22,7 +22,7 @@ function endSaveInputsOperation() {
 // Event Listener for making input changes
 document.querySelectorAll(".setting").forEach(setting => {
     let changeTimer;  // Timer identifier
-    const changeDelay = 2000; // 1.5 seconds delay
+    const changeDelay = 3500; // 1.5 seconds delay
 
     setting.addEventListener("input", function() {
         clearTimeout(changeTimer); // Clear any previous timer
@@ -99,6 +99,9 @@ const checkTotalWfh = () => {
     if (total > 100 || total < 99) {
         if (wfhDataIsValid === true) {
             wfhDataIsValid = false
+            // console.log("wfhDataIsValid: ", wfhDataIsValid)
+            showAlert(`Your work from home appetite data total is ${total}%. Please make sure it sums up to 100%`, 'warning', true)
+        } else {
             showAlert(`Your work from home appetite data total is ${total}%. Please make sure it sums up to 100%`, 'warning', true)
         }
     } else {
@@ -368,8 +371,12 @@ acceptSharingRatioButton.addEventListener("click", () => {
 
 const checkSharingRatioValidity = (dsr) => {
     if (dsr && dsr >= 1 && dsr <= 3) {
-        dsrIsValid = true
+        dsrIsValid = true;
+        acceptSharingRatioButton.disabled = false;
+        console.log("DSR is valid");
     } else {
-        dsrIsValid = false
+        dsrIsValid = false;
+        acceptSharingRatioButton.disabled = true;
+        console.log("DSR not valid");
     }
 }

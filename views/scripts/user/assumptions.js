@@ -1006,34 +1006,40 @@ document.addEventListener('DOMContentLoaded', () => {
     input.addEventListener('input', (event) => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        updateCollabComposition(event.target);
-      }, 1000); // Adjust the delay as needed
+        updateCollabComposition();
+      }, 2500); // Adjust the delay as needed
     });
   });
 });
 
-function updateCollabComposition(inputElement) {
-  showAlert('Updating info. Please wait for confirmation.', 'primary', true);
-  const nameRegex = /spaces\[(.+?)\]\[composition\]/;
-  const matches = inputElement.name.match(nameRegex);
-  console.log(inputElement.name)
+const packageCollaborationCompositionData = () => {
+  const data = []
 
-  if (!matches) {
-    console.error('Invalid input name format');
-    return;
-  }
+  document.querySelectorAll(".collaborationComposition").forEach(space => {
+    const currentSpaceId = space.getAttribute("space-id")
+    data.push({spaceId: currentSpaceId, composition: space.value})
+  })
 
-  const spaceId = matches[1];
-  const value = inputElement.value;
+  return data
+}
 
-  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/collaborationAllocation`;
+function updateCollabComposition() {
+  lockInputs('collaborationComposition')
+  showAlert('Updating collaboration composition...', 'primary', true);
+  
+  const data = packageCollaborationCompositionData();
+
+  console.log("data")
+  console.log(data)
+
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/collaborationAllocation`;
 
   fetch(url, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ composition: value }),
+    body: JSON.stringify({data}),
   })
   .then(response => {
     if (!response.ok) {
@@ -1160,6 +1166,9 @@ function updateCollabComposition(inputElement) {
   .catch(error => {
     showAlert(`${error}`, 'danger');
     // 'Error updating collaboration space: '
+  })
+  .finally(() => {
+    unlockInputs('collaborationComposition')
   });
 }
 
@@ -1295,8 +1304,8 @@ function updateInputEventListeners() {
     input.addEventListener('input', (event) => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        updateCollabComposition(event.target);
-      }, 750); // Adjust the delay as needed
+        updateCollabComposition();
+      }, 2500); // Adjust the delay as needed
     });
   });
 }
@@ -1495,7 +1504,7 @@ function updateMeetingRoomsTable(meetingRooms, target) {
       const compositionInputId = isMissingComposition ? `missingMeetingRoomComp${i}` : `meetingRoomComp${i}`;
       compositionTd.innerHTML = `
           <div class="input-group">
-              <input id="${compositionInputId}" type="number" name="spaces[${room._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : room.composition)}" data-space-id="${room._id}" class="form-control text-end collabComposition" aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+              <input space-id="${room._id}" id="${compositionInputId}" type="number" name="spaces[${room._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : room.composition)}" data-space-id="${room._id}" class="form-control text-end collabComposition collaborationComposition" aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
               <span class="input-group-text">%</span>
           </div>
           <p id="meetingRoomExplainer${i}" class="halfP my-0 text-center">${Math.round(isMissingComposition ? backupComposition : room.composition)}% of <u>meeting room seats</u> will be a ${room.fullName}</p>
@@ -1564,7 +1573,7 @@ function updateOpenCollabTable(openCollab, target) {
         const compositionInputId = isMissingComposition ? `missingOpenCollabComp${i}` : `openCollabComp${i}`;
         compositionTd.innerHTML = `
             <div class="input-group">
-                <input id="${compositionInputId}" type="number" name="spaces[${setting._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : setting.composition)}" data-space-id="${setting._id}" class="form-control text-end collabComposition" aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                <input space-id="${setting._id}" id="${compositionInputId}" type="number" name="spaces[${setting._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : setting.composition)}" data-space-id="${setting._id}" class="form-control text-end collabComposition collaborationComposition" aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                 <span class="input-group-text">%</span>
             </div>
             <p id="openCollabExplainer${i}" class="halfP my-0 text-center">${Math.round(isMissingComposition ? backupComposition : setting.composition)}% of <u>open collaboration seats</u> will be a ${setting.fullName}</p>

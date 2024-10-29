@@ -1,7 +1,7 @@
 const scenarioId = document.getElementById("data").getAttribute("scenario-id");
 const policyVariation = document.getElementById("data").getAttribute("policy-variation");
 let currentMethod = '';
-let sharingRatio = 1;
+let sharingRatio;
 
 let saveOperationInProgress = false;
 let saveInputsInProgress = false;
@@ -159,14 +159,14 @@ const packageData = (currentMethod) => {
     console.log("**Hit package data function")
     let packagedData;
     if (currentMethod === 'overallPeak') {
-        const overallPeak = document.getElementById("rawPeak").value
+        const overallPeak = document.getElementById("rawPeak").value ? document.getElementById("rawPeak").value : 0 
         packagedData = {overallPeak}
     } else {
-        const mon = {include: document.getElementById("monCheckBox").checked, value: Number(document.getElementById("monPeak").value)}
-        const tues = {include: document.getElementById("tuesCheckBox").checked, value: Number(document.getElementById("tuesPeak").value)}
-        const wed = {include: document.getElementById("wedCheckBox").checked, value: Number(document.getElementById("wedPeak").value)}
-        const thur = {include: document.getElementById("thurCheckBox").checked, value: Number(document.getElementById("thurPeak").value)}
-        const fri = {include: document.getElementById("friCheckBox").checked, value: Number(document.getElementById("friPeak").value)}
+        const mon = {include: document.getElementById("monCheckBox").checked, value: document.getElementById("monPeak").value ? Number(document.getElementById("monPeak").value) : 0 }
+        const tues = {include: document.getElementById("tuesCheckBox").checked, value: document.getElementById("tuesPeak").value ? Number(document.getElementById("tuesPeak").value) : 0 }
+        const wed = {include: document.getElementById("wedCheckBox").checked, value: document.getElementById("wedPeak").value ? Number(document.getElementById("wedPeak").value) : 0 }
+        const thur = {include: document.getElementById("thurCheckBox").checked, value: document.getElementById("thurPeak").value ? Number(document.getElementById("thurPeak").value) : 0 }
+        const fri = {include: document.getElementById("friCheckBox").checked, value: document.getElementById("friPeak").value ? Number(document.getElementById("friPeak").value) : 0 }
         packagedData = {mon, tues, wed, thur, fri}
     }
     console.log("PACKAGED DATA FROM FUNCTION: ", packagedData)
@@ -204,14 +204,29 @@ const savePackagedData = (packagedData) => {
     });
 }
 
+const showSharingInfo = (show) => {
+    if (show) {
+        document.getElementById("resultingCalculations").classList.remove("d-none")
+    } else {
+        document.getElementById("resultingCalculations").classList.add("d-none")
+    }
+}
+
 const calculateSharing = (packagedData) => {
     // console.log("Packaged data in calculate sharing: ", packagedData)
     // console.log("Keys: ", Object.keys(packagedData))
     if (Object.keys(packagedData).includes('overallPeak')) {
         document.getElementById("planningShowUp").classList.add("d-none");
-        sharingRatio = (1 / (packagedData['overallPeak']/100)).toFixed(2)
-        document.getElementById("sharingExplainer").innerText = `${sharingRatio} people for every 1 individual seat`
-        document.getElementById("sharingRatio").innerText = `${sharingRatio} : 1.00`
+
+        console.log("Overall: ", packagedData['overallPeak'])
+        if (packagedData['overallPeak'] <= 100 && packagedData['overallPeak'] > 0) {
+            sharingRatio = (1 / (packagedData['overallPeak']/100)).toFixed(2)
+            document.getElementById("sharingExplainer").innerText = `${sharingRatio} people for every 1 individual seat`
+            document.getElementById("sharingRatio").innerText = `${sharingRatio} : 1.00`
+            showSharingInfo(true)
+        } else {
+            showSharingInfo(false)
+        }
     } else {
         if (document.getElementById("planningShowUp").classList.contains("d-none")) {
             document.getElementById("planningShowUp").classList.remove("d-none");
@@ -227,18 +242,27 @@ const calculateSharing = (packagedData) => {
         }
 
         const planningShowUp = Math.round(showUpSum / numDays)
-        sharingRatio = (1 / (planningShowUp / 100)).toFixed(2)
-        document.getElementById("sharingExplainer").innerText = `${sharingRatio} people for every 1 individual seat`
-        document.getElementById("planningShowUp").innerText = `AVG: ${planningShowUp}%`
-        document.getElementById("sharingRatio").innerText = `${sharingRatio} : 1.00`
 
+        if (planningShowUp <= 100 && planningShowUp > 0) {
+            sharingRatio = (1 / (planningShowUp / 100)).toFixed(2)
+            document.getElementById("sharingExplainer").innerText = `${sharingRatio} people for every 1 individual seat`
+            document.getElementById("planningShowUp").innerText = `AVG: ${planningShowUp}%`
+            document.getElementById("sharingRatio").innerText = `${sharingRatio} : 1.00`
+            showSharingInfo(true)
+        } else {
+            showSharingInfo(false)
+        }
+        
+        
     }
+
+    checkSharingRatioValidity(sharingRatio);
 }
 
 // Event Listener for making input changes
 document.querySelectorAll(".checkBoxSetting").forEach(setting => {
     let changeTimer;  // Timer identifier
-    const changeDelay = 1500; // 1.5 seconds delay
+    const changeDelay = 3500; // 1.5 seconds delay
 
     setting.addEventListener("change", () => {
         clearTimeout(changeTimer); // Clear any previous timer
@@ -252,7 +276,7 @@ document.querySelectorAll(".checkBoxSetting").forEach(setting => {
 
 document.querySelectorAll(".setting").forEach(setting => {
     let typingTimer;  // Timer identifier
-    const typingDelay = 1500; // 1.5 seconds delay
+    const typingDelay = 3500; // 1.5 seconds delay
 
     setting.addEventListener("input", function() {
         clearTimeout(typingTimer); // Clear any previous timer
@@ -352,9 +376,13 @@ acceptSharingRatioButton.addEventListener("click", () => {
 
 const checkSharingRatioValidity = (dsr) => {
     if (dsr && dsr >= 1 && dsr <= 3) {
-        dsrIsValid = true
+        dsrIsValid = true;
+        acceptSharingRatioButton.disabled = false;
+        console.log("DSR is valid");
     } else {
-        dsrIsValid = false
+        dsrIsValid = false;
+        acceptSharingRatioButton.disabled = true;
+        console.log("DSR not valid");
     }
 }
 
@@ -364,6 +392,8 @@ document.addEventListener("DOMContentLoaded", () => {
         currentMethod = policyVariation;
         calculateSharing(packageData(currentMethod))
     }
+
+    checkSharingRatioValidity(sharingRatio)
 })
 
 // Protect form while saving
