@@ -7477,6 +7477,27 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, 
 
   scenario.policySurvey.policy = shorthand;
 
+  console.log("shorthand")
+  console.log(shorthand)
+
+  if (shorthand === "specificDaysAndMinDays" || shorthand === "specificDaysOnly") {
+    if (scenario.policySurvey.inputs.shifts.length === 0) {
+      console.log("Need to create first shift")
+      const shift = {
+        portion: 100,
+        mon: false,
+        tues: false,
+        wed: false,
+        thur: false,
+        fri: false
+      }
+
+      scenario.policySurvey.inputs.shifts.push(shift) 
+    } else {
+      console.log("First shift already exists")
+    }
+  }
+
   await scenario.save();
   
   res.json({ status: "success" });
@@ -8781,6 +8802,9 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSe
       maxSpecifiedDays = subtotal
     }
   }
+
+  console.log("Policy Survey:")
+  console.log(scenario.policySurvey)
   
   res.render("user/occupancyPlanner/empSeg_specDaysMinDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays, maxSpecifiedDays });
 }))

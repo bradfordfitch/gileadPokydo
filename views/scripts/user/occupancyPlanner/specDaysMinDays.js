@@ -172,11 +172,11 @@ document.addEventListener("DOMContentLoaded", () => {
 // Change DotW Label Button based on status of form-check
 // Assuming maxAllowedSpecificDays is already defined
 document.querySelectorAll(".form-check-input").forEach(checkBox => {
-    let changeTimer;  // Timer identifier
-    const changeDelay = 3500; // 1.5 seconds delay
+    // let changeTimer;  // Timer identifier
+    // const changeDelay = 3500; // 1.5 seconds delay
 
     checkBox.addEventListener('change', () => {
-        clearTimeout(changeTimer); // Clear any previous timer
+        // clearTimeout(changeTimer); // Clear any previous timer
 
         const dotw = checkBox.getAttribute("dotw");
         const shift = `p${checkBox.getAttribute('shift')}`; // 'p1', 'p2', etc.
@@ -196,31 +196,30 @@ document.querySelectorAll(".form-check-input").forEach(checkBox => {
         //     dotwLabel.classList.add('btn-outline-secondary');
         // }
 
-        changeTimer = setTimeout(() => {
-            // Manage checkedDays counter for shift limits
-            if (checkBox.checked) {
-                if (checkedDays[shift] >= maxAllowedSpecificDays) {
-                    // Exceeds max allowed days, uncheck the box and show alert
-                    checkBox.checked = false;
-                    showAlert(`You can only select up to ${maxAllowedSpecificDays} days while the minimum days in office is set to ${currentMinDays}.`, 'warning', false, false);
-                } else {
-                    // Increase count if it's within allowed limits
-                    checkedDays[shift]++;
-
-                    // Save data or perform additional actions
-                    saveData(packageData());
-                }
+        
+        // Manage checkedDays counter for shift limits
+        if (checkBox.checked) {
+            if (checkedDays[shift] >= maxAllowedSpecificDays) {
+                // Exceeds max allowed days, uncheck the box and show alert
+                checkBox.checked = false;
+                showAlert(`You can only select up to ${maxAllowedSpecificDays} days while the minimum days in office is set to ${currentMinDays}.`, 'warning', false, false);
             } else {
-                // Decrease count if the checkbox is unchecked
-                checkedDays[shift]--;
+                // Increase count if it's within allowed limits
+                checkedDays[shift]++;
 
                 // Save data or perform additional actions
                 saveData(packageData());
             }
+        } else {
+            // Decrease count if the checkbox is unchecked
+            checkedDays[shift]--;
 
-            currentMaxSpecifiedDays = Math.max(...Object.values(checkedDays));
-            minMinDays = currentMaxSpecifiedDays + 1;
-        }, changeDelay)
+            // Save data or perform additional actions
+            saveData(packageData());
+        }
+
+        currentMaxSpecifiedDays = Math.max(...Object.values(checkedDays));
+        minMinDays = currentMaxSpecifiedDays + 1;
         
     });
 });
@@ -266,7 +265,7 @@ document.getElementById("staggeredRadio").addEventListener("change", () => {
 
 document.querySelectorAll(".portion").forEach(input => {
     let changeTimer;  // Timer identifier
-    const changeDelay = 3500; // 1.5 seconds delay
+    const changeDelay = 2750; // 1.5 seconds delay
 
     input.addEventListener("input", () => {
         clearTimeout(changeTimer); // Clear any previous timer
@@ -304,7 +303,7 @@ document.getElementById("compliance").addEventListener("input", function() {
 
 // Min Days Listener 
 let minDaysChangeTimer;  // Timer identifier
-const minDaysChangeDelay = 3500; // 1.5 seconds delay
+const minDaysChangeDelay = 2500; // 1.5 seconds delay
 
 document.getElementById("minDays").addEventListener("input", () => {
     clearTimeout(complianceChangeTimer); // Clear any previous timer
