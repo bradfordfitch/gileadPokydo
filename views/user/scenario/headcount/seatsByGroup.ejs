@@ -354,13 +354,13 @@
                   
                   <% if (department.individualWorkSeating.percentAssigned > 0 ) {%>
                     <span class="badge text-bg-light rounded-pill">
-                      Assigned: <%= `${department.seats.workstations.assigned} wks | ${department.seats.offices.assigned} off`%>
+                      <%= department.individualWorkSeating.percentAssigned  %>% Assigned: <%= `${department.seats.workstations.assigned} wks | ${department.seats.offices.assigned} off`%>
                     </span>
                   <% } %>
 
                   <% if ((100 - department.individualWorkSeating.percentAssigned) > 0 ) {%>
                     <span class="badge text-bg-light rounded-pill">
-                      Shared: <%= `${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off`%>
+                      <%= 100 - department.individualWorkSeating.percentAssigned  %>% Shared: <%= `${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off`%>
                     </span>
                   <% } %>
                   
@@ -390,12 +390,12 @@
                   <!-- Content for list item -->
                    <% if (department.individualWorkSeating.percentAssigned > 0) { %>
                     <span class="badge text-bg-light rounded-pill">
-                      Assigned: <%= department.individualWorkSeating.percentAssigned %> wks | <%= department.seats.offices.assigned %> off
+                      <%= department.individualWorkSeating.percentAssigned  %>% Assigned: <%= department.seats.workstations.assigned %> wks | <%= department.seats.offices.assigned %> off
                     </span>  
                    <% } %>
                   <% if ((100 - department.individualWorkSeating.percentAssigned) > 0) { %>
                     <span class="badge text-bg-light rounded-pill">
-                      Shared: <%= 100 - department.individualWorkSeating.percentAssigned %> wks | <%= department.seats.offices.shared %> off
+                      <%= 100 - department.individualWorkSeating.percentAssigned %>% Shared: <%= department.seats.workstations.shared %> wks | <%= department.seats.offices.shared %> off
                     </span>
                   <% } %>
                 </div>

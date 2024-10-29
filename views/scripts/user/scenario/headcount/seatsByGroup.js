@@ -697,11 +697,11 @@ const createNewDepartmentListItem = (id, department) => {
             <!-- Content for list item -->
             ${department.individualWorkSeating.percentAssigned > 0 ? 
                 `<span class="badge text-bg-light rounded-pill">
-                    ${department.individualWorkSeating.percentAssigned}% assigned | ${department.seats.workstations.assigned} wks | ${department.seats.offices.assigned} off
+                    ${department.individualWorkSeating.percentAssigned}% assigned: ${department.seats.workstations.assigned} wks | ${department.seats.offices.assigned} off
                 </span>` : ''}
             ${(100 - department.individualWorkSeating.percentAssigned) > 0 ? 
                 `<span class="badge text-bg-light rounded-pill">
-                    ${100 - department.individualWorkSeating.percentAssigned}% shared | ${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off
+                    ${100 - department.individualWorkSeating.percentAssigned}% shared: ${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off
                 </span>` : ''}
         </div>
         <span class="btn btn-sm btn-success customizeButton" departmentName="${department.name.replace(/\s+/g, '-')}" departmentId="${department.id}" data-bs-toggle="tooltip" title="Customize Seat Assumptions for ${department.name}">

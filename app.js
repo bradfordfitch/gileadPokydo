@@ -3169,10 +3169,9 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departme
   }
   
   const department = await Department.findById(departmentId);
-  let updatedDepartment = department;
-  updatedDepartment.individualWorkSeating = individualWorkSeating
+  department.individualWorkSeating = individualWorkSeating
   
-  Object.assign(department, updatedDepartment);
+  await department.save();
   
   await scenario.save();
   scenario = await Scenario.findById(scenario).populate('departments');
