@@ -19,7 +19,8 @@ const spaceFunctions = require("./controllers/spaces");
 const programFunctions = require("./controllers/programs");
 const imageFunctions  = require("./controllers/images");
 const area = require("./controllers/area");
-const calculator = require("./controllers/calculator.js")
+const calculator = require("./controllers/calculator.js");
+const presentation = require("./controllers/presentation.js");
 // const survey = require("./controllers/survey")
 
 const methodOverride = require("method-override");
@@ -31,6 +32,9 @@ const mongoSanitize = require('express-mongo-sanitize');
 const cookieParser = require('cookie-parser');
 // Fancy Math Package
 const jStat = require('jstat');
+
+// For PDF Presentations
+const puppeteer = require('puppeteer');
 
 const {
   Space,
@@ -8809,6 +8813,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSe
   res.render("user/occupancyPlanner/empSeg_specDaysMinDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays, maxSpecifiedDays });
 }))
 
+
 // Save Assumptions, Return Sharing Ratio
 app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employeeSegmentation/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
   console.log("********************************")
@@ -10002,6 +10007,32 @@ app.put("/users/scenarios/:scenarioId/saveWorkpointEfficiencies", isLoggedIn, ve
   res.json({status: "success"})
 }))
 
+////////////////////////////
+// PDF Presentation Exports
+////////////////////////////
+
+app.get('/export-pdf', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  res.render('presentation/getTest')
+}))
+
+app.post('/export-pdf', async (req, res) => {
+  try {
+      const data = { name: 'Sample Data' };
+
+      // Generate combined PDF buffer
+      const pdfBuffer = await presentation.generateCombinedPDF(["test", "test2"], data);
+
+      // Send the combined PDF as a response
+      res.set({
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="CombinedReport.pdf"',
+      });
+      res.send(pdfBuffer);
+  } catch (error) {
+      console.error('Error generating PDF:', error);
+      res.status(500).send('Failed to generate PDF');
+  }
+});
 ///////////////////////
 // Error and Port Stuff
 ///////////////////////
