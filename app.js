@@ -9920,6 +9920,89 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLogge
 }));
 
 ///////////////////////
+// Workpoint Stuff
+///////////////////////
+app.get("/users/scenarios/:scenarioId/grabWorkpointCategories", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  const categories = []
+
+  let hasWorkpoints = true
+  
+  if (!scenario.workpoints) {
+    scenario.workpoints = new Map();
+    hasWorkpoints = false
+  }
+
+  scenario.spaces.forEach(space => {
+    let efficiency = 100;
+    if (space.onByDefault && space.seats) {
+      if (space.seats > 0 && !categories.some(category => category.name === space.category)) {
+        console.log("Category not yet in categories array")
+        if (hasWorkpoints) {
+          if (scenario.workpoints.has(space.category)) {
+            efficiency = scenario.workpoints.get(space.category).efficiency    
+          }
+        }
+        categories.push({ name: space.category, efficiency })
+      }
+    }
+  })
+
+  console.log("categories")
+  console.log(categories)
+
+  res.json({status: "success", categories})
+}))
+
+app.put("/users/scenarios/:scenarioId/saveWorkpointEfficiencies", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  if (! req.body.data) {
+    return res.json({ status: "error", message: "Body not valid" });
+  }
+
+  const { data } = req.body
+  
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  let scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  if (!scenario.workpoints) {
+    scenario.workpoints = new Map();
+  }
+
+  data.forEach(category => {
+    const { name, efficiency } = category
+
+    if (!scenario.workpoints.has(name)) {
+      scenario.workpoints.set(name, {
+          totalSeats: 0,
+          efficiency
+      });
+    } else {
+      scenario.workpoints.get(name).efficiency = efficiency
+    }
+  })
+
+  await scenario.save();
+
+  await calculator.exportCalculateWorkpoints(scenarioId);
+
+  res.json({status: "success"})
+}))
+
+///////////////////////
 // Error and Port Stuff
 ///////////////////////
 

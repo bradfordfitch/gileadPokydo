@@ -95,7 +95,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
           method="POST"
           action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/resetToOriginal?_method=PUT">
 
-          <button type="submit" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Reset all design and seat allocation settings to original settings." class="btn btn-sm btn-outline-secondary mb-0 mx-0 " id="resetBtn">Reset to Original Assumptions</button>
+          <button type="submit" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Reset all design and seat allocation settings to original settings." class="btn btn-sm btn-outline-secondary mb-0 mx-0 outlineSecondary" id="resetBtn">Reset to Original Assumptions</button>
         </form>
       </div>
   </div>
@@ -216,9 +216,12 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
           <div class="tab-content ">
               <!-- Ensure these tab-pane elements are direct children of the element with the "tab-content" class -->
               <div class="tab-pane fade show active " id="seatAllocation">
-                  
                 <div class="card card-body pb-1 m-1 mb-3">
-                  <h4 class="card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></h4>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="h4 card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></span>
+                    <span id="triggerWorkpointModal" class="btn btn-sm btn-outline-secondary ms-auto outlineSecondary">Workpoint Utilization <i class="fas fa-info-circle" data-bs-toggle="tooltip" title='If you desire to plan around total workpoints, not just traditional individual seating, this is where you can define the utilization, or "efficiency," of workpoints.'></i></span>  
+                  </div>
+
                   <div
                     aria-label="Basic radio toggle button group"
                     class="btn-group d-flex col-xl-4 col-6  mb-2 p-2"
@@ -248,6 +251,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                     </label>
                   </div>
                 </div>
+
                 <div id="standardSeatingAllocationSection" >
                   <div class="card card-body pb-1 m-1 mb-2 hideIfAdvanced <%= individualAllocation === "Standard" ? "" : "d-none" %>">
                     <div class="row">
@@ -290,7 +294,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                           What portion of population needs an assigned seat?
                         </p>
                         <div class="row">
-                          <div class="col-6 col-xl-5 col-xxl-4">
+                          <div class="col-6 col-xl-5">
                             <div class="input-group">
                               <input type="number" name="scenario[defaultSeating][percentAssigned]" class="form-control scenario-setting" id="seatAssignmentInput" value="<%= percentAssigned %>" min="0" max="100" aria-label="Seat assignment percentage">
                               <span class="input-group-text">% assigned</span>
@@ -1260,7 +1264,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 <div class="modal fade " id="specialtySpaceModal">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
     <div class="modal-content">
-      <div class="modal-header">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
         <h5 class="modal-title">Department Specific Allocation Not Possible With Area Input</h5>
       </div>
       <div class="modal-body" id="specialtySpaceModalBody">
@@ -1273,11 +1277,31 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   </div>
 </div>
 
+<!-- Workpoint Modal -->
+<div class="modal fade " id="workpointModal">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h5 class="modal-title">Workpoint Efficiency</h5>
+        
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p>Define what level of "utilization" or "efficiency" different types of workpoints should have in your space program.</p>
+        <div id="insertModalInputs" class="row"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-success" id="saveWorkpoints">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Customize Category Color -->
 <div class="modal fade" id="customizeColorModal">
   <div class="modal-dialog modal-dialog-centered modal-sm">
     <div class="modal-content">
-      <div class="modal-header">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
         <h5 class="modal-title text-center">Customize Category Color: <u id="modalHeaderCategory"></u></h5>
       </div>
       <div class="modal-body d-flex justify-content-center" id="colorModalBody">
@@ -1298,7 +1322,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 
 
 <style>
-  .list-group-item:hover .additional-info {
+.list-group-item:hover .additional-info {
   visibility: visible; /* Visible on hover */
   opacity: 1; /* Fully opaque */
   max-height: 500px; /* Maximum height when expanded (adjust as needed) */

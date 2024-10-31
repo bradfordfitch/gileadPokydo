@@ -607,9 +607,60 @@ const calcAreas = async (scenario) => {
     scenario.totalArea.rentable = totalArea.rentable;
 };
 
-// Save summary stats
-// workstations?? ALREADY DONE
-// collaboration?? ALREADY DONE
+
+const calculateWorkpoints = async (scenario) => {
+  // Initialize workpoints as an empty Map if it's not already defined
+  if (!scenario.workpoints) {
+      scenario.workpoints = new Map();
+  } else {
+    for (let [category, values] of scenario.workpoints) {
+      values.totalSeats = 0;
+    }
+  }
+
+  // Set Individual manually, retaining existing efficiency if available
+  scenario.workpoints.set("Individual", {
+    totalSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    efficiency: scenario.workpoints.get("Individual")?.efficiency || 100
+  });
+
+  scenario.totalWorkpoints = Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.workpoints.get("Individual").efficiency / 100);
+
+  const { spaces } = scenario;
+  const updatedCategories = new Set();
+
+  spaces.forEach(space => {
+      if (space.onByDefault && space.seats && space.category !== "Individual") {
+          updatedCategories.add(space.category);
+
+          if (!scenario.workpoints.has(space.category)) {
+              scenario.workpoints.set(space.category, {
+                  totalSeats: 0,
+                  efficiency: 100
+              });
+          }
+
+          const seatTotal = space.seats * space.finalQty;
+          scenario.workpoints.get(space.category).totalSeats += seatTotal;
+
+          scenario.totalWorkpoints += Math.round((seatTotal * scenario.workpoints.get(space.category).efficiency / 100));
+      }
+  });
+
+  // Remove categories from workpoints that no longer have active spaces
+  for (let [category] of scenario.workpoints) {
+      if (category !== "Individual" && !updatedCategories.has(category)) {
+          scenario.workpoints.delete(category);
+      }
+  }
+
+  console.log("scenario.workpoints");
+  console.log(scenario.workpoints);
+
+  console.log("Total Workpoints:");
+  console.log(scenario.totalWorkpoints)
+};
+
 
 /////////////////////
 // Exported Functions
@@ -623,6 +674,7 @@ module.exports.calcProgramFromSeats = async (scenarioId) => {
     await calcPopulations(scenario);
     await calcIndividualSpace(scenario);
     await getInitialQty(scenario);
+    await calculateWorkpoints(scenario);
     await calculateDynamicAreaSpaces(scenario);
     await calcAreas(scenario);
 
@@ -636,6 +688,7 @@ module.exports.calcProgramFromSpaces = async (scenarioId) => {
 
     await clearCategoryTotalsExceptIndividual(scenario);
     await getInitialQty(scenario);
+    await calculateWorkpoints(scenario);
     await calculateDynamicAreaSpaces(scenario);
     await calcAreas(scenario);
 
@@ -729,5 +782,66 @@ module.exports.updateCategoryOrder = async (scenarioId) => {
 
     await scenario.save();
 }
+
+module.exports.exportCalculateWorkpoints = async (scenarioId) => {
+  const scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  // Initialize workpoints as an empty Map if it's not already defined
+  if (!scenario.workpoints) {
+      scenario.workpoints = new Map();
+  } else {
+    for (let [category, values] of scenario.workpoints) {
+      values.totalSeats = 0;
+    }
+  }
+
+  // Set Individual manually, retaining existing efficiency if available
+  scenario.workpoints.set("Individual", {
+    totalSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    efficiency: scenario.workpoints.get("Individual")?.efficiency || 100
+  });
+
+  scenario.totalWorkpoints = Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.workpoints.get("Individual").efficiency / 100);
+
+  const { spaces } = scenario;
+  const updatedCategories = new Set();
+
+  spaces.forEach(space => {
+      if (space.onByDefault && space.seats && space.category !== "Individual") {
+          updatedCategories.add(space.category);
+
+          if (!scenario.workpoints.has(space.category)) {
+              scenario.workpoints.set(space.category, {
+                  totalSeats: 0,
+                  efficiency: 100
+              });
+          }
+
+          const seatTotal = space.seats * space.finalQty;
+          scenario.workpoints.get(space.category).totalSeats += seatTotal;
+
+          scenario.totalWorkpoints += Math.round((seatTotal * scenario.workpoints.get(space.category).efficiency / 100));
+      }
+  });
+
+  // Remove categories from workpoints that no longer have active spaces
+  for (let [category] of scenario.workpoints) {
+      if (category !== "Individual" && !updatedCategories.has(category)) {
+          scenario.workpoints.delete(category);
+      }
+  }
+
+  console.log("scenario.workpoints");
+  console.log(scenario.workpoints);
+
+  console.log("Total Workpoints:");
+  console.log(scenario.totalWorkpoints)
+
+  await scenario.save();
+};
 
 

@@ -954,3 +954,7 @@ tr:hover td {
   justify-content: center;
   align-items: center;
 }
+
+.outlineSecondary:hover {
+  background-color: #dadada; /* Dark grey color */
+}

@@ -137,8 +137,101 @@ const myModal = new bootstrap.Modal(specialtySpaceModal);
 // CUSTOMIZE COLOR MODAL
 const customizeColorModal = document.getElementById('customizeColorModal');
 const myCustomizeColorModal = new bootstrap.Modal(customizeColorModal);
+// WORKPOINT MODAL
+const workpointModal = document.getElementById('workpointModal');
+const myWorkpointModal = new bootstrap.Modal(workpointModal);
 
+document.addEventListener('DOMContentLoaded', () => {
+  const triggerWorkpointModalButton = document.getElementById("triggerWorkpointModal");
 
+  triggerWorkpointModalButton.addEventListener("click", () => {
+    // Grab all categories of spaces where there are any spaces with seats
+    // => INSERT FUNCTION
+
+    // Iterate through categories and create an input
+    getWorkpointCategories();
+  })
+
+  // Add Event listener 
+  const saveWorkpointsButton = document.getElementById("saveWorkpoints");
+  saveWorkpointsButton.addEventListener("click", () => {
+    saveWorkpoints();
+  })
+
+})
+
+const populateWorkpointInputs = (categories) => {
+  const insertModalInputs = document.getElementById("insertModalInputs")
+  insertModalInputs.innerHTML = ''
+  if (categories.length > 0) {
+    categories.forEach(category => {
+      const workpointInput = document.createElement('div');
+      workpointInput.classList = 'col-xxl-4 col-sm-6 col-12 mb-2'
+      workpointInput.innerHTML = `
+        <strong>${category.name}: </strong>
+        
+        <div class="input-group">
+          <input type="number" class="form-control workpoint" value="${category.efficiency}" min="0" max="100" step="1" category-name="${category.name}">
+          <span class="input-group-text">%</span>
+        </div>
+      `
+
+      insertModalInputs.appendChild(workpointInput)
+    })
+
+    myWorkpointModal.show();
+  }
+}
+
+const getWorkpointCategories = () => {
+  fetch(`/users/scenarios/${scenarioId}/grabWorkpointCategories`, {
+    method: 'GET'
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return response.json();
+  })
+  .then(data => {
+    populateWorkpointInputs(data.categories);
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    showAlert('Error grabbing categories', 'danger');
+    // Handle errors
+  })
+}
+
+const saveWorkpoints = () => {
+  const data = []
+  document.querySelectorAll(".workpoint").forEach(category => {
+    const name = category.getAttribute("category-name")
+    data.push({ name, efficiency: category.value})
+  })
+
+  myWorkpointModal.hide();
+
+  showAlert("Saving workpoint data...", "primary", true);
+
+  fetch(`/users/scenarios/${scenarioId}/saveWorkpointEfficiencies`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({data})
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    showAlert("Saved", 'success') 
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    showAlert('Error saving workpoint efficiencies', 'danger');
+  })
+}
 
 document.addEventListener('DOMContentLoaded', function () {
   const navLinks = document.querySelectorAll('.menu.nav-link');

@@ -572,6 +572,11 @@ const seatingSchema = new Schema({
   qty: Number
 }, { _id: false }); // Define seating sub-schema without _id
 
+const workpointSchema = new Schema({
+  totalSeats: {type: Number, default: 0},
+  efficiency: {type: Number, default: 100}
+}, { _id: false })
+
 const scenarioSchema = new Schema({
     name: { type: String, required: true },
     master: { type: Boolean, default: false },
@@ -642,6 +647,11 @@ const scenarioSchema = new Schema({
       type: Map,
       of: seatingSchema
     },
+    workpoints: {
+      type: Map,
+      of: workpointSchema
+    },
+    totalWorkpoints: Number,
     dynamicArea: Number,
     dynamicHeadcount: Number,
     dynamicSeats: Number,

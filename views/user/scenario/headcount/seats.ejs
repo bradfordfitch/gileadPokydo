@@ -91,12 +91,15 @@
   </div>
   <div class="row">
     <div class="col">
-      <div class="card grey-fill mx-0 p-3 pt-0 d-flex flex-column">
+      <div class="card grey-fill mx-0 p-3 d-flex flex-column">
         <form
           id="myForm"
           method="POST"
           action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seats?_method=PUT">
-          <h4 class="mt-2">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></h4>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="h4 card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></span>
+            <span id="triggerWorkpointModal" class="btn btn-sm btn-outline-secondary ms-auto triggerWorkpointModal">Workpoint Utilization <i class="fas fa-info-circle" data-bs-toggle="tooltip" title='If you desire to plan around total workpoints, not just traditional individual seating, this is where you can define the utilization, or "efficiency," of workpoints.'></i></span>  
+          </div>
           <div
             aria-label="Basic radio toggle button group"
             class="btn-group d-flex col-xl-4 col-6  mb-2 p-2"
@@ -555,6 +558,26 @@
   </div>
 </div>
 
+
+<!-- Workpoint Modal -->
+<div class="modal fade " id="workpointModal">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h5 class="modal-title">Workpoint Efficiency</h5>
+        
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p>Define what level of "utilization" or "efficiency" different types of workpoints should have in your space program.</p>
+        <div id="insertModalInputs" class="row"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-success" id="saveWorkpoints">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script src="/scripts/user/scenario/headcount/seats.js"></script>
 <script src="/js/preventDoubleClick.js"></script>

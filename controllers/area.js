@@ -283,6 +283,16 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
 
     individualSeats = 0;
 
+    // Work Point Stuff
+    if (!scenario.workpoints) {
+        scenario.workpoints = new Map();
+    } else {
+      for (let [category, values] of scenario.workpoints) {
+        values.totalSeats = 0;
+      }
+    }
+    const updatedCategories = new Set();
+
     if (scenario.designAssumptions.individualAllocation === "Standard") {
       let individualSeatsObject = getIndividualSeats(dynamicHeadcount, percentAssigned, assignedPercentEnclosed, dsr, sharedPercentEnclosed)
       
@@ -457,10 +467,25 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       allocationUnits['individual seats'] = individualSeats;
       allocationUnits['sharing population'] = sharingPopulation;
     }
+
+    // Set Individual manually, retaining existing efficiency if available
+    scenario.workpoints.set("Individual", {
+      totalSeats: individualSeats,
+      efficiency: scenario.workpoints.get("Individual")?.efficiency || 100
+    });
+
+    scenario.totalWorkpoints = Math.round(individualSeats * scenario.workpoints.get("Individual").efficiency / 100)
       
   // Then Solve For Collaboration Space
   collabObject = calcCollabSpaces(turnedOnSpaces, individualSeats, designAssumptions, allocationUnits, scenario)
   collaborationSpace = collabObject.collaborationSpace
+
+  scenario.workpoints.set("Collaboration", {
+    totalSeats: collabObject.meetingRooms.seats + collabObject.openCollabs.seats,
+    efficiency: scenario.workpoints.get("Collaboration")?.efficiency || 100
+  });
+
+  scenario.totalWorkpoints += Math.round((collabObject.meetingRooms.seats + collabObject.openCollabs.seats) * scenario.workpoints.get("Collaboration").efficiency / 100)
 
   // Add collab space to running/dynamic area total
   totalNet += collabObject.net;
@@ -475,7 +500,36 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       totalNet += finalQty * size 
       totalUsable += (finalQty * size / (1 - (space.openEnclosed === 'Enclosed' ? designAssumptions.enclosedCirculation : designAssumptions.openCirculation) / 100))
       restOfSpace += (finalQty * size / (1 - (space.openEnclosed === 'Enclosed' ? designAssumptions.enclosedCirculation : designAssumptions.openCirculation) / 100) * (1 + designAssumptions.lossFactor / 100))
+
+      if (space.seats) {
+        updatedCategories.add(space.category);
+
+        if (!scenario.workpoints.has(space.category)) {
+            scenario.workpoints.set(space.category, {
+                totalSeats: 0,
+                efficiency: 100
+            });
+        }
+
+        const seatTotal = space.seats * space.finalQty;
+        scenario.workpoints.get(space.category).totalSeats += seatTotal;
+
+        scenario.totalWorkpoints += Math.round((seatTotal * scenario.workpoints.get(space.category).efficiency / 100))
+    }
   })
+
+  // Remove categories from workpoints that no longer have active spaces
+  for (let [category] of scenario.workpoints) {
+    if (category !== "Individual" && category !== "Collaboration" && !updatedCategories.has(category)) {
+        scenario.workpoints.delete(category);
+    }
+  }
+
+  console.log("scenario.workpoints");
+  console.log(scenario.workpoints);
+
+  console.log("Total Workpoints:");
+  console.log(scenario.totalWorkpoints)
 
   // Add those spaces to running/dynamic area total
   dynamicArea += restOfSpace;

@@ -44,27 +44,26 @@
   
   <div class="row">
     <div class="col-xxl-6">
-      <div class="card card-body grey-fill mb-3 ">
+      <div class="card card-body grey-fill mb-3 pb-0">
         <div class="row">
-          <div class="col-12">
-            <div class="row">
-              <div class="col-6">
-                <h4>Category Totals</h4>
-                <!-- Hold for workstations and offices -->
-                <% categoryTotals.forEach((totals, category) => { %>
-                  <div spaceCategory="<%= category.replace(/\s+/g, '-') %>" class="categoryTotals py-1 px-3">
+          <div class="col-6 d-flex flex-column">
+            <h4>Category Totals</h4>
+            <!-- Hold for workstations and offices -->
+            <% categoryTotals.forEach((totals, category) => { %>
+                <div spaceCategory="<%= category.replace(/\s+/g, '-') %>" class="categoryTotals py-1 px-3">
                     <%= category %>: <%= totals.rentableArea.toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %>
-                  </div>
-                <% }) %>
-                
-              </div>
-              <div class="col-6 mt-3 mb-0">
-                <canvas class="p-0 m-0" id="myDoughnutChart"></canvas>
-              </div>
-            </div>
+                </div>
+            <% }) %>
+        
+            <button id="moreChartsButton" class="btn btn-sm btn-outline-secondary mt-auto align-self-start mb-3">More <i class="fa-solid fa-chart-pie"></i></button>
           </div>
-          
+    
+
+          <div class="col-6 mt-3 mb-0">
+            <canvas class="p-0 m-0" id="myDoughnutChart"></canvas>
+          </div>
         </div>
+        
       </div>
     </div>
     <div class="col-xxl-6 d-grid">
@@ -89,7 +88,7 @@
             <a class="menu nav-link rounded-5" href="#factors" data-bs-toggle="tab">Design Factors</a>
           </li>
         </ul>
-        <div class="card-body ">
+        <div class="card-body pb-0">
           <div class="tab-content ">
             <!-- Ensure these tab-pane elements are direct children of the element with the "tab-content" class -->
             <div class="tab-pane fade show active " id="efficiency">
@@ -1210,6 +1209,9 @@
     }
   }
 
+  #moreChartsButton:hover {
+    background-color: #dadada; /* Dark grey color */
+  }
 
 
 </style>
