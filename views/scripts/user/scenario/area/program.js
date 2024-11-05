@@ -530,7 +530,7 @@ const letThereBeColor = () => {
   headers.forEach(header => {
     const spaceCategory = header.getAttribute('spaceCategory').replace(/-/g, ' '); // Retrieve the category name
     
-    const categoryColorObject = categoryColors.find(cat => cat.category.replace(/\s+/g, '-') === spaceCategory);
+    const categoryColorObject = categoryColors.find(cat => cat.category === spaceCategory);
     // console.log("Category Color Object ", categoryColorObject)
     let finalColor = '';
 
@@ -843,3 +843,74 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
     videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
   }
 });
+
+
+
+/////////////////////////////////////
+// PDF Report Generation
+/////////////////////////////////////
+document.addEventListener("DOMContentLoaded", () => {
+  const colorPicker = document.getElementById("colorValue"); // Ensure this is the ID of your color input in the modal
+  const color = '#7ac8e5';
+  colorPicker.value = color;
+  colorPicker.jscolor.fromString(color);
+})
+
+
+
+async function exportPDF() {
+  try {
+    const colorPickerValue = document.getElementById("colorValue").value;
+    const getUrl = `/users/projects/${projectId}/scenarios/${scenarioId}/retrieveExportData`;
+    const postUrl = `/users/projects/${projectId}/scenarios/${scenarioId}/export-pdf`;
+
+    // Fetch the data needed for the PDF
+    const responseData = await fetch(getUrl, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    if (!responseData.ok) {
+      throw new Error('Failed to retrieve export data');
+    }
+
+    const { data } = await responseData.json();
+    data.color = colorPickerValue;
+
+    // Send the data to the PDF generation route
+    const response = await fetch(postUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to generate PDF');
+    }
+
+    // Create a blob and trigger the download
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Pokydo_Report.pdf';
+    a.click();
+    window.URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error('Error exporting PDF:', error);
+    showAlert('Error generating report', 'danger');
+  }
+}
+
+
+
+const exportButton = document.getElementById("exportPdfButton")
+const exportSpinner = document.getElementById("exportPdfSpinner")
+
+exportButton.addEventListener("click", async () => {
+  exportButton.disabled = true
+  exportSpinner.classList.remove("d-none")
+  await exportPDF();
+  exportButton.disabled = false
+  exportSpinner.classList.add("d-none")
+})

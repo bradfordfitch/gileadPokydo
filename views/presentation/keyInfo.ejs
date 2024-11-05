@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+    <meta charset="UTF-8" />
+    <title>Pokydo PDF Test</title>
+    <!-- Bootstrap CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL"></script>
+    </head>
+
+    <body>
+        <main class="mx-5 px-1 mt-5 pt-4">
+            <h1>Key Info</h1>
+            <hr class="mt-0">
+            <div class="row">
+                <div class="col-5">
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= population %></h2>
+                                <h5 class="text-center">Total HC</h5>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= sharingPopulation %></h2>
+                                <h5 class="text-center">Sharing Population</h5>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= individualSeats %></h2>
+                                <h5 class="text-center">Individual seats</h5>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h3 class="text-center"><%= effectiveSharingRatio %> : 1<%= effectiveSharingRatio === 1 ? '' : effectiveSharingRatio.length === 2 ? '.0' : '.00' %></h3>
+                                <h5 class="text-center">Sharing ratio</h5>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= rentablePerSeat %></h2>
+                                <h5 class="text-center"><%= shortRentableUnitOfMeasurement %> / Seat</h5>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= rentablePerEmployee %></h2>
+                                <h5 class="text-center"><%= shortRentableUnitOfMeasurement %> / Person</h5>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= collaborationSettings %></h2>
+                                <h5 class="text-center">Collab Settings</h5>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= collaborationSeats %></h2>
+                                <h5 class="text-center">Collab Seats</h5>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h3><%= collaborationRatio %> : 1<%= collaborationRatio === 1 ? '' : collaborationRatio.length === 2 ? '.0' : '.00' %></h3>
+                                <h5 class="text-center">Collab Ratio</h5>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= totalWorkpoints %></h2>
+                                <h5 class="text-center">Workpoints</h5>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-7">
+                    <div class="row mb-3">
+                        <div class="col-3">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= Math.round(totalRentable).toLocaleString("en-US") %></h2>
+                                <h5 class="text-center"><%= shortRentableUnitOfMeasurement %></h5>
+                            </div>
+                        </div>
+                        <div class="col-3">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= Math.round(totalUsable).toLocaleString("en-US") %></h2>
+                                <h5 class="text-center"><%= shortUsableUnitOfMeasurement %></h5>
+                            </div>
+                        </div>
+                        <div class="col-3">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= Math.round(totalNet).toLocaleString("en-US") %></h2>
+                                <h5 class="text-center"><%= shortNetUnitOfMeasurement %></h5>
+                            </div>
+                        </div>
+                        <div class="col-3">
+                            <div class="card card-body f-dlex align-items-center h-100">
+                                <h2><%= numFloors %></h2>
+                                <h5 class="text-center">Floor<%= numFloors > 1 ? 's' : '' %></h5>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-6 me-0 pe-0">
+                            <h4>Category Totals</h4>
+
+                            <% const backupColorClasses = [
+                                '#007BFF', // Primary
+                                '#6C757D', // Secondary
+                                '#28A745', // Success
+                                '#DC3545', // Danger
+                                '#FFC107', // Warning
+                                '#0dcaf0', // Info
+                                '#F8F9FA', // Light
+                                '#343A40', // Dark
+                            ];
+                            let backupColorIndex = 0; %>
+
+                            <% function getBrightness(colorHex) {
+                                // Remove the hash at the start if it's there
+                                colorHex = colorHex.replace('#', '');
+                              
+                                // Parse the r, g, b values
+                                const r = parseInt(colorHex.substr(0, 2), 16);
+                                const g = parseInt(colorHex.substr(2, 2), 16);
+                                const b = parseInt(colorHex.substr(4, 2), 16);
+                              
+                                // Calculate brightness using YIQ equation
+                                return ((r * 299) + (g * 587) + (b * 114)) / 1000;
+                            }
+                              
+                            // Function to determine the font color based on the brightness
+                            function fontColorBasedOnBrightness(colorHex) {
+                                // Dark background, return white; light background, return black
+                                return getBrightness(colorHex) > 128 ? '#000000' : '#FFFFFF';
+                            } %>
+
+                            <!-- Hold for workstations and offices -->
+                            <% for (let category in categoryTotals) { %>
+                                <% let categoryColor = categoryColors.find(c => c.category === category).color
+                                    if (!categoryColor) {
+                                      categoryColor = backupColorClasses[backupColorIndex]  
+                                      backupColorIndex += 1;
+                                    } 
+                                    const fontColor = fontColorBasedOnBrightness(categoryColor)
+                                %>
+                                <div spaceCategory="<%= category.replace(/\s+/g, '-') %>" class="categoryTotals py-1 px-3" style="background-color: <%= categoryColor %>; color: <%= fontColor %>;">
+                                    <%= category %>: <%= categoryTotals[category].rentableArea.toLocaleString("en-US") %> <%= shortRentableUnitOfMeasurement %>
+                                </div>
+                            <% } %>
+                        </div>
+                        <div class="col-6 mx-0 pe-5 ps-0">
+                            <img src="<%= chartImage %>" alt="Doughnut Chart" style="width:100%; min-width: 400px;" class="mt-2 me-5">
+                        </div>
+                    </div>
+                    <div class="row mt-5">
+                        <p class="fw-light text-center">
+                            Open Circulation: <%= openCirculation %>% | Enclosed Circulation: <%= enclosedCirculation %>% | Loss Factor: <%= lossFactor %>%
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+    </body>
+</html>

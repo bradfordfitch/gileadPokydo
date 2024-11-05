@@ -2238,7 +2238,11 @@ const letThereBeColor = () => {
 
     // console.log("Category: ", spaceCategory);
 
-    const categoryColorObject = categoryColors.find(cat => cat.category.replace(/\s+/g, '-') === spaceCategory);
+    // console.log("Space Card Caregory: ", spaceCategory)
+    // console.log("Category Colors:")
+    // console.log(categoryColors)
+
+    const categoryColorObject = categoryColors.find(cat => cat.category === spaceCategory);
     // console.log("Category Color Object ", categoryColorObject)
     let finalColor = '';
 

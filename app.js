@@ -4151,8 +4151,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
   const programHelper = area.organizeSpaces(turnedOnSpaces);
 
   const { workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId);
-  console.log("Workstations: ")
-  console.log(workstations)
+  // console.log("Workstations: ")
+  // console.log(workstations)
 
   // START Stuff for parsing workstation totals now that it's more complicated due to advanced assumptions
   function combineWorkstations(workstations) {
@@ -4414,38 +4414,54 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/updateCategoryColor", i
   try {
     const { scenarioId } = req.params;
     const { category, color } = req.body;
-  
+
     const scenario = await Scenario.findById(scenarioId);
-  
+
     if (!scenario) {
       return res.status(404).json({ success: false, message: "Scenario not found" });
     }
 
     // Initialize categoryColors if it doesn't exist
-    if (!scenario.categoryColors) {
+    if (!Array.isArray(scenario.categoryColors)) {
       scenario.categoryColors = [];
     }
-  
-    // Check if the category already has a color set
+
+    console.log("Category Colors Pre Update")
+    console.log(scenario.categoryColors)
+
+    // Add or update the current category and color
     const colorCategoryIndex = scenario.categoryColors.findIndex(c => c.category === category);
-  
+
     if (colorCategoryIndex > -1) {
-      // Category exists, update the color
       scenario.categoryColors[colorCategoryIndex].color = color;
     } else {
-      // Category does not exist, add a new color category
       scenario.categoryColors.push({ category, color });
     }
-  
+
+    // Clean up duplicate entries, keeping only the latest for each category
+    const uniqueCategoryColors = scenario.categoryColors.reduce((acc, current) => {
+      const existingIndex = acc.findIndex(item => item.category === current.category);
+      if (existingIndex > -1) {
+        acc[existingIndex] = current; // Overwrite with the latest color
+      } else {
+        acc.push(current);
+      }
+      return acc;
+    }, []);
+
+    // Update scenario.categoryColors with the cleaned-up array
+    scenario.categoryColors = uniqueCategoryColors;
+
     // Save the updated scenario
     await scenario.save();
-  
+
     res.json({ success: true, message: "Category color updated", categoryColors: scenario.categoryColors });
   } catch (error) {
     console.error("Error updating category color:", error);
     res.status(500).json({ success: false, message: "Error updating category color" });
   }
 }));
+
 
 
 // For async filling the table form jumping between useDefautl
@@ -10015,12 +10031,280 @@ app.get('/export-pdf', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   res.render('presentation/getTest')
 }))
 
-app.post('/export-pdf', async (req, res) => {
+app.get('/users/projects/:projectId/scenarios/:scenarioId/retrieveExportData', isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  
+  // Find the master scenario
+  const project = await Project.findById(projectId);
+
+  if (!project) {
+    return res.json({ status: "error", message: "Project not found" });
+  }
+
+  // Find the master scenario
+  const scenario = await Scenario.findById(scenarioId).populate('departments');
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  // Calc Sharing Population
+  
+  const turnedOnSpaces = scenario.spaces.filter(space => space.onByDefault === true)
+
+  let programHelper;
+  let combinedWorkstations;
+  let combinedOffices;
+
+  if (scenario.flow === 'Headcount') {
+    programHelper = programFunctions.organizeSpaces(turnedOnSpaces);
+  } else {
+    programHelper = area.organizeSpaces(turnedOnSpaces);
+
+    const { workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId);
+
+    // START Stuff for parsing workstation totals now that it's more complicated due to advanced assumptions
+    function combineWorkstations(workstations) {
+      const combinedWorkstations = {};
+    
+      const processSpaces = (spaces, type) => {
+        spaces.forEach(space => {
+          const id = space.object._id.toString();
+          if (!combinedWorkstations[id]) {
+            combinedWorkstations[id] = {
+              object: space.object,
+              assignedQty: 0,
+              sharedQty: 0,
+              totalQty: 0,
+            };
+          }
+          combinedWorkstations[id][type] += space.qty;
+          combinedWorkstations[id].totalQty += space.qty;
+        });
+      };
+    
+      processSpaces(workstations.assigned.spaces, 'assignedQty');
+      processSpaces(workstations.shared.spaces, 'sharedQty');
+    
+      return Object.values(combinedWorkstations);
+    }
+
+    function combineOffices(offices) {
+      const combinedOffices = {};
+    
+      const processSpaces = (spaces, type) => {
+        spaces.forEach(space => {
+          const id = space.object._id.toString();
+          if (!combinedOffices[id]) {
+            combinedOffices[id] = {
+              object: space.object,
+              assignedQty: 0,
+              sharedQty: 0,
+              totalQty: 0,
+            };
+          }
+          combinedOffices[id][type] += space.qty;
+          combinedOffices[id].totalQty += space.qty;
+        });
+      };
+    
+      processSpaces(offices.assigned.spaces, 'assignedQty');
+      processSpaces(offices.shared.spaces, 'sharedQty');
+    
+      return Object.values(combinedOffices);
+    }
+
+    combinedWorkstations = combineWorkstations(workstations);
+    combinedOffices = combineOffices(offices);
+  }
+
+  const individualSpace = programHelper.find(section => section.categoryName === 'Individual')
+  const collaborationSpace = programHelper.find(section => section.categoryName === 'Collaboration')
+  
+  const { workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId);
+  
+  // Department Summary
+  // Using this to organize departments a bit when user uses multiple roles
+  // for the same department name
+  let departmentsData = {};
+
+  if (scenario.flow === "Headcount") {
+    scenario.departments.forEach(dept => {
+      let deptName = dept.name;
+      let roleName = dept.role || 'No Role';
+    
+      if (!departmentsData[deptName]) {
+        departmentsData[deptName] = {
+          totalHeadcount: 0,
+          assignedWorkstations: 0,
+          sharedWorkstations: 0,
+          assignedOffices: 0,
+          sharedOffices: 0,
+          roles: {}
+        };
+      }
+    
+      if (!departmentsData[deptName].roles[roleName]) {
+        departmentsData[deptName].roles[roleName] = {
+          headcount: 0,
+          workstations: [],
+          offices: [],
+          qtyAssignedWorkstations: 0,
+          qtySharedWorkstations: 0,
+          qtyAssignedOffices: 0,
+          qtySharedOffices: 0
+        };
+      }
+    
+      let roleData = departmentsData[deptName].roles[roleName];
+      roleData.headcount += dept.planningHeadcount;
+    
+      if (scenario.designAssumptions.individualAllocation === 'Standard') {
+        roleData.workstations.push({
+          name: dept.individualWorkSeating.defaultWorkstation.fullName,
+          assignedQty: dept.seats.workstations.assigned,
+          sharedQty: dept.seats.workstations.shared
+        });
+    
+        roleData.offices.push({
+          name: dept.individualWorkSeating.defaultOffice.fullName,
+          assignedQty: dept.seats.offices.assigned,
+          sharedQty: dept.seats.offices.shared
+        });
+    
+        roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+        roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+        roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+        roleData.qtySharedOffices += dept.seats.offices.shared;
+    
+        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+        departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+        departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+        departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+        departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+    
+      } else if (scenario.designAssumptions.individualAllocation === 'Advanced') {
+        if (dept.individualWorkSeating.useDefault === true) {
+          dept.individualWorkSeating.workstations.forEach(ws => {
+            roleData.workstations.push({
+              name: ws.object.fullName,
+              assignedQty: ws.assignedQty,
+              sharedQty: ws.sharedQty
+            });
+    
+            roleData.qtyAssignedWorkstations += ws.assignedQty;
+            roleData.qtySharedWorkstations += ws.sharedQty;
+    
+            departmentsData[deptName].assignedWorkstations += ws.assignedQty;
+            departmentsData[deptName].sharedWorkstations += ws.sharedQty;
+          });
+    
+          dept.individualWorkSeating.offices.forEach(off => {
+            roleData.offices.push({
+              name: off.object.fullName,
+              assignedQty: off.assignedQty,
+              sharedQty: off.sharedQty
+            });
+    
+            roleData.qtyAssignedOffices += off.assignedQty;
+            roleData.qtySharedOffices += off.sharedQty;
+    
+            departmentsData[deptName].assignedOffices += off.assignedQty;
+            departmentsData[deptName].sharedOffices += off.sharedQty;
+          });
+    
+          departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+        } else {
+          roleData.workstations.push({
+            name: dept.individualWorkSeating.defaultWorkstation.fullName,
+            assignedQty: dept.seats.workstations.assigned,
+            sharedQty: dept.seats.workstations.shared
+          });
+    
+          roleData.offices.push({
+            name: dept.individualWorkSeating.defaultOffice.fullName,
+            assignedQty: dept.seats.offices.assigned,
+            sharedQty: dept.seats.offices.shared
+          });
+    
+          roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+          roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+          roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+          roleData.qtySharedOffices += dept.seats.offices.shared;
+    
+          departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+          departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+          departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+          departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+          departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+        }
+      }
+    });
+  }
+    
+
+  let data = {
+    projectName: project.name,
+    scenarioName: scenario.name,
+    unitOfMeasurement: project.unitOfMeasurement,
+    shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
+    shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
+    shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
+    population: scenario.flow === 'Headcount' ? scenario.planningPopulation : scenario.dynamicHeadcount,
+    sharingPopulation: scenario.sharingPopulation,
+    numWorkstations: scenario.summaryStats.workstations.all,
+    numOffices: scenario.summaryStats.offices.all,
+    individualSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    percentAssigned: Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * 100),
+    effectiveSharingRatio: ((scenario.flow === 'Headcount' ? scenario.planningPopulation : scenario.dynamicHeadcount) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2),
+    rentablePerSeat:  Math.round(scenario.totalArea.rentable / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)),
+    rentablePerEmployee: Math.round(scenario.totalArea.rentable / (scenario.flow === 'Headcount' ? scenario.planningPopulation : scenario.dynamicHeadcount)),
+    usablePerSeat: Math.round(scenario.totalArea.usable / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)),
+    usablePerEmployee: Math.round(scenario.totalArea.usable / (scenario.flow === 'Headcount' ? scenario.planningPopulation : scenario.dynamicHeadcount)),
+    totalRentable: scenario.totalArea.rentable,
+    totalUsable: scenario.totalArea.usable,
+    totalNet: scenario.totalArea.net,
+    numFloors: scenario.designAssumptions.numFloors,
+    openCirculation: scenario.designAssumptions.openCirculation, 
+    enclosedCirculation: scenario.designAssumptions.enclosedCirculation,
+    lossFactor: scenario.designAssumptions.lossFactor,
+    categoryTotals: scenario.categoryTotals,
+    collaborationSettings: scenario.summaryStats.meetingRooms.settings + scenario.summaryStats.openCollabs.settings,
+    meetingRooms: scenario.summaryStats.meetingRooms.settings,
+    openCollabs: scenario.summaryStats.openCollabs.settings,
+    meetingRoomSeats: scenario.summaryStats.meetingRooms.seats,
+    openCollabSeats: scenario.summaryStats.openCollabs.seats,
+    
+    collaborationSeats: scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats,
+    collaborationRatio: ((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2),
+    enclosedCollaborationRatio: (scenario.summaryStats.meetingRooms.seats / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2),
+    totalWorkpoints: scenario.totalWorkpoints,
+    workstations: scenario.workstations,
+    areaFlowWorkstations: workstations,
+    areaFlowOffices: offices,
+    offices: scenario.offices,
+    combinedWorkstations,
+    combinedOffices,
+    programHelper,
+    individualSpace,
+    collaborationSpace,
+    categoryColors: scenario.categoryColors,
+    workpoints: scenario.workpoints,
+    flow: scenario.flow,
+    departmentsData
+  }
+
+  res.json({status: "success", data})
+}))
+
+app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   try {
-      const data = { name: 'Sample Data' };
+      const data  = req.body
+      console.log("Data:")
+      console.log(data)
 
       // Generate combined PDF buffer
-      const pdfBuffer = await presentation.generateCombinedPDF(["test", "test2"], data);
+      const pdfBuffer = await presentation.generateCombinedPDF(["coverPage", "keyInfo", "individualSpace", "collaborationSpace", "remainingCategories"], data);
 
       // Send the combined PDF as a response
       res.set({
@@ -10032,7 +10316,7 @@ app.post('/export-pdf', async (req, res) => {
       console.error('Error generating PDF:', error);
       res.status(500).send('Failed to generate PDF');
   }
-});
+}));
 ///////////////////////
 // Error and Port Stuff
 ///////////////////////

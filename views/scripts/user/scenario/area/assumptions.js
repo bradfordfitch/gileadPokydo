@@ -3009,7 +3009,7 @@ const letThereBeColor = () => {
     // console.log("CATEGORY COLORS: ")
     // console.log(categoryColors)
 
-    const categoryColorObject = categoryColors.find(cat => cat.category.replace(/\s+/g, '-') === spaceCategory);
+    const categoryColorObject = categoryColors.find(cat => cat.category === spaceCategory);
     console.log("Category Color Object ", categoryColorObject)
     let finalColor = '';
 

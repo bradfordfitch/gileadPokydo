@@ -293,6 +293,14 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     }
     const updatedCategories = new Set();
 
+    scenario.summaryStats.workstations.assigned = 0
+    scenario.summaryStats.workstations.shared = 0
+    scenario.summaryStats.workstations.all = 0
+
+    scenario.summaryStats.offices.assigned = 0
+    scenario.summaryStats.offices.shared = 0
+    scenario.summaryStats.offices.all = 0
+
     if (scenario.designAssumptions.individualAllocation === "Standard") {
       let individualSeatsObject = getIndividualSeats(dynamicHeadcount, percentAssigned, assignedPercentEnclosed, dsr, sharedPercentEnclosed)
       
@@ -327,6 +335,14 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       // Add individual space to running/dynamic area total
       dynamicArea = individualSpace;
 
+      scenario.summaryStats.workstations.assigned += assignedWorkstations
+      scenario.summaryStats.workstations.shared += sharedWorkstations
+      scenario.summaryStats.workstations.all += (assignedWorkstations + sharedWorkstations)
+
+      scenario.summaryStats.offices.assigned += assignedOffices
+      scenario.summaryStats.offices.shared += sharedOffices
+      scenario.summaryStats.offices.all += (assignedOffices + sharedOffices)
+
       totalNet += ((assignedWorkstations + sharedWorkstations) * workstationSize + (assignedOffices + sharedOffices) * officeSize)
       totalUsable += ((assignedWorkstations + sharedWorkstations) * workstationSize / (1 - designAssumptions.openCirculation / 100)) + ((assignedOffices + sharedOffices) * officeSize / (1 - designAssumptions.enclosedCirculation / 100))
     
@@ -358,6 +374,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           const composition = space.individualComposition.assignedComposition
           const qty = Math.round(composition / 100 * assignedSeats)
           individualSeats += qty
+          scenario.summaryStats.workstations.assigned += qty
           assignedWorkstationsObject.totalQty += qty
           assignedWorkstationsObject.spaces.push({ object: space, qty: qty })
 
@@ -370,6 +387,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           const composition = space.individualComposition.assignedComposition
           const qty = Math.round(composition / 100 * assignedSeats)
           individualSeats += qty
+          scenario.summaryStats.offices.assigned += qty
           assignedOfficesObject.totalQty += qty
           assignedOfficesObject.spaces.push({ object: space, qty: qty })
 
@@ -398,6 +416,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           // console.log("qty", qty)
 
           individualSeats += qty
+          scenario.summaryStats.workstations.assigned += qty
           assignedWorkstationsObject.totalQty += qty
           assignedWorkstationsObject.spaces.push({ object: space, qty: qty })
 
@@ -415,6 +434,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           // console.log("qty", qty)
 
           individualSeats += qty
+          scenario.summaryStats.offices.assigned += qty
           assignedOfficesObject.totalQty += qty
           assignedOfficesObject.spaces.push({ object: space, qty: qty })
 
@@ -432,6 +452,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           // console.log("qty", qty)
 
           individualSeats += qty
+          scenario.summaryStats.workstations.shared += qty
           sharedWorkstationsObject.totalQty += qty
           sharedWorkstationsObject.spaces.push({ object: space, qty: qty })
 
@@ -449,6 +470,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           // console.log("qty", qty)
 
           individualSeats += qty
+          scenario.summaryStats.offices.shared += qty
           sharedOfficesObject.totalQty += qty
           sharedOfficesObject.spaces.push({ object: space, qty: qty })
 
@@ -467,6 +489,8 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       allocationUnits['individual seats'] = individualSeats;
       allocationUnits['sharing population'] = sharingPopulation;
     }
+
+    scenario.sharingPopulation = allocationUnits['sharing population']
 
     // Set Individual manually, retaining existing efficiency if available
     scenario.workpoints.set("Individual", {
@@ -820,6 +844,11 @@ const calcCollabSpaces = (spaces, individualSeats, designAssumptions, allocation
             collaborationSpace += ((space.qty.initialQty + space.qty.escalations) * size / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100))
         })
     }
+
+    scenario.summaryStats.meetingRooms.settings = meetingRoomCount
+    scenario.summaryStats.meetingRooms.seats = meetingRoomSeats
+    scenario.summaryStats.openCollabs.settings = openCollabCount
+    scenario.summaryStats.openCollabs.seats = openCollabSeats
 
     return {"collaborationSpace": collaborationSpace, "meetingRooms": {"qty": meetingRoomCount, "seats": meetingRoomSeats}, "openCollabs": {"qty": openCollabCount, "seats": openCollabSeats}, "net": net, "usable": usable};
 }

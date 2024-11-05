@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+    <meta charset="UTF-8" />
+    <title>Pokydo PDF Test</title>
+    <!-- Bootstrap CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL"></script>
+    
+    <style>
+      tbody {
+          font-size: 0.9em; /* Adjust this value to make text smaller or larger */
+      }
+    </style>
+    </head>
+
+    <body>
+        
+        <main class="mx-5 px-1 mt-5 pt-4">
+          <div class="d-flex justify-content-between align-items-center">  
+            <span class="h1">Individual Space</span>
+            <% const categoryTotal = categoryTotals['Individual'] %>
+            <span class="h4"><%= Math.round(categoryTotal.rentableArea).toLocaleString("en-US") %> <%= shortRentableUnitOfMeasurement %> | <%= Math.round(categoryTotal.usableArea).toLocaleString("en-US") %> <%= shortUsableUnitOfMeasurement %> | <%= Math.round(categoryTotal.netArea).toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></span>
+          </div>
+          <hr class="mt-0">
+
+          <div class="row">
+            <div class="col-6">
+              <div class="row mb-3">
+                <div class="col-6">
+                    <div class="card card-body f-dlex align-items-center h-100">
+                        <h2><%= individualSeats %></h2>
+                        <h5 class="text-center">Individual seats</h5>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="card card-body f-dlex align-items-center h-100">
+                        <h3 class="text-center"><%= effectiveSharingRatio %> : 1<%= effectiveSharingRatio === 1 ? '' : effectiveSharingRatio.length === 2 ? '.0' : '.00' %></h3>
+                        <h5 class="text-center">Sharing ratio</h5>
+                    </div>
+                </div>
+              </div>
+              <div class="row mb-3">
+                <div class="col-6">
+                    <div class="card card-body f-dlex align-items-center h-100">
+                        <h2><%= Math.round(numOffices / individualSeats * 100) %>%</h2>
+                        <h5 class="text-center">Percent Offices</h5>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="card card-body f-dlex align-items-center h-100">
+                        <h3 class="text-center"><%= percentAssigned %>%</h3>
+                        <h5 class="text-center">Assigned Seats</h5>
+                    </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-6">
+              <% if (flow === "Headcount") { %>
+                <div class="col-12">
+                  <table class="table" style="width: 100%;">
+                    <thead>
+                      <tr>
+                        <th class="h4">Workstations</th>
+                        <th class="text-center">Assigned</th>
+                        <th class="text-center">Shared</th>
+                        <th class="text-center">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <% 
+                        const workstationKeys = Object.keys(workstations);
+                        for (let i = 0; i < workstationKeys.length; i++) {
+                          const workstationId = workstationKeys[i];
+                          const workstation = workstations[workstationId];
+                          let totalAssigned = 0;
+                          let totalShared = 0;
+                          let totalWorkstations = 0;
+                
+                          // Loop through each department in departmentsData
+                          const departmentKeys = Object.keys(departmentsData);
+                          for (let j = 0; j < departmentKeys.length; j++) {
+                            const deptName = departmentKeys[j];
+                            const dept = departmentsData[deptName];
+                            
+                            // Loop through each role in the department
+                            const roleKeys = Object.keys(dept.roles);
+                            for (let k = 0; k < roleKeys.length; k++) {
+                              const roleName = roleKeys[k];
+                              const role = dept.roles[roleName];
+                
+                              // Loop through the workstations in the role
+                              for (let l = 0; l < role.workstations.length; l++) {
+                                const ws = role.workstations[l];
+                                if (ws.name === workstation.name) {
+                                  totalAssigned += ws.assignedQty;
+                                  totalShared += ws.sharedQty;
+                                  totalWorkstations += (ws.assignedQty + ws.sharedQty);
+                                }
+                              }
+                            }
+                          }
+                      %>
+                        <tr>
+                          <td class="fw-bold"><%= workstation.name %></td>
+                          <td class="text-center"><%= totalAssigned %></td>
+                          <td class="text-center"><%= totalShared %></td>
+                          <td class="text-center"><%= totalWorkstations %></td>
+                        </tr>
+                      <% } %>
+                    </tbody>
+                  </table>
+                </div>
+                
+                <div class="col-12">
+                  <table class="table" style="width: 100%;">
+                    <thead>
+                      <tr>
+                        <th class="h4">Offices</th>
+                        <th class="text-center">Assigned</th>
+                        <th class="text-center">Shared</th>
+                        <th class="text-center">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <% 
+                        const officeKeys = Object.keys(offices);
+                        for (let i = 0; i < officeKeys.length; i++) {
+                          const officeId = officeKeys[i];
+                          const office = offices[officeId];
+                          let totalAssigned = 0;
+                          let totalShared = 0;
+                          let totalOffices = 0;
+    
+                          // Loop through each department in departmentsData
+                          const departmentKeys = Object.keys(departmentsData);
+                
+                          for (let j = 0; j < departmentKeys.length; j++) {
+                            const deptName = departmentKeys[j];
+                            const dept = departmentsData[deptName];
+                            
+                            // Loop through each role in the department
+                            const roleKeys = Object.keys(dept.roles);
+                            // Loop through each role in the department
+                            for (let k = 0; k < roleKeys.length; k++) {
+                              const roleName = roleKeys[k];
+                              const role = dept.roles[roleName];
+                
+                              // Loop through the offices in the role
+                              for (let l = 0; l < role.offices.length; l++) {
+                                const off = role.offices[l];
+                                if (off.name === office.name) {
+                                  totalAssigned += off.assignedQty;
+                                  totalShared += off.sharedQty;
+                                  totalOffices += (off.assignedQty + off.sharedQty);
+                                }
+                              }
+                            }
+                          }
+                      %>
+                        <tr>
+                          <td class="fw-bold"><%= office.name %></td>
+                          <td class="text-center"><%= totalAssigned %></td>
+                          <td class="text-center"><%= totalShared %></td>
+                          <td class="text-center"><%= totalOffices %></td>
+                        </tr>
+                      <% } %>
+                    </tbody>
+                  </table>
+                </div>            
+              <% } else { %>
+                <% if (numWorkstations > 0) { %>
+                  <div class="col-12">
+                    <table class="table" style="width: 100%;">
+                      <thead>
+                        <tr>
+                          <th class="h4">Workstations</th>
+                          <th class="text-center">Assigned</th>
+                          <th class="text-center">Shared</th>
+                          <th class="text-center">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% 
+                          const workstationMap = {};
+            
+                          areaFlowWorkstations.assigned.spaces.forEach(function(space) {
+                            const name = space.object.fullName;
+                            if (!workstationMap[name]) {
+                              workstationMap[name] = { assigned: 0, shared: 0 };
+                            }
+                            workstationMap[name].assigned += space.qty;
+                          });
+            
+                          areaFlowWorkstations.shared.spaces.forEach(function(space) {
+                            const name = space.object.fullName;
+                            if (!workstationMap[name]) {
+                              workstationMap[name] = { assigned: 0, shared: 0 };
+                            }
+                            workstationMap[name].shared += space.qty;
+                          });
+            
+                          Object.keys(workstationMap).forEach(function(name) {
+                            const total = workstationMap[name].assigned + workstationMap[name].shared;
+                        %>
+                          <tr>
+                            <td><%= name %></td>
+                            <td class="text-center"><%= workstationMap[name].assigned %></td>
+                            <td class="text-center"><%= workstationMap[name].shared %></td>
+                            <td class="text-center"><%= total %></td>
+                          </tr>
+                        <% }) %>
+                      </tbody>
+                    </table>
+                  </div>
+                <% } %>
+        
+                <% if (numOffices > 0) { %>
+                  <div class="col-12">
+                    <table class="table" style="width: 100%;">
+                      <thead>
+                        <tr>
+                          <th class="h4">Offices</th>
+                          <th class="text-center">Assigned</th>
+                          <th class="text-center">Shared</th>
+                          <th class="text-center">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% 
+                          const officeMap = {};
+            
+                          areaFlowOffices.assigned.spaces.forEach(function(space) {
+                            const name = space.object.fullName;
+                            if (!officeMap[name]) {
+                              officeMap[name] = { assigned: 0, shared: 0 };
+                            }
+                            officeMap[name].assigned += space.qty;
+                          });
+            
+                          areaFlowOffices.shared.spaces.forEach(function(space) {
+                            const name = space.object.fullName;
+                            if (!officeMap[name]) {
+                              officeMap[name] = { assigned: 0, shared: 0 };
+                            }
+                            officeMap[name].shared += space.qty;
+                          });
+            
+                          Object.keys(officeMap).forEach(function(name) {
+                            const total = officeMap[name].assigned + officeMap[name].shared;
+                        %>
+                          <tr>
+                            <td><%= name %></td>
+                            <td class="text-center"><%= officeMap[name].assigned %></td>
+                            <td class="text-center"><%= officeMap[name].shared %></td>
+                            <td class="text-center"><%= total %></td>
+                          </tr>
+                        <% }) %>
+                      </tbody>
+                    </table>
+                  </div>
+                <% } %>
+              <% } %>
+            </div>
+          </div>
+          
+
+
+          <div class="row">
+            <div class="col-6">
+              <% if (flow === 'Headcount') { %>
+                <% if (numWorkstations > 0) {%>
+                  <h5>Workstations</h5>
+                  <table class="table mb-3">
+                    <thead>
+                      <tr>
+                        <th scope="col">Space</th>
+                        <th class="text-center" scope="col">Qty</th>
+                        <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
+                        <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
+                        <th class="text-center" scope="col"><%= shortRentableUnitOfMeasurement %></th>
+                      </tr>
+                    </thead>
+                    <tbody class="table-group-divider">
+                      <% for (const key in workstations) { %>
+                        <% const workstation = workstations[key]; %>
+                        <tr>
+                          <td><%= workstation.name %> - <%= workstation.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                          <td class="text-center"><%= workstation.qty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(workstation.size * workstation.qty); %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - openCirculation / 100)); %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)); %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% } %>
+
+
+                    </tbody>
+                    
+                  </table>
+                <% } %>
+              <% } else { %>
+                <% if (numWorkstations > 0) {%>
+                  <h5>Workstations</h5>
+                  <table class="table mb-3 programTables">
+                    <thead class="programTables">
+                      <tr>
+                        <th scope="col">Space</th>
+                        <th class="text-center" scope="col">Qty</th>
+                        <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
+                        <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
+                        <th class="text-center" scope="col"><%= shortRentableUnitOfMeasurement %></th>
+                      </tr>
+                    </thead>
+                    <tbody class="table-group-divider programTables">
+                      <% combinedWorkstations.forEach(workstation => { %>
+                        <tr>
+                          <td><%= workstation.object.fullName %> - <%= workstation.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                          <td class="text-center"><%= workstation.totalQty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(workstation.object.size.size * workstation.totalQty) %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - openCirculation / 100)) %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% }) %>
+                    </tbody>
+                
+                  </table>
+                <% } %>
+              <% } %>
+            </div>
+            <div class="col-6">
+              <% if (flow === 'Headcount') { %>
+                <% if (numOffices > 0) {%>
+                  <h5>Offices</h5>
+                  <table class="table mb-3">
+                    <thead>
+                      <tr>
+                        <th scope="col">Space</th>
+                        <th class="text-center" scope="col">Qty</th>
+                        <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
+                        <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
+                        <th class="text-center" scope="col"><%= shortRentableUnitOfMeasurement %></th>
+                      </tr>
+                    </thead>
+                    <tbody class="table-group-divider">
+                      <% for (const key in offices) { %>
+                        <% const office = offices[key]; %>
+                        <tr>
+                          <td><%= office.name %> - <%= office.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                          <td class="text-center"><%= office.qty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(office.size * office.qty); %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - enclosedCirculation / 100)); %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)); %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% } %>
+                    </tbody>
+                  </table>
+                <% } %>
+              <% } else { %>
+                <% if (numOffices > 0) {%>
+                  <h5>Offices</h5>
+                  <table class="table mb-3 programTables">
+                    <thead class="programTables">
+                      <tr>
+                        <th scope="col">Space</th>
+                        <th class="text-center" scope="col">Qty</th>
+                        <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
+                        <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
+                        <th class="text-center" scope="col"><%= shortRentableUnitOfMeasurement %></th>
+                      </tr>
+                    </thead>
+                    <tbody class="table-group-divider programTables">
+                      <% combinedOffices.forEach(office => { %>
+                        <tr>
+                          <td><%= office.object.fullName %> - <%= office.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                          <td class="text-center"><%= office.totalQty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(office.object.size.size * office.totalQty) %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - enclosedCirculation / 100)) %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% }) %>
+                    </tbody>
+                  </table>
+                <% } %>
+              <% } %>
+            </div>
+          </div>
+
+          
+
+          
+        </main>
+
+    </body>
+</html>
