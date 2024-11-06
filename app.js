@@ -33,8 +33,6 @@ const cookieParser = require('cookie-parser');
 // Fancy Math Package
 const jStat = require('jstat');
 
-// For PDF Presentations
-const puppeteer = require('puppeteer');
 
 const {
   Space,
