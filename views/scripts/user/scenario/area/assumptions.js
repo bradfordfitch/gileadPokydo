@@ -940,7 +940,7 @@ function updateLevelOfSharing(value) {
       } else {
         // If all spaces are turned off, we need to add the category to the turned off spaces collapse containers
         if (categorySpaces.allOff === true) {
-          const parentCategoryCard = document.getElementById(`parentCategoryCard-${categorySpaces.category}`)
+          const parentCategoryCard = document.getElementById(`parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`)
           parentCategoryCard.remove()
           
           // Make sure the turned off categories card is visible

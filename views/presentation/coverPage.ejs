@@ -38,5 +38,12 @@
                 </div>
             </div>
         </main>
+    
+        <!-- Logo positioned in the bottom left corner -->
+        <% if (logo) {%>
+            <img src="<%= logo %>" alt="Company Logo"
+                style="position: absolute; bottom: 30px; left: 30px; max-width: 150px; max-height: 150px; width: auto; height: auto; background: none;">
+        <% } %>
+
     </body>
 </html>

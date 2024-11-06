@@ -830,7 +830,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                       <% const sequentialCategoryObject = categoryOrder.find(cat => cat.order === i); %>
                       <%  %>
                       <% if (sequentialCategoryObject) { %>
-                        <% const category = programHelper.find(cat => cat.categoryName === sequentialCategoryObject.category); %>
+                        <% const category = programHelper.find(cat => cat.categoryName.replace(/\s+/g, '-') === sequentialCategoryObject.category); %>
                         
                         <% if (category && category.categoryName !== 'Individual') { %>
                           <% const currentCategoryTotals = categoryTotals.get(category.categoryName) %> 

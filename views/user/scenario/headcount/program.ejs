@@ -18,6 +18,7 @@
   categoryColors="<%= JSON.stringify(categoryColors) %>"
   totalRentable="<%= scenario.totalArea.rentable %>"
   totalUsable="<%= scenario.totalArea.usable %>"
+  reportColor="<%= reportColor %>"
   >
 </div>
 
@@ -494,15 +495,36 @@
                 Export Excel <i class="fa-solid fa-file-arrow-down fa-md  text-white" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download an excel file of your space program."></i>
               </button>
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md-3">
               <h2>PDF Report</h2>
-              <p class="mb-0">Report Color Theme:</p >
+              <p class="mb-0">Report Color Theme:</p>
               <input data-jscolor="{}" id="colorValue">
+
+              <hr>
+                <p class="mb-1">Company Logo:</p>
+                <% if (logo) { %>
+                  <img src="<%= logo %>" class="card-img-top mb-2" alt="Company Image" style="max-height: 100px; max-width: 100px;">
+                <% } %>
+                
+                <% if (logo) {%>
+                  <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" href="#replaceLogo" role="button" aria-expanded="false" aria-controls="replaceLogo">
+                    Replace Current Logo
+                  </a>
+                  <div class="collapse" id="replaceLogo">
+                    <input class="mb-1" type="file" name="logo" id="logo" >
+                  </div>
+                <% } else { %>
+                  <input class="mb-1" type="file" name="logo" id="logo" >
+                <% } %>
+                
+              <hr>
+
               <button class="btn btn-primary btn-lg mt-3" id="exportPdfButton" style="display: block; visibility: visible;">
-                Export PDF
-                <span id="exportPdfSpinner" class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
-                <span class="visually-hidden" role="status">Loading...</span>
-              </button>
+                  Export PDF
+                  <span id="exportPdfSpinner" class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+                  <span class="visually-hidden" role="status">Loading...</span>
+              </button>  
+              
             </div>
           </div>
         </div>

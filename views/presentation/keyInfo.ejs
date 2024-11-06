@@ -149,11 +149,15 @@
 
                             <!-- Hold for workstations and offices -->
                             <% for (let category in categoryTotals) { %>
-                                <% let categoryColor = categoryColors.find(c => c.category === category).color
+                                <% 
+                                    let colorEntry = categoryColors.find(c => c.category === category);
+                                    let categoryColor = colorEntry ? colorEntry.color : null;
+
                                     if (!categoryColor) {
-                                      categoryColor = backupColorClasses[backupColorIndex]  
-                                      backupColorIndex += 1;
-                                    } 
+                                        categoryColor = backupColorClasses[backupColorIndex];
+                                        backupColorIndex += 1;
+                                    }
+
                                     const fontColor = fontColorBasedOnBrightness(categoryColor)
                                 %>
                                 <div spaceCategory="<%= category.replace(/\s+/g, '-') %>" class="categoryTotals py-1 px-3" style="background-color: <%= categoryColor %>; color: <%= fontColor %>;">

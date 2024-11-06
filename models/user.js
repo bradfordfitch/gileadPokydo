@@ -65,6 +65,12 @@
             type: Number,
             default: 10,
             required: true
+        },
+        logo: {
+            type: String,
+        },
+        reportColor: {
+            type: String
         }
     })
 

@@ -959,13 +959,87 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
 /////////////////////////////////////
 // PDF Report Generation
 /////////////////////////////////////
+const exportButton = document.getElementById("exportPdfButton")
+const exportSpinner = document.getElementById("exportPdfSpinner")
+
 document.addEventListener("DOMContentLoaded", () => {
   const colorPicker = document.getElementById("colorValue"); // Ensure this is the ID of your color input in the modal
-  const color = '#7ac8e5';
+  const reportColor = document.getElementById("data").getAttribute("reportColor");
+  let color;
+  if (reportColor) {
+    color = reportColor;
+  } else {
+    color = '#7ac8e5';
+  }
+  // const color =  '#7ac8e5';
   colorPicker.value = color;
   colorPicker.jscolor.fromString(color);
 })
 
+document.getElementById("logo").addEventListener("change", async function () {
+  exportButton.disabled = true;
+  
+  const fileInput = document.getElementById("logo");
+  
+  if (fileInput.files.length === 0) {
+    console.error("No file selected.");
+    return;
+  }
+
+  // Prepare form data
+  const formData = new FormData();
+  formData.append("logo", fileInput.files[0]);
+
+  try {
+    showAlert("Saving logo...", "primary", true)
+    // Send the file with a PUT request
+    const response = await fetch("/users/updateCompanyLogo", {
+      method: "PUT",
+      body: formData,
+      headers: {
+        // Include CSRF token or other headers if required
+      }
+    });
+
+    const result = await response.json();
+
+    if (result.status === "success") {
+      console.log("Logo updated successfully!");
+      // Optionally refresh or update the UI to show the new logo
+      showAlert("Logo saved to your company account.", "success")
+    }
+  } catch (error) {
+    showAlert("Problem saving logo", "danger")
+    console.error("An error occurred:", error);
+  }
+
+  exportButton.disabled = false;
+});
+
+document.getElementById("colorValue").addEventListener("change", async function () {
+  const color = document.getElementById("colorValue").value
+  
+  console.log("Color: ", color)
+  showAlert("Saving report color...", "primary", true)
+
+  fetch("/users/updateReportColor", {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({color})
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    showAlert("Saved", 'success') 
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    showAlert('Error saving color', 'danger');
+  })
+})
 
 
 async function exportPDF() {
@@ -1011,11 +1085,6 @@ async function exportPDF() {
     showAlert('Error generating report', 'danger');
   }
 }
-
-
-
-const exportButton = document.getElementById("exportPdfButton")
-const exportSpinner = document.getElementById("exportPdfSpinner")
 
 exportButton.addEventListener("click", async () => {
   exportButton.disabled = true

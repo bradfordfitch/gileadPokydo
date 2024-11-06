@@ -34,6 +34,45 @@ async function processUploadedImages(req, res, next) {
     }
 }
 
+async function processUploadedSingleImage(req, res, next) {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ status: "error", message: "No image file uploaded" });
+        }
+
+        // Retrieve pHash directly from Cloudinary using the public ID
+        const uploadResult = await cloudinary.api.resource(req.file.filename, { phash: true });
+        const hash = uploadResult.phash;
+        const existingImage = await Image.findOne({ hash });
+
+        let imageFile;
+
+        if (existingImage) {
+            existingImage.referenceCount += 1;
+            await existingImage.save();
+
+            // Delete the newly uploaded image from Cloudinary since it is a duplicate
+            await cloudinary.uploader.destroy(req.file.filename);
+
+            imageFile = { url: existingImage.url, filename: existingImage.filename, hash: existingImage.hash };
+        } else {
+            const newImage = await Image.create({
+                url: uploadResult.secure_url,
+                filename: req.file.filename,
+                hash,
+                referenceCount: 1,
+            });
+            imageFile = { url: newImage.url, filename: newImage.filename, hash: newImage.hash };
+        }
+
+        req.body.image = imageFile;
+        next();
+    } catch (error) {
+        next(error);
+    }
+}
+
+
 // Increment the reference count for an image
 async function incrementImageReference(hash) {
     let image = await Image.findOne({ hash });
@@ -84,5 +123,6 @@ module.exports = {
     processUploadedImages,
     incrementImageReference,
     decrementImageReference,
-    generateSignedUrl
+    generateSignedUrl,
+    processUploadedSingleImage
 };

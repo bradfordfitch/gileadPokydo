@@ -3753,6 +3753,19 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     return res.redirect(`/user/projects/${projectId}`);
   }
 
+  const user = await User.findById(req.user._id).populate("account")
+  
+  if (!user) {
+    return res.json({ status: "error", message: "User not found" });
+  }
+  
+  const account = await Company.findById(user.account._id)
+
+  if (!account) {
+    return res.json({ status: "error", message: "Account not found" });
+  }
+
+
   const { spaces } = scenario;
 
   const spacesWithQty = spaces.filter((space) => {
@@ -4016,7 +4029,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     attributes,
     missingCollaborationData,
     categoryColors: scenario.categoryColors,
-    totalAttributeCost
+    totalAttributeCost,
+    reportColor: account.reportColor ? account.reportColor : '',
+    logo: account.logo ? account.logo : ''
   });
    
 }));
@@ -4141,6 +4156,22 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
     req.flash('error', "Cannot find that scenario");
     return res.redirect(`/user/projects/${projectId}`);
   }
+
+  const user = await User.findById(req.user._id).populate("account")
+  
+  if (!user) {
+    return res.json({ status: "error", message: "User not found" });
+  }
+  
+  const account = await Company.findById(user.account._id)
+
+  if (!account) {
+    return res.json({ status: "error", message: "Account not found" });
+  }
+
+  console.log("Account:")
+  console.log(account)
+
 
   console.log('Hit get program')
   
@@ -4373,7 +4404,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
     categoryColors: scenario.categoryColors, 
     totalAttributeCost, 
     combinedWorkstations, 
-    combinedOffices 
+    combinedOffices,
+    reportColor: account.reportColor ? account.reportColor : '',
+    logo: account.logo ? account.logo : ''
   });
 }));
 
@@ -4702,6 +4735,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
   })
 
   const programHelper = area.organizeSpaces(turnedOnSpaces);
+
+  console.log("Category Order:")
+  console.log(scenario.categoryOrder)
 
   res.render("user/scenario/area/assumptions", {
     projectName: project.name, 
@@ -10048,6 +10084,18 @@ app.get('/users/projects/:projectId/scenarios/:scenarioId/retrieveExportData', i
     return res.json({ status: "error", message: "Scenario not found" });
   }
 
+  const user = await User.findById(req.user._id).populate("account")
+  
+  if (!user) {
+    return res.json({ status: "error", message: "User not found" });
+  }
+  
+  const account = await Company.findById(user.account._id)
+
+  if (!account) {
+    return res.json({ status: "error", message: "Account not found" });
+  }
+
   // Calc Sharing Population
   
   const turnedOnSpaces = scenario.spaces.filter(space => space.onByDefault === true)
@@ -10291,7 +10339,8 @@ app.get('/users/projects/:projectId/scenarios/:scenarioId/retrieveExportData', i
     categoryColors: scenario.categoryColors,
     workpoints: scenario.workpoints,
     flow: scenario.flow,
-    departmentsData
+    departmentsData,
+    logo: account.logo
   }
 
   res.json({status: "success", data})
@@ -10317,6 +10366,65 @@ app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLogged
       res.status(500).send('Failed to generate PDF');
   }
 }));
+
+app.put("/users/updateCompanyLogo", isLoggedIn, upload.single('logo'), imageFunctions.processUploadedSingleImage, catchAsync(async (req, res) => {
+  // console.log("Hit update company logo")
+
+  const user = await User.findById(req.user._id).populate("account")
+  
+  if (!user) {
+    return res.json({ status: "error", message: "User not found" });
+  }
+  
+  const account = await Company.findById(user.account._id)
+
+  if (!account) {
+    return res.json({ status: "error", message: "Account not found" });
+  }
+
+  if (!req.body.image) {
+    return res.json({ status: "error", message: "Missing logo file!" });
+  }
+
+  account.logo = req.body.image.url
+
+  await account.save();
+
+  res.json({status: "success"})
+
+  // console.log("Image saved successfully on backend")
+}))
+
+app.put("/users/updateReportColor", isLoggedIn, catchAsync(async (req, res) => {
+  console.log("Hit update report color:")
+  console.log(req.body)
+  
+  const user = await User.findById(req.user._id).populate("account")
+  
+  if (!user) {
+    return res.json({ status: "error", message: "User not found" });
+  }
+  
+  const account = await Company.findById(user.account._id)
+
+  if (!account) {
+    return res.json({ status: "error", message: "Account not found" });
+  }
+  
+  console.log("req.body")
+  console.log(req.body)
+
+  if (! req.body.color) {
+    return res.json({ status: "error", message: "Missing logo file!" });
+  }
+
+  account.reportColor = req.body.color
+
+  await account.save();
+
+  res.json({status: "success"})
+}))
+
 ///////////////////////
 // Error and Port Stuff
 ///////////////////////

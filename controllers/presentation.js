@@ -19,18 +19,21 @@ const generateChartImage = async (categoryTotals, categoryColors) => {
     let backupColorIndex = 0; // Counter for backup colors
 
     for (let category in categoryTotals) {
-        let currentColor = categoryColors.find(c => c.category === category).color;
+        let colorEntry = categoryColors.find(c => c.category === category);
+        let currentColor = colorEntry ? colorEntry.color : null;
+
         if (!currentColor) {
             currentColor = backupColorClasses[backupColorIndex];
             backupColorIndex += 1;
         }
-        backgroundColors.push(currentColor)
+
+        backgroundColors.push(currentColor);
     }
 
-    console.log("Chart Data:")
-    console.log(data)
-    console.log("Background Colors:")
-    console.log(backgroundColors)
+    // console.log("Chart Data:")
+    // console.log(data)
+    // console.log("Background Colors:")
+    // console.log(backgroundColors)
 
     const chartData = {
         labels,
