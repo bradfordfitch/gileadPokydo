@@ -1042,9 +1042,12 @@ document.getElementById("colorValue").addEventListener("change", async function 
 })
 
 
-function exportPDF() {
-  const colorPickerValue = document.getElementById("colorValue").value;
-  const getUrl = `/users/projects/${projectId}/scenarios/${scenarioId}/retrieveExportData`;
+async function exportPDF() {
+  const exportButton = document.getElementById("exportPdfButton")
+  const exportSpinner = document.getElementById("exportPdfSpinner")
+  exportButton.disabled = true
+  exportSpinner.classList.remove("d-none")
+
   const postUrl = `/users/projects/${projectId}/scenarios/${scenarioId}/export-pdf`;
 
   // Fetch the data needed for the PDF
@@ -1069,17 +1072,15 @@ function exportPDF() {
     .catch(error => {
       console.error('Error exporting PDF:', error);
       showAlert('Error generating report', 'danger');
+    })
+    .finally(() => {
+      exportButton.disabled = false;
+      exportSpinner.classList.add("d-none");
     });
+
 }
 
 
 exportButton.addEventListener("click", async () => {
-  const exportButton = document.getElementById("exportPdfButton")
-  const exportSpinner = document.getElementById("exportPdfSpinner")
-  
-  exportButton.disabled = true
-  exportSpinner.classList.remove("d-none")
   await exportPDF();
-  exportButton.disabled = false
-  exportSpinner.classList.add("d-none")
 })
