@@ -77,12 +77,6 @@ const generateChartImage = async (categoryTotals, categoryColors) => {
     return `data:image/png;base64,${imageBuffer.toString('base64')}`;
 };
 
-
-
-
-
-
-
 module.exports.generateCombinedPDF = async (templates, data) => {
     const PDFMerger = (await import('pdf-merger-js')).default;  // Dynamically import PDFMerger
     const merger = new PDFMerger();  // Initialize PDFMerger
