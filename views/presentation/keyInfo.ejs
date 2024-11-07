@@ -148,20 +148,21 @@
                             } %>
 
                             <!-- Hold for workstations and offices -->
-                            <% for (let category in categoryTotals) { %>
+                            <% for (let [category, values] of categoryTotals.entries()) { %>
                                 <% 
+                                    console.log("Category: ", category);
                                     let colorEntry = categoryColors.find(c => c.category === category);
                                     let categoryColor = colorEntry ? colorEntry.color : null;
-
+                            
                                     if (!categoryColor) {
                                         categoryColor = backupColorClasses[backupColorIndex];
                                         backupColorIndex += 1;
                                     }
-
-                                    const fontColor = fontColorBasedOnBrightness(categoryColor)
+                            
+                                    const fontColor = fontColorBasedOnBrightness(categoryColor);
                                 %>
                                 <div spaceCategory="<%= category.replace(/\s+/g, '-') %>" class="categoryTotals py-1 px-3" style="background-color: <%= categoryColor %>; color: <%= fontColor %>;">
-                                    <%= category %>: <%= categoryTotals[category].rentableArea.toLocaleString("en-US") %> <%= shortRentableUnitOfMeasurement %>
+                                    <%= category %>: <%= values.rentableArea.toLocaleString("en-US") %> <%= shortRentableUnitOfMeasurement %>
                                 </div>
                             <% } %>
                         </div>

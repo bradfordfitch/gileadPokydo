@@ -6,6 +6,9 @@ const path = require('path');
 const { ChartJSNodeCanvas } = require('chartjs-node-canvas');
 
 const generateChartImage = async (categoryTotals, categoryColors) => {
+    // Convert categoryTotals from a Map to a plain object
+    categoryTotals = Object.fromEntries(categoryTotals);
+
     const width = 1500;
     const height = 1000;
     const chartJSNodeCanvas = new ChartJSNodeCanvas({ width, height });
@@ -13,10 +16,10 @@ const generateChartImage = async (categoryTotals, categoryColors) => {
     const totalRentableArea = Object.values(categoryTotals).reduce((acc, item) => acc + item.rentableArea, 0);
     const labels = Object.keys(categoryTotals);
     const data = Object.values(categoryTotals).map(item => item.rentableArea);
-    let backgroundColors = []
+    let backgroundColors = [];
 
-    const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"]; // Example hex codes
-    let backupColorIndex = 0; // Counter for backup colors
+    const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"];
+    let backupColorIndex = 0;
 
     for (let category in categoryTotals) {
         let colorEntry = categoryColors.find(c => c.category === category);
@@ -29,11 +32,6 @@ const generateChartImage = async (categoryTotals, categoryColors) => {
 
         backgroundColors.push(currentColor);
     }
-
-    // console.log("Chart Data:")
-    // console.log(data)
-    // console.log("Background Colors:")
-    // console.log(backgroundColors)
 
     const chartData = {
         labels,
@@ -51,11 +49,11 @@ const generateChartImage = async (categoryTotals, categoryColors) => {
             maintainAspectRatio: false,
             plugins: {
                 legend: {
-                    display: false, // Disable legend
+                    display: false,
                 }
             },
             cutout: '50%',
-            events: [], // Disable events to avoid unnecessary calculations for interactivity
+            events: [],
         },
         plugins: [{
             id: 'customDataLabels',
@@ -75,7 +73,7 @@ const generateChartImage = async (categoryTotals, categoryColors) => {
                     const y = chart.chartArea.height / 2 + Math.sin(centerAngle) * radius;
                     const percentage = Math.round((value / totalRentableArea) * 100);
 
-                    ctx.fillText(`${percentage}%`, x, y); // Draw percentage text at calculated position
+                    ctx.fillText(`${percentage}%`, x, y);
                 });
             }
         }]
@@ -85,6 +83,7 @@ const generateChartImage = async (categoryTotals, categoryColors) => {
     const image = await chartJSNodeCanvas.renderToDataURL(configuration);
     return image;
 };
+
 
 
 
@@ -112,7 +111,7 @@ module.exports.generateCombinedPDF = async (templates, data) => {
             for (let j = 0; j < numRemainingCategories; j++) {
                 const currentCategory = data.programHelper[categoryIndex];
                 const categoryName = currentCategory.categoryName;
-                const categoryTotal = data.categoryTotals[categoryName];
+                const categoryTotal = data.categoryTotals.get(categoryName);
 
                 const compiledTemplate = ejs.compile(templateContent);
                 const htmlContent = compiledTemplate({ categoryName, currentCategory, categoryTotal, ...data });

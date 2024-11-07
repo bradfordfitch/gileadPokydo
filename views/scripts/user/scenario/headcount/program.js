@@ -1042,51 +1042,41 @@ document.getElementById("colorValue").addEventListener("change", async function 
 })
 
 
-async function exportPDF() {
-  try {
-    const colorPickerValue = document.getElementById("colorValue").value;
-    const getUrl = `/users/projects/${projectId}/scenarios/${scenarioId}/retrieveExportData`;
-    const postUrl = `/users/projects/${projectId}/scenarios/${scenarioId}/export-pdf`;
+function exportPDF() {
+  const colorPickerValue = document.getElementById("colorValue").value;
+  const getUrl = `/users/projects/${projectId}/scenarios/${scenarioId}/retrieveExportData`;
+  const postUrl = `/users/projects/${projectId}/scenarios/${scenarioId}/export-pdf`;
 
-    // Fetch the data needed for the PDF
-    const responseData = await fetch(getUrl, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' }
+  // Fetch the data needed for the PDF
+  fetch(postUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' }
+  })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error('Failed to generate PDF');
+      }
+      return response.blob();
+    })
+    .then(blob => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Pokydo_Report.pdf';
+      a.click();
+      window.URL.revokeObjectURL(url);
+    })
+    .catch(error => {
+      console.error('Error exporting PDF:', error);
+      showAlert('Error generating report', 'danger');
     });
-
-    if (!responseData.ok) {
-      throw new Error('Failed to retrieve export data');
-    }
-
-    const { data } = await responseData.json();
-    data.color = colorPickerValue;
-
-    // Send the data to the PDF generation route
-    const response = await fetch(postUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to generate PDF');
-    }
-
-    // Create a blob and trigger the download
-    const blob = await response.blob();
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'Pokydo_Report.pdf';
-    a.click();
-    window.URL.revokeObjectURL(url);
-  } catch (error) {
-    console.error('Error exporting PDF:', error);
-    showAlert('Error generating report', 'danger');
-  }
 }
 
+
 exportButton.addEventListener("click", async () => {
+  const exportButton = document.getElementById("exportPdfButton")
+  const exportSpinner = document.getElementById("exportPdfSpinner")
+  
   exportButton.disabled = true
   exportSpinner.classList.remove("d-none")
   await exportPDF();

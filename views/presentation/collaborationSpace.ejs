@@ -13,7 +13,7 @@
         <main class="mx-5 px-1 mt-5 pt-4">
           <div class="d-flex justify-content-between align-items-center">  
             <span class="h1">Collaboration Space</span>
-            <% const categoryTotal = categoryTotals['Collaboration'] %>
+            <% const categoryTotal = categoryTotals.get("Collaboration") %>
             <span class="h4"><%= Math.round(categoryTotal.rentableArea).toLocaleString("en-US") %> <%= shortRentableUnitOfMeasurement %> | <%= Math.round(categoryTotal.usableArea).toLocaleString("en-US") %> <%= shortUsableUnitOfMeasurement %> | <%= Math.round(categoryTotal.netArea).toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></span>
           </div>
           <hr class="mt-0">
