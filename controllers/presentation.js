@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { chromium } = require("playwright-chromium");
 const ejs = require('ejs');
 const fs = require('fs');
 const path = require('path');
@@ -81,7 +81,7 @@ module.exports.generateCombinedPDF = async (templates, data) => {
     const PDFMerger = (await import('pdf-merger-js')).default;  // Dynamically import PDFMerger
     const merger = new PDFMerger();  // Initialize PDFMerger
 
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({ headless: true, chromiumSandbox: false });
     const context = await browser.newContext();
     const page = await context.newPage();
 
