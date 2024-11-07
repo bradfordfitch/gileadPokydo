@@ -3,86 +3,81 @@ const ejs = require('ejs');
 const fs = require('fs');
 const path = require('path');
 
-const { ChartJSNodeCanvas } = require('chartjs-node-canvas');
+
 
 const generateChartImage = async (categoryTotals, categoryColors) => {
-    // Convert categoryTotals from a Map to a plain object
-    categoryTotals = Object.fromEntries(categoryTotals);
-
-    const width = 1500;
-    const height = 1000;
-    const chartJSNodeCanvas = new ChartJSNodeCanvas({ width, height });
-
+    categoryTotals = Object.fromEntries(categoryTotals)
+    
     const totalRentableArea = Object.values(categoryTotals).reduce((acc, item) => acc + item.rentableArea, 0);
     const labels = Object.keys(categoryTotals);
     const data = Object.values(categoryTotals).map(item => item.rentableArea);
-    let backgroundColors = [];
+    const backgroundColors = [];
 
     const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"];
     let backupColorIndex = 0;
 
     for (let category in categoryTotals) {
         let colorEntry = categoryColors.find(c => c.category === category);
-        let currentColor = colorEntry ? colorEntry.color : null;
-
-        if (!currentColor) {
-            currentColor = backupColorClasses[backupColorIndex];
-            backupColorIndex += 1;
-        }
-
+        let currentColor = colorEntry ? colorEntry.color : backupColorClasses[backupColorIndex++];
         backgroundColors.push(currentColor);
     }
 
-    const chartData = {
-        labels,
-        datasets: [{
-            data,
-            backgroundColor: backgroundColors,
-        }],
-    };
+    const conicGradient = backgroundColors
+        .map((color, index) => {
+            const startPercent = (data.slice(0, index).reduce((a, b) => a + b, 0) / totalRentableArea) * 100;
+            const endPercent = (data.slice(0, index + 1).reduce((a, b) => a + b, 0) / totalRentableArea) * 100;
+            return `${color} ${startPercent}%, ${color} ${endPercent}%`;
+        })
+        .join(', ') + `, ${backgroundColors[backgroundColors.length - 1]} 100%`;
 
-    const configuration = {
-        type: 'doughnut',
-        data: chartData,
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: false,
+    const htmlContent = `
+        <html>
+        <body>
+            <style>
+                .chart-container {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    margin-top: 20px; /* Adds vertical space between the chart and other elements */
+                    height: 100vh;
                 }
-            },
-            cutout: '50%',
-            events: [],
-        },
-        plugins: [{
-            id: 'customDataLabels',
-            afterDraw: (chart) => {
-                const ctx = chart.ctx;
-                ctx.font = '55px Arial';
-                ctx.fillStyle = '#ffffff';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
+                .donut-chart {
+                    position: relative;
+                    width: 600px;
+                    height: 600px;
+                    border-radius: 50%;
+                    background: conic-gradient(${conicGradient});
+                }
+                .donut-chart::before {
+                    content: "";
+                    position: absolute;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    width: 55%; /* Inner circle size for donut effect */
+                    height: 55%;
+                    background: white;
+                    border-radius: 50%;
+                }
+            </style>
+            <div class="chart-container">
+                <div class="donut-chart"></div>
+            </div>
+        </body>
+        </html>`;
 
-                chart.data.datasets[0].data.forEach((value, index) => {
-                    const meta = chart.getDatasetMeta(0);
-                    const arc = meta.data[index];
-                    const centerAngle = (arc.startAngle + arc.endAngle) / 2;
-                    const radius = (arc.outerRadius + arc.innerRadius) / 2;
-                    const x = chart.chartArea.width / 2 + Math.cos(centerAngle) * radius;
-                    const y = chart.chartArea.height / 2 + Math.sin(centerAngle) * radius;
-                    const percentage = Math.round((value / totalRentableArea) * 100);
+    const browser = await chromium.launch();
+    const context = await browser.newContext({ viewport: { width: 1200, height: 1200 } });
+    const page = await context.newPage();
 
-                    ctx.fillText(`${percentage}%`, x, y);
-                });
-            }
-        }]
-    };
+    await page.setContent(htmlContent, { waitUntil: 'domcontentloaded' });
+    const imageBuffer = await page.screenshot({ type: 'png' });
+    await browser.close();
 
-    // Render the chart as a data URL (base64-encoded PNG)
-    const image = await chartJSNodeCanvas.renderToDataURL(configuration);
-    return image;
+    return `data:image/png;base64,${imageBuffer.toString('base64')}`;
 };
+
+
 
 
 
