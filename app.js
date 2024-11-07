@@ -10340,7 +10340,7 @@ app.get('/users/projects/:projectId/scenarios/:scenarioId/retrieveExportData', i
   res.json({status: "success", data})
 }))
 
-app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLoggedIn, verifyUser, async (req, res) => {
   console.log("Hit export pdf post")
     // const data  = req.body
     // console.log("Data:")
@@ -10605,10 +10605,10 @@ app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLogged
         collaborationRatio: ((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2),
         enclosedCollaborationRatio: (scenario.summaryStats.meetingRooms.seats / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2),
         totalWorkpoints: scenario.totalWorkpoints,
-        workstations:  Object.fromEntries(scenario.workstations),
+        workstations: scenario.flow === 'Headcount' ? Object.fromEntries(scenario.workstations) : '',
         areaFlowWorkstations: workstations,
         areaFlowOffices: offices,
-        offices: Object.fromEntries(scenario.offices),
+        offices: scenario.flow === 'Headcount' ? Object.fromEntries(scenario.offices) : '',
         combinedWorkstations,
         combinedOffices,
         programHelper,
@@ -10634,7 +10634,7 @@ app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLogged
         'Content-Disposition': 'attachment; filename="CombinedReport.pdf"',
     });
     res.send(pdfBuffer);
-}));
+});
 
 app.put("/users/updateCompanyLogo", isLoggedIn, upload.single('logo'), imageFunctions.processUploadedSingleImage, catchAsync(async (req, res) => {
   // console.log("Hit update company logo")
