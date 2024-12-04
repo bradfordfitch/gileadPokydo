@@ -1100,7 +1100,7 @@ exportButton.addEventListener("click", async () => {
   await exportPDF();
 })
 
-
+// Work Point Chart
 function createHorizontalStackedBarChart(workpointsMap, totalWorkpoints, categoryColors) {
   const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"];
   let backupColorIndex = 0;
@@ -1227,6 +1227,7 @@ function createHorizontalStackedBarChart(workpointsMap, totalWorkpoints, categor
   });
 }
 
+// Stress Test Chart
 function createBarChartWithXAxis(
   assignedIndividualSeats,
   sharedIndividualSeats,

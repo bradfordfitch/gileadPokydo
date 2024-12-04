@@ -1,132 +1,9 @@
 <% layout('layouts/boilerplate') %>
 
-<style>
-  .list-group-item:hover {
-    background-color: lightgray;
-  }
-
-  .menu.nav-link.active {
-    background-color: white !important;
-    color: #838586 !important; /* Ensures this color overrides other color declarations */
-  } 
-
-  .secondMenu.nav-link.active {
-    background-color: white !important;
-    color: #838586 !important; /* Ensures this color overrides other color declarations */
-  } 
-
-  .custom-rounded {
-    border-top-left-radius: 33px;
-    border-top-right-radius: 33px;
-    background-color: aliceblue;
-  }
-
-  .menu.nav-link:hover {
-    background-color: #f8f9fa !important; /* Light gray, example */
-    color: #838586 !important; /* Bootstrap primary color, example */
-    font-weight: bold !important;
-  }
-
-  .secondMenu.nav-link:hover {
-    background-color: #f8f9fa !important; /* Light gray, example */
-    color: #838586 !important; /* Bootstrap primary color, example */
-    font-weight: bold !important;
-  }
-
-    /* Assuming your .active class has specific styles */
-  .menu.nav-link.active { /* hover-active for visually mimicking active state */
-      background-color: #f8f9fa; /* Active background color */
-      color: #838586; 
-      font-weight: bold;
-  }
-
-    /* Assuming your .active class has specific styles */
-  .secondMenu.nav-link.active { /* hover-active for visually mimicking active state */
-      background-color: #f8f9fa; /* Active background color */
-      color: #838586; 
-      font-weight: bold;
-  }
-
-  /* Default nav-link style, ensure it matches your non-active state if needed */
-  .menu.nav-link {
-      background-color: transparent; /* Non-active background color */
-      color: white; /* Non-active text color */
-  }
-
-  /* Default nav-link style, ensure it matches your non-active state if needed */
-  .secondMenu.nav-link {
-      background-color: transparent; /* Non-active background color */
-      color: white; /* Non-active text color */
-  }
-
-  .menu.nav-link.active.nav-link-inactive {
-    background-color: transparent !important; /* Non-active background color */
-    color: white !important; /* Non-active text color */
-  }
-
-  .secondMenu.nav-link.active.nav-link-inactive {
-    background-color: transparent !important; /* Non-active background color */
-    color: white !important; /* Non-active text color */
-  }
-
-  /* Table Stuff */
-  .table {
-    background-color: transparent !important;
-    background: transparent !important;
-  }
-
-  /* If Bootstrap uses more specific selectors, you might need to match them */
-  .table thead th {
-    background-color: transparent !important;
-    background: transparent !important;
-  }
-
-  .table tbody tr {
-    background-color: transparent !important;
-    background: transparent !important;
-  }
-
-  .table td {
-    background-color: transparent !important;
-    background: transparent !important;
-  }
-  
-  /* Smaller font size for medium screens */
-  @media (max-width: 1100px) {
-    .responsive-nav .nav-link {
-      font-size: 0.7rem; /* Adjust this size as needed */
-    }
-  }
-
-  /* Even smaller font size for small screens */
-  @media (max-width: 576px) {
-    .responsive-nav .nav-link {
-      font-size: 0.3rem; /* Adjust this size as needed */
-    }
-  }
-
-  
-  /* Make sure the the navs stay on one row */
-  @media (min-width: 1415px) and (max-width: 1590px) {
-    .responsive-nav-2 .nav-link {
-      font-size: 0.7rem; /* Adjust this size as needed */
-    }
-  }
-
-  @media (min-width: 1400px) and (max-width: 1414px) {
-    .responsive-nav-2 .nav-link {
-      font-size: 0.65rem; /* Adjust this size as needed */
-    }
-  }
-
-  .card h2 {
-    white-space: nowrap; /* Ensures text stays in a single line */
-    overflow: hidden; /* Prevents text from spilling out */
-    text-overflow: ellipsis; /* Adds an ellipsis if the text overflows */
-    font-size: calc(1vw + 10px); /* Responsive font size, adjust as needed */
-    max-width: 100%; /* Ensures the text doesn't exceed the container width */
-  }
-</style>
+<% let tradWorkpoints = 0; %>
+<% if (workpoints.get("Individual") && workpoints.get("Collaboration")) { %>
+  <% tradWorkpoints = Math.round(workpoints.get("Individual").totalSeats * workpoints.get("Individual").efficiency / 100) + Math.round(workpoints.get("Collaboration").totalSeats * workpoints.get("Collaboration").efficiency / 100); %>
+<% } %>
 
 <!-- Hidden Div to store categoryTotals -->
 <div 
@@ -142,6 +19,13 @@
   totalRentable="<%= totalRentable %>"
   totalUsable="<%= totalUsable %>"
   reportColor="<%= reportColor %>"
+  total-workpoints="<%= totalWorkpoints %>"
+  workpoints="<%- JSON.stringify(Object.fromEntries(workpoints)).replace(/"/g, '&quot;') %>"
+  assigned-seats="<%= assignedSeats %>"
+  shared-seats="<%= sharedSeats %>"
+  alternate-workpoints="<%= totalWorkpoints - tradWorkpoints %>"
+  collaboration-workpoints="<%= workpoints.get("Collaboration") ? Math.round(workpoints.get("Collaboration").totalSeats * workpoints.get("Collaboration").efficiency / 100) : 0 %>"
+  total-population="<%= dynamicHeadcount %>"
   >
 </div>
 
@@ -219,17 +103,20 @@
           </li>
           <% if (currentRentable) { %>
             <li class="nav-item">
-              <a class="menu nav-link rounded-5" href="#spaceSavings" data-bs-toggle="tab">Space Savings</a>
+              <a class="menu nav-link rounded-5" href="#spaceSavings" data-bs-toggle="tab">Savings</a>
             </li>
           <% } %>
           <li class="nav-item">
-            <a class="menu nav-link rounded-5" href="#seats" data-bs-toggle="tab">Individual Seats</a>
+            <a class="menu nav-link rounded-5" href="#seats" data-bs-toggle="tab">Individual</a>
           </li>
           <li class="nav-item">
-            <a class="menu nav-link rounded-5" href="#collaboration" data-bs-toggle="tab">Collaboration Seats</a>
+            <a class="menu nav-link rounded-5" href="#collaboration" data-bs-toggle="tab">Collaboration</a>
           </li>
           <li class="nav-item">
-            <a class="menu nav-link rounded-5" href="#factors" data-bs-toggle="tab">Design Factors</a>
+            <a class="menu nav-link rounded-5" href="#workpoints" data-bs-toggle="tab">Workpoints</a>
+          </li>
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5" href="#factors" data-bs-toggle="tab">Factors</a>
           </li>
         </ul>
         <div class="card-body ">
@@ -240,13 +127,13 @@
                 <div class="row mb-3">
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100">
-                      <h2><%= dynamicHeadcount %></h2>
+                      <h2><%= dynamicHeadcount.toLocaleString("en-US") %></h2>
                       <h5>Population</h5>
                     </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100">
-                      <h2><%= workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty %></h2>
+                      <h2><%= (workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty).toLocaleString("en-US") %></h2>
                       <h5 class="text-center">Individual Seats</h5>
                     </div>
                   </div>
@@ -336,7 +223,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= workstations.assigned.totalQty %></h2>
+                        <h2 class="mb-1"><%= workstations.assigned.totalQty.toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Assigned Workstations</h5>
                       </div>
                     
@@ -344,7 +231,7 @@
                   <div class="col-4 d-flex flex-column">
 
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= offices.assigned.totalQty %></h2>
+                        <h2 class="mb-1"><%= offices.assigned.totalQty.toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Assigned Offices</h5>
                       </div>
                     
@@ -352,7 +239,7 @@
                   <div class="col-4 d-flex flex-column">
 
                     <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                      <h2 class="mb-1"><%= workstations.assigned.totalQty + offices.assigned.totalQty %></h2>
+                      <h2 class="mb-1"><%= (workstations.assigned.totalQty + offices.assigned.totalQty).toLocaleString("en-US") %></h2>
                       <h5 class="text-center mb-0">Assigned Seats</h5>
                     </div>
                     
@@ -362,7 +249,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                     <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                      <h2 class="mb-1"><%= workstations.shared.totalQty %></h2>
+                      <h2 class="mb-1"><%= workstations.shared.totalQty.toLocaleString("en-US") %></h2>
                       <h5 class="text-center mb-0">Shared Workstations</h5>
                     </div>
                     
@@ -370,7 +257,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                     <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                      <h2 class="mb-1"><%= offices.shared.totalQty %></h2>
+                      <h2 class="mb-1"><%= offices.shared.totalQty.toLocaleString("en-US") %></h2>
                       <h5 class="text-center mb-0">Shared Offices</h5>
                     </div>
                     
@@ -378,7 +265,7 @@
                   <div class="col-4 d-flex flex-column">
                       
                     <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                    <h2 class="mb-1"><%= workstations.shared.totalQty + offices.shared.totalQty %></h2>
+                    <h2 class="mb-1"><%= (workstations.shared.totalQty + offices.shared.totalQty).toLocaleString("en-US") %></h2>
                     <h5 class="text-center mb-0">Shared Seats</h5>
                     </div>
                       
@@ -392,7 +279,7 @@
                   <div class="col-4 d-flex flex-column">
                     <% if (meetingRooms && meetingRooms.qty > 0) {%>
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= meetingRooms.qty %></h2>
+                        <h2 class="mb-1"><%= meetingRooms.qty.toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Meeting Rooms</h5>
                       </div>
                     <% } %>
@@ -400,7 +287,7 @@
                   <div class="col-4 d-flex flex-column">
                       <% if (meetingRooms.qty && meetingRooms.qty > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= meetingRooms.seats %></h2>
+                          <h2 class="mb-1"><%= meetingRooms.seats.toLocaleString("en-US") %></h2>
                           <h5 class="text-center mb-0">Total Seats</h5>
                         </div>
                       <% } %>
@@ -422,7 +309,7 @@
                   <div class="col-4 d-flex flex-column">
                     <% if (openCollab && openCollab.qty > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= openCollab.qty %></h2>
+                          <h2 class="mb-1"><%= openCollab.qty.toLocaleString("en-US") %></h2>
                           <h5 class="text-center mb-0">Open Settings</h5>
                         </div>
                     <% } %>
@@ -430,7 +317,7 @@
                   <div class="col-4 d-flex flex-column">
                     <% if (openCollab && openCollab.qty > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= openCollab.seats %></h2>
+                          <h2 class="mb-1"><%= openCollab.seats.toLocaleString("en-US") %></h2>
                           <h5 class="text-center mb-0">Total Seats</h5>
                         </div>
                       <% } %>
@@ -446,6 +333,38 @@
                   </div>
                 </div>
               </div>
+            </div>
+            <div class="tab-pane fade" id="workpoints"> 
+              <div class="col">
+                <div class="row h-100 mb-3"> 
+                  <div class="col-4 d-flex flex-column">
+                    <% if (tradWorkpoints > 0) {%>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= tradWorkpoints.toLocaleString("en-US") %></h2>
+                        <h5 class="text-center mb-0">Traditional Workpoints</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (totalWorkpoints && totalWorkpoints > 0 && (totalWorkpoints - tradWorkpoints) > 0) { %>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= (totalWorkpoints - tradWorkpoints).toLocaleString("en-US") %></h2>
+                        <h5 class="text-center mb-0">Alternative Workpoints</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (totalWorkpoints && totalWorkpoints > 0) {%>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= totalWorkpoints.toLocaleString("en-US") %></h2>
+                        <h5 class="text-center mb-0">Total Workpoints</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                </div>
+              </div>
+              <h5>By Space Category:</h5>
+              <div id="workpointsChart" class=""></div>
             </div>
             <div class="tab-pane fade" id="factors">
               <div class="col">
@@ -489,6 +408,9 @@
           <% } %>
           <li class="nav-item">
             <a class="secondMenu nav-link rounded-5" href="#individualSeats" data-bs-toggle="tab">Individual Seats</a>
+          </li>
+          <li class="nav-item">
+            <a class="secondMenu nav-link rounded-5" href="#stressTestTab" data-bs-toggle="tab">Stress Test</a>
           </li>
           <li class="nav-item">
             <a class="secondMenu nav-link rounded-5" aria-current="true" href="#financials" data-bs-toggle="tab">Financial Estimates</a>
@@ -903,6 +825,9 @@
           </div>
         </div>
         
+        <div class="tab-pane fade px-3" id="stressTestTab" style="min-width: 1000px;">
+          <div id="stressTest" class="row"></div>
+        </div> 
   
         <div class="tab-pane fade" id="financials">
           <div class="col-xl-1 col-md-2 col-3 mb-3">
@@ -1077,9 +1002,138 @@
 </div>
 
 
+<style>
+  .list-group-item:hover {
+    background-color: lightgray;
+  }
 
+  .menu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
 
+  .secondMenu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
 
+  .custom-rounded {
+    border-top-left-radius: 33px;
+    border-top-right-radius: 33px;
+    background-color: aliceblue;
+  }
+
+  .menu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+  .secondMenu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .menu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .secondMenu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .menu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .secondMenu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  .menu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  .secondMenu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  /* Table Stuff */
+  .table {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  /* If Bootstrap uses more specific selectors, you might need to match them */
+  .table thead th {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .table tbody tr {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .table td {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
+  
+  /* Smaller font size for medium screens */
+  @media (max-width: 1100px) {
+    .responsive-nav .nav-link {
+      font-size: 0.7rem; /* Adjust this size as needed */
+    }
+  }
+
+  /* Even smaller font size for small screens */
+  @media (max-width: 576px) {
+    .responsive-nav .nav-link {
+      font-size: 0.3rem; /* Adjust this size as needed */
+    }
+  }
+
+  
+  /* Make sure the the navs stay on one row */
+  @media (min-width: 1415px) and (max-width: 1590px) {
+    .responsive-nav-2 .nav-link {
+      font-size: 0.7rem; /* Adjust this size as needed */
+    }
+  }
+
+  @media (min-width: 1400px) and (max-width: 1414px) {
+    .responsive-nav-2 .nav-link {
+      font-size: 0.65rem; /* Adjust this size as needed */
+    }
+  }
+
+  .card h2 {
+    white-space: nowrap; /* Ensures text stays in a single line */
+    overflow: hidden; /* Prevents text from spilling out */
+    text-overflow: ellipsis; /* Adds an ellipsis if the text overflows */
+    font-size: calc(1vw + 10px); /* Responsive font size, adjust as needed */
+    max-width: 100%; /* Ensures the text doesn't exceed the container width */
+  }
+
+  .x-axis-label {
+    position: relative;
+    transform: translateX(-6%); /* Center-align the labels */
+  } 
+</style>
 
 <script src="/scripts/user/scenario/area/program.js"></script>  
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>  

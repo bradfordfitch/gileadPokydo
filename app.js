@@ -4464,7 +4464,11 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
     combinedWorkstations, 
     combinedOffices,
     reportColor: account.reportColor ? account.reportColor : '',
-    logo: account.logo ? account.logo : ''
+    logo: account.logo ? account.logo : '',
+    workpoints: scenario.workpoints,
+    totalWorkpoints: scenario.totalWorkpoints,
+    assignedSeats: workstations.assigned.totalQty + offices.assigned.totalQty,
+    sharedSeats: workstations.shared.totalQty + offices.shared.totalQty
   });
 }));
 
