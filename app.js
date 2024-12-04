@@ -3821,7 +3821,6 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     return res.json({ status: "error", message: "Account not found" });
   }
 
-
   const { spaces } = scenario;
 
   const spacesWithQty = spaces.filter((space) => {
@@ -4069,14 +4068,16 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
 
   res.render("user/scenario/headcount/program", {
     projectId,
+    projectName: project.name,
+
+
+
     scenarioId,
-    scenario,
     programHelper,
     departments: scenario.departments,
     categoryTotals: scenario.categoryTotals,
     workstations: scenario.workstations,
     offices: scenario.offices,
-    project,
     sharingPopulation: scenario.sharingPopulation,
     departmentsData,
     spacesThatNeedMoreInfo,
@@ -4089,7 +4090,21 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     reportColor: account.reportColor ? account.reportColor : '',
     logo: account.logo ? account.logo : '',
     workpoints: scenario.workpoints,
-    totalWorkpoints: scenario.totalWorkpoints
+    totalWorkpoints: scenario.totalWorkpoints,
+    planningPopulation: scenario.planningPopulation,
+    scenarioName: scenario.name,
+    totalRentable: scenario.totalArea.rentable,
+    totalUsable: scenario.totalArea.usable,
+    summaryStats: scenario.summaryStats,
+    totalArea: scenario.totalArea,
+    shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
+    shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
+    shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
+    designAssumptions: scenario.designAssumptions,
+    financials: scenario.financials,
+    currentRentable: project.currentRentable,
+    currentNumFloors: project.currentNumFloors,
+    currency: project.currency
   });
    
 }));

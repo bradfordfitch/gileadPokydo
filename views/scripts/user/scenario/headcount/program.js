@@ -28,7 +28,6 @@ const assignedSeats = Number(document.getElementById("data").getAttribute("assig
 const sharedSeats = Number(document.getElementById("data").getAttribute("shared-seats"))
 const alternateWorkpoints = Number(document.getElementById("data").getAttribute("alternate-workpoints"))
 const collaborationWorkpoints = Number(document.getElementById("data").getAttribute("collaboration-workpoints"))
-const totalPopulation = Number(document.getElementById("data").getAttribute("total-population"))
 
 // console.log(assignedSeats, sharedSeats, alternateWorkpoints, collaborationWorkpoints, totalPopulation)
 
@@ -1418,7 +1417,7 @@ document.addEventListener("DOMContentLoaded", () => {
     sharedSeats, // Shared Individual Seats
     collaborationWorkpoints, // Collaborative Seats
     alternateWorkpoints, // Alternative Workpoints
-    totalPopulation // Total Population
+    planningPopulation // Total Population
   );
 
 })
