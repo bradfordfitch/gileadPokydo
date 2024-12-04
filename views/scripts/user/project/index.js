@@ -122,6 +122,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 })
 
+// reset the page parameter upon clicking filter buttons
+
+
+
 
 const toggleButton = (button, filterStatus) => {
     console.log(filterStatus);

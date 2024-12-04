@@ -19,6 +19,19 @@ const saveSpecialtySpacesButton = document.getElementById("saveSpecialtySpaces")
 const collaborationModal = document.getElementById('collaborationModal');
 const myCollaborationModal = new bootstrap.Modal(collaborationModal);
 
+const workpointsRaw = document.getElementById("data").getAttribute("workpoints");
+const workpoints = new Map(Object.entries(JSON.parse(workpointsRaw)));
+
+const totalWorkpoints = document.getElementById("data").getAttribute("total-workpoints");
+
+const assignedSeats = Number(document.getElementById("data").getAttribute("assigned-seats"))
+const sharedSeats = Number(document.getElementById("data").getAttribute("shared-seats"))
+const alternateWorkpoints = Number(document.getElementById("data").getAttribute("alternate-workpoints"))
+const collaborationWorkpoints = Number(document.getElementById("data").getAttribute("collaboration-workpoints"))
+const totalPopulation = Number(document.getElementById("data").getAttribute("total-population"))
+
+// console.log(assignedSeats, sharedSeats, alternateWorkpoints, collaborationWorkpoints, totalPopulation)
+
 // Used to prevent concurrent operations
 let operationInProgress = false;
 
@@ -39,6 +52,8 @@ function endOperation() {
 
 const categoryColorsString = document.getElementById("data").getAttribute("categoryColors");
 let categoryColors = JSON.parse(categoryColorsString);
+console.log("Category Colors:")
+console.log(categoryColors)
 
 // Escalation Buttons
 document.addEventListener("DOMContentLoaded", function() {
@@ -1083,4 +1098,326 @@ async function exportPDF() {
 
 exportButton.addEventListener("click", async () => {
   await exportPDF();
+})
+
+
+function createHorizontalStackedBarChart(workpointsMap, totalWorkpoints, categoryColors) {
+  const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"];
+  let backupColorIndex = 0;
+
+  const container = document.getElementById("workpointsChart");
+  if (!container) {
+      console.error("stressTest container not found!");
+      return;
+  }
+
+  // Clear previous content in the container
+  container.innerHTML = "";
+
+  // Create the chart container
+  const chart = document.createElement("div");
+  chart.style.display = "flex";
+  chart.style.height = "50px";
+  chart.style.width = "100%";
+  chart.style.border = "1px solid #ccc";
+  chart.style.position = "relative";
+
+  const legendContainer = document.createElement("div");
+  legendContainer.style.display = "flex";
+  legendContainer.style.flexWrap = "wrap";
+  legendContainer.style.justifyContent = "center";
+  legendContainer.style.marginTop = "10px";
+
+  // Loop through workpointsMap and create segments for each category
+  workpointsMap.forEach((workpoint, category) => {
+      const { totalSeats, efficiency } = workpoint;
+      const workpointValue = (totalSeats * efficiency) / 100;
+      const percentage = (workpointValue / totalWorkpoints) * 100;
+
+      // Determine color for this category
+      const spaceCategory = category.replace(/-/g, ' ');
+      console.log("Space Category: ", spaceCategory)
+      console.log("Category Colors: ", categoryColors)
+      const categoryColorObject = categoryColors.find(cat => cat.category === spaceCategory);
+      let finalColor = '';
+
+      if (categoryColorObject && categoryColorObject.color) {
+          finalColor = categoryColorObject.color;
+      } else {
+          // No specific color set, use the next backup color
+          finalColor = backupColorClasses[backupColorIndex % backupColorClasses.length];
+          backupColorIndex++;
+      }
+
+      const fontColor = fontColorBasedOnBrightness(finalColor);
+
+      // Create a segment for this category
+      const segment = document.createElement("div");
+      segment.style.flexGrow = percentage.toFixed(2);
+      segment.style.backgroundColor = finalColor;
+      segment.style.height = "100%";
+      segment.style.position = "relative";
+      segment.style.color = fontColor;
+      segment.setAttribute("data-bs-toggle", "tooltip");
+      segment.setAttribute("data-bs-html", "true");
+      segment.setAttribute(
+          "title",
+          `${spaceCategory}:<br>
+          Total Seats: ${totalSeats.toLocaleString()}<br>
+          Efficiency: ${efficiency}%<br>
+          Workpoints: ${Math.round(workpointValue).toLocaleString()}<br>
+          % of Total Workpoints: ${Math.round(percentage)}%`
+      );
+
+      // Add data label if screen size is large and percentage >= 5%
+      if (percentage >= 5 && window.innerWidth >= 992) {
+          const dataLabel = document.createElement("div");
+          dataLabel.style.position = "absolute";
+          dataLabel.style.top = "50%";
+          dataLabel.style.left = "50%";
+          dataLabel.style.transform = "translate(-50%, -50%)";
+          dataLabel.style.fontSize = "12px";
+          dataLabel.style.color = fontColor;
+          dataLabel.style.textAlign = "center";
+
+          const totalSeatsRounded = Math.round(workpointValue);
+
+          // Set label content
+          dataLabel.innerHTML = `
+              ${percentage.toFixed(0)}%<br>
+              ${totalSeatsRounded}
+          `;
+
+          segment.appendChild(dataLabel);
+      }
+
+      // Append the segment to the chart
+      chart.appendChild(segment);
+
+      // Create a legend item
+      const legendItem = document.createElement("div");
+      legendItem.style.display = "flex";
+      legendItem.style.alignItems = "center";
+      legendItem.style.margin = "5px";
+
+      const colorSquare = document.createElement("div");
+      colorSquare.style.width = "15px";
+      colorSquare.style.height = "15px";
+      colorSquare.style.borderRadius = "50%"; // Change to "0" for squares
+      colorSquare.style.backgroundColor = finalColor;
+      colorSquare.style.marginRight = "5px";
+
+      const legendText = document.createElement("span");
+      legendText.textContent = spaceCategory;
+      legendText.style.fontSize = "14px";
+
+      legendItem.appendChild(colorSquare);
+      legendItem.appendChild(legendText);
+      legendContainer.appendChild(legendItem);
+  });
+
+  // Append the chart and legend to the container
+  container.appendChild(chart);
+  container.appendChild(legendContainer);
+
+  // Initialize Bootstrap tooltips
+  const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+  tooltipTriggerList.forEach(tooltipTriggerEl => {
+      new bootstrap.Tooltip(tooltipTriggerEl);
+  });
+}
+
+function createBarChartWithXAxis(
+  assignedIndividualSeats,
+  sharedIndividualSeats,
+  collaborativeSeats,
+  alternativeWorkpoints,
+  totalPopulation
+) {
+  const container = document.getElementById("stressTest");
+  if (!container) {
+    console.error("stressTest container not found!");
+    return;
+  }
+
+  // Clear previous content
+  container.innerHTML = "";
+
+  // Add Bootstrap classes to the container
+  container.className = "row"; // Make the container a Bootstrap row
+
+  // Calculate totals
+  const totalSupply =
+    assignedIndividualSeats +
+    sharedIndividualSeats +
+    collaborativeSeats +
+    alternativeWorkpoints;
+  const totalIndividualSeats = assignedIndividualSeats + sharedIndividualSeats;
+
+  // Determine max X-axis value (1.1 * totalSupply, rounded to nearest multiple of 10)
+  const maxX = Math.ceil((totalSupply * 1.1) / 10) * 10;
+
+  // Determine step size for X-axis (max 10 notches)
+  const stepSize = Math.ceil(maxX / 10 / 10) * 10;
+
+  // Left labels container
+  const labelsContainer = document.createElement("div");
+  labelsContainer.className = "col-2 text-end pe-2 fw-bold"; // Bootstrap column for left alignment
+  labelsContainer.style.fontSize = "16px";
+  labelsContainer.style.display = "flex";
+  labelsContainer.style.flexDirection = "column";
+  labelsContainer.style.justifyContent = "start"; // Center vertically
+  labelsContainer.innerHTML = `
+    <div style="margin-bottom: 30px;">Seats/Workpoints</div>
+    <div>Supply</div>
+  `;
+
+  // Main chart container
+  const chartWrapper = document.createElement("div");
+  chartWrapper.className = "col-10";
+
+  // Create the X-axis container
+  const xAxisContainer = document.createElement("div");
+  xAxisContainer.className = "x-axis col-12 mb-2";
+  xAxisContainer.style.display = "flex";
+  xAxisContainer.style.justifyContent = "space-between";
+  xAxisContainer.style.borderBottom = "1px solid black"; // Thin black line under X-axis
+  xAxisContainer.style.margin = "0";
+  xAxisContainer.style.padding = "0";
+  xAxisContainer.style.fontSize = "14px";
+
+  for (let i = 0; i <= maxX; i += stepSize) {
+    const tick = document.createElement("div");
+    tick.className = "x-axis-label";
+    tick.textContent = i;
+    tick.style.flex = `0 0 ${(stepSize / maxX) * 100}%`;
+    tick.style.textAlign = "left";
+    tick.style.margin = "0";
+    tick.style.padding = "0";
+    xAxisContainer.appendChild(tick);
+  }
+
+  // Create the chart container
+  const chartContainer = document.createElement("div");
+  chartContainer.className = "col-12";
+  chartContainer.style.display = "flex";
+  chartContainer.style.margin = "0";
+  chartContainer.style.padding = "0";
+  chartContainer.style.height = "80px";
+  chartContainer.style.position = "relative";
+
+  // Add chunks for each category with data labels
+  const createChunk = (width, color, value) => {
+    const chunk = document.createElement("div");
+    chunk.style.width = `${(width / maxX) * 100}%`;
+    chunk.style.backgroundColor = color;
+    chunk.style.height = "100%";
+    chunk.style.position = "relative";
+
+    // Add data label
+    const label = document.createElement("div");
+    label.textContent = value;
+    label.style.position = "absolute";
+    label.style.top = "50%";
+    label.style.left = "50%";
+    label.style.transform = "translate(-50%, -50%)";
+    label.style.color = "#fff";
+    label.style.fontSize = "14px";
+    label.style.fontWeight = "bold";
+    chunk.appendChild(label);
+
+    return chunk;
+  };
+
+  chartContainer.appendChild(
+    createChunk(assignedIndividualSeats, "#43a1cf", assignedIndividualSeats)
+  );
+  chartContainer.appendChild(
+    createChunk(sharedIndividualSeats, "#7ac8e5", sharedIndividualSeats)
+  );
+  chartContainer.appendChild(
+    createChunk(alternativeWorkpoints, "#ad9de0", alternativeWorkpoints)
+  );
+  chartContainer.appendChild(
+    createChunk(collaborativeSeats, "#4f6e58", collaborativeSeats)
+  );
+  
+
+  // Define vertical line styles
+  const createVerticalLine = (position, labelText) => {
+    const lineWrapper = document.createElement("div");
+    lineWrapper.style.position = "absolute";
+    lineWrapper.style.left = `${(position / maxX) * 100}%`;
+    lineWrapper.style.height = "150px";
+
+    const line = document.createElement("div");
+    line.style.borderLeft = "3px dotted orange";
+    line.style.height = "130px";
+    line.style.position = "absolute";
+    line.style.top = "-10px";
+
+    const label = document.createElement("div");
+    label.textContent = `${labelText}`;
+    label.style.position = "absolute";
+    label.style.top = "130px"; // Position below the line
+    label.style.left = "50%"; // Center horizontally under the line
+    label.style.transform = "translateX(-50%)";
+    label.style.fontSize = "14px";
+    label.style.color = "black";
+    label.style.textAlign = "center";
+
+    lineWrapper.appendChild(line);
+    lineWrapper.appendChild(label);
+    return lineWrapper;
+  };
+
+  // Add vertical line for Total Individual Seats
+  chartContainer.appendChild(
+    createVerticalLine(totalIndividualSeats, `Total Individual Seats: ${totalIndividualSeats}`)
+  );
+
+  // Add vertical line for Total Population
+  chartContainer.appendChild(
+    createVerticalLine(totalPopulation, `Total Population: ${totalPopulation}`)
+  );
+
+  // Add chart and axis to the chart wrapper
+  chartWrapper.appendChild(xAxisContainer);
+  chartWrapper.appendChild(chartContainer);
+
+  // Add the legend below the chart
+  const legendContainer = document.createElement("div");
+  legendContainer.style.marginTop = "175px"
+  legendContainer.className = "col-12 d-flex align-items-center justify-content-center";
+  legendContainer.innerHTML = `
+    <div class="d-flex align-items-center me-4">
+      <div style="width: 15px; height: 15px; background-color: #43a1cf; border-radius: 50%; margin-right: 5px;"></div> Assigned Individual Seats
+    </div>
+    <div class="d-flex align-items-center me-4">
+      <div style="width: 15px; height: 15px; background-color: #7ac8e5; border-radius: 50%; margin-right: 5px;"></div> Shared Individual Seats
+    </div>
+    <div class="d-flex align-items-center me-4">
+      <div style="width: 15px; height: 15px; background-color: #ad9de0; border-radius: 50%; margin-right: 5px;"></div> Alternative Workpoints
+    </div>
+    <div class="d-flex align-items-center">
+      <div style="width: 15px; height: 15px; background-color: #4f6e58; border-radius: 50%; margin-right: 5px;"></div> Collaborative Workpoints
+    </div>
+  `;
+  chartWrapper.appendChild(legendContainer);
+
+  // Append everything to the container
+  container.appendChild(labelsContainer);
+  container.appendChild(chartWrapper);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  createHorizontalStackedBarChart(workpoints, totalWorkpoints, categoryColors);
+  createBarChartWithXAxis(
+    assignedSeats, // Assigned Individual Seats
+    sharedSeats, // Shared Individual Seats
+    collaborationWorkpoints, // Collaborative Seats
+    alternateWorkpoints, // Alternative Workpoints
+    totalPopulation // Total Population
+  );
+
 })

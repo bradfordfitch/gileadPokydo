@@ -610,6 +610,7 @@ const calcAreas = async (scenario) => {
 
 const calculateWorkpoints = async (scenario) => {
   // Initialize workpoints as an empty Map if it's not already defined
+  // Set totalSeats to zero initially and we'll calculate later on
   if (!scenario.workpoints) {
       scenario.workpoints = new Map();
   } else {

@@ -1,6 +1,9 @@
 <% layout('layouts/boilerplate') %>
 
-
+<% let tradWorkpoints = 0; %>
+<% if (scenario.workpoints.get("Individual") && scenario.workpoints.get("Collaboration")) { %>
+  <% tradWorkpoints = Math.round(scenario.workpoints.get("Individual").totalSeats * scenario.workpoints.get("Individual").efficiency / 100) + Math.round(scenario.workpoints.get("Collaboration").totalSeats * scenario.workpoints.get("Collaboration").efficiency / 100); %>
+<% } %>
 
 <!-- Hidden Div to store misc data -->
 <div 
@@ -19,6 +22,13 @@
   totalRentable="<%= scenario.totalArea.rentable %>"
   totalUsable="<%= scenario.totalArea.usable %>"
   reportColor="<%= reportColor %>"
+  total-workpoints="<%= totalWorkpoints %>"
+  workpoints="<%- JSON.stringify(Object.fromEntries(workpoints)).replace(/"/g, '&quot;') %>"
+  assigned-seats="<%= scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned %>"
+  shared-seats="<%= scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared %> %>"
+  alternate-workpoints="<%= scenario.totalWorkpoints - tradWorkpoints %>"
+  collaboration-workpoints="<%= scenario.workpoints.get("Collaboration") ? Math.round(scenario.workpoints.get("Collaboration").totalSeats * scenario.workpoints.get("Collaboration").efficiency / 100) : 0 %>"
+  total-population="<%= scenario.planningPopulation %>"
   >
 </div>
 
@@ -76,17 +86,20 @@
           </li>
           <% if (project.currentRentable) { %>
             <li class="nav-item">
-              <a class="menu nav-link rounded-5" href="#spaceSavings" data-bs-toggle="tab">Space Savings</a>
+              <a class="menu nav-link rounded-5" href="#spaceSavings" data-bs-toggle="tab">Savings</a>
             </li>
           <% } %>
           <li class="nav-item">
-            <a class="menu nav-link rounded-5" href="#seats" data-bs-toggle="tab">Individual Seats</a>
+            <a class="menu nav-link rounded-5" href="#seats" data-bs-toggle="tab">Individual</a>
           </li>
           <li class="nav-item">
-            <a class="menu nav-link rounded-5" href="#collaboration" data-bs-toggle="tab">Collaboration Seats</a>
+            <a class="menu nav-link rounded-5" href="#collaboration" data-bs-toggle="tab">Collaboration</a>
           </li>
           <li class="nav-item">
-            <a class="menu nav-link rounded-5" href="#factors" data-bs-toggle="tab">Design Factors</a>
+            <a class="menu nav-link rounded-5" href="#workpoints" data-bs-toggle="tab">Workpoints</a>
+          </li>
+          <li class="nav-item">
+            <a class="menu nav-link rounded-5" href="#factors" data-bs-toggle="tab">Factors</a>
           </li>
         </ul>
         <div class="card-body pb-0">
@@ -97,13 +110,13 @@
                 <div class="row mb-3">
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100">
-                      <h2><%= scenario.planningPopulation %></h2>
+                      <h2><%= scenario.planningPopulation.toLocaleString("en-US") %></h2>
                       <h5>Population</h5>
                     </div>
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center h-100 text-center">
-                      <h2><%= scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all %></h2>
+                      <h2><%= (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all).toLocaleString("en-US") %></h2>
                       <h5 class="text-center">Individual Seats</h5>
                     </div>
                   </div>
@@ -193,7 +206,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.assigned %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.assigned.toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Assigned Workstations</h5>
                       </div>
                     
@@ -201,7 +214,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= scenario.summaryStats.offices.assigned %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.offices.assigned.toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Assigned Offices</h5>
                       </div>
                   
@@ -209,7 +222,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned %></h2>
+                        <h2 class="mb-1"><%= (scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned).toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Assigned Seats</h5>
                       </div>
                     
@@ -219,7 +232,7 @@
                   <div class="col-4 d-flex flex-column">
                    
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.shared %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.shared.toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Shared Workstations</h5>
                       </div>
                
@@ -227,7 +240,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= scenario.summaryStats.offices.shared %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.offices.shared.toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Shared Offices</h5>
                       </div>
                  
@@ -235,7 +248,7 @@
                   <div class="col-4 d-flex flex-column">
                     
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared %></h2>
+                        <h2 class="mb-1"><%= (scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared).toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Shared Seats</h5>
                       </div>
                
@@ -249,7 +262,7 @@
                   <div class="col-4 d-flex flex-column">
                     <% if (scenario.summaryStats.meetingRooms.settings && scenario.summaryStats.meetingRooms.settings > 0) {%>
                       <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                        <h2 class="mb-1"><%= scenario.summaryStats.meetingRooms.settings %></h2>
+                        <h2 class="mb-1"><%= scenario.summaryStats.meetingRooms.settings.toLocaleString("en-US") %></h2>
                         <h5 class="text-center mb-0">Meeting Rooms</h5>
                       </div>
                     <% } %>
@@ -257,7 +270,7 @@
                   <div class="col-4 d-flex flex-column">
                     <% if (scenario.summaryStats.meetingRooms.settings && scenario.summaryStats.meetingRooms.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= scenario.summaryStats.meetingRooms.seats %></h2>
+                          <h2 class="mb-1"><%= scenario.summaryStats.meetingRooms.seats.toLocaleString("en-US") %></h2>
                           <h5 class="text-center mb-0">Total Seats</h5>
                         </div>
                       <% } %>
@@ -277,7 +290,7 @@
                   <div class="col-4 d-flex flex-column">
                     <% if (scenario.summaryStats.openCollabs.settings && scenario.summaryStats.openCollabs.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= scenario.summaryStats.openCollabs.settings %></h2>
+                          <h2 class="mb-1"><%= scenario.summaryStats.openCollabs.settings.toLocaleString("en-US") %></h2>
                           <h5 class="text-center mb-0">Open Settings</h5>
                         </div>
                     <% } %>
@@ -285,7 +298,7 @@
                   <div class="col-4 d-flex flex-column">
                     <% if (scenario.summaryStats.openCollabs.settings && scenario.summaryStats.openCollabs.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
-                          <h2 class="mb-1"><%= scenario.summaryStats.openCollabs.seats %></h2>
+                          <h2 class="mb-1"><%= scenario.summaryStats.openCollabs.seats.toLocaleString("en-US") %></h2>
                           <h5 class="text-center mb-0">Total Seats</h5>
                         </div>
                       <% } %>
@@ -301,6 +314,40 @@
                   </div>
                 </div>
               </div>
+              
+            </div>
+            <div class="tab-pane fade" id="workpoints">
+              
+              <div class="col">
+                <div class="row h-100 mb-3"> 
+                  <div class="col-4 d-flex flex-column">
+                    <% if (tradWorkpoints > 0) {%>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= tradWorkpoints.toLocaleString("en-US") %></h2>
+                        <h5 class="text-center mb-0">Traditional Workpoints</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (scenario.totalWorkpoints && scenario.totalWorkpoints > 0 && (scenario.totalWorkpoints - tradWorkpoints) > 0) { %>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= (scenario.totalWorkpoints - tradWorkpoints).toLocaleString("en-US") %></h2>
+                        <h5 class="text-center mb-0">Alternative Workpoints</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                  <div class="col-4 d-flex flex-column">
+                    <% if (scenario.totalWorkpoints && scenario.totalWorkpoints > 0) {%>
+                      <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
+                        <h2 class="mb-1"><%= scenario.totalWorkpoints.toLocaleString("en-US") %></h2>
+                        <h5 class="text-center mb-0">Total Workpoints</h5>
+                      </div>
+                    <% } %>
+                  </div>
+                </div>
+              </div>
+              <h5>By Space Category:</h5>
+              <div id="workpointsChart" class=""></div>
               
             </div>
             <div class="tab-pane fade" id="factors">
@@ -340,17 +387,20 @@
       </li>
       <% if (scenarioHasAttributes === true) { %>
         <li class="nav-item">
-          <a class="secondMenu nav-link rounded-5" aria-current="true" href="#attributes" data-bs-toggle="tab">Space Components</a>
+          <a class="secondMenu nav-link rounded-5" aria-current="true" href="#attributes" data-bs-toggle="tab">Components</a>
         </li>
       <% } %>
       <li class="nav-item">
         <a class="secondMenu nav-link rounded-5" href="#individualSeats" data-bs-toggle="tab">Individual Seats</a>
       </li>
       <li class="nav-item">
-        <a class="secondMenu nav-link rounded-5" href="#departmentBreakdown" data-bs-toggle="tab">Department Breakdown</a>
+        <a class="secondMenu nav-link rounded-5" href="#departmentBreakdown" data-bs-toggle="tab">Seats by Department</a>
       </li>
       <li class="nav-item">
-        <a class="secondMenu nav-link rounded-5" aria-current="true" href="#financials" data-bs-toggle="tab">Financial Estimates</a>
+        <a class="secondMenu nav-link rounded-5" href="#stressTestTab" data-bs-toggle="tab">Stress Test</a>
+      </li>
+      <li class="nav-item">
+        <a class="secondMenu nav-link rounded-5" aria-current="true" href="#financials" data-bs-toggle="tab">Financials</a>
       </li>
       <li class="nav-item">
         <a class="secondMenu nav-link rounded-5" aria-current="true" href="#export" data-bs-toggle="tab">
@@ -359,7 +409,7 @@
       </li>
       
     </ul>
-    <div class="card-body" style="overflow-y: auto; max-height: 450px">
+    <div class="card-body" style="overflow-y: auto; max-height: 450px; min-height: 375px;">
       <div class="tab-content">
         <div class="tab-pane fade" id="financials">
           <div class="col-xl-1 col-md-2 col-3 mb-3">
@@ -489,13 +539,13 @@
         </div>
         <div class="tab-pane fade" id="export">
           <div class="row">
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-xl-2 col-md-4">
               <h2>Excel File</h2>
               <button class="exportData btn btn-lg btn-success text-white">
                 Export Excel <i class="fa-solid fa-file-arrow-down fa-md  text-white" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download an excel file of your space program."></i>
               </button>
             </div>
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-xl-2 col-md-4">
               <h2>PDF Report</h2>
               <p class="mb-0">Report Color Theme:</p>
               <input data-jscolor="{}" id="colorValue">
@@ -932,9 +982,7 @@
               </div>
             <% } %>
           </div>
-        </div>
-        
-        
+        </div> 
   
         <div class="tab-pane fade" id="departmentBreakdown">
           <table class="table departmentSummary">
@@ -1041,16 +1089,11 @@
           </table>
         </div>
 
-
-
-
-
-
-
-
-
-
   
+        <div class="tab-pane fade px-3" id="stressTestTab" style="min-width: 1000px;">
+          <div id="stressTest" class="row"></div>
+        </div> 
+
       </div>
     </div>
   </div>
@@ -1250,6 +1293,10 @@
     background-color: #dadada; /* Dark grey color */
   }
 
+  .x-axis-label {
+    position: relative;
+    transform: translateX(-6%); /* Center-align the labels */
+  } 
 
 </style>
 

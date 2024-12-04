@@ -12,7 +12,8 @@ const bugSchema = new Schema({
     message: {
         type: String,
         default: ''
-    }
+    },
+    url: { type: String }
 })
 
 const bugLogsSchema = new Schema({

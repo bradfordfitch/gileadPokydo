@@ -87,12 +87,20 @@ document.addEventListener("DOMContentLoaded", () => {
     filterImperial.addEventListener("click", () => {
         includeImperial = !includeImperial
         filterSpaces('sf', includeImperial)
+
+        // Toggle between the two button classes for visual feedback
+        filterImperial.classList.toggle("btn-secondary");
+        filterImperial.classList.toggle("btn-outline-secondary");
     })
     
     
     filterMetric.addEventListener("click", () => {
         includeMetric = !includeMetric
         filterSpaces('sqm', includeMetric)
+
+        // Toggle between the two button classes for visual feedback
+        filterMetric.classList.toggle("btn-secondary");
+        filterMetric.classList.toggle("btn-outline-secondary");
     })
 })
 

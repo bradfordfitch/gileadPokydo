@@ -1448,27 +1448,43 @@ app.put("/admin/:userId/toggleStatus", isLoggedIn, isAdmin, catchAsync(async (re
 ////////////////
 
 app.get("/user", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
-  const id = res.locals.currentUser._id; // or req.user._id
-  const user = await User.findById(id);
+  const { page = 1 } = req.query; // Default to page 1
+  const limit = 20; // Projects per page
+  const id = res.locals.currentUser._id;
 
-  let showProjects;
-  let isAdmin;
+  // Find the user and set up project filter based on ownership
+  const user = await User.findById(id).populate({
+      path: 'account',
+      populate: { path: 'projects' }
+  });
 
-  // if (user.admin) {
-  //     // If the user is an admin, fetch all projects where master is false
-  //     showProjects = await Project.find({ master: false }).populate("users");
-  //     isAdmin = true;
-  // } else {
-      // If the user is not an admin, populate their projects with master = false
-      await user.populate({
-          path: 'projects',
-          match: { master: false }
-      });
-      showProjects = user.projects;
-      isAdmin = false;
-  // }
+  let projectFilter = { master: false };
+  if (user.owner) {
+      projectFilter['_id'] = { $in: user.account.projects };
+  } else {
+      projectFilter['_id'] = { $in: user.projects };
+  }
 
-  res.render("user/project/index", { projects: showProjects, userId: id });
+  // Fetch sorted and paginated projects by `dateCreated`
+  const projects = await Project.find(projectFilter)
+      .sort({ dateCreated: -1 }) // Sort by dateCreated (most recent first)
+      .limit(limit)
+      .skip((page - 1) * limit);
+
+  console.log("Project Names:")
+  projects.forEach(project => {
+    console.log(project.name)
+  })
+  
+  const totalProjects = await Project.countDocuments(projectFilter);
+  const totalPages = Math.ceil(totalProjects / limit);
+
+  res.render("user/project/index", {
+      projects,
+      userId: id.toString(),
+      totalPages,
+      currentPage: parseInt(page)
+  });
 }));
 
 app.get("/user/settings", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
@@ -1591,33 +1607,75 @@ app.post("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
 
 }))
 
-app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
-  const id = res.locals.currentUser._id;
-  const user = await User.findById(id).populate({
-                                                  path: 'account',
-                                                  populate: {
-                                                    path: 'projects'
-                                                  }
-                                                });
+// app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
+//   const id = res.locals.currentUser._id;
+//   const user = await User.findById(id).populate({
+//                                                   path: 'account',
+//                                                   populate: {
+//                                                     path: 'projects'
+//                                                   }
+//                                                 });
 
-  let showProjects;
+//   let showProjects;
+//   if (user.owner) {
+//       // If the user is an owner, fetch all projects where master is false for their company
+//       // const companyUsers = await User.find({ company: user.company });
+//       // const companyProjectIds = new Set(companyUsers.flatMap(companyUser => companyUser.projects));
+//       // showProjects = await Project.find({ _id: { $in: Array.from(companyProjectIds) }, master: false });
+//       showProjects = user.account.projects
+//   } else {
+//       // If the user is not an owner, populate their projects with master = false
+//       await user.populate({
+//           path: 'projects',
+//           match: { master: false }
+//       });
+//       showProjects = user.projects;
+//   }
+
+//   res.render("user/project/index", { projects: showProjects, userId: id.toString() });
+// }));
+
+app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
+  const { page = 1 } = req.query; // Default to page 1
+  const limit = 20; // Projects per page
+  const id = res.locals.currentUser._id;
+
+  // Find the user and set up project filter based on ownership
+  const user = await User.findById(id).populate({
+      path: 'account',
+      populate: { path: 'projects' }
+  });
+
+  let projectFilter = { master: false };
   if (user.owner) {
-      // If the user is an owner, fetch all projects where master is false for their company
-      // const companyUsers = await User.find({ company: user.company });
-      // const companyProjectIds = new Set(companyUsers.flatMap(companyUser => companyUser.projects));
-      // showProjects = await Project.find({ _id: { $in: Array.from(companyProjectIds) }, master: false });
-      showProjects = user.account.projects
+      projectFilter['_id'] = { $in: user.account.projects };
   } else {
-      // If the user is not an owner, populate their projects with master = false
-      await user.populate({
-          path: 'projects',
-          match: { master: false }
-      });
-      showProjects = user.projects;
+      projectFilter['_id'] = { $in: user.projects };
   }
 
-  res.render("user/project/index", { projects: showProjects, userId: id.toString() });
+  // Fetch sorted and paginated projects by `dateCreated`
+  const projects = await Project.find(projectFilter)
+      .sort({ dateCreated: -1 }) // Sort by dateCreated (most recent first)
+      .limit(limit)
+      .skip((page - 1) * limit);
+
+    console.log("Project Names:")
+    projects.forEach(project => {
+      console.log(project.name)
+    })
+
+  const totalProjects = await Project.countDocuments(projectFilter);
+  const totalPages = Math.ceil(totalProjects / limit);
+
+  res.render("user/project/index", {
+      projects,
+      userId: id.toString(),
+      totalPages,
+      currentPage: parseInt(page)
+  });
 }));
+
+
 
 app.get("/user/projects/:projectId/getUserDetails", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
@@ -4029,7 +4087,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     categoryColors: scenario.categoryColors,
     totalAttributeCost,
     reportColor: account.reportColor ? account.reportColor : '',
-    logo: account.logo ? account.logo : ''
+    logo: account.logo ? account.logo : '',
+    workpoints: scenario.workpoints,
+    totalWorkpoints: scenario.totalWorkpoints
   });
    
 }));
@@ -5618,51 +5678,101 @@ app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAs
 
 // Preset Hub
 app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async (req, res) => {
-    const userId = req.user._id;
+  const { page = 1 } = req.query; // Default to page 1
+  const limit = 20; // Presets per page
+  const userId = req.user._id;
 
-    console.log("hit presets")
-    // const masterProject = await Project.findOne({ master: true, users: userId }).populate({
-    //   path: "scenarios",
-    // });
+  console.log("hit presets");
 
-    // if (!masterProject) {
-    //   return res.status(404).send("Master project not found.");
-    // }
+  const user = await User.findById(userId).populate("account");
 
-    const user = await User.findById(userId).populate("account")
-    // Get account via account id and populate scenarios WITHIN assumptions project
-    const account = await Company.findById(user.account._id).populate({
-                                                              path: 'assumptions',
-                                                              populate: {
-                                                                path: 'scenarios'
-                                                              }
-                                                            });
-    // Package assumptions (scenarios) in allAssumptions 
-    const presets = account.assumptions.scenarios
-   
-    // const presets = allAssumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
-    // const masterScenario = allAssumptions.find(assumption => assumption.master === true && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
-
-    // // Now 'masterProject.scenarios' contains all scenarios except the master scenario.
-    // const presets = masterProject.scenarios;
-
-    let presetCategories = []
-    let noCategory = 0
-    presets.forEach(p => {
-      if (p.category && p.category.length > 0) {
-        if (!presetCategories.includes(p.category)) {
-          presetCategories.push(p.category)
-        }
-      } else {
-        if (noCategory === 0) {
-          presetCategories.push("No Category")
-        }
-        noCategory += 1
+  const account = await Company.findById(user.account._id).populate({
+      path: 'assumptions',
+      populate: {
+          path: 'scenarios'
       }
-    })
+  });
 
-    res.render("user/presets/index", { presets, presetCategories });
+  const allPresets = account.assumptions.scenarios;
+
+  const defaults = allPresets.filter(preset => preset.master === true)
+
+  // Pagination logic
+  const totalPresets = allPresets.length;
+  const totalPages = Math.ceil(totalPresets / limit);
+  const paginatedPresets = allPresets.slice((page - 1) * limit, page * limit);
+
+  let presetCategories = [];
+  let noCategory = 0;
+  allPresets.forEach(p => {
+      if (p.category && p.category.length > 0) {
+          if (!presetCategories.includes(p.category)) {
+              presetCategories.push(p.category);
+          }
+      } else {
+          if (noCategory === 0) {
+              presetCategories.push("No Category");
+          }
+          noCategory += 1;
+      }
+  });
+
+  res.render("user/presets/index", {
+      presets: paginatedPresets,
+      defaults,
+      presetCategories,
+      currentPage: parseInt(page),
+      totalPages
+  });
 }));
+
+
+// app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async (req, res) => {
+//     const userId = req.user._id;
+
+//     console.log("hit presets")
+//     // const masterProject = await Project.findOne({ master: true, users: userId }).populate({
+//     //   path: "scenarios",
+//     // });
+
+//     // if (!masterProject) {
+//     //   return res.status(404).send("Master project not found.");
+//     // }
+
+//     const user = await User.findById(userId).populate("account")
+//     // Get account via account id and populate scenarios WITHIN assumptions project
+//     const account = await Company.findById(user.account._id).populate({
+//                                                               path: 'assumptions',
+//                                                               populate: {
+//                                                                 path: 'scenarios'
+//                                                               }
+//                                                             });
+//     // Package assumptions (scenarios) in allAssumptions 
+//     const presets = account.assumptions.scenarios
+   
+//     // const presets = allAssumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
+//     // const masterScenario = allAssumptions.find(assumption => assumption.master === true && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
+
+//     // // Now 'masterProject.scenarios' contains all scenarios except the master scenario.
+//     // const presets = masterProject.scenarios;
+
+//     let presetCategories = []
+//     let noCategory = 0
+//     presets.forEach(p => {
+//       if (p.category && p.category.length > 0) {
+//         if (!presetCategories.includes(p.category)) {
+//           presetCategories.push(p.category)
+//         }
+//       } else {
+//         if (noCategory === 0) {
+//           presetCategories.push("No Category")
+//         }
+//         noCategory += 1
+//       }
+//     })
+
+//     res.render("user/presets/index", { presets, presetCategories });
+// }));
 
 // Details - Preset Page
 app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -6233,19 +6343,19 @@ app.get("/searchProjects", isLoggedIn, catchAsync(async (req, res) => {
 
   let showProjects;
 
-  if (user.admin === true) {
-      // If the user is an admin, fetch all projects where master is false
-      showProjects = await Project.find({ master: false }).populate("users");
-  } else {
+  // if (user.admin === true) {
+  //     // If the user is an admin, fetch all projects where master is false
+  //     showProjects = await Project.find({ master: false }).populate("users");
+  // } else {
       // If the user is not an admin, populate their projects with master = false
       await user.populate({
           path: 'projects',
           match: { master: false }
       });
       showProjects = user.projects;
-  }
+  // }
 
-  console.log(showProjects)
+  // console.log(showProjects)
 
   // Filter spaces in the master scenario based on the search term
   const matchingSpaces = showProjects.filter((project) =>
@@ -10756,6 +10866,7 @@ app.use(async (err, req, res, next) => {
   const bug = new Bug({
     user: req.user ? req.user._id : null,
     message: err.message,
+    url: req.originalUrl
   });
 
   try {
