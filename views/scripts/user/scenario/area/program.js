@@ -1217,20 +1217,30 @@ function createBarChartWithXAxis(
     return chunk;
   };
 
-  chartContainer.appendChild(
-    createChunk(assignedIndividualSeats, "#43a1cf", assignedIndividualSeats)
-  );
-  chartContainer.appendChild(
-    createChunk(sharedIndividualSeats, "#7ac8e5", sharedIndividualSeats)
-  );
-  chartContainer.appendChild(
-    createChunk(alternativeWorkpoints, "#ad9de0", alternativeWorkpoints)
-  );
-  chartContainer.appendChild(
-    createChunk(collaborativeSeats, "#4f6e58", collaborativeSeats)
-  );
+  if (assignedIndividualSeats > 0) {
+    chartContainer.appendChild(
+      createChunk(assignedIndividualSeats, "#43a1cf", assignedIndividualSeats)
+    );
+  }
   
-
+  if (sharedIndividualSeats > 0) {
+    chartContainer.appendChild(
+      createChunk(sharedIndividualSeats, "#7ac8e5", sharedIndividualSeats)
+    );
+  }
+  
+  if (alternativeWorkpoints > 0) {
+    chartContainer.appendChild(
+      createChunk(alternativeWorkpoints, "#ad9de0", alternativeWorkpoints)
+    );
+  }
+  
+  if (collaborativeSeats > 0) {
+    chartContainer.appendChild(
+      createChunk(collaborativeSeats, "#4f6e58", collaborativeSeats)
+    );
+  }
+  
   // Define vertical line styles
   const createVerticalLine = (position, labelText) => {
     const lineWrapper = document.createElement("div");
@@ -1259,10 +1269,12 @@ function createBarChartWithXAxis(
     return lineWrapper;
   };
 
-  // Add vertical line for Total Individual Seats
-  chartContainer.appendChild(
-    createVerticalLine(totalIndividualSeats, `Total Individual Seats: ${totalIndividualSeats}`)
-  );
+  if (assignedSeats !== totalPopulation) {
+    // Add vertical line for Total Individual Seats
+    chartContainer.appendChild(
+      createVerticalLine(totalIndividualSeats, `Total Individual Seats: ${totalIndividualSeats}`)
+    );
+  }
 
   // Add vertical line for Total Population
   chartContainer.appendChild(

@@ -1,6 +1,6 @@
 const projectId = document.getElementById("data").getAttribute("data-project-id");
 const scenarioId = document.getElementById("data").getAttribute("data-scenario-id");
-const planningPopulation = document.getElementById("data").getAttribute("planningPopulation");
+const planningPopulation = Number(document.getElementById("data").getAttribute("planningPopulation"));
 const missingCollaborationData = document.getElementById("data").getAttribute("missingCollaborationData");
 const totalRentable = document.getElementById("data").getAttribute("totalRentable");
 const totalUsable = document.getElementById("data").getAttribute("totalUsable");
@@ -29,7 +29,7 @@ const sharedSeats = Number(document.getElementById("data").getAttribute("shared-
 const alternateWorkpoints = Number(document.getElementById("data").getAttribute("alternate-workpoints"))
 const collaborationWorkpoints = Number(document.getElementById("data").getAttribute("collaboration-workpoints"))
 
-// console.log(assignedSeats, sharedSeats, alternateWorkpoints, collaborationWorkpoints, totalPopulation)
+// console.log(assignedSeats, sharedSeats, alternateWorkpoints, collaborationWorkpoints, planningPopulation)
 
 // Used to prevent concurrent operations
 let operationInProgress = false;
@@ -1232,7 +1232,7 @@ function createBarChartWithXAxis(
   sharedIndividualSeats,
   collaborativeSeats,
   alternativeWorkpoints,
-  totalPopulation
+  planningPopulation
 ) {
   const container = document.getElementById("stressTest");
   if (!container) {
@@ -1329,18 +1329,29 @@ function createBarChartWithXAxis(
     return chunk;
   };
 
-  chartContainer.appendChild(
-    createChunk(assignedIndividualSeats, "#43a1cf", assignedIndividualSeats)
-  );
-  chartContainer.appendChild(
-    createChunk(sharedIndividualSeats, "#7ac8e5", sharedIndividualSeats)
-  );
-  chartContainer.appendChild(
-    createChunk(alternativeWorkpoints, "#ad9de0", alternativeWorkpoints)
-  );
-  chartContainer.appendChild(
-    createChunk(collaborativeSeats, "#4f6e58", collaborativeSeats)
-  );
+  if (assignedIndividualSeats > 0) {
+    chartContainer.appendChild(
+      createChunk(assignedIndividualSeats, "#43a1cf", assignedIndividualSeats)
+    );
+  }
+  
+  if (sharedIndividualSeats > 0) {
+    chartContainer.appendChild(
+      createChunk(sharedIndividualSeats, "#7ac8e5", sharedIndividualSeats)
+    );
+  }
+  
+  if (alternativeWorkpoints > 0) {
+    chartContainer.appendChild(
+      createChunk(alternativeWorkpoints, "#ad9de0", alternativeWorkpoints)
+    );
+  }
+  
+  if (collaborativeSeats > 0) {
+    chartContainer.appendChild(
+      createChunk(collaborativeSeats, "#4f6e58", collaborativeSeats)
+    );
+  }
   
 
   // Define vertical line styles
@@ -1371,14 +1382,16 @@ function createBarChartWithXAxis(
     return lineWrapper;
   };
 
-  // Add vertical line for Total Individual Seats
-  chartContainer.appendChild(
-    createVerticalLine(totalIndividualSeats, `Total Individual Seats: ${totalIndividualSeats}`)
-  );
+  if (assignedSeats !== planningPopulation) {
+    // Add vertical line for Total Individual Seats
+    chartContainer.appendChild(
+      createVerticalLine(totalIndividualSeats, `Total Individual Seats: ${totalIndividualSeats}`)
+    );
+  }
 
   // Add vertical line for Total Population
   chartContainer.appendChild(
-    createVerticalLine(totalPopulation, `Total Population: ${totalPopulation}`)
+    createVerticalLine(planningPopulation, `Total Population: ${planningPopulation}`)
   );
 
   // Add chart and axis to the chart wrapper
