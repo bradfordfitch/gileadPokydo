@@ -27,13 +27,13 @@
           <div class="row">
             <div class="col-6">
               <div class="row mb-3">
-                <div class="col-6">
+                <div class="col-6" style="padding-right: .25rem;">
                     <div class="card card-body f-dlex align-items-center h-100">
                         <h2><%= individualSeats %></h2>
                         <h5 class="text-center">Individual seats</h5>
                     </div>
                 </div>
-                <div class="col-6">
+                <div class="col-6" style="padding-right: .25rem;">
                     <div class="card card-body f-dlex align-items-center h-100">
                         <h3 class="text-center"><%= effectiveSharingRatio %> : 1<%= effectiveSharingRatio === 1 ? '' : effectiveSharingRatio.length === 2 ? '.0' : '.00' %></h3>
                         <h5 class="text-center">Sharing ratio</h5>
@@ -41,13 +41,13 @@
                 </div>
               </div>
               <div class="row mb-3">
-                <div class="col-6">
+                <div class="col-6" style="padding-right: .25rem;">
                     <div class="card card-body f-dlex align-items-center h-100">
                         <h2><%= Math.round(numOffices / individualSeats * 100) %>%</h2>
                         <h5 class="text-center">Percent Offices</h5>
                     </div>
                 </div>
-                <div class="col-6">
+                <div class="col-6" style="padding-right: .25rem;">
                     <div class="card card-body f-dlex align-items-center h-100">
                         <h3 class="text-center"><%= percentAssigned %>%</h3>
                         <h5 class="text-center">Assigned Seats</h5>
@@ -396,9 +396,6 @@
             </div>
           </div>
 
-          
-
-          
         </main>
 
     </body>
