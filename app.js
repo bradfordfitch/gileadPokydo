@@ -33,6 +33,28 @@ const cookieParser = require('cookie-parser');
 // Fancy Math Package
 const jStat = require('jstat');
 
+const openAiKey = process.env.OPENAI_API_KEY
+
+const OpenAI = require('openai');
+
+const openai = new OpenAI({
+  apiKey: openAiKey, // Replace with your actual API key
+});
+
+// const completion = await openai.chat.completions.create({
+//     model: "gpt-4o-mini",
+//     messages: [
+//         { role: "system", content: "You are a helpful assistant." },
+//         {
+//             role: "user",
+//             content: "Write a haiku about recursion in programming.",
+//         },
+//     ],
+// });
+
+// console.log(completion.choices[0].message);
+
+
 
 const {
   Space,
@@ -521,7 +543,31 @@ const checkProjectCap = catchAsync(async (req, res, next) => {
 //   res.render("/")
 // })
 
+// AI Test
+app.get("/log-openai-response", async (req, res) => {
+  try {
+      // Make a request to the OpenAI API
+      const completion = await openai.chat.completions.create({
+          model: "gpt-4o-mini", // Use the desired model
+          messages: [
+              { role: "system", content: "You are a helpful assistant." },
+              {
+                  role: "user",
+                  content: "Write a haiku about recursion in programming.",
+              },
+          ],
+      });
 
+      // Log the response to the console
+      console.log(completion.choices[0].message);
+
+      // Send a success response to the client
+      res.send("OpenAI response logged successfully!");
+  } catch (error) {
+      console.error("Error calling OpenAI API:", error);
+      res.status(500).send("Failed to call OpenAI API");
+  }
+});
 
 ////////////////////////
 
