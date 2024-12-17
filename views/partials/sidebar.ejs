@@ -26,7 +26,7 @@
         
     }
 
-    #helpButton, #reportBug {
+    #helpButton, #reportBug, #pokyButton {
         text-align: left; /* Aligns text to the left */
         display: flex; /* Makes the button's contents flex items */
         align-items: center; /* Vertically centers the items, optional */
@@ -149,13 +149,17 @@
             </div>
             
             <hr class="my-2">
+
+            <button id="pokyButton" class="nav-link ps-2 theNav text-white align-items-end">
+                <i class="fa-regular fa-comments me-1 pb-1"></i>Poky AI Assistant
+            </button>
             
             <button id="helpButton" class="nav-link ps-2 theNav text-white align-items-end">
-                <i class="bi bi-life-preserver me-2"></i>Help
+                <i class="bi bi-life-preserver me-2"></i>Help Video
             </button>
 
             <button id="reportBug" class="nav-link ps-2 theNav text-white align-items-end" data-bs-toggle="modal" data-bs-target="#reportIssueModal">
-                <i class="fa-regular fa-paper-plane me-2"></i>Report Issue
+                <i class="fa-regular fa-paper-plane me-2 pb-1"></i>Report Issue
             </button>
             
         </ul>

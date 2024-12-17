@@ -17,6 +17,42 @@ const seatsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/
 const assumptionsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`
 const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`
 
+// Create Bootstrap modal instance
+const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
+
+// Show modal when the button is clicked
+document.getElementById("pokyButton").addEventListener("click", () => {
+    pokyAssistantModal.show();
+});
+
+// Attach the event listener to the modal's DOM element, not the Modal instance
+document.getElementById("pokyAssistantModal").addEventListener("hidden.bs.modal", () => {
+    const $tableContainer = $("#headcountTableBody").closest("div[style*='overflow-y']");
+
+    if ($tableContainer.length) {
+        // Scroll to the bottom of the container
+        $tableContainer.animate({
+            scrollTop: $tableContainer[0].scrollHeight
+        }, 500);
+
+        // Find all rows with the 'newDepartments' class and highlight them
+        const newDepartments = document.querySelectorAll('.newDepartments');
+
+        newDepartments.forEach((row) => {
+            row.classList.add("highlight-new"); // Apply highlight effect
+            row.classList.remove("newDepartments"); // Remove the tag after highlighting
+
+            // Remove the highlight after 3 seconds
+            setTimeout(() => {
+                row.classList.remove("highlight-new");
+            }, 3000);
+        });
+    }
+});
+
+
+
+
 // Prevent Negative Number
 document.addEventListener('DOMContentLoaded', function() {
   const growthRateInput = document.getElementById('growthRate');
@@ -127,6 +163,28 @@ $(document).ready(function(){
     }
  }
 
+// Function to handle row click event
+function onRowClick(row) {
+    const departmentData = {
+    name: row.getAttribute('data-name'),
+    role: row.getAttribute('data-role'),
+    currentHeadcount: row.getAttribute('data-current-headcount'),
+    growthType: row.getAttribute('data-growth-type'),
+    growthRate: row.getAttribute('data-growth-rate')
+    };
+    updateFormFields(departmentData);
+}
+
+// Function to update form fields with department data
+function updateFormFields(departmentData) {
+    document.getElementById('departmentName').value = departmentData.name || '';
+    document.getElementById('titleRole').value = departmentData.role || '';
+    document.getElementById('currentHC').value = departmentData.currentHeadcount || '';
+    document.getElementById('growthType').value = departmentData.growthType || 'No Growth';
+    document.getElementById('growthRate').value = departmentData.growthRate || '';
+    updateGrowthRateUnit(); // This function should be already defined elsewhere in your scripts
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const clearButton = document.querySelector('.btn-outline-danger');
     const form = document.getElementById('scenarioForm');
@@ -161,28 +219,10 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });  
 
-    // Function to update form fields with department data
-    function updateFormFields(departmentData) {
-        document.getElementById('departmentName').value = departmentData.name || '';
-        document.getElementById('titleRole').value = departmentData.role || '';
-        document.getElementById('currentHC').value = departmentData.currentHeadcount || '';
-        document.getElementById('growthType').value = departmentData.growthType || 'No Growth';
-        document.getElementById('growthRate').value = departmentData.growthRate || '';
-        updateGrowthRateUnit(); // This function should be already defined elsewhere in your scripts
-    }
+    
 
 
-    // Function to handle row click event
-    function onRowClick(row) {
-        const departmentData = {
-        name: row.getAttribute('data-name'),
-        role: row.getAttribute('data-role'),
-        currentHeadcount: row.getAttribute('data-current-headcount'),
-        growthType: row.getAttribute('data-growth-type'),
-        growthRate: row.getAttribute('data-growth-rate')
-        };
-        updateFormFields(departmentData);
-    }
+    
 
 
     // Add click event listener to the table body for event delegation
@@ -334,3 +374,159 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
         videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
     }
 });
+
+
+
+
+
+// AI Testing
+const sendButton = document.getElementById("sendButton");
+const messageInput = document.getElementById("messageInput");
+const chatMessagesContainer = document.getElementById("chatMessagesContainer");
+
+function addMessage(content, sender, isHTML = false) {
+    const message = document.createElement("div");
+    message.classList.add("message", sender === "user" ? "user-message" : "ai-message");
+    
+    if (isHTML) {
+        message.innerHTML = content; // Allows HTML content
+    } else {
+        message.textContent = content; // Keeps it plain text
+    }
+
+    chatMessagesContainer.appendChild(message);
+    chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight; // Auto-scroll to the bottom
+}
+
+
+sendButton.addEventListener("click", async () => {
+    const message = messageInput.value.trim();
+    if (!message) return;
+
+    // Clear input field
+    messageInput.value = "";
+
+    const aiSpinner = document.getElementById("aiSpinner")
+    aiSpinner.classList.toggle('d-none')
+    sendButton.classList.toggle('d-none')
+
+    // Display user message
+    addMessage(message, "user");
+
+    try {
+        // Send message to server
+        const response = await fetch(
+            `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/ai-helper`,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message }),
+            }
+        );
+
+        const data = await response.json();
+
+        // Display AI message
+        if (data.message) {
+            addMessage(data.message, "ai");
+        }
+
+        // Display created departments
+        if (data.departments) {
+            data.departments.forEach((dept) => {
+                // Create the AI message with the filled checkmark and animation
+                const messageContent = `Created department: ${dept.name} ${
+                    dept.role ? `(${dept.role})` : ''
+                } with ${dept.currentHeadcount} headcount${
+                    dept.plusMinus > 0 ? ` growing to ${dept.planningHeadcount}` : ''
+                }. <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+        
+                addMessage(messageContent, "ai", true); // Add message with checkmark
+                addDepartmentToTable(dept); // Add department to table
+            });
+        
+            // Update totals
+            const totalCurrentHeadcount = document.getElementById("totalCurrentHeadcount");
+            const totalPlanningHeadcount = document.getElementById("totalPlanningHeadcount");
+            const totalPlusMinus = document.getElementById("totalPlusMinus");
+        
+            totalCurrentHeadcount.textContent = `Current Headcount: ${data.totalHeadcount.current.toLocaleString('en-US')}`;
+        
+            // Update only the text before the span in totalPlanningHeadcount
+            const planningPopulationText = `Planning Population: ${data.totalHeadcount.planning.toLocaleString('en-US')}`;
+            totalPlanningHeadcount.firstChild.textContent = planningPopulationText;
+        
+            // Update the totalPlusMinus span directly
+            const plusMinus = data.totalHeadcount.planning - data.totalHeadcount.current;
+            let finalPlusMinus = '';
+            if (plusMinus > 0) {
+                finalPlusMinus = ` (+${plusMinus})`
+            } else if (plusMinus < 0) {
+                finalPlusMinus = ` (-${plusMinus})`
+            }  
+            totalPlusMinus.textContent = finalPlusMinus;
+        }
+        
+        
+        
+    } catch (error) {
+        console.error("Error:", error);
+        addMessage("Something went wrong. Please try again.", "ai");
+    }
+
+    aiSpinner.classList.toggle('d-none')
+    sendButton.classList.toggle('d-none')
+
+    
+});
+
+// Allow "Enter" to send the message
+messageInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        sendButton.click();
+    }
+});
+
+const addDepartmentToTable = (dept) => {
+    // Re-fetch the table body each time to ensure it's accessible
+    const headcountTableBody = document.getElementById("headcountTableBody");
+
+    if (!headcountTableBody) {
+        console.error("Error: headcountTableBody not found in the DOM.");
+        return;
+    }
+
+    const { name, role, currentHeadcount, planningHeadcount, plusMinus } = dept;
+
+    // Create the new row
+    const newRow = document.createElement("tr");
+
+    newRow.setAttribute("data-name", name);
+    newRow.setAttribute("data-role", role ?? "");
+    newRow.setAttribute("data-current-headcount", currentHeadcount);
+    newRow.setAttribute("data-growth-type", dept.growth?.typeOfGrowth || "N/A");
+    newRow.setAttribute("data-growth-rate", dept.growth?.growthRate || "0");
+
+    newRow.innerHTML = `
+        <td>${name}</td>
+        <td>${role ?? ''}</td>
+        <td>${currentHeadcount.toLocaleString('en-US')}</td>
+        <td>${planningHeadcount.toLocaleString('en-US')}</td>
+        <td>${plusMinus.toLocaleString('en-US')}</td>
+        <td>
+            <form action="/user/projects/${projectId}/scenarios/${scenarioId}/departments/${dept._id}?_method=DELETE" method="POST">
+                <button type="submit" class="btn-close delete-button" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Delete ${name}"></button>
+            </form>
+        </td>
+    `;
+
+    // Add highlight class
+    newRow.classList.add("newDepartments");
+    headcountTableBody.appendChild(newRow);
+};
+
+
+
+
+

@@ -166,13 +166,13 @@
       <div class="card grey-fill p-2">
         <div class="row">
           <div class="col-12">
-            <h5 class="mt-1">Current Headcount: <%= currentPopulation.toLocaleString('en-US'); %></h3>
+            <h5 class="mt-1" id="totalCurrentHeadcount">Current Headcount: <%= currentPopulation.toLocaleString('en-US'); %></h3>
           </div>
           <div class="col-12">
             <hr>
           </div>
           <div class="col-12">
-            <h5>Planning Population: <%= planningPopulation.toLocaleString('en-US'); %> <span class="fw-light"> <%= scenario.populationPlusMinus >= 0 ? "(+"+scenario.populationPlusMinus+")" : "(-"+scenario.populationPlusMinus+")" %></span></h4>
+            <h5 id="totalPlanningHeadcount">Planning Population: <%= planningPopulation.toLocaleString('en-US'); %> <span class="fw-light" id="totalPlusMinus"> <%= scenario.populationPlusMinus >= 0 ? "(+"+scenario.populationPlusMinus+")" : "(-"+scenario.populationPlusMinus+")" %></span></h5>
           </div>
           <div class="col-12">
             <hr>
@@ -241,7 +241,7 @@
                 <th scope="col">Delete</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="headcountTableBody">
               <% departments.forEach(department => { %>
                 <tr data-name="<%= department.name %>" data-role="<%= department.role %>" data-current-headcount="<%= department.currentHeadcount %>" data-growth-type="<%= department.growth.typeOfGrowth %>" data-growth-rate="<%= department.growth.growthRate %>">
                   <td ><%= department.name %></td>
@@ -271,6 +271,147 @@
   
 
 </div>
+
+<!-- Poky Assistant Modal -->
+<div class="modal fade" id="pokyAssistantModal" tabindex="-1" aria-labelledby="Poky AI Assistant" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <i class="fa-regular fa-comments me-1 pb-1"></i>
+        <h5 class="modal-title ms-2" id="pokyAssistantModalLabel">Poky AI Assistant</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Chat Messages Container -->
+        <div class="col-12  px-1">
+            <div
+                id="chatMessagesContainer"
+                class="d-flex flex-column"
+                style="max-height: 700px; overflow-y: auto;"
+            >
+                <!-- Messages will appear here dynamically -->
+            </div>
+        </div>
+    
+        <!-- Chat Input -->
+        <div class="chat-input-container">
+            <div class="mx-auto">
+                <div class="chat-input-box">
+                    <input
+                        type="text"
+                        placeholder="Tell me about your teams and I will do my best to capture the information."
+                        class="form-control"
+                        aria-label="Chat input"
+                        id="messageInput"
+                    />
+                    <button>
+                        <i id="sendButton" class="fa-regular fa-paper-plane"></i>
+                        <div class="spinner-grow spinner-grow-sm d-none" id="aiSpinner" role="status">
+                          <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+      </div>
+    
+    </div>
+  </div>
+</div>
+
+<style>
+  #chatMessagesContainer {
+      /* border: 1px solid #ddd;
+      border-radius: 10px; */
+      padding: 15px;
+  }
+
+  .chat-input-container {
+      width: 100%;
+      margin-top: 10px;
+  }
+
+  .chat-input-container input {
+    background-color: transparent; /* Transparent background */
+    border: none;
+    outline: none;
+  }
+
+  .chat-input-container input:focus {
+    background-color: transparent; /* Maintain transparent background */
+    border: none; /* Optional: Remove border */
+    outline: none; /* Removes the blue focus ring */
+    box-shadow: none; /* Removes any additional focus shadow */
+  } 
+
+  .chat-input-box {
+      display: flex;
+      align-items: center;
+      background-color: #f8f9fa;
+      border-radius: 30px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      padding: 5px 15px;
+  }
+
+  .chat-input-box input {
+      border: none;
+      outline: none;
+      flex-grow: 1;
+      background-color: transparent;
+  }
+
+  .chat-input-box button {
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      background: none;
+      outline: none;
+      color: #33a2cc;
+      font-size: 1.5rem;
+      cursor: pointer;
+      border-radius: 50%;
+      transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  .chat-input-box button:hover {
+      background-color: #33a2cc;
+      color: white;
+  }
+
+  .chat-input-box:hover {
+      background-color: #efefef;
+  }
+
+  .message {
+      max-width: 60%;
+      padding: 10px 15px;
+      margin: 10px;
+      border-radius: 20px;
+      display: inline-block;
+      word-wrap: break-word;
+      font-size: 1rem;
+  }
+
+  .user-message {
+      background-color: #007bff;
+      color: white;
+      text-align: right;
+      align-self: flex-end;
+      margin-left: auto;
+  }
+
+  .ai-message {
+      background-color: #f1f1f1;
+      color: #333;
+      text-align: left;
+      align-self: flex-start;
+      margin-right: auto;
+  }
+</style>
+
 
 <script src="/scripts/user/scenario/headcount/headcount.js"></script>
 <script src="/js/preventDoubleClick.js"></script>

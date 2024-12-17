@@ -38,7 +38,7 @@ const openAiKey = process.env.OPENAI_API_KEY
 const OpenAI = require('openai');
 
 const openai = new OpenAI({
-  apiKey: openAiKey, // Replace with your actual API key
+  apiKey: openAiKey, 
 });
 
 // const completion = await openai.chat.completions.create({
@@ -74,6 +74,10 @@ const {
   Bug,
   BugLogs
 } = require('./models/bugLog.js');
+const {
+  Message,
+  Conversation
+} = require('./models/chatbot.js')
 
 const { isLoggedIn, storeReturnTo } = require('./middleware.js');
 
@@ -310,33 +314,6 @@ const { validateProject, validateScenario, validateSpace, validateDepartment, va
 // AUTHORIZATION MIDDLEWARE
 /////////////////////////////////////////////////
 
-// Verify a user has access to a specific project
-// const verifyUser = async (req, res, next) => {
-//   if (!req.user.status === 'Active') {
-//     req.flash('error', 'Your account exists but is no longer active. If you believe this is in error, please contact Pokydo support.');
-//     return res.redirect('/'); // Redirect to a user-specific or home page
-//   }
-
-//   let project;
-//   const { projectId, scenarioId } = req.params;
-
-//   if (projectId) {
-//     // Find project by projectId
-//     project = await Project.findById(projectId);
-//   } else if (scenarioId) {
-//     // Assuming there is no direct reference from scenario to project in your schema
-//     // Find the project by looking for one that has this scenarioId in its scenarios array
-//     project = await Project.findOne({ scenarios: scenarioId });
-//   }
-
-//   if (project && (project.users.includes(req.user._id))) {
-//     next(); // User has access
-//   } else {
-//     req.flash('error', 'You do not have access to this project.');
-//     return res.redirect('/user/projects');
-//   }
-// };
-
 const verifyUser = async (req, res, next) => {
   const user = await User.findById(req.user._id).populate("account")
   const account = await Company.findById(user.account._id)
@@ -396,19 +373,6 @@ const verifyUser = async (req, res, next) => {
   }
 };
 
-
-// Old verifyUser
-// const verifyUser = async(req, res, next) => {
-//   const { projectId } = req.params;
-//   const project = await Project.findById(projectId)
-
-//   if (!(project.users.includes(req.user._id) || req.user.admin === true)) {
-//     req.flash('error', 'You do not have access to this project.')
-//     return res.redirect('/user');
-//   }
-//   next();
-// }
-
 // Verify if user has admin privileges
 const isAdmin = (req, res, next) => {
   // Check if the user is logged in and an admin
@@ -420,9 +384,6 @@ const isAdmin = (req, res, next) => {
   req.flash('error', 'You do not have permission to access this page.');
   return res.redirect('/user'); // Redirect to a user-specific or home page
 };
-
-
-
 
 const validateEmail = (req, res, next) => {
   if (!req.body.email) {
@@ -437,32 +398,6 @@ const validateEmail = (req, res, next) => {
   // Since the email is valid, proceed with the request processing
   next();
 };
-
-// Image Middleware
-// async function processUploadedImages(req, res, next) {
-//   try {
-//       const imageFiles = [];
-
-//       for (const file of req.files) {
-//           const hash = await imageFunctions.calculateImageHash(file.path);
-//           const existingImage = await Image.findOne({ hash });
-
-//           if (existingImage) {
-//               existingImage.referenceCount += 1;
-//               await existingImage.save();
-//               imageFiles.push({ url: existingImage.url, filename: existingImage.filename, hash: existingImage.hash });
-//           } else {
-//               const newImage = await Image.create({ url: file.path, filename: file.filename, hash, referenceCount: 1 });
-//               imageFiles.push({ url: newImage.url, filename: newImage.filename, hash: newImage.hash });
-//           }
-//       }
-
-//       req.body.images = imageFiles;
-//       next();
-//   } catch (error) {
-//       next(error);
-//   }
-// }
 
 const isActive = catchAsync(async (req, res, next) => {
   const user = await User.findById(req.user._id).populate("account")
@@ -569,6 +504,40 @@ app.get("/log-openai-response", async (req, res) => {
   }
 });
 
+app.get("/user/chatbot/new", (req, res) => {
+  res.render('chatbot/interview')
+})
+
+app.get("/user/chatbot/:conversationId", (req, res) => {
+  res.render('chatbot/interview')
+})
+
+app.post("/api/chat", async (req, res) => {
+  try {
+    const { message } = req.body;
+
+    if (!message) {
+      return res.status(400).json({ error: "Message is required." });
+    }
+
+    // Make a request to the OpenAI API
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o-mini", // Use the desired model
+      messages: [
+        { role: "system", content: "You are a helpful assistant." },
+        { role: "user", content: message },
+      ],
+    });
+
+    // Extract and return the chatbot's response
+    const reply = completion.choices[0].message.content;
+    res.json({ reply });
+  } catch (error) {
+    console.error("Error calling OpenAI API:", error);
+    res.status(500).send("Failed to call OpenAI API");
+  }
+});
+
 ////////////////////////
 
 ////////////////
@@ -587,32 +556,6 @@ app.get("/", (req, res) => {
 app.get("/login", (req, res) => {
   res.render('login', { showSessionModal: false });  // Default to false
 });
-
-// app.post("/login", storeReturnTo, passport.authenticate('local', { failureFlash: true, failureRedirect: '/login' }), (req, res) => {
-//   req.flash('success', 'Welcome Back!')
-//   const redirectUrl = res.locals.returnTo || '/user/projects'
-//   res.redirect(redirectUrl)
-// })
-
-// app.post('/login', storeReturnTo, (req, res, next) => {
-//   passport.authenticate('local', (err, user, info) => {
-//     if (err) {
-//       return next(err);
-//     }
-//     if (!user) {
-//       req.flash('error', 'Invalid username or password');
-//       return res.redirect('/login');
-//     }
-//     req.logIn(user, (err) => {
-//       if (err) {
-//         return next(err);
-//       }
-//       req.flash('success', 'Welcome Back!');
-//       const redirectUrl = res.locals.returnTo || '/user/projects';
-//       res.redirect(redirectUrl);
-//     });
-//   })(req, res, next);
-// });
 
 function getClientIp(req) {
   const xForwardedFor = req.headers['x-forwarded-for'];
@@ -665,42 +608,6 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
     });
   })(req, res, next);
 });
-
-
-// app.post('/login', storeReturnTo, async (req, res, next) => {
-//   passport.authenticate('local', async (err, user, info) => {
-//     if (err) {
-//       return next(err);
-//     }
-
-//     if (!user) {
-//       return res.json({ success: false, message: 'Invalid username or password' });
-//     }
-
-//     const userIp = req.ip; // Get the user's IP address
-//     console.log("User IP: ", userIp);
-//     console.log("Stored IP: ", user.ipAddress);
-
-//     if (user.ipAddress && user.ipAddress !== userIp) {
-//       const oneTimeToken = crypto.randomBytes(32).toString('hex');
-//       user.oneTimeToken = oneTimeToken;
-//       user.oneTimeTokenExpires = Date.now() + 10 * 60 * 1000; // 10 minutes expiration
-//       await user.save();
-//       return res.json({ showModal: true, userId: user._id });
-//     }
-
-//     user.ipAddress = userIp; // Update the user's IP address
-//     await user.save();
-
-//     req.logIn(user, async (err) => {
-//       if (err) {
-//         return next(err);
-//       }
-
-//       res.json({ success: true });
-//     });
-//   })(req, res, next);
-// });
 
 app.post('/force-login', async (req, res) => {
   const { userId } = req.body;
@@ -760,7 +667,6 @@ const scenarioCheckout = async (req, res, next) => {
   }
 };
 
-
 app.post('/force-checkout/:projectId/:scenarioId', catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
@@ -785,20 +691,6 @@ app.post('/force-checkout/:projectId/:scenarioId', catchAsync(async (req, res) =
     res.redirect('back');
   }
 }));
-
-
-
-
-
-// app.get('/logout', isLoggedIn, (req, res, next) => {
-//   req.logout(function (err) {
-//     if (err) {
-//       return next(err);
-//     }
-//     req.flash('success', "Successfully logged out. Goodbye!")
-//     res.redirect('/')
-//   });
-// })
 
 app.get('/logout', catchAsync(async(req, res) => {
   if (!req.user) {
@@ -826,31 +718,6 @@ app.get('/logout', catchAsync(async(req, res) => {
     });
   });
 }));
-
-
-// Middleware to check the session token so there aren't concurrent users
-// const checkSession = async (req, res, next) => {
-//   if (!req.isAuthenticated() || !req.user.ipAddress) {
-//     req.flash('error', 'Please sign in.');
-//     return res.redirect('/login');
-//   }
-
-//   console.log("Check Session Middleware!")
-//   console.log("User Object IP: ", req.user.ipAddress)
-//   console.log("Current IP: ", req.ip)
-
-//   const userIp = req.ip;
-
-  
-//   if (req.user.ipAddress !== userIp) {
-//     console.error('IP address mismatch');
-//     return handleLogout(req, res, 'You were logged out of this device and must sign back in.');
-//   }
-
-//   // console.log("Heyooo they match. You may proceed.")
-
-//   next();
-// };
 
 const checkSession = async (req, res, next) => {
   if (!req.isAuthenticated() || !req.user.ipAddress) {
@@ -883,20 +750,6 @@ const handleLogout = (req, res, message) => {
   });
 };
 
-
-
-
-
-
-// app.use((req, res, next) => {
-//   console.log('Request Headers:', req.headers);  // Log all request headers
-//   next();
-// });
-
-
-
-
-
 // Update Password
 app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
   const { newPassword, confirmNewPassword } = req.body;
@@ -925,9 +778,6 @@ app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
     res.redirect('/user/settings');
   }
 }));
-
-
-
 
 app.post('/report-issue', isLoggedIn, catchAsync(async (req, res) => {
   const { message, currentUrl } = req.body;
@@ -1705,10 +1555,10 @@ app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (
       .limit(limit)
       .skip((page - 1) * limit);
 
-    console.log("Project Names:")
-    projects.forEach(project => {
-      console.log(project.name)
-    })
+    // console.log("Project Names:")
+    // projects.forEach(project => {
+    //   console.log(project.name)
+    // })
 
   const totalProjects = await Project.countDocuments(projectFilter);
   const totalPages = Math.ceil(totalProjects / limit);
@@ -3159,6 +3009,310 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
 
   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount?highlighted=${newDepartment._id}`);
 });
+
+// AI Version
+app.post(
+  "/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper",
+  async (req, res) => {
+    const { projectId, scenarioId } = req.params;
+    const { message } = req.body;
+
+    if (!message) {
+      return res.status(400).json({ error: "Message is required." });
+    }
+
+    // Validate project and scenario
+    let scenario = await Scenario.findById(scenarioId).populate("departments");
+    const project = await Project.findById(projectId);
+
+    if (!project || !scenario) {
+      return res.status(404).json({ error: "Cannot find the project or scenario." });
+    }
+
+    try {
+      // Call OpenAI API
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini", // Use the desired model
+        messages: [
+          {
+            role: "system",
+            content: `You are an assistant helping users plan headcount. Based on user prompts, output a JSON object containing the following:
+            - valid (boolean): true if the prompt contains sufficient headcount information to create departments; false otherwise.
+            - departments (array): An array of department objects if valid is true. Each object includes:
+                - name (string, required)
+                - role (string, optional; only include if explicitly mentioned)
+                - currentHeadcount (number, required)
+                - growth (object, optional) with:
+                    - typeOfGrowth (enum: "Straight-Line", "Compounding", "Manual", "No Growth", default: "Straight-Line"; required; default to "No Growth" if not provided)
+                    - growthRate (number, optional; default to 0 if not provided)
+
+            If the input does not contain sufficient information, return valid: false and a message field explaining what is missing.
+
+            Example response format:
+            {
+              "valid": true,
+              "departments": [
+                {
+                  "name": "Engineering",
+                  "role": "",
+                  "currentHeadcount": 50,
+                  "growth": {
+                    "typeOfGrowth": "Straight-Line",
+                    "growthRate": 10
+                  }
+                },
+                {
+                  "name": "HR",
+                  "role": "Individual Contributors",
+                  "currentHeadcount": 50,
+                  "growth": {
+                    "typeOfGrowth": "No Growth",
+                    "growthRate": 0
+                  }
+                }
+              ]
+            }
+
+            Edge Case User Inputs:
+            - User may copy/paste data from Excel (ex: "BU	Seniority	HC Design	Junior	75 Design	Mgmt	5 Design		15")
+                - Note that department wasn't present but we can infer 'BU' is department
+                - Note that 'Role' wasn't present but it's inferred that 'Seniority' is their role information
+                - There are 3 rows for 'Design' however one row doesn't have a role. We must still include the row with no role, just leave role blank for that one.
+                - Example Response Format:
+                  {
+                    "valid": true,
+                    "departments": [
+                      {
+                        "name": "Design",
+                        "role": "Junior",
+                        "currentHeadcount": 75,
+                        "growth": {
+                          "typeOfGrowth": "No Growth",
+                          "growthRate": 0
+                        }
+                      },
+                      {
+                        "name": "Design",
+                        "role": "Mgmt",
+                        "currentHeadcount": 5,
+                        "growth": {
+                          "typeOfGrowth": "No Growth",
+                          "growthRate": 0
+                        }
+                      },
+                      {
+                        "name": "Design",
+                        "currentHeadcount": 15,
+                        "growth": {
+                          "typeOfGrowth": "No Growth",
+                          "growthRate": 0
+                        }
+                      }
+                    ]
+                  }
+            - User may give you very little information to work with.
+              - Example: 'Dumbo 50'
+              - If there is a word that sounds like it could be a department ('Dumbo') with a number ('50'), then assume that's a department name and planning headcount.
+              - Example Response Format:
+                {
+                  "valid": true,
+                  "departments": [
+                    {
+                      "name": "Dumbo",
+                      "currentHeadcount": 50,
+                      "growth": {
+                        "typeOfGrowth": "No Growth",
+                        "growthRate": 0
+                      }
+                    }
+                  ]
+                }
+            - Users may be vague on what type of growth they're referring to
+              - Example: 'Finance has 20 ppl growing at a rate of 5%' -> Translates to 5% Straight-Line Growth
+                {
+                  "valid": true,
+                  "departments": [
+                    {
+                      "name": "Finance",
+                      "currentHeadcount": 20,
+                      "growth": {
+                        "typeOfGrowth": "Straight-Line",
+                        "growthRate": 5
+                      }
+                    }
+                  ]
+                }
+              - Example: 'HR has 10 will grow by 6' -> Translates to 'Manual' with a growthRate of 5
+                {
+                  "valid": true,
+                  "departments": [
+                    {
+                      "name": "HR",
+                      "currentHeadcount": 10,
+                      "growth": {
+                        "typeOfGrowth": "Manual",
+                        "growthRate": 6
+                      }
+                    }
+                  ]
+                }
+            - User may not be clear on a name for a department
+              - Example: 'We are current at 100 and expect to grow to 120'
+                - How to treat this: Make up a generic name
+              {
+                  "valid": true,
+                  "departments": [
+                    {
+                      "name": "Planning Population",
+                      "currentHeadcount": 100,
+                      "growth": {
+                        "typeOfGrowth": "Manual",
+                        "growthRate": 20
+                      }
+                    }
+                  ]
+              }
+            - User may not be clear about current headcount but mention planning headcount
+              - Example: 'We expect finance to have 50 people'
+                - Just assume current headcount is the headcount they provided and do zero growth
+                {
+                  "valid": true,
+                  "departments": [
+                    {
+                      "name": "Finance",
+                      "currentHeadcount": 50,
+                      "growth": {
+                        "typeOfGrowth": "No Growth",
+                        "growthRate": 0
+                      }
+                    }
+                  ]
+                }
+            - User may provide incomplete information that we can't extrapolate what we need
+              - Example: 'We are growing by 10%'
+                - This user input is not sufficient to create a department because we only have a growth rate with no headcount info
+                - Thus, in this case valid would be false
+
+            If valid is false, include a message field and try to point out why the user's prompt didn't work (if their prompt implied they were trying to define headcount) OR reply to their message if they're just trying to talk but remind them you specialize in capturing headcount information:
+            {
+              "valid": false,
+              "message": "The prompt does not give me enough information to proceed."
+            }
+
+            Only return JSON. Do not include any additional text or explanations.`,
+          },
+          { role: "user", content: message },
+        ],
+      });
+
+      const assistantResponse = completion.choices[0].message.content;
+
+      // Log the raw GPT response for debugging
+      console.log("Raw GPT Response:", assistantResponse);
+
+      // Parse the JSON response
+      let parsedResponse;
+      try {
+        parsedResponse = JSON.parse(assistantResponse);
+      } catch (error) {
+        console.error("Parsing Error:", error.message);
+        return res.status(400).json({
+          message: "AI could not parse your input. Please clarify your request.",
+          rawResponse: assistantResponse,
+        });
+      }
+
+      // Check if the response is valid
+      if (!parsedResponse.valid) {
+        // Log the bad prompt as a bug
+        const bug = new Bug({
+            user: req.user ? req.user._id : null, // Attach user ID if available
+            message: message, // Original user prompt
+            type: "Bad Prompt", // Bug type
+            url: req.originalUrl // URL of the request
+        });
+    
+        try {
+            // Find the single BugLogs document and push the new bug entry
+            await BugLogs.findOneAndUpdate(
+                {},
+                { $push: { bugs: bug } },
+                { upsert: true, new: true }
+            );
+            console.log("Bad prompt logged as a bug.");
+        } catch (dbError) {
+            console.error("Failed to log bad prompt to BugLogs:", dbError);
+        }
+    
+        // Respond to the user
+        return res.status(400).json({
+            message: parsedResponse.message || "The input was invalid.",
+            rawResponse: assistantResponse,
+        });
+      }
+    
+
+      const parsedDepartments = parsedResponse.departments;
+
+      if (!Array.isArray(parsedDepartments) || parsedDepartments.length === 0) {
+        return res.status(400).json({
+          message: "No departments could be created. Please clarify your input.",
+          rawResponse: assistantResponse,
+        });
+      }
+
+      // Iterate over the parsed departments and create them
+      const createdDepartments = [];
+      const timeHorizon = projects.getYearDifference(
+        project.dateCreated,
+        project.datePlanning
+      );
+
+      for (const dept of parsedDepartments) {
+        dept.individualWorkSeating = {};
+        dept.seats = { workstations: {}, offices: {} };
+        dept.planningHeadcount = projects.calcGrowth(dept, timeHorizon);
+        dept.plusMinus = projects.calcPlusMinus(dept, timeHorizon);
+        dept.individualWorkSeating.useDefault = true;
+
+        const newDepartment = new Department(dept);
+        await newDepartment.save();
+
+        scenario.departments.push(newDepartment);
+        createdDepartments.push(newDepartment);
+      }
+
+      scenario.markModified("departments");
+      console.log("Departments saved. Calculating program.")
+      await scenario.save();
+
+      // Recalculate program seats and program
+      await departments.setupDepartmentSeats(createdDepartments, scenario);
+      await calculator.calcProgramFromSeats(scenarioId);
+
+      console.log("Program calculated. Grabbing final scenario.")
+
+      scenario = await Scenario.findById(scenarioId);
+
+      res.json({
+        message: "Departments created successfully!",
+        departments: createdDepartments,
+        totalHeadcount: { 
+          current: scenario.currentPopulation,
+          planning: scenario.planningPopulation
+        }
+      });
+    } catch (error) {
+      console.error("Error calling OpenAI API:", error);
+      res.status(500).json({ error: "Something went wrong. Please try again." });
+    }
+  }
+);
+
+
+
+
+
 
 // Update Department
 app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {

@@ -958,3 +958,46 @@ tr:hover td {
 .outlineSecondary:hover {
   background-color: #dadada; /* Dark grey color */
 }
+
+.checkmark-animate {
+  display: inline-block;
+  color: #28a745; /* Green color */
+  font-size: 1.2rem;
+  margin-left: 5px;
+
+  animation: scaleCheckmark 0.6s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+}
+
+@keyframes scaleCheckmark {
+  0% {
+      transform: scale(0);
+      opacity: 0;
+  }
+  50% {
+      transform: scale(1.3);
+      opacity: 1;
+  }
+  70% {
+      transform: scale(0.9);
+  }
+  100% {
+      transform: scale(1);
+  }
+}
+
+/* Highlight the new row */
+.highlight-new {
+  background-color: #96d1a4; /* Light green */
+  animation: fade-highlight 3s ease-in-out;
+}
+
+/* Fade out the background */
+@keyframes fade-highlight {
+  0% {
+      background-color: #d4edda;
+  }
+  100% {
+      background-color: inherit; /* Return to default row background */
+  }
+}
+

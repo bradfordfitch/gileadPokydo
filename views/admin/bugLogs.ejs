@@ -8,8 +8,9 @@
       <tr>
         <th>Date</th>
         <th>User</th>
-        <th>URL</th>
+        <th>Type</th>
         <th>Message</th>
+        <th>URL</th>
       </tr>
     </thead>
     <tbody>
@@ -17,8 +18,9 @@
         <tr>
           <td><%= bug.date.toLocaleString() %></td>
           <td><%= bug.user ? bug.user.username : 'Unknown User' %></td>
-          <td><%= bug.url ? bug.url : '' %></td>
+          <td><%= bug.type ? bug.type : '' %></td>
           <td><%= bug.message %></td>
+          <td><%= bug.url ? bug.url : '' %></td>
         </tr>
       <% }) %>
     </tbody>

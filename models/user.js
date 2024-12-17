@@ -125,7 +125,13 @@
         ipAddress: {
             type: String,
             default: ''
-        }
+        },
+        conversations: [
+            {
+              type: Schema.Types.ObjectId,
+              ref: "Conversation",
+            },
+        ]
     }, opts);
 
     UserSchema.virtual("fullName").get(function () {
