@@ -245,6 +245,16 @@ app.use(helmet({
 }));
 // For external images, add crossorigin="anonymous" to img tag
 
+// Rate Limiter
+const rateLimit = require('express-rate-limit');
+
+const invalidRouteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // Max 10 invalid requests per 15 minutes
+  message: 'Too many invalid requests. Please try again later.',
+  headers: true, // Send rate limit headers in the response
+});
+
 app.use(passport.initialize());
 app.use(passport.session()); //Must be AFTER USING SESSION
 // passport.use(new LocalStrategy(User.authenticate()));
@@ -11067,9 +11077,14 @@ app.get('/admin/bugLogs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
 }));
 
 
-app.all('*', (req, res, next) => {
-  next(new ExpressError('Page Not Found', 404))
-})
+// app.all('*', (req, res, next) => {
+//   next(new ExpressError('Page Not Found', 404))
+// })
+
+app.all('*', invalidRouteLimiter, (req, res, next) => {
+  console.warn(`Invalid route: ${req.method} ${req.originalUrl} from ${req.ip}`);
+  next(new Error('Page Not Found'));
+});
 
 // app.use((err, req, res, next) => {
 //   const { statusCode = 500 } = err;
