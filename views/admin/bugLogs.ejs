@@ -29,13 +29,32 @@
   <!-- Pagination controls -->
   <nav>
     <ul class="pagination">
-      <% for (let i = 1; i <= totalPages; i++) { %>
+      <% 
+        const visiblePages = 5; // Number of page links to show
+        const half = Math.floor(visiblePages / 2);
+        const startPage = Math.max(1, currentPage - half);
+        const endPage = Math.min(totalPages, startPage + visiblePages - 1);
+      %>
+
+      <!-- Previous Button -->
+      <li class="page-item <%= currentPage === 1 ? 'disabled' : '' %>">
+        <a class="page-link" href="/admin/bugLogs?page=<%= currentPage - 1 %>">Previous</a>
+      </li>
+
+      <!-- Page Number Buttons -->
+      <% for (let i = startPage; i <= endPage; i++) { %>
         <li class="page-item <%= i === currentPage ? 'active' : '' %>">
           <a class="page-link" href="/admin/bugLogs?page=<%= i %>"><%= i %></a>
         </li>
       <% } %>
+
+      <!-- Next Button -->
+      <li class="page-item <%= currentPage === totalPages ? 'disabled' : '' %>">
+        <a class="page-link" href="/admin/bugLogs?page=<%= currentPage + 1 %>">Next</a>
+      </li>
     </ul>
   </nav>
+
 <% } else { %>
   <p>No error logs found.</p>
 <% } %>
