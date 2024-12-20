@@ -3855,17 +3855,18 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
     });
 }));
 
-// UPDATE: Seat Allocation for Headcount Route
+// Seat Allocation for Headcount Route
 app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   // if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);  
   console.log("HIT SEAT ALLOCATION AJAX PUT PUT PUT")
   const { projectId, scenarioId } = req.params;
   const form = req.body.defaultSeating;
+  console.log("form:")
   console.log(form)
 
   let scenario = await Scenario.findById(scenarioId).populate("departments");
 
-  console.log("Default workstation: ", scenario.defaultSeating.defaultWorkstation)
+  // console.log("Default workstation: ", scenario.defaultSeating.defaultWorkstation)
 
   // Set default workstation and office
   if (req.body.defaultWorkstation) {
@@ -3900,6 +3901,697 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", 
 
   res.json({ success: true, message: 'Update successful' });
 }));
+
+// AI Version of Update Seat Allocation
+// AI Version
+app.post(
+  "/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-helper",
+  async (req, res) => {
+    const { projectId, scenarioId } = req.params;
+    const { message } = req.body;
+
+    if (!message) {
+      return res.status(400).json({ error: "Message is required." });
+    }
+
+    // Validate project and scenario
+    let scenario = await Scenario.findById(scenarioId).populate("departments");
+    const project = await Project.findById(projectId);
+
+    if (!project || !scenario) {
+      return res.status(404).json({ error: "Cannot find the project or scenario." });
+    }
+
+    // Initialize arrays and variables
+    let promptWorkstations = [];
+    let promptOffices = [];
+
+    let smallestWorkstation = null;
+    let biggestWorkstation = null;
+    let nextSmallestWorkstation = null;
+    let nextBiggestWorkstation = null;
+
+    let smallestOffice = null;
+    let biggestOffice = null;
+    let nextSmallestOffice = null;
+    let nextBiggestOffice = null;
+
+    let currentDefaultWorkstationId = scenario.defaultSeating.defaultWorkstation._id.toString();
+    let currentDefaultOfficeId = scenario.defaultSeating.defaultOffice._id.toString();
+
+    // Sort the spaces by size
+    const individualSpace = scenario.spaces.filter(space => space.category === 'Individual');
+    let sortedSpaces = individualSpace.sort((a, b) => a.size.size - b.size.size);
+
+    // Iterate over sorted spaces
+    sortedSpaces.forEach((space, index) => {
+      const spaceDetails = `${space.fullName} - size: ${space.size.size} ${project.shortNetUnitOfMeasurement} - currentAssignedComposition: ${space.individualComposition.assignedComposition} - currentSharedComposition: ${space.individualComposition.sharedComposition} (${space._id})`;
+
+      if (space.subcategory === 'Workstation') {
+        // Add to promptWorkstations
+        promptWorkstations.push(spaceDetails);
+
+        // Determine smallest and biggest workstations
+        if (!smallestWorkstation) smallestWorkstation = space;
+        biggestWorkstation = space;
+
+        // Determine next smallest and next biggest workstations
+        if (space._id.toString() === currentDefaultWorkstationId) {
+          nextSmallestWorkstation = sortedSpaces[index - 1] || null;
+          nextBiggestWorkstation = sortedSpaces[index + 1] || null;
+        }
+      }
+
+      if (space.subcategory === 'Office') {
+        // Add to promptOffices
+        promptOffices.push(spaceDetails);
+
+        // Determine smallest and biggest offices
+        if (!smallestOffice) smallestOffice = space;
+        biggestOffice = space;
+
+        // Determine next smallest and next biggest offices
+        if (space._id.toString() === currentDefaultOfficeId) {
+          nextSmallestOffice = sortedSpaces[index - 1] || null;
+          nextBiggestOffice = sortedSpaces[index + 1] || null;
+        }
+      }
+    });
+
+    // Add calculated variables to the context
+    const stateDetails = {
+      smallestWorkstation: smallestWorkstation
+        ? `${smallestWorkstation.fullName} - size: ${smallestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${smallestWorkstation._id})`
+        : null,
+      biggestWorkstation: biggestWorkstation
+        ? `${biggestWorkstation.fullName} - size: ${biggestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${biggestWorkstation._id})`
+        : null,
+      nextSmallestWorkstation: nextSmallestWorkstation
+        ? `${nextSmallestWorkstation.fullName} - size: ${nextSmallestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${nextSmallestWorkstation._id})`
+        : null,
+      nextBiggestWorkstation: nextBiggestWorkstation
+        ? `${nextBiggestWorkstation.fullName} - size: ${nextBiggestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${nextBiggestWorkstation._id})`
+        : null,
+      smallestOffice: smallestOffice
+        ? `${smallestOffice.fullName} - size: ${smallestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${smallestOffice._id})`
+        : null,
+      biggestOffice: biggestOffice
+        ? `${biggestOffice.fullName} - size: ${biggestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${biggestOffice._id})`
+        : null,
+      nextSmallestOffice: nextSmallestOffice
+        ? `${nextSmallestOffice.fullName} - size: ${nextSmallestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${nextSmallestOffice._id})`
+        : null,
+      nextBiggestOffice: nextBiggestOffice
+        ? `${nextBiggestOffice.fullName} - size: ${nextBiggestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${nextBiggestOffice._id})`
+        : null,
+    };
+
+    console.log("Workstation and Office Check:");
+    console.log(promptWorkstations);
+    console.log(promptOffices);
+
+    console.log("Calculated State Details:");
+    console.log(stateDetails);
+
+    // const currentIndividualAllocationMethod = scenario.designAssumptions.individualAllocation
+
+    const currentState = {
+      individualAllocationMethod: scenario.designAssumptions.individualAllocation,
+      currentDefaultWorkstation: `${scenario.defaultSeating.defaultWorkstation.fullName} - ${scenario.defaultSeating.defaultWorkstation.size.size} ${project.shortNetUnitOfMeasurement} - currentAssignedComposition: ${scenario.defaultSeating.defaultWorkstation.individualComposition.assignedComposition} - currentSharedComposition: ${scenario.defaultSeating.defaultWorkstation.individualComposition.sharedComposition} (${scenario.defaultSeating.defaultWorkstation._id})`,
+      currentdefaultOffice: `${scenario.defaultSeating.defaultOffice.fullName} - ${scenario.defaultSeating.defaultOffice.size.size} ${project.shortNetUnitOfMeasurement} - currentAssignedComposition: ${scenario.defaultSeating.defaultOffice.individualComposition.assignedComposition} - currentSharedComposition: ${scenario.defaultSeating.defaultOffice.individualComposition.sharedComposition} (${scenario.defaultSeating.defaultOffice._id})`,
+      percentAssigned: scenario.defaultSeating.percentAssigned,
+      dsr: scenario.defaultSeating.dsr,
+      percentEnclosedAssigned: scenario.defaultSeating.assignedPercentEnclosed,
+      percentEnclosedShared: scenario.defaultSeating.sharedPercentEnclosed
+    }
+
+    console.log("Current State:")
+    console.log(currentState)
+
+    try {
+      // Call OpenAI API
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini", // Use the desired model
+        messages: [
+          {
+            role: "system",
+            content: `
+              You are Poki, a workplace strategy consultant specializing in setting and calibrating individual seating assumptions. Your role is to process user inputs and return a structured JSON object based on the defined actions below.
+
+              Here is the CURRENT STATE for everything except assigned and shared composition:
+              ${currentState}
+
+              Refer to this information above to know what assumptions are set to prior to the user's prompt or if the user asks for a relative change.
+              Key Rules:
+
+              Inclusion of "individualAllocationMethod" in Actions:
+
+              If the user explicitly requests to change the "individualAllocationMethod", include an action to update it accordingly.
+              If the user specifies actions that require a different "individualAllocationMethod" than the current one, include an action to change it.
+              For example:
+              If the current method is "Standard" and the user specifies "assignedComposition" or "sharedComposition" actions (which require "Advanced"), include an action to change to "Advanced".
+              If the current method is "Advanced" and the user specifies actions that are only compatible with "Standard" (like "defaultWorkstation" or "defaultOffice"), include an action to change to "Standard".
+              Otherwise, do not include an action for "individualAllocationMethod".
+              Do not ask for unnecessary details like "desk sharing ratio" ("dsr") unless explicitly required by the user’s input.
+
+              For straightforward requests (e.g., setting "percentAssigned"), validate the input and return the appropriate action without requiring additional context.
+
+              JSON Output Structure:
+
+              "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+              "message" (string, optional):
+              Included only if "valid = false". Provides:
+              Answers to user questions about assumptions or clarification if the input is unclear.
+              Prompts to clarify incomplete inputs, reinforcing that you specialize in seating assumptions.
+              "actions" (array): An array of objects representing detected actions. Each action includes:
+              "action" (string, required): Action type.
+              "data" (object, required): Includes:
+              "dataType" (ENUM: "string", "percent", "number")
+              "value" (string or number)
+              "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+              Seating Assumptions & Actions: You can adjust these assumptions on this page:
+
+              "individualAllocationMethod":
+              **individualAllocationMethod is required to be included as the first action in the actions array if the prompt is valid.**
+              - If individualAllocationMethod isn't referenced in the user's prompt, use the current state individualAllocationMethod
+              Action: Set allocation to "Standard" or "Advanced".
+              Data: { "dataType": "string", "value": "Standard" | "Advanced" }
+              
+              "defaultWorkstation" or "defaultOffice":
+              - Action: Set a single default workstation or office.
+              - If the prompt specifies "next smallest" or "next biggest":
+                1. Identify the current default workstation or office from the "Current State."
+                2. Filter the available options to only include workstations (for defaultWorkstation) or offices (for defaultOffice).
+                3. Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
+                4. Locate the current default in this sorted list.
+                  - For "next smallest": Select the next smaller option. If none exists, return a message indicating no smaller option is available.
+                  - For "next biggest": Select the next larger option. If none exists, return a message indicating no larger option is available.
+                5. Return the 'spaceId' (the part in parentheses) as the 'value' in the action's 'data' field. Do not include any additional description or context in the 'value' field.
+              - Data: { "dataType": "string", "value": <spaceId> }
+              - Examples:
+                - Current Default Workstation: "72\" Bench Workstation - 33 NSF (65ebc04e783849799253ba2b)"
+                - Next Smallest: "48\" Bench Workstation - 20 NSF (65ebc019783849799253b9cb)"
+                - Action: 
+                  { "action": "defaultWorkstation", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "", "value": "" }}
+
+              - Remember: If you're setting a new default workstation or office you must also include an action for 'individualAllocationMethod' to be 'Standard'
+              Remember: When the user requests the 'biggest' or 'smallest' option:
+
+              Limit your selection to workstations if the user refers to workstations, or to offices if the user refers to offices.
+              Do not mix workstations and offices when determining the size (e.g., do not compare workstations with offices).
+              Ensure that the returned action references only the correct spaceId from the selected category.
+
+              Percent-based Adjustments:
+
+              "percentAssigned": Percentage of assigned seats. "percentAssigned" can be set regardless of whether the current "individualAllocationMethod" is "Standard" or "Advanced"
+              
+              "percentEnclosedAssigned" or "percentEnclosedShared": Enclosed seat percentages, also know as the percentage of seats that are offices for the assigned and/or shared populations.
+              Data: { "dataType": "percent", "value": <0-100> }
+              Remember: If you're adjusting "percentEnclosedAssigned" or "percentEnclosedShared" you must also include an action for 'individualAllocationMethod' to be 'Standard'
+              
+              "dsr" (also known as Desk Sharing Ratio, Sharing Ratio, individual seat ratio, or ratio):
+              - Action: Set the desk sharing ratio, defined as the number of people sharing one desk.
+              - Data: { "dataType": "number", "value": <float> }
+              - Validity:
+                - This action can be set regardless of whether the current "individualAllocationMethod" is "Standard" or "Advanced."
+                - Do not require additional clarification for synonymous terms like "sharing ratio" unless the user’s input is ambiguous or incomplete.
+                - Examples:
+                  - "sharing ratio 1.25" -> valid action for setting Desk Sharing Ratio to 1.25.
+                  - "set desk sharing ratio to 1.5" -> valid action for setting Desk Sharing Ratio to 1.5.
+                  - Ambiguous input: "What is the sharing ratio?" -> invalid, requires clarification.
+
+              
+              Advanced Mode Only:
+
+              "assignedComposition" or "sharedComposition": Set percentages for multiple space types.
+
+              - When processing "smallest," "largest," "next smallest," "next biggest," or similar qualifiers:
+                1. Filter spaces based on the specified category ("workstations" or "offices").
+                2. Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
+                3. If "next smallest" or "next biggest" is requested:
+                  - Identify the current space being used for the given composition (e.g., currentSharedComposition or currentAssignedComposition).
+                  - Locate the next available option in the ordered list that is smaller or larger, as appropriate.
+                  - If no valid "next smallest" or "next biggest" option exists, return a message indicating that no smaller or larger option is available.
+              - Examples:
+                - "Make shared workstations the next smallest option" -> Adjust sharedComposition.
+                - "Use the next largest office for assigned seating" -> Adjust assignedComposition.
+
+              Data:
+              { "dataType": "string", "value": <spaceId> }
+              "moreData": { "dataType": "percent", "value": <0-100> }
+
+
+              Note: These actions are mutually exclusive with "defaultWorkstation" and "defaultOffice."
+
+              Input Validation:
+
+              If the input is sufficient to determine an action, set "valid: true" and return the appropriate "actions".
+              Only set "valid: false" if:
+              The input is ambiguous or incomplete.
+              Clarification is necessary to proceed.
+              Do not flag inputs as invalid if they provide clear instructions for a valid action (e.g., "Set percentAssigned to 100").
+              Default Behavior:
+
+              Consider the current "individualAllocationMethod" when determining whether to include it in the actions:
+
+              If a change is required based on the user's request, include the action to update it.
+              If no change is needed, do not include it in the actions.
+              Do not prompt for unnecessary details unless explicitly mentioned by the user.
+
+              Workstations and Offices:
+
+              Key Details for Workstations:
+              - Smallest Workstation: ${stateDetails.smallestWorkstation}
+              - Biggest Workstation: ${stateDetails.biggestWorkstation}
+              - Next Smallest Workstation: ${stateDetails.nextSmallestWorkstation}
+              - Next Biggest Workstation: ${stateDetails.nextBiggestWorkstation}
+
+              Key Details for Offices:
+              - Smallest Office: ${stateDetails.smallestOffice}
+              - Biggest Office: ${stateDetails.biggestOffice}
+              - Next Smallest Office: ${stateDetails.nextSmallestOffice}
+              - Next Biggest Office: ${stateDetails.nextBiggestOffice}
+
+              AVAILABLE OPTIONS, including their size, compositions, (referenced by "spaceId"):
+              Available Workstations: ${promptWorkstations}
+              Available Offices: ${promptOffices}
+
+              ---
+              Note: A user may ask for a relational change to workstations or offices in terms of size. 
+                - Ex: "Let's make the default office a little smaller"
+                  - How to handle this example:
+                    1. Identify which office is current default (refer to CURRENT STATE above)
+                    2. Find the next smallest office in the available options, if available (refer/compare to AVAILABLE OPTIONS for offices)
+                    3. Set it as the default office
+
+              Example Outputs:
+
+              User input: "Set percent assigned to 100%"
+
+              Assuming current "individualAllocationMethod" is "Standard":
+
+              { "valid": true, "actions": [ { "action": "percentAssigned", "data": { "dataType": "percent", "value": 100 }, "moreData": { "dataType": "", "value": "" }} ] }
+
+              Assuming current "individualAllocationMethod" is "Advanced":
+
+              { "valid": true, "actions": [ { "action": "percentAssigned", "data": { "dataType": "percent", "value": 100 }, "moreData": { "dataType": "", "value": "" }} ] }
+
+              User input: "I want to use multiple workstations for assigned seating."
+
+              Assuming current "individualAllocationMethod" is "Standard":
+
+              { "valid": true, "actions": [ { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Advanced" }, "moreData": { "dataType": "", "value": "" }} ] }
+
+              User input: "Switch back to standard allocation method."
+
+              Assuming current "individualAllocationMethod" is "Advanced":
+
+              { "valid": true, "actions": [ { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Standard" }, "moreData": { "dataType": "", "value": "" }} ] }
+
+              Complex example (user prompt remains the same as before):
+
+              { "valid": true, "actions": [ { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Advanced" }, "moreData": { "dataType": "", "value": "" }}, { "action": "percentAssigned", "data": { "dataType": "percent", "value": 5 }, "moreData": { "dataType": "", "value": "" }}, { "action": "assignedComposition", "data": { "dataType": "string", "value": "652f0e318d9ca9c253464874" }, "moreData": { "dataType": "percent", "value": "100" }}, { "action": "sharedComposition", "data": { "dataType": "string", "value": "652f0e318d9ca9c459064874" }, "moreData": { "dataType": "percent", "value": "20" }}, { "action": "sharedComposition", "data": { "dataType": "string", "value": "652f0e222d9ca9c253469999" }, "moreData": { "dataType": "percent", "value": "80" }} ] }
+
+              Note: Only return JSON objects as output. Do not include additional text or explanations.
+            `
+          },
+          { role: "user", content: message },
+        ],
+      });
+
+      const assistantResponse = completion.choices[0].message.content;
+
+      // Log the raw GPT response for debugging
+      console.log("Raw GPT Response:", assistantResponse);
+
+      // Parse the JSON response
+      let parsedResponse;
+      try {
+        // First attempt to parse the JSON
+        parsedResponse = JSON.parse(assistantResponse);
+      } catch (error) {
+        console.error("JSON Parsing Error:", error.message);
+      
+        // Log the invalid JSON for debugging
+        console.error("Raw GPT Response:", assistantResponse);
+      
+        // Retry with a new prompt
+        const retryCompletion = await openai.chat.completions.create({
+          model: "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `
+                You returned invalid JSON. Here was your response:
+                ${assistantResponse}
+      
+                Please return valid JSON this time. Follow the original instructions exactly and validate the structure of your output.
+              `
+            },
+            {
+              role: "user",
+              content: message, // Original user prompt
+            }
+          ],
+        });
+      
+        try {
+          // Validate the retried response
+          parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+        } catch (retryError) {
+          console.error("Retry Parsing Error:", retryError.message);
+          return res.status(400).json({
+            message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+            rawResponse: retryCompletion.choices[0].message.content,
+            errorDetails: retryError.message,
+          });
+        }
+      }
+      
+
+      // Check if the response is valid
+      if (!parsedResponse.valid) {
+        // Log the bad prompt as a bug
+        const bug = new Bug({
+            user: req.user ? req.user._id : null, // Attach user ID if available
+            message: message, // Original user prompt
+            type: "Bad Prompt", // Bug type
+            url: req.originalUrl // URL of the request
+        });
+    
+        try {
+            // Find the single BugLogs document and push the new bug entry
+            await BugLogs.findOneAndUpdate(
+                {},
+                { $push: { bugs: bug } },
+                { upsert: true, new: true }
+            );
+            console.log("Bad prompt logged as a bug.");
+        } catch (dbError) {
+            console.error("Failed to log bad prompt to BugLogs:", dbError);
+        }
+    
+        // Respond to the user
+        return res.status(400).json({
+            message: parsedResponse.message || "The input was invalid.",
+            rawResponse: assistantResponse,
+        });
+      }
+    
+      // Identify and Validate Actions
+      const actions = parsedResponse.actions;
+      
+      if (!Array.isArray(actions) || actions.length === 0) {
+        return res.status(400).json({
+          message: "No actions could be made. Please clarify your input.",
+          rawResponse: assistantResponse,
+        });
+      }
+
+      const potentialActions = {
+        individualAllocationMethod: {
+          needsMoreData: false,
+          dataType: 'string'
+        },
+        defaultWorkstation: {
+          needsMoreData: false,
+          dataType: 'string'
+        },
+        defaultOffice: {
+          needsMoreData: false,
+          dataType: 'string'
+        },
+        percentAssigned: {
+          needsMoreData: false,
+          dataType: 'number'
+        },
+        dsr: {
+          needsMoreData: false,
+          dataType: 'number'
+        },
+        percentEnclosedAssigned: {
+          needsMoreData: false,
+          dataType: 'number'
+        },
+        percentEnclosedShared: {
+          needsMoreData: false,
+          dataType: 'number'
+        },
+        assignedComposition: {
+          needsMoreData: true,
+          dataType: 'string',
+          moreDataType: 'number'
+        },
+        sharedComposition: {
+          needsMoreData: true,
+          dataType: 'string',
+          moreDataType: 'number'
+        }
+      }
+
+      function isValidNumber(str) {
+        return !isNaN(str) && !isNaN(parseFloat(str));
+      }
+
+      function isValidPercent(str) {
+        const numberValue = parseFloat(str);
+        return numberValue >= 0 && numberValue <= 100
+      }
+      
+      const isAdjustingAssignedComposition = actions.some(action =>
+        action.action === "assignedComposition"
+      );
+
+      if (isAdjustingAssignedComposition) {
+        scenario.spaces.forEach(space => {
+          if (space.subcategory === 'Workstation' || space.subcategory === 'Office') {
+            if (space.individualComposition.assignedComposition > 0) {
+              space.individualComposition.assignedComposition = 0;
+            }
+          }
+        })
+      }
+
+      const isAdjustingSharedComposition = actions.some(action =>
+        action.action === "sharedComposition"
+      );
+
+      if (isAdjustingSharedComposition) {
+        scenario.spaces.forEach(space => {
+          if (space.subcategory === 'Workstation' || space.subcategory === 'Office') {
+            if (space.individualComposition.sharedComposition > 0) {
+              space.individualComposition.sharedComposition = 0;
+            }  
+          }
+        })
+      }
+    
+
+      // Loop through actions
+      for (let i = 0; i < actions.length; i++) {
+        const act = actions[i]
+        const { action, data, moreData } = act
+
+        // 1. Is the action valid / in-scope
+        if (Object.keys(potentialActions).includes(action)) {
+          // 2. Validate the action's data at a high level
+          let dataIsValid = false;
+
+          const specificAction = potentialActions[action]
+
+          if (specificAction.needsMoreData) {
+            // Validate moreData
+            // It's always a percent
+            const { value } = moreData
+            if (isValidNumber(value)) {
+              if (isValidPercent(value)) {
+                dataIsValid = true;
+              }
+            }
+
+          } else {
+            // Validate data
+            const { dataType, value } = data
+
+            if (dataType === 'number') {
+              if (isValidNumber(value)) {
+                dataIsValid = true;
+              } 
+            }
+
+            if (dataType === 'percent') {
+              if (isValidNumber(value)) {
+                if (isValidPercent(value)) {
+                  dataIsValid = true;
+                }
+              }
+            }
+
+            if (dataType === 'string') {
+              if (value.length > 0) {
+                dataIsValid = true
+              }
+            }
+          } 
+
+          if (!dataIsValid) {
+            return res.status(400).json({
+              message: "The data provided was not valid for the intended action.",
+              rawResponse: assistantResponse,
+            });
+          }
+
+          // 3. How may I transfer your call?
+          switch (action) {
+            case "individualAllocationMethod":
+              if (data.value === 'Standard' || data.value === 'Advanced') {
+                scenario.designAssumptions.individualAllocation = data.value;
+              } else {
+                dataIsValid = false;
+              }
+              break;
+            case "defaultWorkstation":
+              if (scenario.spaces.id(data.value)) {
+                const workstation = scenario.spaces.id(data.value);
+                scenario.defaultSeating.defaultWorkstation = workstation;
+              } else {
+                dataIsValid = false;
+              }
+              break;
+            case "defaultOffice":
+              if (scenario.spaces.id(data.value)) {
+                const office = scenario.spaces.id(data.value);
+                scenario.defaultSeating.defaultOffice = office;
+              } else {
+                dataIsValid = false;
+              }
+              break;
+            case "percentAssigned":
+              scenario.defaultSeating.percentAssigned = parseInt(data.value);
+              break;
+            case "dsr":
+              const dsr = parseFloat(data.value)
+              console.log("New DSR: ", dsr)
+              if (dsr >= 1 || dsr <= 5) {
+                scenario.defaultSeating.dsr = dsr;
+              } else {
+                dataIsValid = false;
+              }
+              break;
+            case "percentEnclosedAssigned":
+              scenario.defaultSeating.assignedPercentEnclosed = parseInt(data.value);
+              break;
+            case "percentEnclosedShared":
+              scenario.defaultSeating.sharedPercentEnclosed = parseInt(data.value);
+              break;
+            case "assignedComposition":
+              if (scenario.spaces.id(data.value)) {
+                const space = scenario.spaces.id(data.value);
+                space.individualComposition.assignedComposition = parseInt(moreData.value);
+              } else {
+                dataIsValid = false
+              }
+              break;
+            case "sharedComposition":
+              if (scenario.spaces.id(data.value)) {
+                const space = scenario.spaces.id(data.value);
+                space.individualComposition.sharedComposition = parseInt(moreData.value);
+              } else {
+                dataIsValid = false
+              }
+              break;
+            default: 
+              console.log(`Something went wrong for ${action} action.`)
+          }
+
+          if (!dataIsValid) {
+            return res.status(400).json({
+              message: "The data provided was not valid for the intended action.",
+              rawResponse: assistantResponse,
+            });
+          }
+
+          await scenario.save();
+
+        } else {
+          return res.status(400).json({
+            message: "Something went wrong identifying next steps.",
+            rawResponse: assistantResponse,
+          });
+        }
+      }
+
+      // Recalculate program seats and program
+      await departments.setupDepartmentSeats(scenario.departments, scenario);
+      await calculator.calcProgramFromSeats(scenarioId);
+
+      console.log("Program calculated. Grabbing final scenario.")
+
+      scenario = await Scenario.findById(scenarioId);
+
+      // Action templates
+      const actionTemplates = {
+        individualAllocationMethod: {
+            template: ({ value }) => `Set individual allocation method to ${value}.`
+        },
+        defaultWorkstation: {
+            template: ({ value }) => `Updated the default workstation.`
+        },
+        defaultOffice: {
+            template: ({ value }) => `Updated the default office.`
+        },
+        percentAssigned: {
+            template: ({ value }) => `Set the percentage of assigned seats to ${value}%.`
+        },
+        dsr: {
+            template: ({ value }) => `Set the desk sharing ratio to ${value}.`
+        },
+        percentEnclosedAssigned: {
+            template: ({ value }) => `Set the percentage of enclosed assigned seats to ${value}%.`
+        },
+        percentEnclosedShared: {
+            template: ({ value }) => `Set the percentage of enclosed shared seats to ${value}%.`
+        },
+        assignedComposition: {
+            template: ({ value, moreData }) => 
+                `Updated composition of assigned individual seats.`
+        },
+        sharedComposition: {
+            template: ({ value, moreData }) => 
+                `Updated composition of shared individual seats.`
+        }
+      };
+    
+
+
+
+      res.json({
+        message: "Seating assumptions updated successfully!",
+        actions: actions.map(action => {
+            const { action: actionType, data, moreData } = action;
+            const template = actionTemplates[actionType];
+    
+            // Generate clean message using the template
+            const cleanMessage = template
+                ? template.template({ ...data, moreData })
+                : `Performed action: ${actionType} with data: ${JSON.stringify(data)}.`;
+    
+            return {
+                actionType: actionType,
+                data,
+                moreData: moreData || null,
+                message: cleanMessage
+            };
+        })
+      });
+     
+    } catch (error) {
+      console.error("Error calling OpenAI API:", error);
+      res.status(500).json({ error: "Something went wrong. Please try again." });
+    }
+  }
+);
+
 
 // Save Assumptions, Redirect to Program
 app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
