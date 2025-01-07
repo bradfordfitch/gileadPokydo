@@ -6,6 +6,8 @@ const express = require("express");
 const path = require("path");
 const mongoose = require("mongoose");
 
+const fs = require('fs');
+
 // Joi Schema
 const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema, attributeSchema } = require('./schemas.js')
 
@@ -39,6 +41,16 @@ const OpenAI = require('openai');
 
 const openai = new OpenAI({
   apiKey: openAiKey, 
+});
+
+// Load the prompts folder
+const prompts = {};
+
+// Dynamically read and store file contents
+fs.readdirSync('./prompts').forEach((file) => {
+    const filePath = path.join(__dirname, 'prompts', file);
+    const key = path.parse(file).name; // Use file name without extension as the key
+    prompts[key] = fs.readFileSync(filePath, 'utf8'); // Store file content
 });
 
 // const completion = await openai.chat.completions.create({
@@ -489,64 +501,594 @@ const checkProjectCap = catchAsync(async (req, res, next) => {
 // })
 
 // AI Test
-app.get("/log-openai-response", async (req, res) => {
-  try {
-      // Make a request to the OpenAI API
-      const completion = await openai.chat.completions.create({
-          model: "gpt-4o-mini", // Use the desired model
-          messages: [
-              { role: "system", content: "You are a helpful assistant." },
-              {
-                  role: "user",
-                  content: "Write a haiku about recursion in programming.",
-              },
-          ],
-      });
+// app.get("/log-openai-response", async (req, res) => {
+//   try {
+//       // Make a request to the OpenAI API
+//       const completion = await openai.chat.completions.create({
+//           model: "gpt-4o-mini", // Use the desired model
+//           messages: [
+//               { role: "system", content: "You are a helpful assistant." },
+//               {
+//                   role: "user",
+//                   content: "Write a haiku about recursion in programming.",
+//               },
+//           ],
+//       });
 
-      // Log the response to the console
-      console.log(completion.choices[0].message);
+//       // Log the response to the console
+//       console.log(completion.choices[0].message);
 
-      // Send a success response to the client
-      res.send("OpenAI response logged successfully!");
-  } catch (error) {
-      console.error("Error calling OpenAI API:", error);
-      res.status(500).send("Failed to call OpenAI API");
+//       // Send a success response to the client
+//       res.send("OpenAI response logged successfully!");
+//   } catch (error) {
+//       console.error("Error calling OpenAI API:", error);
+//       res.status(500).send("Failed to call OpenAI API");
+//   }
+// });
+
+// app.get("/user/chatbot/new", (req, res) => {
+//   res.render('chatbot/interview')
+// })
+
+// app.get("/user/chatbot/:conversationId", (req, res) => {
+//   res.render('chatbot/interview')
+// })
+
+// // app.post("/api/chat", async (req, res) => {
+// //   try {
+// //     const { message } = req.body;
+
+// //     if (!message) {
+// //       return res.status(400).json({ error: "Message is required." });
+// //     }
+
+// //     // Make a request to the OpenAI API
+// //     const completion = await openai.chat.completions.create({
+// //       model: "gpt-4o-mini", // Use the desired model
+// //       messages: [
+// //         { role: "system", content: "You are a helpful assistant." },
+// //         { role: "user", content: message },
+// //       ],
+// //     });
+
+// //     // Extract and return the chatbot's response
+// //     const reply = completion.choices[0].message.content;
+// //     res.json({ reply });
+// //   } catch (error) {
+// //     console.error("Error calling OpenAI API:", error);
+// //     res.status(500).send("Failed to call OpenAI API");
+// //   }
+// // });
+
+
+// app.post("/api/chat", async (req, res) => {
+//     console.log("Hit api test")
+//     // const { projectId, scenarioId } = req.params;
+//     const { chatHistory } = req.body; // Expect full chat history array
+
+//     // Validate chat history
+//     if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+//       return res.status(400).json({ error: "Chat history is required and should not be empty." });
+//     }
+
+//     console.log("chatHistory")
+//     console.log(chatHistory)
+
+//     // Validate project and scenario
+//     // let scenario = await Scenario.findById(scenarioId).populate("departments");
+//     // const project = await Project.findById(projectId);
+
+//     // if (!project || !scenario) {
+//     //   return res.status(404).json({ error: "Cannot find the project or scenario." });
+//     // }
+
+//     const lastMessage = chatHistory[chatHistory.length - 1]; 
+//     const priorMessages = chatHistory.slice(0, -1);
+
+//     // console.log("Current State:")
+//     // console.log(currentState)
+
+//     try {
+//       // Call OpenAI API
+//       const completion = await openai.chat.completions.create({
+//         model: "gpt-4o-mini", // Use the desired model
+//         messages: [
+//           ...priorMessages,
+//           {
+//             role: "system",
+//             content: `
+//               You are Poky, a workplace strategy AI assistant for the Pokydo office space planning web app. Your current task is to identify the intent of a user's prompt and return a structured JSON object based on the following categories.
+
+//               ------
+//               Three Categories:
+//               1. Action (type: 'action')
+//                   - Criteria: User prompt is PRIMARILY describing an action to be performed. Does not contain any interrogative language (e.g., who, what, why, how).
+//                   - Examples:
+//                       - "Set the sharing ratio to 1.2"
+//                       - "Create an office for 200 people"
+//                       - "Give me a high five"
+
+//               2. Relevant Question (type: 'question')
+//                   - Criteria: User prompt contains a 'RELEVANT' question and/or the user is confused or asking for help.
+//                   - Topics considered 'RELEVANT':
+//                       - The Pokydo app, how to use it, how to use this page, definitions of app settings
+//                       - Workplace strategy
+//                       - Corporate real estate
+//                       - Office design
+//                       - The future of work: hybrid work, work-from-home, virtual work, remote work
+//                   - Examples:
+//                       - "What is a sharing ratio?"
+//                       - "What can you help me with?"
+//                       - "What is considered a 'high' sharing ratio"
+//                       - "Why can't I set my dsr to .8?"
+
+//               3. Misc (type: 'misc')
+//                   - Criteria: User prompt is not clearly an action or relevant question and/or is chit-chat, nonsensical, or unrelated to the above categories.
+//                   - Examples:
+//                       - "Hi, how are you?"
+//                       - "I like eggs"
+//                       - "I need help"
+//                       - "That's great!"
+
+//               ------
+//               JSON Structure:
+//               {
+//                 "type": (ENUM: "action", "question", "misc")
+//               }
+
+//               ------
+//               Mandatory Rules:
+//               - ALWAYS return JSON objects as output. Do not include additional text or explanations. No exceptions.
+//               - A user's prompt MUST fall into one of the three categories. If unsure, assume type: 'misc'.
+//               - Use the chat history to disambiguate vague or follow-up prompts. For example:
+//                   - User: "Update that" → Refer to prior messages to determine intent.
+//               - The output must always be one of the following:
+//                   - {"type": "action"}
+//                   - {"type": "question"}
+//                   - {"type": "misc"}
+//               ------
+
+//             `
+//           },
+//           lastMessage
+//         ],
+//       });
+
+//       const assistantResponse = completion.choices[0].message.content;
+
+//       // Log the raw GPT response for debugging
+//       console.log("Raw GPT Response:", assistantResponse);
+
+//       // Parse the JSON response
+//       let parsedResponse;
+//       try {
+//         // First attempt to parse the JSON
+//         parsedResponse = JSON.parse(assistantResponse);
+//       } catch (error) {
+//         console.log("*********")
+//         console.log("There was a parsing error")
+//         // console.error("JSON Parsing Error:", error.message);
+      
+//         // Log the invalid JSON for debugging
+//         // console.error("Raw GPT Response:", assistantResponse);
+      
+//         // Retry with a new prompt
+//         const retryCompletion = await openai.chat.completions.create({
+//           model: "gpt-4o-mini",
+//           messages: [
+//             {
+//               role: "system",
+//               content: `
+//                 You returned invalid JSON. Here was your response:
+//                 ${assistantResponse}
+      
+//                 Please return valid JSON structured as so:
+//                 { "type": (ENUM: "action", "question", "misc") }
+//               `
+//             },
+//             ...chatHistory
+//           ],
+//         });
+
+//         console.log("Second try:")
+//         console.log(retryCompletion.choices[0].message.content)
+      
+//         try {
+//           // Validate the retried response
+//           parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+//         } catch (retryError) {
+//           console.error("Retry Parsing Error:", retryError.message);
+//           return res.status(400).json({
+//             message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+//             rawResponse: retryCompletion.choices[0].message.content,
+//             errorDetails: retryError.message,
+//           });
+//         }
+//       }
+
+//       console.log("***********")
+//       console.log("Category guess: ", parsedResponse)
+      
+//       res.json({
+//         message: "Seating assumptions updated successfully!",
+//       });
+     
+//     } catch (error) {
+//       console.error("Error calling OpenAI API:", error);
+//       res.status(500).json({ error: "Something went wrong. Please try again." });
+//     }
+//   }
+// );
+
+app.post('/poky/sortingHat', isLoggedIn, async (req, res) => {
+  const { chatHistory } = req.body; // Expect full chat history array
+
+  // Validate chat history
+  if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+    return res.status(400).json({ error: "Chat history is required and should not be empty." });
   }
-});
 
-app.get("/user/chatbot/new", (req, res) => {
-  res.render('chatbot/interview')
-})
+  const sortingHatPrompt = prompts['sortingHat'];
 
-app.get("/user/chatbot/:conversationId", (req, res) => {
-  res.render('chatbot/interview')
-})
+  const lastMessage = chatHistory[chatHistory.length - 1]; 
+  const priorMessages = chatHistory.slice(0, -1);
 
-app.post("/api/chat", async (req, res) => {
   try {
-    const { message } = req.body;
-
-    if (!message) {
-      return res.status(400).json({ error: "Message is required." });
-    }
-
-    // Make a request to the OpenAI API
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini", // Use the desired model
-      messages: [
-        { role: "system", content: "You are a helpful assistant." },
-        { role: "user", content: message },
-      ],
+        model: "gpt-4o-mini",
+
+        messages: [
+          ...priorMessages,
+          {
+            role: "system",
+            content: sortingHatPrompt
+          },
+          lastMessage
+        ],
     });
 
-    // Extract and return the chatbot's response
-    const reply = completion.choices[0].message.content;
-    res.json({ reply });
+    const assistantResponse = completion.choices[0].message.content;
+
+    let parsedResponse;
+    try {
+      parsedResponse = JSON.parse(assistantResponse);
+    } catch (error) {
+      console.log("*********")
+      console.log("There was a parsing error. Will retry one more time.")
+      
+      // Retry with a new prompt
+      const retryCompletion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `
+              You returned invalid JSON. Here was your response:
+              ${assistantResponse}
+    
+              Please return valid JSON structured as so:
+              {
+                "type": (ENUM: "action", "question", "misc")
+              }
+
+              - The output must always be one of the following:
+                - {"type": "action"}
+                - {"type": "question"}
+                - {"type": "misc"}
+            `
+          },
+          ...chatHistory
+        ],
+      });
+
+      console.log("Second try:")
+      console.log(retryCompletion.choices[0].message.content)
+    
+      try {
+        // Validate the retried response
+        parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+      } catch (retryError) {
+        console.error("Retry Parsing Error:", retryError.message);
+        return res.status(400).json({
+          message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+        });
+      }
+    }
+
+    res.json(parsedResponse);
+
   } catch (error) {
     console.error("Error calling OpenAI API:", error);
-    res.status(500).send("Failed to call OpenAI API");
+    res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 });
+
+app.post('/poky/question/intent', isLoggedIn, async (req, res) => {
+  const { chatHistory, page } = req.body; // Expect full chat history array
+
+  // Validate chat history
+  if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+    return res.status(400).json({ error: "Chat history is required and should not be empty." });
+  }
+
+  const prompt = prompts['questionIntent'];
+  const specificPagePrompt = prompts[`specificPageContext${page}`]
+
+  const lastMessage = chatHistory[chatHistory.length - 1]; 
+  const priorMessages = chatHistory.slice(0, -1);
+
+  try {
+    const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+
+        messages: [
+          ...priorMessages,
+          {
+            role: "system",
+            content: specificPagePrompt
+          },
+          {
+            role: "system",
+            content: prompt
+          },
+          lastMessage
+        ],
+    });
+
+    const assistantResponse = completion.choices[0].message.content;
+
+    console.log("First API output for intent: ", assistantResponse)
+
+    let parsedResponse;
+    try {
+      parsedResponse = JSON.parse(assistantResponse);
+    } catch (error) {
+      console.log("*********")
+      console.log("There was a parsing error. Will retry one more time.")
+      
+      // Retry with a new prompt
+      const retryCompletion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `
+              You returned invalid JSON. Here was your response:
+              ${assistantResponse}
+    
+              Please return valid JSON structured as so:
+              {
+                "intent": (ENUM: "definition/validation", "philosophy", "process/diagnostic"),
+                "context": (ENUM: "page-specific", "general")
+              }
+
+              - The output must always be one of the following:
+                { "intent": "definition/validation", "context": "page-specific" } 
+                OR
+                { "intent": "definition/validation", "context": "general" } 
+                OR
+                { "intent": "philosophy", "context": "general" } 
+                OR
+                { "intent": "process/diagnostic", "context": "page-specific" }
+                OR
+                { "intent": "process/diagnostic", "context": "general" }
+
+            `
+          },
+          ...chatHistory
+        ],
+      });
+
+      console.log("Second try:")
+      console.log(retryCompletion.choices[0].message.content)
+    
+      try {
+        // Validate the retried response
+        parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+      } catch (retryError) {
+        console.error("Retry Parsing Error:", retryError.message);
+        return res.status(400).json({
+          message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+        });
+      }
+    }
+
+    res.json(parsedResponse);
+  } catch (error) {
+    console.error("Error calling question intent OpenAI API:", error);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+})
+
+// app.post('/poky/question/context', isLoggedIn, async (req, res) => {
+//   const { chatHistory, page } = req.body; // Expect full chat history array
+
+//   // Validate chat history
+//   if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+//     return res.status(400).json({ error: "Chat history is required and should not be empty." });
+//   }
+
+//   const questionContextPrompt = prompts['questionContext'];
+//   const specificPagePrompt = prompts[`specificPageContext${page}`]
+//   console.log(`specificPage${page}`)
+
+//   const lastMessage = chatHistory[chatHistory.length - 1]; 
+//   const priorMessages = chatHistory.slice(0, -1);
+  
+//   try {
+//     const completion = await openai.chat.completions.create({
+//         model: "gpt-4o-mini",
+
+//         messages: [
+//           ...priorMessages,
+//           {
+//             role: "system",
+//             content: specificPagePrompt
+//           },
+//           {
+//             role: "system",
+//             content: questionContextPrompt
+//           },
+//           lastMessage
+//         ],
+//     });
+
+//     const assistantResponse = completion.choices[0].message.content;
+
+//     console.log("First API output context: ", assistantResponse)
+
+//     let parsedResponse;
+//     try {
+//       parsedResponse = JSON.parse(assistantResponse);
+//     } catch (error) {
+//       console.log("*********")
+//       console.log("There was a parsing error. Will retry one more time.")
+      
+//       // Retry with a new prompt
+//       const retryCompletion = await openai.chat.completions.create({
+//         model: "gpt-4o-mini",
+//         messages: [
+//           {
+//             role: "system",
+//             content: `
+//               You returned invalid JSON. Here was your response:
+//               ${assistantResponse}
+    
+//               Please return valid JSON structured as so:
+//               {
+//                 "context": (ENUM: "page-specific", "general")
+//               }
+
+//               - The output must always be one of the following:
+//                 - { "context": "page-specific" }
+//                 - { "context": "general" }
+//             `
+//           },
+//           ...chatHistory
+//         ],
+//       });
+
+//       console.log("Second try:")
+//       console.log(retryCompletion.choices[0].message.content)
+    
+//       try {
+//         // Validate the retried response
+//         parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+//       } catch (retryError) {
+//         console.error("Retry Parsing Error:", retryError.message);
+//         return res.status(400).json({
+//           message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+//         });
+//       }
+//     }
+
+//     res.json(parsedResponse);
+//   } catch (error) {
+//     console.error("Error calling question intent OpenAI API:", error);
+//     res.status(500).json({ error: "Something went wrong. Please try again." });
+//   }
+// })
+
+app.post('/poky/question/answer', isLoggedIn, async (req, res) => {
+  const { chatHistory, intent, context, page } = req.body; // Expect full chat history array
+
+  // Validate chat history
+  if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+    return res.status(400).json({ error: "Chat history is required and should not be empty." });
+  }
+
+  let prompt;
+
+  if (intent === 'philosophy') {
+    prompt = prompts['philosophy'];
+  } else if (intent === 'definition/validation') {
+    if (context === 'page-specific') {
+      prompt = prompts[`pageSpecificDefinition${page}`];
+    } else {
+      prompt = prompts['generalDefinition'];
+    }
+  } else if (intent === 'process/diagnostic') {
+    if (context === 'page-specific') {
+      prompt = prompts[`pageSpecificProcess${page}`];
+    } else {
+      prompt = prompts['generalProcess'];
+    }
+  }
+
+  const lastMessage = chatHistory[chatHistory.length - 1]; 
+  const priorMessages = chatHistory.slice(0, -1);
+  
+  try {
+    const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+
+        messages: [
+          ...priorMessages,
+          {
+            role: "system",
+            content: prompt
+          },
+          lastMessage
+        ],
+    });
+
+    const assistantResponse = completion.choices[0].message.content;
+
+    res.json(assistantResponse);
+  } catch (error) {
+    console.error("Error calling question intent OpenAI API:", error);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+})
+
+app.post('/poky/chitChat', isLoggedIn, async (req, res) => {
+  console.log("Hit chit chat")
+  const { chatHistory } = req.body; // Expect full chat history array
+
+  // Validate chat history
+  if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+    return res.status(400).json({ error: "Chat history is required and should not be empty." });
+  }
+
+  const lastMessage = chatHistory[chatHistory.length - 1]; 
+  const priorMessages = chatHistory.slice(0, -1);
+  
+  try {
+    const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+
+        messages: [
+          ...priorMessages,
+          {
+            role: "system",
+            content: `
+              You are Poky, a friendly and polite workplace strategy AI assistant for the Pokydo office space planning web app. Your task is to generate a polite, concise response to casual or unrelated user messages. When possible, try to engage with the user’s message in a lighthearted way or provide a friendly comment.
+
+              If the message is something you cannot directly help with (like a personal or off-topic request), acknowledge it politely and steer the conversation back toward office space planning or workplace strategy.
+
+              Examples of responses:
+              - For random greetings or comments: 
+                - "Hi there! How can I help you today?"
+                - "Thanks for sharing! Let me know if you have any questions about Pokydo."
+              - For unrelated or off-topic requests:
+                - User: "Can you recommend a movie?"
+                  Response: "I don't know much about movies, but I hear 'Harry Potter' is always a fun watch! Let me know if you have any workplace-related questions."
+                - User: "What’s your favorite color?"
+                  Response: "I’d say blue—it’s calming, just like a well-organized office!"
+            `
+          },
+          lastMessage
+        ],
+    });
+
+    const assistantResponse = completion.choices[0].message.content;
+
+    res.json(assistantResponse);
+  } catch (error) {
+    console.error("Error calling question intent OpenAI API:", error);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+})
 
 ////////////////////////
 
@@ -3233,33 +3775,33 @@ app.post(
       }
 
       // Check if the response is valid
-      if (!parsedResponse.valid) {
-        // Log the bad prompt as a bug
-        const bug = new Bug({
-            user: req.user ? req.user._id : null, // Attach user ID if available
-            message: message, // Original user prompt
-            type: "Bad Prompt", // Bug type
-            url: req.originalUrl // URL of the request
-        });
+      // if (!parsedResponse.valid) {
+      //   // Log the bad prompt as a bug
+      //   const bug = new Bug({
+      //       user: req.user ? req.user._id : null, // Attach user ID if available
+      //       message: message, // Original user prompt
+      //       type: "Bad Prompt", // Bug type
+      //       url: req.originalUrl // URL of the request
+      //   });
     
-        try {
-            // Find the single BugLogs document and push the new bug entry
-            await BugLogs.findOneAndUpdate(
-                {},
-                { $push: { bugs: bug } },
-                { upsert: true, new: true }
-            );
-            console.log("Bad prompt logged as a bug.");
-        } catch (dbError) {
-            console.error("Failed to log bad prompt to BugLogs:", dbError);
-        }
+      //   try {
+      //       // Find the single BugLogs document and push the new bug entry
+      //       await BugLogs.findOneAndUpdate(
+      //           {},
+      //           { $push: { bugs: bug } },
+      //           { upsert: true, new: true }
+      //       );
+      //       console.log("Bad prompt logged as a bug.");
+      //   } catch (dbError) {
+      //       console.error("Failed to log bad prompt to BugLogs:", dbError);
+      //   }
     
-        // Respond to the user
-        return res.status(400).json({
-            message: parsedResponse.message || "The input was invalid.",
-            rawResponse: assistantResponse,
-        });
-      }
+      //   // Respond to the user
+      //   return res.status(400).json({
+      //       message: parsedResponse.message || "The input was invalid.",
+      //       rawResponse: assistantResponse,
+      //   });
+      // }
     
 
       const parsedDepartments = parsedResponse.departments;
@@ -3908,11 +4450,15 @@ app.post(
   "/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-helper",
   async (req, res) => {
     const { projectId, scenarioId } = req.params;
-    const { message } = req.body;
+    const { chatHistory } = req.body; // Expect full chat history array
 
-    if (!message) {
-      return res.status(400).json({ error: "Message is required." });
+    // Validate chat history
+    if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+      return res.status(400).json({ error: "Chat history is required and should not be empty." });
     }
+
+    console.log("chatHistory")
+    console.log(chatHistory)
 
     // Validate project and scenario
     let scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -3938,6 +4484,34 @@ app.post(
 
     let currentDefaultWorkstationId = scenario.defaultSeating.defaultWorkstation._id.toString();
     let currentDefaultOfficeId = scenario.defaultSeating.defaultOffice._id.toString();
+
+    // Workpoints
+    const workpointCategories = []
+
+    let hasWorkpoints = true
+    
+    if (!scenario.workpoints) {
+      scenario.workpoints = new Map();
+      hasWorkpoints = false
+    }
+
+    scenario.spaces.forEach(space => {
+      let efficiency = 100;
+      if (space.onByDefault && space.seats) {
+        if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
+          if (hasWorkpoints) {
+            if (scenario.workpoints.has(space.category)) {
+              efficiency = scenario.workpoints.get(space.category).efficiency    
+            }
+          }
+          workpointCategories.push(space.category)
+        }
+      }
+    })
+
+    console.log("Workpoint Categories:")
+    console.log(workpointCategories)
+    // End Workpoints
 
     // Sort the spaces by size
     const individualSpace = scenario.spaces.filter(space => space.category === 'Individual');
@@ -4006,15 +4580,6 @@ app.post(
         : null,
     };
 
-    console.log("Workstation and Office Check:");
-    console.log(promptWorkstations);
-    console.log(promptOffices);
-
-    console.log("Calculated State Details:");
-    console.log(stateDetails);
-
-    // const currentIndividualAllocationMethod = scenario.designAssumptions.individualAllocation
-
     const currentState = {
       individualAllocationMethod: scenario.designAssumptions.individualAllocation,
       currentDefaultWorkstation: `${scenario.defaultSeating.defaultWorkstation.fullName} - ${scenario.defaultSeating.defaultWorkstation.size.size} ${project.shortNetUnitOfMeasurement} - currentAssignedComposition: ${scenario.defaultSeating.defaultWorkstation.individualComposition.assignedComposition} - currentSharedComposition: ${scenario.defaultSeating.defaultWorkstation.individualComposition.sharedComposition} (${scenario.defaultSeating.defaultWorkstation._id})`,
@@ -4025,197 +4590,195 @@ app.post(
       percentEnclosedShared: scenario.defaultSeating.sharedPercentEnclosed
     }
 
-    console.log("Current State:")
-    console.log(currentState)
+    const lastMessage = chatHistory[chatHistory.length - 1]; 
+    const priorMessages = chatHistory.slice(0, -1);
+
+    // console.log("Current State:")
+    // console.log(currentState)
 
     try {
       // Call OpenAI API
       const completion = await openai.chat.completions.create({
         model: "gpt-4o-mini", // Use the desired model
         messages: [
+          ...priorMessages,
           {
             role: "system",
             content: `
-              You are Poki, a workplace strategy consultant specializing in setting and calibrating individual seating assumptions. Your role is to process user inputs and return a structured JSON object based on the defined actions below.
+              You are Poky, a workplace strategy assistant. You help users set and calibrate individual seating assumptions. Always process the provided chat history as a continuous conversation, understanding context and prior actions.
+            
+              Always review the entire chat history to understand user intent and context.
 
-              Here is the CURRENT STATE for everything except assigned and shared composition:
-              ${currentState}
+              Your role is to process user inputs and return a structured JSON object based on the defined actions below.
 
-              Refer to this information above to know what assumptions are set to prior to the user's prompt or if the user asks for a relative change.
-              Key Rules:
-
-              Inclusion of "individualAllocationMethod" in Actions:
-
-              If the user explicitly requests to change the "individualAllocationMethod", include an action to update it accordingly.
-              If the user specifies actions that require a different "individualAllocationMethod" than the current one, include an action to change it.
-              For example:
-              If the current method is "Standard" and the user specifies "assignedComposition" or "sharedComposition" actions (which require "Advanced"), include an action to change to "Advanced".
-              If the current method is "Advanced" and the user specifies actions that are only compatible with "Standard" (like "defaultWorkstation" or "defaultOffice"), include an action to change to "Standard".
-              Otherwise, do not include an action for "individualAllocationMethod".
-              Do not ask for unnecessary details like "desk sharing ratio" ("dsr") unless explicitly required by the user’s input.
-
-              For straightforward requests (e.g., setting "percentAssigned"), validate the input and return the appropriate action without requiring additional context.
-
-              JSON Output Structure:
-
+              *****
+              The structured json output is this:
               "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
               "message" (string, optional):
-              Included only if "valid = false". Provides:
-              Answers to user questions about assumptions or clarification if the input is unclear.
-              Prompts to clarify incomplete inputs, reinforcing that you specialize in seating assumptions.
+                Included only if "valid = false". Provides:
+                Answers to user questions or clarification if the input is unclear.
+                Prompts to clarify incomplete inputs.
               "actions" (array): An array of objects representing detected actions. Each action includes:
-              "action" (string, required): Action type.
-              "data" (object, required): Includes:
-              "dataType" (ENUM: "string", "percent", "number")
-              "value" (string or number)
-              "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
-              Seating Assumptions & Actions: You can adjust these assumptions on this page:
+                "action" (string, required): Action type.
+                "data" (object, required): Includes:
+                  "dataType" (ENUM: "string", "percent", "number")
+                  "value" (string or number)
+                "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+
+              *****
+
+              Here is the CURRENT STATE for everything except assigned and shared composition: ${currentState}
+
+              Key Details for Workstations:
+
+              Smallest Workstation: ${stateDetails.smallestWorkstation}
+              Biggest Workstation: ${stateDetails.biggestWorkstation}
+              Next Smallest Workstation: ${stateDetails.nextSmallestWorkstation}
+              Next Biggest Workstation: ${stateDetails.nextBiggestWorkstation}
+              Key Details for Offices:
+
+              Smallest Office: ${stateDetails.smallestOffice}
+              Biggest Office: ${stateDetails.biggestOffice}
+              Next Smallest Office: ${stateDetails.nextSmallestOffice}
+              Next Biggest Office: ${stateDetails.nextBiggestOffice}
+              Available Workstations: ${promptWorkstations}
+              Available Offices: ${promptOffices}
+
+              Refer to this information above to know what assumptions are set to prior to the user's prompt or if the user asks for a relative change.
+
+              Workpoint Utilization/Efficiency By category:
+              Below is a list of the workpoint category names
+              **START of Workpoint Category Name List**
+              ${workpointCategories}
+              **END of Workpoint Category Name List**
+
+              - If the user asks for workpoint utilization/efficiency changes, always try to match the provided category name with the existing categories using flexible matching (ex: If user asks "Set amenity workpoints to 50%" and there is a workpoint category "Amenity", then assume that's what they're referring to, despite the capitalization discrepancy):
+                - If there is a 55% match or better to a category with workpoints (from above), assume that was what the user was referring to.
+                - Also consider similar names to a category. For example if "Collaboration" is a category and the user mentions "Set collab to 70%" then assume they meant the "Collaboration" category.
+                - Treat "workpoints", "utilization", "efficiency", and "seating" as synonyms when detecting workpoint utilization actions.
+                - Ignore case sensitivity.
+                - Handle partial matches (e.g., "Set collaboration to 80" should match 'Collaboration').
+                - Allow for implied categories when terms like "workpoints" or "efficiency" are omitted (e.g., "Set Collaboration to 80" should still trigger an update for 'Collaboration' workpoints).
+
+              Key Rules:
+
+              If the input is unrelated to seating assumptions or is unclear, set "valid": false and provide a "message" field with:
+                - Before you deem the user's prompt not valid (valid: false), ALWAYS check the chat history! We already deemed the user's message a potential action, so if it is not immediately clear try to use the chat history to piece together the request. The user may have only provided the required info for you to proceed without rephrasing their entire past request.
+                - If it appears that the user was trying to define a valid action:
+                    - a concise explanation of why the input is invalid.
+                    - Specific clarification questions or instructions for rephrasing the input.
+                    - Example:
+                      - User Prompt: "Change percent assigned"
+                      - Output Response:  { "valid": false, "message": "I can help set percent assigned but I need to know what percent! Let me know and I"ll set it for you." }
+                - If the user is clearly asking about something not seating related, kindly and succinctly answer their question. Don't just ignore them. Answer their off topic question and then remind them you are trained to help with seating assumptions specifically.
+              
+              Always include "individualAllocationMethod" in the response if it is relevant, even if it was previously set.
+
+              Only include actions that are unresolved. If an action in the input matches the current setup, exclude it unless it involves "individualAllocationMethod".
+
+              For valid inputs, minimize redundant changes. Include only the specific areas that need to be updated. Do not rewrite the entire configuration.
+
+              If the user input includes a number without explicitly stating a percentage symbol, assume it represents a percent (e.g., "Set Collaboration workpoints to 80" means 80% efficiency for 'Collaboration' category).
+              
+              If the input specifies a percentage without a category name, request clarification.
+
+              If the input is partially valid (e.g., one valid action and one invalid action):
+                - Include the valid actions in "actions".
+                - Set "valid": true.
+                - Add an optional "message" field explaining the invalid part of the input.
+                - Clarifying questions are okay! If you're not 90% confident what to do for an action, just ask the user.
+
+              ----
+              Seating Assumptions and Actions:
 
               "individualAllocationMethod":
-              **individualAllocationMethod is required to be included as the first action in the actions array if the prompt is valid.**
-              - If individualAllocationMethod isn't referenced in the user's prompt, use the current state individualAllocationMethod
+              Always include "individualAllocationMethod" as the first action if the prompt is valid.
+              If "individualAllocationMethod" is not referenced in the user's prompt, use the current state.
               Action: Set allocation to "Standard" or "Advanced".
               Data: { "dataType": "string", "value": "Standard" | "Advanced" }
               
               "defaultWorkstation" or "defaultOffice":
-              - Action: Set a single default workstation or office.
-              - If the prompt specifies "next smallest" or "next biggest":
-                1. Identify the current default workstation or office from the "Current State."
-                2. Filter the available options to only include workstations (for defaultWorkstation) or offices (for defaultOffice).
-                3. Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
-                4. Locate the current default in this sorted list.
-                  - For "next smallest": Select the next smaller option. If none exists, return a message indicating no smaller option is available.
-                  - For "next biggest": Select the next larger option. If none exists, return a message indicating no larger option is available.
-                5. Return the 'spaceId' (the part in parentheses) as the 'value' in the action's 'data' field. Do not include any additional description or context in the 'value' field.
-              - Data: { "dataType": "string", "value": <spaceId> }
-              - Examples:
-                - Current Default Workstation: "72\" Bench Workstation - 33 NSF (65ebc04e783849799253ba2b)"
-                - Next Smallest: "48\" Bench Workstation - 20 NSF (65ebc019783849799253b9cb)"
-                - Action: 
-                  { "action": "defaultWorkstation", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "", "value": "" }}
+              Action: Set a single default workstation or office.
+              If the prompt specifies "next smallest" or "next biggest":
+              Identify the current default workstation or office from the "Current State".
+              Filter the available options to only include workstations (for defaultWorkstation) or offices (for defaultOffice).
+              Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
+              Locate the current default in this sorted list.
+              For "next smallest": Select the next smaller option. If none exists, return a message indicating no smaller option is available.
+              For "next biggest": Select the next larger option. If none exists, return a message indicating no larger option is available.
+              Return the "spaceId" (the part in parentheses) as the "value" in the action's "data" field. Do not include any additional description or context in the "value" field.
+              Data: { "dataType": "string", "value": <spaceId> }
 
-              - Remember: If you're setting a new default workstation or office you must also include an action for 'individualAllocationMethod' to be 'Standard'
-              Remember: When the user requests the 'biggest' or 'smallest' option:
-
-              Limit your selection to workstations if the user refers to workstations, or to offices if the user refers to offices.
-              Do not mix workstations and offices when determining the size (e.g., do not compare workstations with offices).
-              Ensure that the returned action references only the correct spaceId from the selected category.
-
-              Percent-based Adjustments:
-
-              "percentAssigned": Percentage of assigned seats. "percentAssigned" can be set regardless of whether the current "individualAllocationMethod" is "Standard" or "Advanced"
-              
-              "percentEnclosedAssigned" or "percentEnclosedShared": Enclosed seat percentages, also know as the percentage of seats that are offices for the assigned and/or shared populations.
+              "percentAssigned": Percentage of assigned seats.
+              Action: Set "percentAssigned".
               Data: { "dataType": "percent", "value": <0-100> }
-              Remember: If you're adjusting "percentEnclosedAssigned" or "percentEnclosedShared" you must also include an action for 'individualAllocationMethod' to be 'Standard'
+
+              "percentEnclosedAssigned" or "percentEnclosedShared": Enclosed seat percentages (percentage of seats that are offices for assigned or shared populations).
+              Action: Adjust "percentEnclosedAssigned" or "percentEnclosedShared".
+              Data: { "dataType": "percent", "value": <0-100> }
               
-              "dsr" (also known as Desk Sharing Ratio, Sharing Ratio, individual seat ratio, or ratio):
-              - Action: Set the desk sharing ratio, defined as the number of people sharing one desk.
-              - Data: { "dataType": "number", "value": <float> }
-              - Validity:
-                - This action can be set regardless of whether the current "individualAllocationMethod" is "Standard" or "Advanced."
-                - Do not require additional clarification for synonymous terms like "sharing ratio" unless the user’s input is ambiguous or incomplete.
-                - Examples:
-                  - "sharing ratio 1.25" -> valid action for setting Desk Sharing Ratio to 1.25.
-                  - "set desk sharing ratio to 1.5" -> valid action for setting Desk Sharing Ratio to 1.5.
-                  - Ambiguous input: "What is the sharing ratio?" -> invalid, requires clarification.
+              "dsr" (Desk Sharing Ratio):
+              Action: Set the desk sharing ratio (number of people sharing one desk).
+              Data: { "dataType": "number", "value": <float> }
 
-              
-              Advanced Mode Only:
-
-              "assignedComposition" or "sharedComposition": Set percentages for multiple space types.
-
-              - When processing "smallest," "largest," "next smallest," "next biggest," or similar qualifiers:
-                1. Filter spaces based on the specified category ("workstations" or "offices").
-                2. Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
-                3. If "next smallest" or "next biggest" is requested:
-                  - Identify the current space being used for the given composition (e.g., currentSharedComposition or currentAssignedComposition).
-                  - Locate the next available option in the ordered list that is smaller or larger, as appropriate.
-                  - If no valid "next smallest" or "next biggest" option exists, return a message indicating that no smaller or larger option is available.
-              - Examples:
-                - "Make shared workstations the next smallest option" -> Adjust sharedComposition.
-                - "Use the next largest office for assigned seating" -> Adjust assignedComposition.
-
-              Data:
-              { "dataType": "string", "value": <spaceId> }
+              "assignedComposition" or "sharedComposition": Set percentages for multiple space types (Advanced Mode only).
+              Data: { "dataType": "string", "value": <spaceId> }
               "moreData": { "dataType": "percent", "value": <0-100> }
 
-
-              Note: These actions are mutually exclusive with "defaultWorkstation" and "defaultOffice."
+              "workpoint": Set percentages for workpoint utilization/efficiency.
+              Action: Set the workpoint utilization/effieciency for a given category of space (see).
+              Data: { "dataType": "string", "value": <categoryName> }
+              "moreData": { "dataType": "percent", "value": <0-100> }
 
               Input Validation:
-
-              If the input is sufficient to determine an action, set "valid: true" and return the appropriate "actions".
-              Only set "valid: false" if:
-              The input is ambiguous or incomplete.
-              Clarification is necessary to proceed.
+              If the input is sufficient to determine an action, set "valid": true and return the appropriate "actions".
               Do not flag inputs as invalid if they provide clear instructions for a valid action (e.g., "Set percentAssigned to 100").
+              
               Default Behavior:
-
-              Consider the current "individualAllocationMethod" when determining whether to include it in the actions:
-
+              Always consider the current "individualAllocationMethod" when determining whether to include it in the actions.
               If a change is required based on the user's request, include the action to update it.
-              If no change is needed, do not include it in the actions.
+              If no change is needed, exclude the action unless it involves "individualAllocationMethod".
               Do not prompt for unnecessary details unless explicitly mentioned by the user.
+              
+              Key Rules Relating to Chat History:
+              - Due to the fact you are seeing the chat history, there is a chance you have already completed an action in the chat history. If any of the requested action(s) have already been completed, do not include it in the response (with the exception of the "individualAllocationMethod" action). Only include actions that were previously unresolved.
+              - Before including an action in the response, check its state against the current setup provided. If the action matches the current setup, exclude it.
 
-              Workstations and Offices:
+              Always include "individualAllocationMethod" in the response if it is relevant, even if it was previously set.
 
-              Key Details for Workstations:
-              - Smallest Workstation: ${stateDetails.smallestWorkstation}
-              - Biggest Workstation: ${stateDetails.biggestWorkstation}
-              - Next Smallest Workstation: ${stateDetails.nextSmallestWorkstation}
-              - Next Biggest Workstation: ${stateDetails.nextBiggestWorkstation}
-
-              Key Details for Offices:
-              - Smallest Office: ${stateDetails.smallestOffice}
-              - Biggest Office: ${stateDetails.biggestOffice}
-              - Next Smallest Office: ${stateDetails.nextSmallestOffice}
-              - Next Biggest Office: ${stateDetails.nextBiggestOffice}
-
-              AVAILABLE OPTIONS, including their size, compositions, (referenced by "spaceId"):
-              Available Workstations: ${promptWorkstations}
-              Available Offices: ${promptOffices}
-
-              ---
-              Note: A user may ask for a relational change to workstations or offices in terms of size. 
-                - Ex: "Let's make the default office a little smaller"
-                  - How to handle this example:
-                    1. Identify which office is current default (refer to CURRENT STATE above)
-                    2. Find the next smallest office in the available options, if available (refer/compare to AVAILABLE OPTIONS for offices)
-                    3. Set it as the default office
-
-              Example Outputs:
+              Examples:
 
               User input: "Set percent assigned to 100%"
+              Context: Assuming current "percentAssigned" is already 100%.
+              Output: { "valid": true, "actions": [], "message": "Percent assigned is already set to 100%" }
 
-              Assuming current "individualAllocationMethod" is "Standard":
+              --
 
-              { "valid": true, "actions": [ { "action": "percentAssigned", "data": { "dataType": "percent", "value": 100 }, "moreData": { "dataType": "", "value": "" }} ] }
+              User input: "Change default workstation to the next smallest"
+              Context: Assuming "individualAllocationMethod" is already set to "Standard" and the next smallest workstation is "48 Bench Workstation (65ebc019783849799253b9cb)".
+              Output: { "valid": true, "actions": [ { "action": "defaultWorkstation", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "", "value": "" } } ] }
 
-              Assuming current "individualAllocationMethod" is "Advanced":
+              --
 
-              { "valid": true, "actions": [ { "action": "percentAssigned", "data": { "dataType": "percent", "value": 100 }, "moreData": { "dataType": "", "value": "" }} ] }
+              User input: "Let's do 5% assigned seats with the biggest office option, and the rest 50/50 your smallest workstation and office options."
+              Context: Assuming "individualAllocationMethod" is currently "Standard", the biggest office is "24x24 Executive Office - size: 288 NSF (65ef8da96f6744def2cffe2d)", the smallest workstation is'48" Bench Workstation - size: 20 NSF (65ebc019783849799253b9cb)', and the smallest office is "8x10 Micro Office - size: 80 NSF (665a129dd5c206b2ce808188)".
+              Output:
+                { 
+                  "valid": true, 
+                  "actions": 
+                    [ 
+                      { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Advanced" }, "moreData": { "dataType": "", "value": "" } },
+                      { "action": "percentAssigned", "data": { "dataType": "percent", "value": "5" }, "moreData": { "dataType": "", "value": "" } },
+                      { "action": "assignedComposition", "data": { "dataType": "string", "value": "65ef8da96f6744def2cffe2d" }, "moreData": { "dataType": "percent", "value": "100" } },
+                      { "action": "sharedComposition", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "percent", "value": "50" } },
+                      { "action": "sharedComposition", "data": { "dataType": "string", "value": "665a129dd5c206b2ce808188" }, "moreData": { "dataType": "percent", "value": "50" } }
+                    ] 
+                }
 
-              User input: "I want to use multiple workstations for assigned seating."
-
-              Assuming current "individualAllocationMethod" is "Standard":
-
-              { "valid": true, "actions": [ { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Advanced" }, "moreData": { "dataType": "", "value": "" }} ] }
-
-              User input: "Switch back to standard allocation method."
-
-              Assuming current "individualAllocationMethod" is "Advanced":
-
-              { "valid": true, "actions": [ { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Standard" }, "moreData": { "dataType": "", "value": "" }} ] }
-
-              Complex example (user prompt remains the same as before):
-
-              { "valid": true, "actions": [ { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Advanced" }, "moreData": { "dataType": "", "value": "" }}, { "action": "percentAssigned", "data": { "dataType": "percent", "value": 5 }, "moreData": { "dataType": "", "value": "" }}, { "action": "assignedComposition", "data": { "dataType": "string", "value": "652f0e318d9ca9c253464874" }, "moreData": { "dataType": "percent", "value": "100" }}, { "action": "sharedComposition", "data": { "dataType": "string", "value": "652f0e318d9ca9c459064874" }, "moreData": { "dataType": "percent", "value": "20" }}, { "action": "sharedComposition", "data": { "dataType": "string", "value": "652f0e222d9ca9c253469999" }, "moreData": { "dataType": "percent", "value": "80" }} ] }
-
-              Note: Only return JSON objects as output. Do not include additional text or explanations.
+              ALWAYS return JSON objects as output. Do not include additional text or explanations. No exceptions.
             `
           },
-          { role: "user", content: message },
+          lastMessage
         ],
       });
 
@@ -4230,10 +4793,12 @@ app.post(
         // First attempt to parse the JSON
         parsedResponse = JSON.parse(assistantResponse);
       } catch (error) {
-        console.error("JSON Parsing Error:", error.message);
+        console.log("*********")
+        console.log("There was a parsing error")
+        // console.error("JSON Parsing Error:", error.message);
       
         // Log the invalid JSON for debugging
-        console.error("Raw GPT Response:", assistantResponse);
+        // console.error("Raw GPT Response:", assistantResponse);
       
         // Retry with a new prompt
         const retryCompletion = await openai.chat.completions.create({
@@ -4245,15 +4810,27 @@ app.post(
                 You returned invalid JSON. Here was your response:
                 ${assistantResponse}
       
-                Please return valid JSON this time. Follow the original instructions exactly and validate the structure of your output.
+                Please return valid JSON structured as so:
+                "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+                "message" (string, optional):
+                  - Included only if "valid = false". Provides:
+                  - Answers to user questions or clarification if the input is unclear.
+                  - Prompts to clarify incomplete inputs.
+
+                "actions" (array): An array of objects representing detected actions. Each action includes:
+                  - "action" (string, required): Action type.
+                  - "data" (object, required): Includes:
+                    - "dataType" (ENUM: "string", "percent", "number")
+                    - "value" (string or number)
+                  - "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
               `
             },
-            {
-              role: "user",
-              content: message, // Original user prompt
-            }
+            ...chatHistory
           ],
         });
+
+        console.log("Second try:")
+        console.log(retryCompletion.choices[0].message.content)
       
         try {
           // Validate the retried response
@@ -4267,267 +4844,283 @@ app.post(
           });
         }
       }
-      
 
       // Check if the response is valid
-      if (!parsedResponse.valid) {
-        // Log the bad prompt as a bug
-        const bug = new Bug({
-            user: req.user ? req.user._id : null, // Attach user ID if available
-            message: message, // Original user prompt
-            type: "Bad Prompt", // Bug type
-            url: req.originalUrl // URL of the request
-        });
+      // if (!parsedResponse.valid) {
+      //   // Log the bad prompt as a bug
+      //   const bug = new Bug({
+      //       user: req.user ? req.user._id : null, // Attach user ID if available
+      //       message: chatHistory[chatHistory.length - 1], // Original user prompt
+      //       type: "Bad Prompt", // Bug type
+      //       url: req.originalUrl // URL of the request
+      //   });
     
-        try {
-            // Find the single BugLogs document and push the new bug entry
-            await BugLogs.findOneAndUpdate(
-                {},
-                { $push: { bugs: bug } },
-                { upsert: true, new: true }
-            );
-            console.log("Bad prompt logged as a bug.");
-        } catch (dbError) {
-            console.error("Failed to log bad prompt to BugLogs:", dbError);
-        }
+      //   try {
+      //       // Find the single BugLogs document and push the new bug entry
+      //       await BugLogs.findOneAndUpdate(
+      //           {},
+      //           { $push: { bugs: bug } },
+      //           { upsert: true, new: true }
+      //       );
+      //       console.log("Bad prompt logged as a bug.");
+      //   } catch (dbError) {
+      //       console.error("Failed to log bad prompt to BugLogs:", dbError);
+      //   }
     
-        // Respond to the user
-        return res.status(400).json({
-            message: parsedResponse.message || "The input was invalid.",
-            rawResponse: assistantResponse,
-        });
-      }
+      //   // Respond to the user
+      //   return res.status(400).json({
+      //       message: parsedResponse.message || "The input was invalid.",
+      //       rawResponse: assistantResponse,
+      //   });
+      // }
     
       // Identify and Validate Actions
-      const actions = parsedResponse.actions;
+      let actions;
+      let hasActions = false;
       
-      if (!Array.isArray(actions) || actions.length === 0) {
-        return res.status(400).json({
-          message: "No actions could be made. Please clarify your input.",
-          rawResponse: assistantResponse,
-        });
-      }
+      // if (!Array.isArray(actions) || actions.length === 0) {
+      //   return res.status(400).json({
+      //     message: "No actions could be made. Please clarify your input.",
+      //     rawResponse: assistantResponse,
+      //   });
+      // }
+      if (Array.isArray(parsedResponse.actions) && parsedResponse.actions.length >= 0) {
+        actions = parsedResponse.actions
+        hasActions = true;
 
-      const potentialActions = {
-        individualAllocationMethod: {
-          needsMoreData: false,
-          dataType: 'string'
-        },
-        defaultWorkstation: {
-          needsMoreData: false,
-          dataType: 'string'
-        },
-        defaultOffice: {
-          needsMoreData: false,
-          dataType: 'string'
-        },
-        percentAssigned: {
-          needsMoreData: false,
-          dataType: 'number'
-        },
-        dsr: {
-          needsMoreData: false,
-          dataType: 'number'
-        },
-        percentEnclosedAssigned: {
-          needsMoreData: false,
-          dataType: 'number'
-        },
-        percentEnclosedShared: {
-          needsMoreData: false,
-          dataType: 'number'
-        },
-        assignedComposition: {
-          needsMoreData: true,
-          dataType: 'string',
-          moreDataType: 'number'
-        },
-        sharedComposition: {
-          needsMoreData: true,
-          dataType: 'string',
-          moreDataType: 'number'
+        const potentialActions = {
+          individualAllocationMethod: {
+            needsMoreData: false,
+            dataType: 'string'
+          },
+          defaultWorkstation: {
+            needsMoreData: false,
+            dataType: 'string'
+          },
+          defaultOffice: {
+            needsMoreData: false,
+            dataType: 'string'
+          },
+          percentAssigned: {
+            needsMoreData: false,
+            dataType: 'number'
+          },
+          dsr: {
+            needsMoreData: false,
+            dataType: 'number'
+          },
+          percentEnclosedAssigned: {
+            needsMoreData: false,
+            dataType: 'number'
+          },
+          percentEnclosedShared: {
+            needsMoreData: false,
+            dataType: 'number'
+          },
+          assignedComposition: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'number'
+          },
+          sharedComposition: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'number'
+          },
+          workpoint: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'number'
+          }
         }
-      }
-
-      function isValidNumber(str) {
-        return !isNaN(str) && !isNaN(parseFloat(str));
-      }
-
-      function isValidPercent(str) {
-        const numberValue = parseFloat(str);
-        return numberValue >= 0 && numberValue <= 100
-      }
-      
-      const isAdjustingAssignedComposition = actions.some(action =>
-        action.action === "assignedComposition"
-      );
-
-      if (isAdjustingAssignedComposition) {
-        scenario.spaces.forEach(space => {
-          if (space.subcategory === 'Workstation' || space.subcategory === 'Office') {
-            if (space.individualComposition.assignedComposition > 0) {
-              space.individualComposition.assignedComposition = 0;
-            }
-          }
-        })
-      }
-
-      const isAdjustingSharedComposition = actions.some(action =>
-        action.action === "sharedComposition"
-      );
-
-      if (isAdjustingSharedComposition) {
-        scenario.spaces.forEach(space => {
-          if (space.subcategory === 'Workstation' || space.subcategory === 'Office') {
-            if (space.individualComposition.sharedComposition > 0) {
-              space.individualComposition.sharedComposition = 0;
-            }  
-          }
-        })
-      }
-    
-
-      // Loop through actions
-      for (let i = 0; i < actions.length; i++) {
-        const act = actions[i]
-        const { action, data, moreData } = act
-
-        // 1. Is the action valid / in-scope
-        if (Object.keys(potentialActions).includes(action)) {
-          // 2. Validate the action's data at a high level
-          let dataIsValid = false;
-
-          const specificAction = potentialActions[action]
-
-          if (specificAction.needsMoreData) {
-            // Validate moreData
-            // It's always a percent
-            const { value } = moreData
-            if (isValidNumber(value)) {
-              if (isValidPercent(value)) {
-                dataIsValid = true;
+  
+        function isValidNumber(str) {
+          return !isNaN(str) && !isNaN(parseFloat(str));
+        }
+  
+        function isValidPercent(str) {
+          const numberValue = parseFloat(str);
+          return numberValue >= 0 && numberValue <= 100
+        }
+        
+  
+        // You need 'isAdjustingAssignedComposition' and '...SharedComposition' because you need to set impacted values to zero 
+        const isAdjustingAssignedComposition = actions.some(action =>
+          action.action === "assignedComposition"
+        );
+  
+        if (isAdjustingAssignedComposition) {
+          scenario.spaces.forEach(space => {
+            if (space.subcategory === 'Workstation' || space.subcategory === 'Office') {
+              if (space.individualComposition.assignedComposition > 0) {
+                space.individualComposition.assignedComposition = 0;
               }
             }
-
-          } else {
-            // Validate data
-            const { dataType, value } = data
-
-            if (dataType === 'number') {
-              if (isValidNumber(value)) {
-                dataIsValid = true;
-              } 
+          })
+        }
+  
+        const isAdjustingSharedComposition = actions.some(action =>
+          action.action === "sharedComposition"
+        );
+  
+        if (isAdjustingSharedComposition) {
+          scenario.spaces.forEach(space => {
+            if (space.subcategory === 'Workstation' || space.subcategory === 'Office') {
+              if (space.individualComposition.sharedComposition > 0) {
+                space.individualComposition.sharedComposition = 0;
+              }  
             }
-
-            if (dataType === 'percent') {
+          })
+        }
+  
+        // Loop through actions
+        for (let i = 0; i < actions.length; i++) {
+          const act = actions[i]
+          const { action, data, moreData } = act
+  
+          // 1. Is the action valid / in-scope
+          if (Object.keys(potentialActions).includes(action)) {
+            // 2. Validate the action's data at a high level
+            let dataIsValid = false;
+  
+            const specificAction = potentialActions[action]
+  
+            if (specificAction.needsMoreData) {
+              // Validate moreData
+              // It's always a percent
+              const { value } = moreData
               if (isValidNumber(value)) {
                 if (isValidPercent(value)) {
                   dataIsValid = true;
                 }
               }
-            }
-
-            if (dataType === 'string') {
-              if (value.length > 0) {
-                dataIsValid = true
+  
+            } else {
+              // Validate data
+              const { dataType, value } = data
+  
+              if (dataType === 'number') {
+                if (isValidNumber(value)) {
+                  dataIsValid = true;
+                } 
               }
+  
+              if (dataType === 'percent') {
+                if (isValidNumber(value)) {
+                  if (isValidPercent(value)) {
+                    dataIsValid = true;
+                  }
+                }
+              }
+  
+              if (dataType === 'string') {
+                if (value.length > 0) {
+                  dataIsValid = true
+                }
+              }
+            } 
+  
+            if (!dataIsValid) {
+              return res.status(400).json({
+                message: "The data provided was not valid for the intended action.",
+                rawResponse: assistantResponse,
+              });
             }
-          } 
-
-          if (!dataIsValid) {
+  
+            // 3. How may I transfer your call?
+            switch (action) {
+              case "individualAllocationMethod":
+                if (data.value === 'Standard' || data.value === 'Advanced') {
+                  scenario.designAssumptions.individualAllocation = data.value;
+                } else {
+                  dataIsValid = false;
+                }
+                break;
+              case "defaultWorkstation":
+                if (scenario.spaces.id(data.value)) {
+                  const workstation = scenario.spaces.id(data.value);
+                  scenario.defaultSeating.defaultWorkstation = workstation;
+                } else {
+                  dataIsValid = false;
+                }
+                break;
+              case "defaultOffice":
+                if (scenario.spaces.id(data.value)) {
+                  const office = scenario.spaces.id(data.value);
+                  scenario.defaultSeating.defaultOffice = office;
+                } else {
+                  dataIsValid = false;
+                }
+                break;
+              case "workpoint":
+                if (scenario.workpoints.get(data.value)) {
+                  scenario.workpoints.get(data.value).efficiency = moreData.value
+                } 
+                break;
+              case "percentAssigned":
+                scenario.defaultSeating.percentAssigned = parseInt(data.value);
+                break;
+              case "dsr":
+                const dsr = parseFloat(data.value)
+                console.log("New DSR: ", dsr)
+                if (dsr >= 1 || dsr <= 5) {
+                  scenario.defaultSeating.dsr = dsr;
+                } else {
+                  dataIsValid = false;
+                }
+                break;
+              case "percentEnclosedAssigned":
+                scenario.defaultSeating.assignedPercentEnclosed = parseInt(data.value);
+                break;
+              case "percentEnclosedShared":
+                scenario.defaultSeating.sharedPercentEnclosed = parseInt(data.value);
+                break;
+              case "assignedComposition":
+                if (scenario.spaces.id(data.value)) {
+                  const space = scenario.spaces.id(data.value);
+                  space.individualComposition.assignedComposition = parseInt(moreData.value);
+                } else {
+                  dataIsValid = false
+                }
+                break;
+              case "sharedComposition":
+                if (scenario.spaces.id(data.value)) {
+                  const space = scenario.spaces.id(data.value);
+                  space.individualComposition.sharedComposition = parseInt(moreData.value);
+                } else {
+                  dataIsValid = false
+                }
+                break;
+              default: 
+                console.log(`Something went wrong for ${action} action.`)
+            }
+  
+            if (!dataIsValid) {
+              return res.status(400).json({
+                message: "The data provided was not valid for the intended action.",
+                rawResponse: assistantResponse,
+              });
+            }
+  
+            await scenario.save();
+  
+          } else {
             return res.status(400).json({
-              message: "The data provided was not valid for the intended action.",
+              message: "Something went wrong identifying next steps.",
               rawResponse: assistantResponse,
             });
           }
-
-          // 3. How may I transfer your call?
-          switch (action) {
-            case "individualAllocationMethod":
-              if (data.value === 'Standard' || data.value === 'Advanced') {
-                scenario.designAssumptions.individualAllocation = data.value;
-              } else {
-                dataIsValid = false;
-              }
-              break;
-            case "defaultWorkstation":
-              if (scenario.spaces.id(data.value)) {
-                const workstation = scenario.spaces.id(data.value);
-                scenario.defaultSeating.defaultWorkstation = workstation;
-              } else {
-                dataIsValid = false;
-              }
-              break;
-            case "defaultOffice":
-              if (scenario.spaces.id(data.value)) {
-                const office = scenario.spaces.id(data.value);
-                scenario.defaultSeating.defaultOffice = office;
-              } else {
-                dataIsValid = false;
-              }
-              break;
-            case "percentAssigned":
-              scenario.defaultSeating.percentAssigned = parseInt(data.value);
-              break;
-            case "dsr":
-              const dsr = parseFloat(data.value)
-              console.log("New DSR: ", dsr)
-              if (dsr >= 1 || dsr <= 5) {
-                scenario.defaultSeating.dsr = dsr;
-              } else {
-                dataIsValid = false;
-              }
-              break;
-            case "percentEnclosedAssigned":
-              scenario.defaultSeating.assignedPercentEnclosed = parseInt(data.value);
-              break;
-            case "percentEnclosedShared":
-              scenario.defaultSeating.sharedPercentEnclosed = parseInt(data.value);
-              break;
-            case "assignedComposition":
-              if (scenario.spaces.id(data.value)) {
-                const space = scenario.spaces.id(data.value);
-                space.individualComposition.assignedComposition = parseInt(moreData.value);
-              } else {
-                dataIsValid = false
-              }
-              break;
-            case "sharedComposition":
-              if (scenario.spaces.id(data.value)) {
-                const space = scenario.spaces.id(data.value);
-                space.individualComposition.sharedComposition = parseInt(moreData.value);
-              } else {
-                dataIsValid = false
-              }
-              break;
-            default: 
-              console.log(`Something went wrong for ${action} action.`)
-          }
-
-          if (!dataIsValid) {
-            return res.status(400).json({
-              message: "The data provided was not valid for the intended action.",
-              rawResponse: assistantResponse,
-            });
-          }
-
-          await scenario.save();
-
-        } else {
-          return res.status(400).json({
-            message: "Something went wrong identifying next steps.",
-            rawResponse: assistantResponse,
-          });
         }
+  
+        // Recalculate program seats and program
+        await departments.setupDepartmentSeats(scenario.departments, scenario);
+        await calculator.calcProgramFromSeats(scenarioId);
+  
+        // console.log("Program calculated. Grabbing final scenario.")
+  
+        // scenario = await Scenario.findById(scenarioId);
+  
       }
-
-      // Recalculate program seats and program
-      await departments.setupDepartmentSeats(scenario.departments, scenario);
-      await calculator.calcProgramFromSeats(scenarioId);
-
-      console.log("Program calculated. Grabbing final scenario.")
-
-      scenario = await Scenario.findById(scenarioId);
 
       // Action templates
       const actionTemplates = {
@@ -4559,23 +5152,28 @@ app.post(
         sharedComposition: {
             template: ({ value, moreData }) => 
                 `Updated composition of shared individual seats.`
+        },
+        workpoint: {
+          template: ({ value, moreData }) => 
+                `Set workpoint utilization for ${value} to ${moreData.value}%`
         }
       };
-    
 
-
+      
 
       res.json({
-        message: "Seating assumptions updated successfully!",
-        actions: actions.map(action => {
+        valid: parsedResponse.valid,
+        message: parsedResponse.message,
+        actions: hasActions
+        ? actions.map(action => {
             const { action: actionType, data, moreData } = action;
             const template = actionTemplates[actionType];
-    
+
             // Generate clean message using the template
             const cleanMessage = template
                 ? template.template({ ...data, moreData })
                 : `Performed action: ${actionType} with data: ${JSON.stringify(data)}.`;
-    
+
             return {
                 actionType: actionType,
                 data,
@@ -4583,6 +5181,7 @@ app.post(
                 message: cleanMessage
             };
         })
+        : []
       });
      
     } catch (error) {
@@ -11087,6 +11686,12 @@ app.put("/users/scenarios/:scenarioId/saveWorkpointEfficiencies", isLoggedIn, ve
 
   res.json({status: "success"})
 }))
+
+////////////////////////////
+// AI Chatbot Main Routes
+////////////////////////////
+
+
 
 ////////////////////////////
 // PDF Presentation Exports

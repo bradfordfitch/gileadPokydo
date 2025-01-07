@@ -564,9 +564,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const triggerWorkpointModalButton = document.getElementById("triggerWorkpointModal");
 
   triggerWorkpointModalButton.addEventListener("click", () => {
-    // Grab all categories of spaces where there are any spaces with seats
-    // => INSERT FUNCTION
-
     // Iterate through categories and create an input
     getWorkpointCategories();
   })
@@ -602,7 +599,7 @@ const populateWorkpointInputs = (categories) => {
   }
 }
 
-const getWorkpointCategories = () => {
+const getWorkpointCategories = async () => {
   fetch(`/users/scenarios/${scenarioId}/grabWorkpointCategories`, {
     method: 'GET'
   })
@@ -698,215 +695,617 @@ function addMessage(content, sender, isHTML = false) {
     chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight; // Auto-scroll to the bottom
 }
 
-sendButton.addEventListener("click", async () => {
-    const message = messageInput.value.trim();
-    if (!message) return;
+// Original Version
+// sendButton.addEventListener("click", async () => {
+//     const message = messageInput.value.trim();
+//     if (!message) return;
 
-    // Clear input field
-    messageInput.value = "";
+//     // Clear input field
+//     messageInput.value = "";
 
-    const aiSpinner = document.getElementById("aiSpinner")
-    aiSpinner.classList.toggle('d-none')
-    sendButton.classList.toggle('d-none')
+//     const aiSpinner = document.getElementById("aiSpinner")
+//     aiSpinner.classList.toggle('d-none')
+//     sendButton.classList.toggle('d-none')
 
-    // Display user message
-    addMessage(message, "user");
+//     // Display user message
+//     addMessage(message, "user");
 
-    // Save user message to temporary chathistory
-    chatHistory.push({ role: "user", content: message });
+//     // Save user message to temporary chathistory
+//     chatHistory.push({ role: "user", content: message });
 
-    try {
-      // Send message to server
-      const response = await fetch(
-          `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats/ai-helper`,
-          {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ chatHistory }),
-          }
-      );
+//     try {
+//       // Send message to server
+//       const response = await fetch(
+//           `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats/ai-helper`,
+//           {
+//               method: "POST",
+//               headers: { "Content-Type": "application/json" },
+//               body: JSON.stringify({ chatHistory }),
+//           }
+//       );
 
-      const data = await response.json();
+//       const data = await response.json();
 
-      if (!response.ok) {
-          // Display invalid message
-          addMessage(data.message || "Invalid input. Please try again.", "ai");
-          return;
-      }
+//       console.log("DATA DATA DATA")
+//       console.log(data)
 
-      console.log("data.actions")
-      console.log(data.actions)
+//       if (!response.ok) {
+//           // Display invalid message
+//           addMessage(data.message || "Invalid input. Please try again.", "ai");
+//           chatHistory.push({ role: "assistant", content: data.message })
+//           return;
+//       }
 
-      // If assigned composition is changing, zero them all out
-      const isAdjustingAssignedComposition = data.actions.some(action =>
-        action.actionType === "assignedComposition"
-      );
-
-      if (isAdjustingAssignedComposition) {
-        // Zero out inputs
-        document.querySelectorAll('.assignedCompositionInput').forEach(input => {
-          input.value = 0;
-        })
-      }
-
-      // If shared composition is changing, zero them all out
-      const isAdjustingSharedComposition = data.actions.some(action =>
-        action.actionType === "sharedComposition"
-      );
-
-      if (isAdjustingSharedComposition) {
-        // Zero out inputs
-        document.querySelectorAll('.sharedCompositionInput').forEach(input => {
-          input.value = 0;
-        })
-      }
-
-      // Display successful actions
-      if (data.actions) {
-          data.actions.forEach((action) => {
-            const { actionType, data, moreData, message } = action
-            
-            // Feedback Message
-            const actionMessage = `${message} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
-            addMessage(actionMessage, "ai", true);
-            chatHistory.push({ role: "assistant", content: actionMessage })
-
-            // Update DOM
-            switch (actionType) {
-              case "individualAllocationMethod":
-                if (data.value === 'Standard') {
-                  document.getElementById("individualStandard").checked = true
-
-                  document.querySelectorAll(".hideIfAdvanced").forEach(section => {
-                    section.classList.remove("d-none")
-                  })
-                  
-                 document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
-                } else if (data.value === 'Advanced') {
-                  document.getElementById("individualAdvanced").checked = true
-
-                  document.querySelectorAll(".hideIfAdvanced").forEach(section => {
-                    section.classList.add("d-none")
-                  })
-
-                  document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
-                } else {
-                  console.error("Something went wrong setting individual allocation method.")
-                }
-                break;
-              case "defaultWorkstation": {
-                const spaceId = data.value;
-                const optionToSelect = document.querySelector(`#defaultWorkstation option[value="${spaceId}"]`);
-                
-                // If the option exists, set it to selected
-                if (optionToSelect) {
-                  optionToSelect.selected = true;
-                } else {
-                  console.error(`Option with value "${spaceId}" not found.`);
-                }
-                break;
-              }
-              case "defaultOffice": {
-                const spaceId = data.value;
-                const optionToSelect = document.querySelector(`#defaultOffice option[value="${spaceId}"]`);
-                
-                // If the option exists, set it to selected
-                if (optionToSelect) {
-                  optionToSelect.selected = true;
-                } else {
-                  console.error(`Option with value "${spaceId}" not found.`);
-                }
-                break;
-              }
-              case "percentAssigned": 
-                document.getElementById("seatAssignmentInput").value = data.value
-                document.getElementById("seatAssignmentSlider").value = data.value
-                break;
-              case "dsr":
-                document.getElementById("levelOfSharingInput").value = data.value
-                document.getElementById("levelOfSharingSlider").value = data.value
-                break;
-              case "percentEnclosedAssigned":
-                document.getElementById("assignedPopulationInput").value = data.value
-                document.getElementById("assignedPopulationSlider").value = data.value
-                break;
-              case "percentEnclosedShared":
-                document.getElementById("sharingPopulationInput").value = data.value
-                document.getElementById("sharingPopulationSlider").value = data.value
-                break;
-              case "assignedComposition": {
-                
-
-                const input = document.getElementById(`advancedAssignedWorkstation-${data.value}`)
-                const altInput = document.getElementById(`advancedAssignedOffice-${data.value}`)
-                
-                if (input) {
-                  input.value = moreData.value;
-                } else if (altInput) {
-                  altInput.value = moreData.value
-                } else {
-                  console.error(`Could not find the corresponding input.`);
-                }
-                break;
-              }
-              case "sharedComposition": {
-                
-                
-                const input = document.getElementById(`advancedSharedWorkstation-${data.value}`)
-                const altInput = document.getElementById(`advancedSharedOffice-${data.value}`)
-                
-                if (input) {
-                  input.value = moreData.value;
-                } else if (altInput) {
-                  altInput.value = moreData.value
-                } else {
-                  console.error(`Could not find the corresponding input.`);
-                }
-                break;
-              }
-              default: 
-                console.log(`Something went wrong for ${action} action.`)
-            }
-
-          });
-
-          // Grab latest seat info and update top of page
-          fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/getSeatInfo`)
-          .then(response => {
-              if (!response.ok) {
-                  throw new Error('Network response was not ok');
-              }
-              return response.json();
-          })
-          .then(data => {
-              // Assuming the structure of the response is as described
-              updateSeatInformation(data.seats);
-          })
-          .catch(error => {
-            console.error("Failed to fetch updated seat information:", error);
-            addMessage("Failed to fetch latest seating info. Try refreshing the page.", "ai");
-          });
-          
-      }
-
-      // Display overall success message
-      addMessage(data.message || "All actions completed successfully.", "ai");
       
-      if (data.message) {
-        chatHistory.push({ role: "assistant", content: data.message })
-      }
+
+//       // If assigned composition is changing, zero them all out
+//       const isAdjustingAssignedComposition = data.actions.some(action =>
+//         action.actionType === "assignedComposition"
+//       );
+
+//       if (isAdjustingAssignedComposition) {
+//         // Zero out inputs
+//         document.querySelectorAll('.assignedCompositionInput').forEach(input => {
+//           input.value = 0;
+//         })
+//       }
+
+//       // If shared composition is changing, zero them all out
+//       const isAdjustingSharedComposition = data.actions.some(action =>
+//         action.actionType === "sharedComposition"
+//       );
+
+//       if (isAdjustingSharedComposition) {
+//         // Zero out inputs
+//         document.querySelectorAll('.sharedCompositionInput').forEach(input => {
+//           input.value = 0;
+//         })
+//       }
+
+//       // Display successful actions
+//       if (data.actions) {
+//           data.actions.forEach((action) => {
+//             const { actionType, data, moreData, message } = action
+            
+//             // Feedback Message
+//             const actionMessage = `${message} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+//             addMessage(actionMessage, "ai", true);
+//             chatHistory.push({ role: "assistant", content: actionMessage })
+
+//             // Update DOM
+//             switch (actionType) {
+//               case "individualAllocationMethod":
+//                 if (data.value === 'Standard') {
+//                   document.getElementById("individualStandard").checked = true
+
+//                   document.querySelectorAll(".hideIfAdvanced").forEach(section => {
+//                     section.classList.remove("d-none")
+//                   })
+                  
+//                  document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
+//                 } else if (data.value === 'Advanced') {
+//                   document.getElementById("individualAdvanced").checked = true
+
+//                   document.querySelectorAll(".hideIfAdvanced").forEach(section => {
+//                     section.classList.add("d-none")
+//                   })
+
+//                   document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
+//                 } else {
+//                   console.error("Something went wrong setting individual allocation method.")
+//                 }
+//                 break;
+//               case "defaultWorkstation": {
+//                 const spaceId = data.value;
+//                 const optionToSelect = document.querySelector(`#defaultWorkstation option[value="${spaceId}"]`);
+                
+//                 // If the option exists, set it to selected
+//                 if (optionToSelect) {
+//                   optionToSelect.selected = true;
+//                 } else {
+//                   console.error(`Option with value "${spaceId}" not found.`);
+//                 }
+//                 break;
+//               }
+//               case "defaultOffice": {
+//                 const spaceId = data.value;
+//                 const optionToSelect = document.querySelector(`#defaultOffice option[value="${spaceId}"]`);
+                
+//                 // If the option exists, set it to selected
+//                 if (optionToSelect) {
+//                   optionToSelect.selected = true;
+//                 } else {
+//                   console.error(`Option with value "${spaceId}" not found.`);
+//                 }
+//                 break;
+//               }
+//               case "percentAssigned": 
+//                 document.getElementById("seatAssignmentInput").value = data.value
+//                 document.getElementById("seatAssignmentSlider").value = data.value
+//                 break;
+//               case "dsr":
+//                 document.getElementById("levelOfSharingInput").value = data.value
+//                 document.getElementById("levelOfSharingSlider").value = data.value
+//                 break;
+//               case "percentEnclosedAssigned":
+//                 document.getElementById("assignedPopulationInput").value = data.value
+//                 document.getElementById("assignedPopulationSlider").value = data.value
+//                 break;
+//               case "percentEnclosedShared":
+//                 document.getElementById("sharingPopulationInput").value = data.value
+//                 document.getElementById("sharingPopulationSlider").value = data.value
+//                 break;
+//               case "assignedComposition": {
+                
+
+//                 const input = document.getElementById(`advancedAssignedWorkstation-${data.value}`)
+//                 const altInput = document.getElementById(`advancedAssignedOffice-${data.value}`)
+                
+//                 if (input) {
+//                   input.value = moreData.value;
+//                 } else if (altInput) {
+//                   altInput.value = moreData.value
+//                 } else {
+//                   console.error(`Could not find the corresponding input.`);
+//                 }
+//                 break;
+//               }
+//               case "sharedComposition": {
+                
+                
+//                 const input = document.getElementById(`advancedSharedWorkstation-${data.value}`)
+//                 const altInput = document.getElementById(`advancedSharedOffice-${data.value}`)
+                
+//                 if (input) {
+//                   input.value = moreData.value;
+//                 } else if (altInput) {
+//                   altInput.value = moreData.value
+//                 } else {
+//                   console.error(`Could not find the corresponding input.`);
+//                 }
+//                 break;
+//               }
+//               default: 
+//                 console.log(`Something went wrong for ${action} action.`)
+//             }
+
+//           });
+
+//           // Grab latest seat info and update top of page
+//           fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/getSeatInfo`)
+//           .then(response => {
+//               if (!response.ok) {
+//                   throw new Error('Network response was not ok');
+//               }
+//               return response.json();
+//           })
+//           .then(data => {
+//               // Assuming the structure of the response is as described
+//               updateSeatInformation(data.seats);
+//           })
+//           .catch(error => {
+//             console.error("Failed to fetch updated seat information:", error);
+//             addMessage("Failed to fetch latest seating info. Try refreshing the page.", "ai");
+//           });
+          
+//       }
+
+//       // Display overall success message
+//       addMessage(data.message || "All actions completed successfully.", "ai");
+      
+//       if (data.message) {
+//         chatHistory.push({ role: "assistant", content: data.message })
+//       }
         
-    } catch (error) {
-        console.error("Error:", error);
-        addMessage("Something went wrong. Please try again.", "ai");
-    } finally {
-      aiSpinner.classList.toggle('d-none')
-      sendButton.classList.toggle('d-none')
+//     } catch (error) {
+//         console.error("Error:", error);
+//         addMessage("Something went wrong. Please try again.", "ai");
+//     } finally {
+//       aiSpinner.classList.toggle('d-none')
+//       sendButton.classList.toggle('d-none')
+//       console.log("***************")
+//       console.log("***************")
+//       console.log("***************")
+//       console.log("Chat history after a back and forth:")
+//       console.log(chatHistory)
+//     }
+
+    
+
+    
+// });
+
+// Abstracted Fetch Handler
+const fetchData = async (url, method = "GET", body = null) => {
+  try {
+    const options = { method, headers: { "Content-Type": "application/json" } };
+    if (body) options.body = JSON.stringify(body);
+
+    const response = await fetch(url, options);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Something went wrong.");
     }
 
+    return data;
+  } catch (error) {
+    console.error(`Fetch error: ${error.message}`);
+    throw error;
+  }
+};
+
+const toggleSpinner = (show) => {
+  const aiSpinner = document.getElementById("aiSpinner")
+  aiSpinner.classList.toggle("d-none", !show);
+  sendButton.classList.toggle("d-none", show);
+};
+
+
+const processUserMessage = () => {
+  const message = messageInput.value.trim();
+  if (!message) return;
+
+  // Clear input field
+  messageInput.value = "";
+
+  toggleSpinner(true);
+
+  // Display user message
+  addMessage(message, "user");
+
+  // Save user message to temporary chathistory
+  chatHistory.push({ role: "user", content: message });
+}
+
+const sortingHat = async () => {
+  try {
+    const data = await fetchData("/poky/sortingHat", "POST", { chatHistory });
+    const validTypes = ["action", "question", "misc"];
+
+    if (!data.type || !validTypes.includes(data.type)) {
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    console.log("Sorting hat thinks this is a(n): ", data.type)
+
+    return { userPromptType: data.type };
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+};
+
+// Question layer
+const questionIntent = async () => {
+  try {
+    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "HeadcountSeats" });
     
 
+
+    console.log("data: ", data)
     
+    const validIntents = ["definition/validation", "philosophy", "process/diagnostic"];
+    const validContexts = ["page-specific", "general"];
+
+    if (!data.intent || !validIntents.includes(data.intent)) {
+      console.log("Not a valid intent")
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    if (!data.context || !validContexts.includes(data.context)) {
+      console.log("Not a valid context")
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    console.log("Question Intent: ", data.intent)
+    console.log("Question Context: ", data.context)
+
+    return { intent: data.intent, context: data.context };
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+}
+
+// const questionContext = async () => {
+//   try {
+//     const data = await fetchData("/poky/question/context", "POST", { chatHistory, page: "HeadcountSeats" });
+//     const validTypes = ["page-specific", "general"];
+
+//     if (!data.context || !validTypes.includes(data.context)) {
+//       addMessage(data.message || "Invalid input. Please try again.", "ai");
+//       chatHistory.push({ role: "assistant", content: data.message });
+//       return;
+//     }
+
+//     console.log("Question Context: ", data.context)
+
+//     return { userQuestionContext: data.context };
+//   } catch (error) {
+//     addMessage("Something went wrong. Please try again.", "ai");
+//   }
+// }
+
+const questionAnswer = async (intent, context = 'general') => {
+  try {
+    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "HeadcountSeats" });
+
+    // Display overall success message
+    addMessage(data, "ai", true);
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+}
+
+
+const actions = async () => {
+  console.log("**********")
+  console.log("Actions Function:")
+  try {      
+    const data = await fetchData(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats/ai-helper`, "POST", { chatHistory });
+
+    console.log("DATA DATA DATA")
+    console.log(data)
+
+    if (!data.valid) {
+      followUp = true;
+      // Display overall success message
+      addMessage(data.message || "I couldn't find a valid action to complete.", "ai");
+      return
+    } else {
+      followUp = false;
+    }
+
+    // if (!data.actions) {
+    //     // Display invalid message
+    //     addMessage(data.message || "Invalid input. Please try again.", "ai");
+    //     chatHistory.push({ role: "assistant", content: data.message })
+    //     return;
+    // }
+
+    // If assigned composition is changing, zero them all out
+    const isAdjustingAssignedComposition = data.actions.some(action =>
+      action.actionType === "assignedComposition"
+    );
+
+    if (isAdjustingAssignedComposition) {
+      // Zero out inputs
+      document.querySelectorAll('.assignedCompositionInput').forEach(input => {
+        input.value = 0;
+      })
+    }
+
+    // If shared composition is changing, zero them all out
+    const isAdjustingSharedComposition = data.actions.some(action =>
+      action.actionType === "sharedComposition"
+    );
+
+    if (isAdjustingSharedComposition) {
+      // Zero out inputs
+      document.querySelectorAll('.sharedCompositionInput').forEach(input => {
+        input.value = 0;
+      })
+    }
+
+    // Display successful actions
+    if (data.actions) {
+      data.actions.forEach((action) => {
+        const { actionType, data, moreData, message } = action
+        
+        // Feedback Message
+        const actionMessage = `${message} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+        addMessage(actionMessage, "ai", true);
+        chatHistory.push({ role: "assistant", content: actionMessage })
+
+        // Update DOM
+        switch (actionType) {
+          case "individualAllocationMethod":
+            if (data.value === 'Standard') {
+              document.getElementById("individualStandard").checked = true
+
+              document.querySelectorAll(".hideIfAdvanced").forEach(section => {
+                section.classList.remove("d-none")
+              })
+              
+              document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
+            } else if (data.value === 'Advanced') {
+              document.getElementById("individualAdvanced").checked = true
+
+              document.querySelectorAll(".hideIfAdvanced").forEach(section => {
+                section.classList.add("d-none")
+              })
+
+              document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
+            } else {
+              console.error("Something went wrong setting individual allocation method.")
+            }
+            break;
+          case "defaultWorkstation": {
+            const spaceId = data.value;
+            const optionToSelect = document.querySelector(`#defaultWorkstation option[value="${spaceId}"]`);
+            
+            // If the option exists, set it to selected
+            if (optionToSelect) {
+              optionToSelect.selected = true;
+            } else {
+              console.error(`Option with value "${spaceId}" not found.`);
+            }
+            break;
+          }
+          case "workpoint": {
+            const category = data.value;
+            const utilization = moreData.value;
+
+            
+            const workpointInput = document.querySelector(`.workpoint[category-name="${category}"]`);
+            
+            // If the option exists, set it to selected
+            if (workpointInput) {
+              workpointInput.value = utilization;
+            } else {
+              console.error(`Option with value "${category}" not found.`);
+            }
+            break;
+          }
+          case "defaultOffice": {
+            const spaceId = data.value;
+            const optionToSelect = document.querySelector(`#defaultOffice option[value="${spaceId}"]`);
+            
+            // If the option exists, set it to selected
+            if (optionToSelect) {
+              optionToSelect.selected = true;
+            } else {
+              console.error(`Option with value "${spaceId}" not found.`);
+            }
+            break;
+          }
+          case "percentAssigned": 
+            document.getElementById("seatAssignmentInput").value = data.value
+            document.getElementById("seatAssignmentSlider").value = data.value
+            break;
+          case "dsr":
+            document.getElementById("levelOfSharingInput").value = data.value
+            document.getElementById("levelOfSharingSlider").value = data.value
+            break;
+          case "percentEnclosedAssigned":
+            document.getElementById("assignedPopulationInput").value = data.value
+            document.getElementById("assignedPopulationSlider").value = data.value
+            break;
+          case "percentEnclosedShared":
+            document.getElementById("sharingPopulationInput").value = data.value
+            document.getElementById("sharingPopulationSlider").value = data.value
+            break;
+          case "assignedComposition": {
+            
+
+            const input = document.getElementById(`advancedAssignedWorkstation-${data.value}`)
+            const altInput = document.getElementById(`advancedAssignedOffice-${data.value}`)
+            
+            if (input) {
+              input.value = moreData.value;
+            } else if (altInput) {
+              altInput.value = moreData.value
+            } else {
+              console.error(`Could not find the corresponding input.`);
+            }
+            break;
+          }
+          case "sharedComposition": {
+            
+            
+            const input = document.getElementById(`advancedSharedWorkstation-${data.value}`)
+            const altInput = document.getElementById(`advancedSharedOffice-${data.value}`)
+            
+            if (input) {
+              input.value = moreData.value;
+            } else if (altInput) {
+              altInput.value = moreData.value
+            } else {
+              console.error(`Could not find the corresponding input.`);
+            }
+            break;
+          }
+          default: 
+            console.log(`Something went wrong for ${action} action.`)
+        }
+
+      });
+
+      // Grab latest seat info and update top of page
+      fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/getSeatInfo`)
+      .then(response => {
+          if (!response.ok) {
+              throw new Error('Network response was not ok');
+          }
+          return response.json();
+      })
+      .then(data => {
+          // Assuming the structure of the response is as described
+          updateSeatInformation(data.seats);
+      })
+      .catch(error => {
+        console.error("Failed to fetch updated seat information:", error);
+        addMessage("Failed to fetch latest seating info. Try refreshing the page.", "ai");
+      });
+    }
+
+    // Display overall success message
+    addMessage(data.message || "All actions completed successfully.", "ai");
+    
+    if (data.message) {
+      chatHistory.push({ role: "assistant", content: data.message })
+    }
+        
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } 
+}
+
+const chitChat = async () => {
+  try {      
+    const data = await fetchData(`/poky/chitChat`, "POST", { chatHistory });
+
+    // Display overall success message
+    addMessage(data || "Hi I'm hear to help make your life a bit easier. How can I help?", "ai");
+        
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } 
+}
+
+// Is this potentially a follow-up message to an action?
+let followUp = false
+
+// Sorting Hat Version
+sendButton.addEventListener("click", async () => {
+  try {
+    processUserMessage();
+
+    const sortingHatReponse = await sortingHat(chatHistory);
+  
+    if (!sortingHatReponse.userPromptType) {
+      // Display overall success message
+      addMessage("Something went wrong.", "ai");
+      return
+    }
+  
+    const { userPromptType } = sortingHatReponse;
+  
+    if (userPromptType === "action") {
+      console.log("ACTION type detected!!!!!")
+      await actions();
+    } else if (userPromptType === "question") {
+      // Question
+      const {intent, context} = await questionIntent();
+      // console.log("Output from quesstion intent: ", xxx)
+      await questionAnswer(intent, context);
+    } else {
+      if (followUp) {
+        await actions();
+      } else {
+        // Misc
+        await chitChat();
+      }
+      
+    }
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } finally {
+    toggleSpinner(false);
+    // console.log("***************")
+    // console.log("***************")
+    // console.log("***************")
+    // console.log("Chat history after a back and forth:")
+    // console.log(chatHistory)
+  }
 });
 
 // Allow "Enter" to send the message
