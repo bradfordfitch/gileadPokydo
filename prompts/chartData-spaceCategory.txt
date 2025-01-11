@@ -1,0 +1,4 @@
+DATA FOR spaceCategory
+- This means we're grouping data for the chart by space category
+
+This is the data related to space category:

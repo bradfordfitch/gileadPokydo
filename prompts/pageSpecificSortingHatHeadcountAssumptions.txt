@@ -1,0 +1,19 @@
+Note: You are currently located on the 'Design Assumptions' page for Pokydo where the user can define design assumptions and spaces. The user's prompt may contain actions in abstract forms, like the name of a setting followed by a number. Before dismissing the user's prompt to 'misc', please check to make sure they aren't giving you an action. 
+
+Assumptions/Potential Actions on this page:
+- Open Circulation
+- Enclosed Circulation
+- Loss Factor
+- Collaboration Assumptions
+- Target Collaboration Ratio (also known as 'collab ratio' or 'collaboration ratio')
+- Percent of Collaboration Seats that are meeting rooms (vs open collaboration)
+- Percent of Collaboration Seats that are open collaboration (vs meeting rooms)
+- % Composition of meeting room seats that are a certain meeting room
+- % Composition of open collaboration seats that are a certain open collaboration setting
+- Turn off a space
+- Turn on a space
+- Adjust quantity / escalations for a space
+- Toggle/switch allocation method for a space
+
+------
+If the user's prompt sounds like it could be related to the above, assume it is an action, not misc

@@ -58,6 +58,31 @@ numMeetingRoomsOn =  spaces.filter(space => space.category === "Collaboration" &
 numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Open" && space.onByDefault === true).length
 %>
 
+<% const meetingRooms = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Enclosed' && space.onByDefault === true)%>
+<% const openCollab = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Open' && space.onByDefault === true)%>
+
+<% let missingOpenCollabData = false %>
+<% let openCollabCompositionTotal = 0 %>
+<% for(let i = 0; i < openCollab.length; i++) {%>
+    <% if (!(openCollab[i].composition && openCollab[i].composition >= 0)) { %>
+    <% missingOpenCollabData = true %>
+    <% } else { %>
+    <% const c = openCollab[i].composition %>
+    <% openCollabCompositionTotal += c %>
+    <% } %>
+<% } %>
+
+<% let missingMeetingRoomData = false %>
+<% let meetingRoomCompositionTotal = 0 %>
+<% for(let i = 0; i < meetingRooms.length; i++) { %>
+    <% if (!(meetingRooms[i].composition && meetingRooms[i].composition >= 0)) { %>
+    <% missingMeetingRoomData = true %>
+    <% } else { %>
+    <% const c = meetingRooms[i].composition %>
+    <% meetingRoomCompositionTotal += c %>
+    <% } %>
+<% } %>
+
 <!-- Hidden Div to store misc data -->
 <div 
   id="data" 
@@ -141,11 +166,11 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
             
             <li class="nav-item">
               <a
-                class="menu nav-link  rounded-5"
+                class="menu nav-link d-flex justify-content-center align-items-center rounded-5"
                 id="collaborative-tab"
                 data-bs-toggle="tab"
                 href="#collaborative"
-                >Collaborative Seating</a
+                >Collaborative Seating <span class='ms-2 badge rounded-pill text-bg-danger <%= (missingMeetingRoomData === false && meetingRoomCompositionTotal != 100) || (missingOpenCollabData === false && openCollabCompositionTotal != 100) ? 'd-block' : 'd-none' %>' id='warningActionNeeded'>Action Needed</span></a
               >
             </li>
             
@@ -204,8 +229,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   </label>
                 </div>
                 
-                <% const meetingRooms = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Enclosed' && space.onByDefault === true)%>
-                <% const openCollab = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Open' && space.onByDefault === true)%>
+                
 
                 <div id="contentToHide" class="row">
                     <div class="col-12">
@@ -252,16 +276,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         </div> 
                     </div>
 
-                    <% let missingMeetingRoomData = false %>
-                    <% let meetingRoomCompositionTotal = 0 %>
-                    <% for(let i = 0; i < meetingRooms.length; i++) { %>
-                        <% if (!(meetingRooms[i].composition && meetingRooms[i].composition >= 0)) { %>
-                        <% missingMeetingRoomData = true %>
-                        <% } else { %>
-                        <% const c = meetingRooms[i].composition %>
-                        <% meetingRoomCompositionTotal += c %>
-                        <% } %>
-                    <% } %>
+                    
 
                     <div class="col-12">
                         <div class="card px-2 mt-2">
@@ -329,16 +344,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 
                     <hr class="my-1">
 
-                    <% let missingOpenCollabData = false %>
-                    <% let openCollabCompositionTotal = 0 %>
-                    <% for(let i = 0; i < openCollab.length; i++) {%>
-                        <% if (!(openCollab[i].composition && openCollab[i].composition >= 0)) { %>
-                        <% missingOpenCollabData = true %>
-                        <% } else { %>
-                        <% const c = openCollab[i].composition %>
-                        <% openCollabCompositionTotal += c %>
-                        <% } %>
-                    <% } %>
+                    
 
                     <div class="col-12">
                         <div class="card px-2 mt-2">
@@ -554,7 +560,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             <div class="card-header color-cycle-header">
                               <div class="row">
                                 <div class="col-10 categoryCardHeader" data-bs-toggle="tooltip" data-bs-placement="bottom" title="<%= currentCategoryTotals ? currentCategoryTotals.usableArea.toLocaleString('en-us') : 'N/A' %> USF | <%= currentCategoryTotals ? currentCategoryTotals.netArea.toLocaleString('en-us') : 'N/A' %> NSF">
-                                  <span class="h4 m-0 p-0 "><%= category.categoryName %> </span> <span id="categoryTotal-<%= category.categoryName.replace(/\s+/g, '-') %>"><%= currentCategoryTotals ? currentCategoryTotals.rentableArea.toLocaleString("en-us") : 'N/A' %></span> <%= shortRentableUnitOfMeasurement %> <span class='btn btn-danger btn-sm m-0 px-1 py-0 missingCollabInfo <%= (category.categoryName === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || missingOpenCollabData === true)) ? "" : 'd-none' %>'>Missing Info</span>
+                                  <span class="h4 m-0 p-0 "><%= category.categoryName %> </span> <span id="categoryTotal-<%= category.categoryName.replace(/\s+/g, '-') %>"><%= currentCategoryTotals ? currentCategoryTotals.rentableArea.toLocaleString("en-us") : 'N/A' %></span> <%= shortRentableUnitOfMeasurement %> <span class='btn btn-danger btn-sm m-0 px-1 py-0 <%= category.categoryName === "Collaboration" ? "missingCollabInfo" : "" %> <%= (category.categoryName === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || missingOpenCollabData === true)) ? "" : 'd-none' %>'>Missing Info</span>
                                 </div>
                                 <div class="col-2 d-flex justify-content-end align-items-center" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Customize Category Color">
                                   <button class="btn btn-light btn-sm customizeColor" type="button" spaceCategory="<%=category.categoryName.replace(/\s+/g, '-')%>" categoryColor="<%= category.color ? category.color : 'none' %>" >
@@ -929,10 +935,55 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 
 <div id="category-list"></div>
 
+<!-- Poky Assistant Modal -->
+<div class="modal fade" id="pokyAssistantModal" tabindex="-1" aria-labelledby="Poky AI Assistant" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <i class="fa-regular fa-comments me-1 pb-1"></i>
+        <h5 class="modal-title ms-2" id="pokyAssistantModalLabel">Poky AI Assistant</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-1">
+        <!-- Chat Messages Container -->
+        <div class="col-12   px-1">
+            <div
+                id="chatMessagesContainer"
+                class="d-flex flex-column py-0"
+                style="max-height: 700px; overflow-y: auto;"
+            >
+                <!-- Messages will appear here dynamically -->
+            </div>
+        </div>
+    
+        <!-- Chat Input -->
+        <div class="chat-input-container">
+            <div class="mx-auto">
+                <div class="chat-input-box">
+                    <input
+                        type="text"
+                        placeholder="Message Poky"
+                        class="form-control"
+                        aria-label="Chat input"
+                        id="messageInput"
+                    />
+                    <button>
+                        <i id="sendButton" class="fa-regular fa-paper-plane"></i>
+                        <div class="spinner-grow spinner-grow-sm d-none" id="aiSpinner" role="status">
+                          <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+      </div>
+    
+    </div>
+  </div>
+</div>
 
 
-
-<script src="/scripts/searchLogic.js"></script>
+<!-- <script src="/scripts/searchLogic.js"></script> -->
 <script src="/scripts/user/scenario/headcount/assumptions.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
 

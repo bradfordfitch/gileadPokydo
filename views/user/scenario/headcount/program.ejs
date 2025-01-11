@@ -102,7 +102,7 @@
             <a class="menu nav-link rounded-5" href="#factors" data-bs-toggle="tab">Factors</a>
           </li>
         </ul>
-        <div class="card-body pb-0">
+        <div class="card-body pb-3 pb-xxl-0">
           <div class="tab-content ">
             <!-- Ensure these tab-pane elements are direct children of the element with the "tab-content" class -->
             <div class="tab-pane fade show active " id="efficiency">
@@ -1121,7 +1121,7 @@
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Need More Information: Need More Information: Specify departments tied to space(s)</h5>
+        <h5 class="modal-title">Need More Information: Specify departments tied to space(s)</h5>
       </div>
       <div class="modal-body" id="specialtySpaceModalBody">
         
@@ -1151,10 +1151,158 @@
     </div>
   </div>
 </div>
+
+<div class="modal fade" id="chartModal">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h5 class="modal-title">Create a Custom Chart</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-4" id="customChart">
+        
+      </div>
+      <div class="modal-footer">
+        <!-- Hidden Chat History Section -->
+        <div
+          id="chartChatMessagesContainer"
+          class="collapse"
+          style="max-height: 300px; overflow-y: auto;"
+        ><!-- Messages will appear here dynamically --></div>
+
+        <!-- Row for Chat Input and PNG Dropdown -->
+        <div class="row w-100 align-items-center">
+          <!-- Chat Input Column -->
+          <div class="col-10">
+            <div class="input-group rounded-pill border ps-2 pe-3 py-1 chart-input">
+              <!-- Chart Type Dropdown -->
+              <div class="input-group-prepend my-1">
+                <button class="btn btn-outline-secondary rounded-pill dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="chartTypeDropdown">
+                  <i class="bi bi-bar-chart"></i>
+                </button>
+                <ul class="dropdown-menu" id="chartTypeMenu">
+                  <li><a class="dropdown-item" href="#" data-chart-type="horizontal stacked bar chart">Horizontal Stacked Bar Chart</a></li>
+                  <li><a class="dropdown-item" href="#" data-chart-type="bar chart">Bar Chart</a></li>
+                  <li><a class="dropdown-item" href="#" data-chart-type="donut chart">Donut Chart</a></li>
+                </ul>
+              </div>
+
+              <!-- Text Input -->
+              <input
+                type="text"
+                placeholder="Describe a chart"
+                class="form-control border-0 ms-1 ps-1"
+                aria-label="Chart Chat input"
+                id="chartMessageInput"
+              />
+
+              <!-- Send Button -->
+              <button id="chartSendButtonCombo" class="btn border-0 chat-send-button rounded-pill">
+                <i id="chartSendButton" class="fa-regular fa-paper-plane"></i>
+                <div class="spinner-grow spinner-grow-sm d-none" id="chartAiSpinner" role="status">
+                  <span class="visually-hidden">Loading...</span>
+                </div>
+              </button>
+            </div>
+
+            <!-- Suggestion Div (Initially Hidden) -->
+            <div id="chartSuggestionDiv" class="d-none ps-3 pt-1">
+              <span class="halfP"></span>
+            </div>
+          </div>
+
+
+          <!-- PNG Dropdown Column -->
+          <div class="col-2 text-end">
+            <div class="dropdown-center dropdown">
+              <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-download"></i> PNG
+              </button>
+              <ul class="dropdown-menu">
+                <li><a class="dropdown-item downloadChart text-center" image-size="small" href="#"><strong>Small</strong>: <span class="badge text-bg-secondary p-2">(1x)</span></a></li>
+                <li><a class="dropdown-item downloadChart text-center" image-size="medium" href="#"><strong>Medium</strong>: <span class="badge text-bg-secondary p-2">(1.5x)</span></a></li>
+                <li><a class="dropdown-item downloadChart text-center" image-size="large" href="#"><strong>Large</strong>: <span class="badge text-bg-secondary p-2">(2x)</span></a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row for "Examples" and "History" Buttons -->
+        <div class="hstack gap-2 w-100 ms-3 mt-2">
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#examplesCollapse" aria-expanded="false" aria-controls="examplesCollapse"><i class="bi bi-bar-chart-line"></i> Examples</button>  
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#chartChatMessagesContainer" aria-expanded="false" aria-controls="chartChatMessagesContainer"><i class="fa-solid fa-clock-rotate-left"></i> History</button>  
+        </div>
+
+        <!-- Row for Collapsible Examples Section -->
+        <div class="collapse mt-2 ps-2" id="examplesCollapse">
+          <div class="fw-medium ms-2">Click it and build it:</div>
+          <span class="btn btn-sm btn-outline-secondary me-1 mb-1">Make a horizontal stacked bar chart of all category totals in USF</span>
+          <span class="btn btn-sm btn-outline-secondary me-1 mb-1">Create a donut chart breaking down the rsf of individual and focus space by subcategory</span>
+        </div>
+      </div>
+
+
+
+
+
+    </div>
+  </div>
+</div>
 <!-- ^^^ Notification Modals -->
 
 
 <style>
+  /* AI Stuff */
+  .input-group .chat-send-button {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    outline: none;
+    color: #33a2cc;
+    font-size: 1.5rem;
+    cursor: pointer;
+    border-radius: 50%;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  .input-group .chat-send-button:hover {
+    background-color: #33a2cc;
+    color: white;
+  }
+
+  .input-group-prepend button {
+    border-radius: 50%;
+  }
+
+
+  .input-group {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    background-color: #f8f9fa; /* Light grey background */
+    border-radius: 50px;
+  }
+
+  #chartMessageInput {
+    background-color: #f8f9fa; /* Ensure the input background matches the group */
+    padding-left: 10px;
+    padding-right: 10px;
+    border: none;
+    outline: none;
+  }
+
+
+  #chartSendButton {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  
   /* Nav Stuff */
   .list-group-item:hover {
     background-color: lightgray;
@@ -1298,8 +1446,15 @@
     transform: translateX(-6%); /* Center-align the labels */
   } 
 
+
+  
 </style>
 
+
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="/js/customCharts.js"></script>
 <script src="/scripts/user/scenario/headcount/program.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>  
 <script src="/js/preventDoubleClick.js"></script>
+

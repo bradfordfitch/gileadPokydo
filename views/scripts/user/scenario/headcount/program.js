@@ -19,6 +19,9 @@ const saveSpecialtySpacesButton = document.getElementById("saveSpecialtySpaces")
 const collaborationModal = document.getElementById('collaborationModal');
 const myCollaborationModal = new bootstrap.Modal(collaborationModal);
 
+const chartModal = document.getElementById("chartModal");
+const myChartModal = new bootstrap.Modal(chartModal);
+
 const workpointsRaw = document.getElementById("data").getAttribute("workpoints");
 const workpoints = new Map(Object.entries(JSON.parse(workpointsRaw)));
 
@@ -1424,7 +1427,9 @@ function createBarChartWithXAxis(
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  // Workpoints Nav Chart
   createHorizontalStackedBarChart(workpoints, totalWorkpoints, categoryColors);
+  // Stress Nav Test
   createBarChartWithXAxis(
     assignedSeats, // Assigned Individual Seats
     sharedSeats, // Shared Individual Seats
@@ -1433,4 +1438,42 @@ document.addEventListener("DOMContentLoaded", () => {
     planningPopulation // Total Population
   );
 
+
+
+  // anotherScript.js
+  // const sampleData = [
+  //   { label: "Category A", value: 1111, color: "#95daf6" },
+  //   { label: "Category B", value: 225, color: "#ad9ddc" },
+  //   { label: "Category BC", value: 630, color: "#6f1c1b" }
+  // ];
+
+  // createCustomHorizontalBarChart(sampleData, true, true, true, "customChart");
+  // createBarChart(sampleData, true, true);
+  // createDonutChart(sampleData, true, true);
 })
+
+document.getElementById("moreChartsButton").addEventListener("click", () => {
+  myChartModal.show();
+
+})
+
+// Event listener for download buttons
+document.querySelectorAll(".downloadChart").forEach(button => {
+  button.addEventListener("click", function (event) {
+      event.preventDefault();
+      const imageSize = this.getAttribute("image-size");
+      createChartImage(imageSize);
+  });
+});
+
+
+// Allow "Enter" to send the message
+document.getElementById("sendButton").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+      event.preventDefault();
+      document.getElementById("chartSendButton").click();
+  }
+});
+
+
+

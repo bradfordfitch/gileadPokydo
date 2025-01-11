@@ -383,6 +383,7 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
 const sendButton = document.getElementById("sendButton");
 const messageInput = document.getElementById("messageInput");
 const chatMessagesContainer = document.getElementById("chatMessagesContainer");
+let chatHistory = [];
 
 function addMessage(content, sender, isHTML = false) {
     const message = document.createElement("div");
@@ -397,96 +398,6 @@ function addMessage(content, sender, isHTML = false) {
     chatMessagesContainer.appendChild(message);
     chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight; // Auto-scroll to the bottom
 }
-
-
-sendButton.addEventListener("click", async () => {
-    const message = messageInput.value.trim();
-    if (!message) return;
-
-    // Clear input field
-    messageInput.value = "";
-
-    const aiSpinner = document.getElementById("aiSpinner")
-    aiSpinner.classList.toggle('d-none')
-    sendButton.classList.toggle('d-none')
-
-    // Display user message
-    addMessage(message, "user");
-
-    try {
-        // Send message to server
-        const response = await fetch(
-            `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/ai-helper`,
-            {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ message }),
-            }
-        );
-
-        const data = await response.json();
-
-        // Display AI message
-        if (data.message) {
-            addMessage(data.message, "ai");
-        }
-
-        // Display created departments
-        if (data.departments) {
-            data.departments.forEach((dept) => {
-                // Create the AI message with the filled checkmark and animation
-                const messageContent = `Created department: ${dept.name} ${
-                    dept.role ? `(${dept.role})` : ''
-                } with ${dept.currentHeadcount} headcount${
-                    dept.plusMinus > 0 ? ` growing to ${dept.planningHeadcount}` : ''
-                }. <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
-        
-                addMessage(messageContent, "ai", true); // Add message with checkmark
-                addDepartmentToTable(dept); // Add department to table
-            });
-        
-            // Update totals
-            const totalCurrentHeadcount = document.getElementById("totalCurrentHeadcount");
-            const totalPlanningHeadcount = document.getElementById("totalPlanningHeadcount");
-            const totalPlusMinus = document.getElementById("totalPlusMinus");
-        
-            totalCurrentHeadcount.textContent = `Current Headcount: ${data.totalHeadcount.current.toLocaleString('en-US')}`;
-        
-            // Update only the text before the span in totalPlanningHeadcount
-            const planningPopulationText = `Planning Population: ${data.totalHeadcount.planning.toLocaleString('en-US')}`;
-            totalPlanningHeadcount.firstChild.textContent = planningPopulationText;
-        
-            // Update the totalPlusMinus span directly
-            const plusMinus = data.totalHeadcount.planning - data.totalHeadcount.current;
-            let finalPlusMinus = '';
-            if (plusMinus > 0) {
-                finalPlusMinus = ` (+${plusMinus})`
-            } else if (plusMinus < 0) {
-                finalPlusMinus = ` (-${plusMinus})`
-            }  
-            totalPlusMinus.textContent = finalPlusMinus;
-        }
-        
-        
-        
-    } catch (error) {
-        console.error("Error:", error);
-        addMessage("Something went wrong. Please try again.", "ai");
-    }
-
-    aiSpinner.classList.toggle('d-none')
-    sendButton.classList.toggle('d-none')
-
-    
-});
-
-// Allow "Enter" to send the message
-messageInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-        event.preventDefault();
-        sendButton.click();
-    }
-});
 
 const addDepartmentToTable = (dept) => {
     // Re-fetch the table body each time to ensure it's accessible
@@ -526,7 +437,252 @@ const addDepartmentToTable = (dept) => {
     headcountTableBody.appendChild(newRow);
 };
 
+// From Seats
+// Abstracted Fetch Handler
+    const fetchData = async (url, method = "GET", body = null) => {
+        try {
+        const options = { method, headers: { "Content-Type": "application/json" } };
+        if (body) options.body = JSON.stringify(body);
+    
+        const response = await fetch(url, options);
+        const data = await response.json();
+    
+        if (!response.ok) {
+            throw new Error(data.message || "Something went wrong.");
+        }
+    
+        return data;
+        } catch (error) {
+        console.error(`Fetch error: ${error.message}`);
+        throw error;
+        }
+    };
+  
+    const toggleSpinner = (show) => {
+        const aiSpinner = document.getElementById("aiSpinner")
+        aiSpinner.classList.toggle("d-none", !show);
+        sendButton.classList.toggle("d-none", show);
+    };
+  
+  
+    const processUserMessage = () => {
+        const message = messageInput.value.trim();
+        if (!message) return;
+    
+        // Clear input field
+        messageInput.value = "";
+    
+        toggleSpinner(true);
+    
+        // Display user message
+        addMessage(message, "user");
+    
+        // Save user message to temporary chathistory
+        chatHistory.push({ role: "user", content: message });
+    }
+  
+    const sortingHat = async () => {
+        try {
+            const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'Headcount' });
+            const validTypes = ["action", "question", "misc"];
+
+            if (!data.type || !validTypes.includes(data.type)) {
+            addMessage(data.message || "Invalid input. Please try again.", "ai");
+            chatHistory.push({ role: "assistant", content: data.message });
+            return;
+            }
+
+            console.log("Sorting hat thinks this is a(n): ", data.type)
+
+            return { userPromptType: data.type };
+        } catch (error) {
+            addMessage("Something went wrong. Please try again.", "ai");
+        }
+    };
+  
+    // Same on every page
+    // Question layer
+    const questionIntent = async () => {
+        try {
+            const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "HeadcountSeats" });
+            
 
 
+            console.log("data: ", data)
+            
+            const validIntents = ["definition/validation", "philosophy", "process/diagnostic"];
+            const validContexts = ["page-specific", "general"];
 
+            if (!data.intent || !validIntents.includes(data.intent)) {
+            console.log("Not a valid intent")
+            addMessage(data.message || "Invalid input. Please try again.", "ai");
+            chatHistory.push({ role: "assistant", content: data.message });
+            return;
+            }
 
+            if (!data.context || !validContexts.includes(data.context)) {
+            console.log("Not a valid context")
+            addMessage(data.message || "Invalid input. Please try again.", "ai");
+            chatHistory.push({ role: "assistant", content: data.message });
+            return;
+            }
+
+            console.log("Question Intent: ", data.intent)
+            console.log("Question Context: ", data.context)
+
+            return { intent: data.intent, context: data.context };
+        } catch (error) {
+            addMessage("Something went wrong. Please try again.", "ai");
+        }
+    }
+  
+    // Same on every page
+    const questionAnswer = async (intent, context = 'general') => {
+        try {
+        const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "Headcount" });
+    
+        // Display overall success message
+        addMessage(data, "ai", true);
+        } catch (error) {
+        addMessage("Something went wrong. Please try again.", "ai");
+        }
+    }
+  
+    // Must be TAILORED to the page
+    const actions = async () => {
+        console.log("**********")
+        console.log("Actions Function:")
+        try {      
+            const data = await fetchData(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/ai-helper`, "POST", { chatHistory });
+
+            console.log("DATA DATA DATA")
+            console.log(data)
+
+            if (!data.valid) {
+                followUp = true;
+                // Display overall success message
+                addMessage(data.message || "I couldn't find a valid action to complete.", "ai");
+                chatHistory.push({ role: "assistant", content: data.message })
+                return
+            } else {
+                followUp = false;
+            }
+
+            // Display created departments
+            if (data.departments) {
+                data.departments.forEach((dept) => {
+                    // Create the AI message with the filled checkmark and animation
+                    const messageContent = `Created department: ${dept.name} ${
+                        dept.role ? `(${dept.role})` : ''
+                    } with ${dept.currentHeadcount} headcount${
+                        dept.plusMinus > 0 ? ` growing to ${dept.planningHeadcount}` : ''
+                    }. <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+            
+                    addMessage(messageContent, "ai", true); // Add message with checkmark
+                    addDepartmentToTable(dept); // Add department to table
+                });
+            
+                // Update totals
+                const totalCurrentHeadcount = document.getElementById("totalCurrentHeadcount");
+                const totalPlanningHeadcount = document.getElementById("totalPlanningHeadcount");
+                const totalPlusMinus = document.getElementById("totalPlusMinus");
+            
+                totalCurrentHeadcount.textContent = `Current Headcount: ${data.totalHeadcount.current.toLocaleString('en-US')}`;
+            
+                // Update only the text before the span in totalPlanningHeadcount
+                const planningPopulationText = `Planning Population: ${data.totalHeadcount.planning.toLocaleString('en-US')}`;
+                totalPlanningHeadcount.firstChild.textContent = planningPopulationText;
+            
+                // Update the totalPlusMinus span directly
+                const plusMinus = data.totalHeadcount.planning - data.totalHeadcount.current;
+                let finalPlusMinus = '';
+                if (plusMinus > 0) {
+                    finalPlusMinus = ` (+${plusMinus})`
+                } else if (plusMinus < 0) {
+                    finalPlusMinus = ` (-${plusMinus})`
+                }  
+                totalPlusMinus.textContent = finalPlusMinus;
+            }
+
+            // Display overall success message
+            addMessage(data.message || "All actions completed successfully.", "ai");
+            
+            if (data.message) {
+                chatHistory.push({ role: "assistant", content: data.message })
+            }
+                
+        } catch (error) {
+            console.error("Error:", error);
+            addMessage("Something went wrong. Please try again.", "ai");
+        } 
+    }
+  
+    // Same on every page
+    const chitChat = async () => {
+    try {      
+        const data = await fetchData(`/poky/chitChat`, "POST", { chatHistory });
+
+        // Display overall success message
+        addMessage(data || "Hi I'm hear to help make your life a bit easier. How can I help?", "ai");
+            
+    } catch (error) {
+        console.error("Error:", error);
+        addMessage("Something went wrong. Please try again.", "ai");
+    } 
+    }
+  
+  // Is this potentially a follow-up message to an action?
+  let followUp = false
+  
+  // Sorting Hat Version
+  sendButton.addEventListener("click", async () => {
+    try {
+      processUserMessage();
+  
+      const sortingHatReponse = await sortingHat(chatHistory);
+    
+      if (!sortingHatReponse.userPromptType) {
+        // Display overall success message
+        addMessage("Something went wrong.", "ai");
+        return
+      }
+    
+      const { userPromptType } = sortingHatReponse;
+    
+      if (userPromptType === "action") {
+        console.log("ACTION type detected!!!!!")
+        await actions();
+      } else if (userPromptType === "question") {
+        // Question
+        const {intent, context} = await questionIntent();
+        // console.log("Output from quesstion intent: ", xxx)
+        await questionAnswer(intent, context);
+      } else {
+        if (followUp) {
+          await actions();
+        } else {
+          // Misc
+          await chitChat();
+        }
+        
+      }
+    } catch (error) {
+      console.error("Error:", error);
+      addMessage("Something went wrong. Please try again.", "ai");
+    } finally {
+      toggleSpinner(false);
+      // console.log("***************")
+      // console.log("***************")
+      // console.log("***************")
+      // console.log("Chat history after a back and forth:")
+      // console.log(chatHistory)
+    }
+  });
+  
+  // Allow "Enter" to send the message
+  messageInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+          event.preventDefault();
+          sendButton.click();
+      }
+  });

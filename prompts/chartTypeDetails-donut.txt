@@ -1,0 +1,12 @@
+CHART TYPE DETAILS:
+The user has requested a donut chart. 
+
+This chart has the following arguments (the value is always a boolean):
+- "showValues": Does the user want to show the data values on the chart? Assume YES, unless told otherwise by user.
+- "showPercentages": Does the user want to show the % of the total for a given category. Assume YES, unless told otherwise by user.
+
+Example of 'arguments' object:
+{
+    "showValues": true,
+    "showPercentages": true
+}

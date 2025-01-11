@@ -500,228 +500,8 @@ const checkProjectCap = catchAsync(async (req, res, next) => {
 //   res.render("/")
 // })
 
-// AI Test
-// app.get("/log-openai-response", async (req, res) => {
-//   try {
-//       // Make a request to the OpenAI API
-//       const completion = await openai.chat.completions.create({
-//           model: "gpt-4o-mini", // Use the desired model
-//           messages: [
-//               { role: "system", content: "You are a helpful assistant." },
-//               {
-//                   role: "user",
-//                   content: "Write a haiku about recursion in programming.",
-//               },
-//           ],
-//       });
-
-//       // Log the response to the console
-//       console.log(completion.choices[0].message);
-
-//       // Send a success response to the client
-//       res.send("OpenAI response logged successfully!");
-//   } catch (error) {
-//       console.error("Error calling OpenAI API:", error);
-//       res.status(500).send("Failed to call OpenAI API");
-//   }
-// });
-
-// app.get("/user/chatbot/new", (req, res) => {
-//   res.render('chatbot/interview')
-// })
-
-// app.get("/user/chatbot/:conversationId", (req, res) => {
-//   res.render('chatbot/interview')
-// })
-
-// // app.post("/api/chat", async (req, res) => {
-// //   try {
-// //     const { message } = req.body;
-
-// //     if (!message) {
-// //       return res.status(400).json({ error: "Message is required." });
-// //     }
-
-// //     // Make a request to the OpenAI API
-// //     const completion = await openai.chat.completions.create({
-// //       model: "gpt-4o-mini", // Use the desired model
-// //       messages: [
-// //         { role: "system", content: "You are a helpful assistant." },
-// //         { role: "user", content: message },
-// //       ],
-// //     });
-
-// //     // Extract and return the chatbot's response
-// //     const reply = completion.choices[0].message.content;
-// //     res.json({ reply });
-// //   } catch (error) {
-// //     console.error("Error calling OpenAI API:", error);
-// //     res.status(500).send("Failed to call OpenAI API");
-// //   }
-// // });
-
-
-// app.post("/api/chat", async (req, res) => {
-//     console.log("Hit api test")
-//     // const { projectId, scenarioId } = req.params;
-//     const { chatHistory } = req.body; // Expect full chat history array
-
-//     // Validate chat history
-//     if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
-//       return res.status(400).json({ error: "Chat history is required and should not be empty." });
-//     }
-
-//     console.log("chatHistory")
-//     console.log(chatHistory)
-
-//     // Validate project and scenario
-//     // let scenario = await Scenario.findById(scenarioId).populate("departments");
-//     // const project = await Project.findById(projectId);
-
-//     // if (!project || !scenario) {
-//     //   return res.status(404).json({ error: "Cannot find the project or scenario." });
-//     // }
-
-//     const lastMessage = chatHistory[chatHistory.length - 1]; 
-//     const priorMessages = chatHistory.slice(0, -1);
-
-//     // console.log("Current State:")
-//     // console.log(currentState)
-
-//     try {
-//       // Call OpenAI API
-//       const completion = await openai.chat.completions.create({
-//         model: "gpt-4o-mini", // Use the desired model
-//         messages: [
-//           ...priorMessages,
-//           {
-//             role: "system",
-//             content: `
-//               You are Poky, a workplace strategy AI assistant for the Pokydo office space planning web app. Your current task is to identify the intent of a user's prompt and return a structured JSON object based on the following categories.
-
-//               ------
-//               Three Categories:
-//               1. Action (type: 'action')
-//                   - Criteria: User prompt is PRIMARILY describing an action to be performed. Does not contain any interrogative language (e.g., who, what, why, how).
-//                   - Examples:
-//                       - "Set the sharing ratio to 1.2"
-//                       - "Create an office for 200 people"
-//                       - "Give me a high five"
-
-//               2. Relevant Question (type: 'question')
-//                   - Criteria: User prompt contains a 'RELEVANT' question and/or the user is confused or asking for help.
-//                   - Topics considered 'RELEVANT':
-//                       - The Pokydo app, how to use it, how to use this page, definitions of app settings
-//                       - Workplace strategy
-//                       - Corporate real estate
-//                       - Office design
-//                       - The future of work: hybrid work, work-from-home, virtual work, remote work
-//                   - Examples:
-//                       - "What is a sharing ratio?"
-//                       - "What can you help me with?"
-//                       - "What is considered a 'high' sharing ratio"
-//                       - "Why can't I set my dsr to .8?"
-
-//               3. Misc (type: 'misc')
-//                   - Criteria: User prompt is not clearly an action or relevant question and/or is chit-chat, nonsensical, or unrelated to the above categories.
-//                   - Examples:
-//                       - "Hi, how are you?"
-//                       - "I like eggs"
-//                       - "I need help"
-//                       - "That's great!"
-
-//               ------
-//               JSON Structure:
-//               {
-//                 "type": (ENUM: "action", "question", "misc")
-//               }
-
-//               ------
-//               Mandatory Rules:
-//               - ALWAYS return JSON objects as output. Do not include additional text or explanations. No exceptions.
-//               - A user's prompt MUST fall into one of the three categories. If unsure, assume type: 'misc'.
-//               - Use the chat history to disambiguate vague or follow-up prompts. For example:
-//                   - User: "Update that" → Refer to prior messages to determine intent.
-//               - The output must always be one of the following:
-//                   - {"type": "action"}
-//                   - {"type": "question"}
-//                   - {"type": "misc"}
-//               ------
-
-//             `
-//           },
-//           lastMessage
-//         ],
-//       });
-
-//       const assistantResponse = completion.choices[0].message.content;
-
-//       // Log the raw GPT response for debugging
-//       console.log("Raw GPT Response:", assistantResponse);
-
-//       // Parse the JSON response
-//       let parsedResponse;
-//       try {
-//         // First attempt to parse the JSON
-//         parsedResponse = JSON.parse(assistantResponse);
-//       } catch (error) {
-//         console.log("*********")
-//         console.log("There was a parsing error")
-//         // console.error("JSON Parsing Error:", error.message);
-      
-//         // Log the invalid JSON for debugging
-//         // console.error("Raw GPT Response:", assistantResponse);
-      
-//         // Retry with a new prompt
-//         const retryCompletion = await openai.chat.completions.create({
-//           model: "gpt-4o-mini",
-//           messages: [
-//             {
-//               role: "system",
-//               content: `
-//                 You returned invalid JSON. Here was your response:
-//                 ${assistantResponse}
-      
-//                 Please return valid JSON structured as so:
-//                 { "type": (ENUM: "action", "question", "misc") }
-//               `
-//             },
-//             ...chatHistory
-//           ],
-//         });
-
-//         console.log("Second try:")
-//         console.log(retryCompletion.choices[0].message.content)
-      
-//         try {
-//           // Validate the retried response
-//           parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-//         } catch (retryError) {
-//           console.error("Retry Parsing Error:", retryError.message);
-//           return res.status(400).json({
-//             message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-//             rawResponse: retryCompletion.choices[0].message.content,
-//             errorDetails: retryError.message,
-//           });
-//         }
-//       }
-
-//       console.log("***********")
-//       console.log("Category guess: ", parsedResponse)
-      
-//       res.json({
-//         message: "Seating assumptions updated successfully!",
-//       });
-     
-//     } catch (error) {
-//       console.error("Error calling OpenAI API:", error);
-//       res.status(500).json({ error: "Something went wrong. Please try again." });
-//     }
-//   }
-// );
-
-app.post('/poky/sortingHat', isLoggedIn, async (req, res) => {
-  const { chatHistory } = req.body; // Expect full chat history array
+app.post('/poky/sortingHat', isLoggedIn, catchAsync(async (req, res) => {
+  const { chatHistory, pageSpecificPrompt } = req.body; // Expect full chat history array
 
   // Validate chat history
   if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
@@ -730,21 +510,31 @@ app.post('/poky/sortingHat', isLoggedIn, async (req, res) => {
 
   const sortingHatPrompt = prompts['sortingHat'];
 
+  let pageSpecificSortingHatPrompt;
+  if (prompts[`pageSpecificSortingHat${pageSpecificPrompt}`]) {
+    console.log("There is a specific prompt on this page for sorting hat")
+    pageSpecificSortingHatPrompt = prompts[`pageSpecificSortingHat${pageSpecificPrompt}`]
+  }
+  
   const lastMessage = chatHistory[chatHistory.length - 1]; 
   const priorMessages = chatHistory.slice(0, -1);
 
   try {
+    const messages = [
+      ...priorMessages,
+      { role: "system", content: sortingHatPrompt }
+    ];
+  
+    // Add page-specific prompt if it exists
+    if (pageSpecificSortingHatPrompt) {
+      messages.push({ role: "system", content: pageSpecificSortingHatPrompt });
+    }
+  
+    messages.push(lastMessage);
+  
     const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-
-        messages: [
-          ...priorMessages,
-          {
-            role: "system",
-            content: sortingHatPrompt
-          },
-          lastMessage
-        ],
+      model: "gpt-4o-mini",
+      messages: messages,
     });
 
     const assistantResponse = completion.choices[0].message.content;
@@ -801,9 +591,9 @@ app.post('/poky/sortingHat', isLoggedIn, async (req, res) => {
     console.error("Error calling OpenAI API:", error);
     res.status(500).json({ error: "Something went wrong. Please try again." });
   }
-});
+}));
 
-app.post('/poky/question/intent', isLoggedIn, async (req, res) => {
+app.post('/poky/question/intent', isLoggedIn, catchAsync(async (req, res) => {
   const { chatHistory, page } = req.body; // Expect full chat history array
 
   // Validate chat history
@@ -898,98 +688,9 @@ app.post('/poky/question/intent', isLoggedIn, async (req, res) => {
     console.error("Error calling question intent OpenAI API:", error);
     res.status(500).json({ error: "Something went wrong. Please try again." });
   }
-})
+}));
 
-// app.post('/poky/question/context', isLoggedIn, async (req, res) => {
-//   const { chatHistory, page } = req.body; // Expect full chat history array
-
-//   // Validate chat history
-//   if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
-//     return res.status(400).json({ error: "Chat history is required and should not be empty." });
-//   }
-
-//   const questionContextPrompt = prompts['questionContext'];
-//   const specificPagePrompt = prompts[`specificPageContext${page}`]
-//   console.log(`specificPage${page}`)
-
-//   const lastMessage = chatHistory[chatHistory.length - 1]; 
-//   const priorMessages = chatHistory.slice(0, -1);
-  
-//   try {
-//     const completion = await openai.chat.completions.create({
-//         model: "gpt-4o-mini",
-
-//         messages: [
-//           ...priorMessages,
-//           {
-//             role: "system",
-//             content: specificPagePrompt
-//           },
-//           {
-//             role: "system",
-//             content: questionContextPrompt
-//           },
-//           lastMessage
-//         ],
-//     });
-
-//     const assistantResponse = completion.choices[0].message.content;
-
-//     console.log("First API output context: ", assistantResponse)
-
-//     let parsedResponse;
-//     try {
-//       parsedResponse = JSON.parse(assistantResponse);
-//     } catch (error) {
-//       console.log("*********")
-//       console.log("There was a parsing error. Will retry one more time.")
-      
-//       // Retry with a new prompt
-//       const retryCompletion = await openai.chat.completions.create({
-//         model: "gpt-4o-mini",
-//         messages: [
-//           {
-//             role: "system",
-//             content: `
-//               You returned invalid JSON. Here was your response:
-//               ${assistantResponse}
-    
-//               Please return valid JSON structured as so:
-//               {
-//                 "context": (ENUM: "page-specific", "general")
-//               }
-
-//               - The output must always be one of the following:
-//                 - { "context": "page-specific" }
-//                 - { "context": "general" }
-//             `
-//           },
-//           ...chatHistory
-//         ],
-//       });
-
-//       console.log("Second try:")
-//       console.log(retryCompletion.choices[0].message.content)
-    
-//       try {
-//         // Validate the retried response
-//         parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-//       } catch (retryError) {
-//         console.error("Retry Parsing Error:", retryError.message);
-//         return res.status(400).json({
-//           message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-//         });
-//       }
-//     }
-
-//     res.json(parsedResponse);
-//   } catch (error) {
-//     console.error("Error calling question intent OpenAI API:", error);
-//     res.status(500).json({ error: "Something went wrong. Please try again." });
-//   }
-// })
-
-app.post('/poky/question/answer', isLoggedIn, async (req, res) => {
+app.post('/poky/question/answer', isLoggedIn, catchAsync(async (req, res) => {
   const { chatHistory, intent, context, page } = req.body; // Expect full chat history array
 
   // Validate chat history
@@ -1039,9 +740,9 @@ app.post('/poky/question/answer', isLoggedIn, async (req, res) => {
     console.error("Error calling question intent OpenAI API:", error);
     res.status(500).json({ error: "Something went wrong. Please try again." });
   }
-})
+}));
 
-app.post('/poky/chitChat', isLoggedIn, async (req, res) => {
+app.post('/poky/chitChat', isLoggedIn, catchAsync(async (req, res) => {
   console.log("Hit chit chat")
   const { chatHistory } = req.body; // Expect full chat history array
 
@@ -1088,7 +789,7 @@ app.post('/poky/chitChat', isLoggedIn, async (req, res) => {
     console.error("Error calling question intent OpenAI API:", error);
     res.status(500).json({ error: "Something went wrong. Please try again." });
   }
-})
+}));
 
 ////////////////////////
 
@@ -1161,7 +862,7 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
   })(req, res, next);
 });
 
-app.post('/force-login', async (req, res) => {
+app.post('/force-login', catchAsync(async (req, res) => {
   const { userId } = req.body;
 
   const user = await User.findById(userId);
@@ -1174,10 +875,10 @@ app.post('/force-login', async (req, res) => {
   await user.save();
 
   res.json({ success: true });
-});
+}));
 
 // Middleware ensuring only 1 user is poking at a scenario at a time
-const scenarioCheckout = async (req, res, next) => {
+const scenarioCheckout = catchAsync(async (req, res, next) => {
   const { scenarioId, projectId } = req.params;
 
   try {
@@ -1217,7 +918,7 @@ const scenarioCheckout = async (req, res, next) => {
     req.flash('error', 'An error occurred while checking out the scenario.');
     res.redirect(`/user/projects/${projectId}`);
   }
-};
+});
 
 app.post('/force-checkout/:projectId/:scenarioId', catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
@@ -3454,7 +3155,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", checkSessio
 
 
 // Route for 'copying' over headcount from another scenario
-app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", upload.none(), isLoggedIn, verifyUser, async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", upload.none(), isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   if (!req.body.scenarioToCopy) throw new ExpressError('Issue with the scenario you are trying to copy', 400);
   console.log("********");
   console.log("********");
@@ -3513,10 +3214,10 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", up
   await calculator.calcProgramFromSeats(scenarioId);
 
   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
-});
+}));
 
 // Add Department to Scenario
-app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
   console.log("Post route running to create department");
   const { projectId, scenarioId } = req.params;
   let scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -3560,17 +3261,18 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
   
 
   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount?highlighted=${newDepartment._id}`);
-});
+}));
 
 // AI Version
 app.post(
-  "/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper",
-  async (req, res) => {
+  "/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", isLoggedIn, verifyUser, 
+  catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
-    const { message } = req.body;
+    const { chatHistory } = req.body; // Expect full chat history array
 
-    if (!message) {
-      return res.status(400).json({ error: "Message is required." });
+    // Validate chat history
+    if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+      return res.status(400).json({ error: "Chat history is required and should not be empty." });
     }
 
     // Validate project and scenario
@@ -3581,11 +3283,15 @@ app.post(
       return res.status(404).json({ error: "Cannot find the project or scenario." });
     }
 
+    const lastMessage = chatHistory[chatHistory.length - 1]; 
+    const priorMessages = chatHistory.slice(0, -1);
+
     try {
       // Call OpenAI API
       const completion = await openai.chat.completions.create({
         model: "gpt-4o-mini", // Use the desired model
         messages: [
+          ...priorMessages,
           {
             role: "system",
             content: `You are an assistant helping users plan headcount. Based on user prompts, output a JSON object containing the following:
@@ -3753,7 +3459,7 @@ app.post(
 
             Only return JSON. Do not include any additional text or explanations.`,
           },
-          { role: "user", content: message },
+          lastMessage
         ],
       });
 
@@ -3772,37 +3478,7 @@ app.post(
           message: "AI could not parse your input. Please clarify your request.",
           rawResponse: assistantResponse,
         });
-      }
-
-      // Check if the response is valid
-      // if (!parsedResponse.valid) {
-      //   // Log the bad prompt as a bug
-      //   const bug = new Bug({
-      //       user: req.user ? req.user._id : null, // Attach user ID if available
-      //       message: message, // Original user prompt
-      //       type: "Bad Prompt", // Bug type
-      //       url: req.originalUrl // URL of the request
-      //   });
-    
-      //   try {
-      //       // Find the single BugLogs document and push the new bug entry
-      //       await BugLogs.findOneAndUpdate(
-      //           {},
-      //           { $push: { bugs: bug } },
-      //           { upsert: true, new: true }
-      //       );
-      //       console.log("Bad prompt logged as a bug.");
-      //   } catch (dbError) {
-      //       console.error("Failed to log bad prompt to BugLogs:", dbError);
-      //   }
-    
-      //   // Respond to the user
-      //   return res.status(400).json({
-      //       message: parsedResponse.message || "The input was invalid.",
-      //       rawResponse: assistantResponse,
-      //   });
-      // }
-    
+      }   
 
       const parsedDepartments = parsedResponse.departments;
 
@@ -3847,6 +3523,7 @@ app.post(
       scenario = await Scenario.findById(scenarioId);
 
       res.json({
+        valid: parsedResponse.valid,
         message: "Departments created successfully!",
         departments: createdDepartments,
         totalHeadcount: { 
@@ -3859,12 +3536,7 @@ app.post(
       res.status(500).json({ error: "Something went wrong. Please try again." });
     }
   }
-);
-
-
-
-
-
+));
 
 // Update Department
 app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -4282,7 +3954,7 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/togglePr
   }
 }));
 
-app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSpaceFromScenario", isLoggedIn, verifyUser, async (req, res) => {
+app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSpaceFromScenario", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("HIT THE REMOVE SCENARIO SPACE PUT **************");
   const { scenarioId, spaceId } = req.params;
   
@@ -4356,7 +4028,7 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
   console.log("End remove space / toggle onByDefault")
   res.json({ status: "success" });
   
-});
+}));
 
 // Seat Allocation for Headcount Route
 app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -4447,8 +4119,8 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", 
 // AI Version of Update Seat Allocation
 // AI Version
 app.post(
-  "/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-helper",
-  async (req, res) => {
+  "/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-helper", isLoggedIn, verifyUser,
+  catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
     const { chatHistory } = req.body; // Expect full chat history array
 
@@ -4496,15 +4168,12 @@ app.post(
     }
 
     scenario.spaces.forEach(space => {
-      let efficiency = 100;
+      
       if (space.onByDefault && space.seats) {
         if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
-          if (hasWorkpoints) {
-            if (scenario.workpoints.has(space.category)) {
-              efficiency = scenario.workpoints.get(space.category).efficiency    
-            }
+          if (hasWorkpoints && scenario.workpoints.has(space.category)) {
+            workpointCategories.push(space.category)
           }
-          workpointCategories.push(space.category)
         }
       }
     })
@@ -4845,35 +4514,6 @@ app.post(
         }
       }
 
-      // Check if the response is valid
-      // if (!parsedResponse.valid) {
-      //   // Log the bad prompt as a bug
-      //   const bug = new Bug({
-      //       user: req.user ? req.user._id : null, // Attach user ID if available
-      //       message: chatHistory[chatHistory.length - 1], // Original user prompt
-      //       type: "Bad Prompt", // Bug type
-      //       url: req.originalUrl // URL of the request
-      //   });
-    
-      //   try {
-      //       // Find the single BugLogs document and push the new bug entry
-      //       await BugLogs.findOneAndUpdate(
-      //           {},
-      //           { $push: { bugs: bug } },
-      //           { upsert: true, new: true }
-      //       );
-      //       console.log("Bad prompt logged as a bug.");
-      //   } catch (dbError) {
-      //       console.error("Failed to log bad prompt to BugLogs:", dbError);
-      //   }
-    
-      //   // Respond to the user
-      //   return res.status(400).json({
-      //       message: parsedResponse.message || "The input was invalid.",
-      //       rawResponse: assistantResponse,
-      //   });
-      // }
-    
       // Identify and Validate Actions
       let actions;
       let hasActions = false;
@@ -4903,7 +4543,7 @@ app.post(
           },
           percentAssigned: {
             needsMoreData: false,
-            dataType: 'number'
+            dataType: 'percent'
           },
           dsr: {
             needsMoreData: false,
@@ -4911,26 +4551,26 @@ app.post(
           },
           percentEnclosedAssigned: {
             needsMoreData: false,
-            dataType: 'number'
+            dataType: 'percent'
           },
           percentEnclosedShared: {
             needsMoreData: false,
-            dataType: 'number'
+            dataType: 'percent'
           },
           assignedComposition: {
             needsMoreData: true,
             dataType: 'string',
-            moreDataType: 'number'
+            moreDataType: 'percent'
           },
           sharedComposition: {
             needsMoreData: true,
             dataType: 'string',
-            moreDataType: 'number'
+            moreDataType: 'percent'
           },
           workpoint: {
             needsMoreData: true,
             dataType: 'string',
-            moreDataType: 'number'
+            moreDataType: 'percent'
           }
         }
   
@@ -4973,7 +4613,7 @@ app.post(
           })
         }
   
-        // Loop through actions
+        // Loop through actions and validate the data
         for (let i = 0; i < actions.length; i++) {
           const act = actions[i]
           const { action, data, moreData } = act
@@ -5189,7 +4829,7 @@ app.post(
       res.status(500).json({ error: "Something went wrong. Please try again." });
     }
   }
-);
+));
 
 
 // Save Assumptions, Redirect to Program
@@ -5292,6 +4932,620 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`);
   }
 }));
+
+app.post(
+  "/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/ai-helper", isLoggedIn, verifyUser,
+  catchAsync(async (req, res) => {
+    const { projectId, scenarioId } = req.params;
+    const { chatHistory } = req.body; // Expect full chat history array
+
+    // Validate chat history
+    if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+      return res.status(400).json({ error: "Chat history is required and should not be empty." });
+    }
+
+    console.log("Chat History:")
+    console.log(chatHistory)
+
+    // Validate project and scenario
+    let scenario = await Scenario.findById(scenarioId).populate("departments");
+    const project = await Project.findById(projectId);
+
+    if (!project || !scenario) {
+      return res.status(404).json({ error: "Cannot find the project or scenario." });
+    }
+
+    const currentState = {
+      enclosedCirculation: scenario.designAssumptions.enclosedCirculation,
+      openCirculation: scenario.designAssumptions.openCirculation,
+      lossFactor: scenario.designAssumptions.lossFactor,
+      collaborationAllocationMethod: scenario.designAssumptions.collaborationAllocation,
+      targetCollaborationRatio: scenario.designAssumptions.targetCollaborationRatio,
+      percentEnclosedCollaboration: scenario.designAssumptions.percentEnclosedCollaboration,
+      percentOpenCollaboration: (100 - scenario.designAssumptions.percentEnclosedCollaboration)
+    }
+
+    let meetingRoomCompositions = [];
+    let openCollabCompositions = [];
+    let spacesList = [];
+
+    scenario.spaces.forEach(space => {
+      spacesList.push(`${space.fullName} (${space._id.toString()})`);
+
+      if (scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" && space.category === "Collaboration" && space.onByDefault === true) {
+        if (space.composition && space.composition >= 0) {
+          if (space.openEnclosed === "Enclosed") {
+            meetingRoomCompositions.push(`${space.fullName} (${space._id.toString()})`)
+          } else {
+            openCollabCompositions.push(`${space.fullName} (${space._id.toString()})`)
+          }
+        }
+      }
+
+    })
+
+    // console.log(spacesList)
+
+    const lastMessage = chatHistory[chatHistory.length - 1]; 
+    const priorMessages = chatHistory.slice(0, -1);
+
+    try {
+      // Call OpenAI API
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini", // Use the desired model
+        messages: [
+          ...priorMessages,
+          {
+            role: "system",
+            content: `
+              You are Poky, a workplace strategy assistant. You help users set and calibrate design assumptions. Always process the provided chat history as a continuous conversation, understanding context and prior actions.
+
+              Your role is to process user inputs and return a structured JSON object based on the defined actions below.
+
+              #### General Guidelines
+              - Always process the provided chat history as a continuous conversation.
+              - Automatically infer and apply the appropriate 'collaborationAllocationMethod' based on user input without asking for confirmation.
+              - Your primary goal is to provide actionable outputs without unnecessary prompts.
+
+              *****
+              The structured json output is this:
+              "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+              "message" (string, optional):
+                Included only if "valid = false". Provides:
+                Answers to user questions or clarification if the input is unclear.
+                Prompts to clarify incomplete inputs.
+              "actions" (array): An array of objects representing detected actions. Each action includes:
+                "action" (string, required): Action type.
+                "data" (object, required): Includes:
+                  "dataType" (ENUM: "string", "percent", "number")
+                  "value" (string or number)
+                "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+              *****
+
+              Here is the CURRENT STATE for some design assumptions on the page: ${JSON.stringify(currentState)}
+
+              Here is a list of all the spaces available in this scenario (Note: each space entry includes its name followed by its spaceId in parentheses):
+              When identifying a space by name, you should:
+                1. Attempt an exact match first.
+                2. If no exact match is found, make a best guess by checking for partial or fuzzy matches (e.g., if the user requests "lateral files," and there is space in the list called "3H Drawer Lateral Files" match it to that).
+                3. If multiple spaces match the user's input (e.g., multiple spaces containing "lateral files"), ask the user to clarify by listing the matching space names.
+            
+              START spacesList:
+               ${spacesList.join(", ")} 
+              END spacesList
+
+              ${scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? `
+                Here is a list of meeting rooms and their percent compositions:
+                ${meetingRoomCompositions.join(", ")}
+            
+                Here is a list of open collab settings and their percent compositions:
+                ${openCollabCompositions.join(", ")}
+              ` : ''}
+            
+              Key Rules:
+
+              - Always dynamically retrieve the correct space ID from the provided 'spacesList' by matching the user-provided space name (or part of it) with the corresponding entry.
+              - If a user references a space by name:
+                1. Attempt an exact match first.
+                2. If no exact match is found, attempt a partial match.
+                3. If multiple matches are found, select the first match unless the user provides additional distinguishing details.
+              - Never use placeholder values like "<spaceIdForLockers>". Always retrieve the actual space ID dynamically.
+              - If no match is found, return a clarifying message.
+
+              ----
+              Design Assumptions and Actions:
+
+              "collaborationAllocationMethod":
+              Always include "collaborationAllocationMethod" as the first action if the user requests a change to: targetCollaborationRatio, percentEnclosedCollaboration, percentOpenCollaboration, or spaceComposition. Never ask for permission from user to set collaborationAllocationMethod. Permission is implied by their prompt.
+              Check "CURRENT STATE" above for the current "collaborationAllocationMethod" because it might already be set to what it should be.
+              If "collaborationAllocationMethod" is not referenced/implied in the user's prompt, use the current state.
+              Action: Set collaboration allocation to "Allocation Ratio" or "Target Collaboration Ratio".
+              Data: { "dataType": "string", "value": "Allocation Ratio" | "Target Collaboration Ratio" }
+
+              "openCirculation":
+              Action: Set "openCirculation"
+              Data: { "dataType": "percent", "value": <0-100> }
+
+              "enclosedCirculation":
+              Action: Set "enclosedCirculation"
+              Data: { "dataType": "percent", "value": <0-100> }
+
+              "lossFactor":
+              Action: Set "lossFactor"
+              Data: { "dataType": "percent", "value": <0-100> }
+
+              "targetCollaborationRatio":
+              Action: Set "targetCollaborationRatio"
+              Rule: collaborationAllocationMethod must equal 'Target Collaboration Ratio' in order to set "targetCollaborationRatio"
+              Data: { "dataType": "number", "value": <float> }
+
+              "percentEnclosedCollaboration":
+              Action: Set "percentEnclosedCollaboration"
+              Rule: collaborationAllocationMethod must equal 'Target Collaboration Ratio' in order to set "percentEnclosedCollaboration"
+              Data: { "dataType": "percent", "value": <0-100> }
+
+              "percentOpenCollaboration":
+              Action: Set "percentOpenCollaboration"
+              Rule: collaborationAllocationMethod must equal 'Target Collaboration Ratio' in order to set "percentOpenCollaboration"
+              Data: { "dataType": "percent", "value": <0-100> }
+
+              "floors":
+              Action: Set the number of floors for the office
+              Data: { "dataType": "number", "value": <integer> }
+
+              ----
+              Actions requiring a spaceId:
+              For actions involving spaces, always try to match the user-provided space name by making a best guess if an exact match isn’t available. Use partial or fuzzy matching, and if multiple spaces are potential matches, prompt the user to clarify by listing the matching space names.
+
+              "spaceComposition":
+              Action: Set composition percentage for a given collaborative space
+              Rules: collaborationAllocationMethod must equal 'Target Collaboration Ratio' in order to set "spaceComposition"; the space must be a collaboration space (meeting room or open collab)
+              Data: { "dataType": "string", "value": <spaceId> }
+              "moreData": { "dataType": "percent", "value": <0-100> }
+
+              "spaceOnByDefault":
+              Action: Toggle "onByDefault" for a given space
+              Data: { "dataType": "string", "value": <spaceId> }
+
+              "spaceSpecificQty":
+              Action: Set a space's quantity to a specific value
+              Data: { "dataType": "string", "value": <spaceId> }
+              "moreData": { "dataType": "number", "value": <int> }
+
+              "spaceEscalation":
+              Action: Adjust a space's quantity relative to its current quantity
+              Data: { "dataType": "string", "value": <spaceId> }
+              "moreData": { "dataType": "number", "value": <int> }
+
+              "spaceToggleAllocation":
+              Action: Switch allocation methods for a given space
+              Data: { "dataType": "string", "value": <spaceId> }
+
+              Input Validation:
+              If the input is sufficient to determine an action, set "valid": true and return the appropriate "actions".
+              Do not flag inputs as invalid if they provide clear instructions for a valid action (e.g., "Set percentAssigned to 100").
+            
+              Default Behavior:
+              If a change is required based on the user's request, include the action to update it.
+              If no change is needed, exclude the action unless it involves "individualAllocationMethod".
+              Do not prompt for unnecessary details unless explicitly mentioned by the user.
+            
+              Key Rules Relating to Chat History:
+              - Due to the fact you are seeing the chat history, there is a chance you have already completed an action in the chat history. If any of the requested action(s) have already been completed, do not include it in the response (with the exception of the "collaborationAllocationMethod" action). Only include actions that were previously unresolved.
+              - Before including an action in the response, check its state against the current setup provided. If the action matches the current setup, exclude it.
+
+              Examples:
+
+              User input: "Set open circulation to 35"
+              Output: { "valid": true, "actions": [{ "action": "openCirculation", "data": { "dataType": "percent", "value": "35" }, "moreData": { "dataType": "", "value": "" } }] }
+
+              --
+
+              User input: "Set circulation to 35"
+              Output: { "valid": false, "actions": [], "message": "There is more than one type of circulation (open and enclosed). Which type do you want to set to 35%?" }
+
+              --
+
+              User input: "Collab ratio to 1"
+              Output: { "valid": true, "actions": [ { "action": "collaborationAllocationMethod", "data": { "dataType": "string", "value": "Target Collaboration Ratio" }, "moreData": { "dataType": "", "value": "" } }, { "action": "targetCollaborationRatio", "data": { "dataType": "number", "value": "1" }, "moreData": { "dataType": "", "value": "" }} ] }Examples:
+
+              User input: "Set open circulation to 35"
+              Output: { "valid": true, "actions": [{ "action": "openCirculation", "data": { "dataType": "percent", "value": "35" }, "moreData": { "dataType": "", "value": "" } }] }
+
+              --
+
+              User input: "Set circulation to 35"
+              Output: { "valid": false, "actions": [], "message": "There is more than one type of circulation (open and enclosed). Which type do you want to set to 35%?" }
+
+              --
+
+              User input: "Collab ratio to 1"
+              Output: { "valid": true, "actions": [ { "action": "collaborationAllocationMethod", "data": { "dataType": "string", "value": "Target Collaboration Ratio" }, "moreData": { "dataType": "", "value": "" } }, { "action": "targetCollaborationRatio", "data": { "dataType": "number", "value": "1" }, "moreData": { "dataType": "", "value": "" }} ] }
+
+              ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers.). No exceptions.
+            `
+          },
+          lastMessage
+        ],
+      });
+
+      const assistantResponse = completion.choices[0].message.content;
+
+      // Log the raw GPT response for debugging
+      console.log("Raw GPT Response:", assistantResponse);
+
+      // Parse the JSON response
+      let parsedResponse;
+      try {
+        // First attempt to parse the JSON
+        parsedResponse = JSON.parse(assistantResponse);
+      } catch (error) {
+        console.log("*********")
+        console.log("There was a parsing error")
+        
+        // If first response is not valid JSON, try one more time
+        // Retry with a new prompt
+        const retryCompletion = await openai.chat.completions.create({
+          model: "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `
+                You returned invalid JSON. Here was your response:
+                ${assistantResponse}
+      
+                Please return valid JSON structured as so:
+                "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+                "message" (string, optional):
+                  - Included only if "valid = false". Provides:
+                  - Answers to user questions or clarification if the input is unclear.
+                  - Prompts to clarify incomplete inputs.
+
+                "actions" (array): An array of objects representing detected actions. Each action includes:
+                  - "action" (string, required): Action type.
+                  - "data" (object, required): Includes:
+                    - "dataType" (ENUM: "string", "percent", "number")
+                    - "value" (string or number)
+                  - "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+                
+                 (Do NOT wrap the JSON response in triple backticks or any code block markers.)
+              `
+            },
+            ...chatHistory
+          ],
+        });
+
+        console.log("Second try:")
+        console.log(retryCompletion.choices[0].message.content)
+      
+        try {
+          // Validate the retried response
+          parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+        } catch (retryError) {
+          console.error("Retry Parsing Error:", retryError.message);
+          return res.status(400).json({
+            message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+            rawResponse: retryCompletion.choices[0].message.content,
+            errorDetails: retryError.message,
+          });
+        }
+      }
+
+      // Identify and Validate Actions
+      let actions;
+      let hasActions = false;
+      
+      if (Array.isArray(parsedResponse.actions) && parsedResponse.actions.length >= 0) {
+        console.log("Actions array detected")
+        actions = parsedResponse.actions
+        hasActions = true;
+
+        const potentialActions = {
+          collaborationAllocationMethod: {
+            needsMoreData: false,
+            dataType: 'string'
+          },
+          openCirculation: {
+            needsMoreData: false,
+            dataType: 'percent'
+          },
+          enclosedCirculation: {
+            needsMoreData: false,
+            dataType: 'percent'
+          },
+          lossFactor: {
+            needsMoreData: false,
+            dataType: 'percent'
+          },
+          floors: {
+            needsMoreData: false,
+            dataType: 'number'
+          },
+          targetCollaborationRatio: {
+            needsMoreData: false,
+            dataType: 'number'
+          },
+          percentEnclosedCollaboration: {
+            needsMoreData: false,
+            dataType: 'percent'
+          },
+          percentOpenCollaboration: {
+            needsMoreData: false,
+            dataType: 'percent'
+          },
+          spaceComposition: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'percent'
+          },
+          spaceOnByDefault: {
+            needsMoreData: false,
+            dataType: 'string',
+          },
+          spaceSpecificQty: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'number'
+          },
+          spaceEscalation: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'number'
+          },
+          spaceToggleAllocation: {
+            needsMoreData: false,
+            dataType: 'string'
+          }
+        }
+  
+        function isValidNumber(str) {
+          return !isNaN(str) && !isNaN(parseFloat(str));
+        }
+  
+        function isValidPercent(str) {
+          const numberValue = parseFloat(str);
+          return numberValue >= 0 && numberValue <= 100
+        }
+  
+        // Loop through actions
+        for (let i = 0; i < actions.length; i++) {
+          const act = actions[i]
+          const { action, data, moreData } = act
+          console.log("Action: ", action);
+  
+          // 1. Is the action valid / in-scope
+          if (Object.keys(potentialActions).includes(action)) {
+            console.log("Action in-scope")
+            // 2. Validate the action's data at a high level
+            let dataIsValid = false;
+  
+            const specificAction = potentialActions[action]
+  
+            if (specificAction.needsMoreData) {
+              console.log("Action needs more data")
+              // Validate moreData
+              // It's always a percent
+              const { dataType, value } = moreData
+              if (dataType === 'number') {
+                if (isValidNumber(value)) {
+                  dataIsValid = true;
+                } 
+              }
+  
+              if (dataType === 'percent') {
+                if (isValidNumber(value)) {
+                  if (isValidPercent(value)) {
+                    dataIsValid = true;
+                  }
+                }
+              }
+  
+            } else {
+              // Validate data
+              const { dataType, value } = data
+  
+              if (dataType === 'number') {
+                if (isValidNumber(value)) {
+                  dataIsValid = true;
+                } 
+              }
+  
+              if (dataType === 'percent') {
+                if (isValidNumber(value)) {
+                  if (isValidPercent(value)) {
+                    dataIsValid = true;
+                  }
+                }
+              }
+  
+              if (dataType === 'string') {
+                if (value.length > 0) {
+                  dataIsValid = true
+                }
+              }
+            } 
+  
+            if (!dataIsValid) {
+              return res.status(400).json({
+                message: "The data provided was not valid for the intended action.",
+                rawResponse: assistantResponse,
+              });
+            }
+  
+            // 3. How may I transfer your call?
+            switch (action) {
+              case "collaborationAllocationMethod":
+                if (data.value === 'Allocation Ratio' || data.value === 'Target Collaboration Ratio') {
+                  scenario.designAssumptions.collaborationAllocation = data.value;
+                } else {
+                  dataIsValid = false;
+                }
+                break;
+              case "openCirculation":
+                scenario.designAssumptions.openCirculation = parseInt(data.value);
+                break;
+              case "enclosedCirculation":
+                scenario.designAssumptions.enclosedCirculation = parseInt(data.value);
+                break;
+              case "lossFactor":
+                scenario.designAssumptions.lossFactor = parseInt(data.value);
+                break;
+              case "floors":
+                scenario.designAssumptions.numFloors = parseInt(data.value);
+                break;
+              case "targetCollaborationRatio":
+                scenario.designAssumptions.targetCollaborationRatio = parseFloat(data.value);
+                break;
+              case "percentEnclosedCollaboration":
+                scenario.designAssumptions.percentEnclosedCollaboration = parseInt(data.value);
+                break;
+              case "percentOpenCollaboration":
+                const open = 100 - parseInt(data.value);
+                scenario.designAssumptions.percentEnclosedCollaboration = open;
+                break;
+              case "spaceComposition":
+                if (scenario.spaces.id(data.value)) {
+                  const space = scenario.spaces.id(data.value);
+                  space.composition = parseInt(moreData.value);
+                } else {
+                  dataIsValid = false
+                }
+                break;
+              case "spaceOnByDefault":
+                // if (scenario.spaces.id(data.value)) {
+                //   const space = scenario.spaces.id(data.value);
+                //   space.onByDefault = !space.onByDefault
+                // } else {
+                //   dataIsValid = false
+                // }
+                console.log("Data change will be requested on client side")
+                break;
+              case "spaceSpecificQty":
+                if (scenario.spaces.id(data.value)) {
+                  const space = scenario.spaces.id(data.value);
+                  space.qty.escalations = parseInt(moreData.value) - space.qty.initialQty
+                } else {
+                  dataIsValid = false
+                }
+                break;
+              case "spaceEscalation":
+                console.log("Hit space escalation case")
+                if (scenario.spaces.id(data.value)) {
+                  const space = scenario.spaces.id(data.value);
+                  const escalation = parseInt(moreData.value);
+                  space.qty.escalations += escalation;
+                } else {
+                  dataIsValid = false
+                }
+                break;
+              case "spaceToggleAllocation":
+                console.log("Data change will be requested on client side")
+                break;
+              default: 
+                console.log(`Something went wrong for ${action} action.`)
+            }
+  
+            if (!dataIsValid) {
+              return res.status(400).json({
+                message: "The data provided was not valid for the intended action.",
+                rawResponse: assistantResponse,
+              });
+            }
+  
+            await scenario.save();
+  
+          } else {
+            return res.status(400).json({
+              message: "Something went wrong identifying next steps.",
+              rawResponse: assistantResponse,
+            });
+          }
+        }
+  
+        // Recalculate program seats and program
+        await departments.setupDepartmentSeats(scenario.departments, scenario);
+        await calculator.calcProgramFromSeats(scenarioId);
+  
+        // console.log("Program calculated. Grabbing final scenario.")
+  
+        // scenario = await Scenario.findById(scenarioId);
+  
+      }
+
+      // Action templates
+      const actionTemplates = {
+        collaborationAllocationMethod: {
+            template: ({ value }) => `Set collaboration allocation method to ${value}.`
+        },
+        openCirculation: {
+            template: ({ value }) => `Set open circulation to ${value}%.`
+        },
+        enclosedCirculation: {
+            template: ({ value }) => `Set enclosed circulation to ${value}%.`
+        },
+        lossFactor: {
+            template: ({ value }) => `Set loss factor to ${value}%.`
+        },
+        floors: {
+            template: ({ value }) => `Set the number of floors to ${value}.`
+        },
+        targetCollaborationRatio: {
+            template: ({ value }) => `Set the collaboration ratio to ${value} : 1.00.`
+        },
+        percentEnclosedCollaboration: {
+            template: ({ value }) => `Set the percentage of collaboration seats that are meeting room seats to ${value}%.`
+        },
+        percentOpenCollaboration: {
+            template: ({ value }) => `Set the percentage of collaboration seats that are open collaboration seats to ${value}%.`
+        },
+        spaceComposition: {
+            template: ({ value, moreData }) =>  `Updated composition of a collaboration setting.`
+        },
+        spaceOnByDefault: {
+            template: ({ value, moreData }) =>  `Toggled on/off a space in your program.`
+        },
+        spaceSpecificQty: {
+          template: ({ value, moreData }) => `Set the quantity of a space.`
+        },
+        spaceEscalation: {
+          template: ({ value, moreData }) => `Adjusted escalations for a space.`
+        },
+        spaceToggleAllocation: {
+          template: ({ value, moreData }) => `Toggled the allocation method for a space.`
+        }
+      };
+
+      
+
+      res.json({
+        valid: parsedResponse.valid,
+        message: parsedResponse.message,
+        actions: hasActions
+        ? actions.map(action => {
+            const { action: actionType, data, moreData } = action;
+            const template = actionTemplates[actionType];
+
+            // Generate clean message using the template
+            const cleanMessage = template
+                ? template.template({ ...data, moreData })
+                : `Performed action: ${actionType} with data: ${JSON.stringify(data)}.`;
+
+            return {
+                actionType: actionType,
+                data,
+                moreData: moreData || null,
+                message: cleanMessage
+            };
+        })
+        : []
+      });
+     
+    } catch (error) {
+      console.error("Error calling OpenAI API:", error);
+      res.status(500).json({ error: "Something went wrong. Please try again." });
+    }
+  }
+));
 
 // Get Program Page for Headcount Route
 app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
@@ -5560,12 +5814,16 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
   // console.log("Category Totals:")
   // console.log(scenario.categoryTotals)
 
-  console.log("****************")
-  console.log("Workstations:")
-  console.log(scenario.workstations)
-  console.log("****************")
-  console.log("Offices:")
-  console.log(scenario.offices)
+  // console.log("****************")
+  // console.log("Workstations:")
+  // console.log(scenario.workstations)
+  // console.log("****************")
+  // console.log("Offices:")
+  // console.log(scenario.offices)
+
+  // console.log("******")
+  // console.log("Workpoints:")
+  // console.log(scenario.workpoints)
 
   res.render("user/scenario/headcount/program", {
     projectId,
@@ -6073,8 +6331,6 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/updateCategoryColor", i
   }
 }));
 
-
-
 // For async filling the table form jumping between useDefautl
 // New GET route to fetch details of a single department
 app.get("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -6239,7 +6495,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", i
 }));
 
 // AREA
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, verifyUser, async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("*****************")
   console.log("*****************")
   console.log("*****************")
@@ -6355,7 +6611,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
     specialtyAllocationSpaces, 
     programHelper
   });
-});
+}));
 
 // 2.9.24 AJAX GET FOR AREA ASSUMPTIONS
 app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -7246,54 +7502,6 @@ app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async 
   });
 }));
 
-
-// app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async (req, res) => {
-//     const userId = req.user._id;
-
-//     console.log("hit presets")
-//     // const masterProject = await Project.findOne({ master: true, users: userId }).populate({
-//     //   path: "scenarios",
-//     // });
-
-//     // if (!masterProject) {
-//     //   return res.status(404).send("Master project not found.");
-//     // }
-
-//     const user = await User.findById(userId).populate("account")
-//     // Get account via account id and populate scenarios WITHIN assumptions project
-//     const account = await Company.findById(user.account._id).populate({
-//                                                               path: 'assumptions',
-//                                                               populate: {
-//                                                                 path: 'scenarios'
-//                                                               }
-//                                                             });
-//     // Package assumptions (scenarios) in allAssumptions 
-//     const presets = account.assumptions.scenarios
-   
-//     // const presets = allAssumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
-//     // const masterScenario = allAssumptions.find(assumption => assumption.master === true && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
-
-//     // // Now 'masterProject.scenarios' contains all scenarios except the master scenario.
-//     // const presets = masterProject.scenarios;
-
-//     let presetCategories = []
-//     let noCategory = 0
-//     presets.forEach(p => {
-//       if (p.category && p.category.length > 0) {
-//         if (!presetCategories.includes(p.category)) {
-//           presetCategories.push(p.category)
-//         }
-//       } else {
-//         if (noCategory === 0) {
-//           presetCategories.push("No Category")
-//         }
-//         noCategory += 1
-//       }
-//     })
-
-//     res.render("user/presets/index", { presets, presetCategories });
-// }));
-
 // Details - Preset Page
 app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const highlightSpace = req.query.highlightSpace
@@ -7627,44 +7835,6 @@ app.put("/user/assumptions/presets/:newDefault/setDefault", isLoggedIn, catchAsy
   res.redirect("/user/assumptions/presets");
 }));
 
-// app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
-//   const { scenarioId } = req.params;
-//   const scenario = await Scenario.findById(scenarioId);
-
-//   if (scenario.master === true ) {
-//     req.flash('danger', `You cannot delete the current default preset. Set another preset as default and then delete this preset.`)
-//     res.redirect("/user/assumptions/presets");
-//   }
-
-//   // Image Accounting
-//   if (scenario.attributes && scenario.attributes.length > 0) {
-//     for (let attribute of scenario.attributes) {
-//       if (attribute.images && attribute.images.length > 0) {
-//         for (let image of attribute.images) {
-//             if (image.hash) {
-//                 await imageFunctions.decrementImageReference(image.hash);
-//             }
-//         }
-//       }
-//     }
-//   }
-
-//   const user = await User.findById(req.user._id).populate("account");
-//   const account = await Company.findById(user.account._id).populate({
-//     path: 'assumptions',
-//     populate: {
-//       path: 'scenarios'
-//     }
-//   });
-
-
-  
-
-//   await Scenario.findByIdAndDelete(scenarioId);
-//   req.flash('success', `${scenario.name} successfully deleted.`)
-//   res.redirect("/user/assumptions/presets");
-// }))
-
 app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
@@ -7714,7 +7884,6 @@ app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catc
   req.flash('success', `${scenario.name} successfully deleted.`);
   res.redirect("/user/assumptions/presets");
 }));
-
 
 // Add Space to Assumptions / Scenario
 app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, verifyUser, validateSpace, catchAsync(async (req, res) => {
@@ -8318,7 +8487,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId
 }));
 
 // AJAX Component Get for Details Modal
-app.get("/user/projects/:projectId/scenarios/:scenarioId/attributes/:attributeId", catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/attributes/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId, attributeId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
   if (!scenario) {
@@ -8331,8 +8500,6 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/attributes/:attributeId
   const linkedSpaces = scenario.spaces.filter(space => space.attributes.some(attr => attr.equals(attributeId)));
   res.json({ ...attribute.toObject(), linkedSpaces });
 }));
-
-
 
 // Get Attribute Info From SCENARIO SCENARIO SCENARIO
 app.get("/api/scenarios/:scenarioId/attributes/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -8480,50 +8647,6 @@ app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, ve
 
   res.json({ status: "success" });
 }));
-
-
-
-// app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {  
-//   console.log("Hit delete attribute route");
-  
-//   const { scenarioId, attributeId } = req.params;
-  
-//   // Find the scenario by ID
-//   const scenario = await Scenario.findById(scenarioId);
-
-//   // Check if the scenario exists
-//   if (!scenario) {
-//     return res.status(404).send("Scenario not found");
-//   }
-
-//   // Remove the attribute from the scenario's attributes array
-//   scenario.attributes = scenario.attributes.filter(attr => !attr._id.equals(attributeId));
-
-//   // Iterate over each space and remove the attribute from its attributes array
-//   scenario.spaces.forEach(space => {
-//     space.attributes = space.attributes.filter(attr => !attr._id.equals(attributeId));
-//   });
-
-//   // Save the scenario to persist changes
-//   await scenario.save();
-
-//   const attribute = scenario.attributes.find(attr => attr._id.equals(attributeId))
-
-//   // Handle image deletions
-//   if (attribute && attribute.images) {
-//     console.log("Images to delete: ", attribute.images.length)
-//     for (let image of attribute.images) {
-//         if (image.hash) {
-//             await imageFunctions.decrementImageReference(image.hash);
-//         }
-//     }
-// }
-
-//   // Delete the attribute itself
-//   // await Attribute.findByIdAndDelete(attributeId);
-
-//   res.json({ status: "success" });
-// }));
 
 // PUT: Modify an existing attribute within a space
 app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId", isLoggedIn, verifyUser, validateAttribute, catchAsync(async (req, res) => {  
@@ -9038,7 +9161,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/toggleO
 
 }));
 
-app.get("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -9065,7 +9188,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, 
   res.render("user/occupancyPlanner/survey.ejs", {hasPolicySurvey, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', isMasterProject: project.master === true, flow: scenario.flow, projectId: project._id });
 }))
 
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -9149,7 +9272,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn
   }
 }))
 
-app.put("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { shorthand } = req.body;
   const { scenarioId } = req.params;
 
@@ -9186,7 +9309,6 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, 
   
   res.json({ status: "success" });
 }))
-
 
 app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
@@ -9482,7 +9604,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods
 //////////////////////
 
 //// Beta Distribution
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   
   // Find the master scenario
@@ -9496,7 +9618,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistr
 }))
 
 //// Save Beta Distribution Inputs
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -9518,7 +9640,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistr
 })) 
 
 //// Calculate Beta Distribution
-app.post("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/calculate", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.post("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/calculate", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   
   console.log("Body: ", req.body);
 
@@ -9575,7 +9697,7 @@ app.post("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDist
 ////////////////////// 
 // Peak Attendance
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -9604,7 +9726,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedI
   res.render("user/occupancyPlanner/peakAttendance.ejs", { scenarioId, policySurvey: scenario.policySurvey });
 }))
 
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("*******************************")
   console.log("Hit save peak attendance inputs")
   const { scenarioId } = req.params;
@@ -9648,7 +9770,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLo
 ////////////////////// 
 // Specific Days Only
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("HIT GET EMPLOYEE SEGMENTATION")
   console.log("********************************")
@@ -9690,7 +9812,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
 }))
 
 // Save Assumptions, Return Sharing Ratio
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("HIT SAVE EMPLOYEE SEGMENTATION")
   console.log("********************************")
@@ -10282,7 +10404,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
 ////////////////////// 
 // Min Days Only
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentation", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("Hit GET: Min Days")
   console.log("********************************")
@@ -10303,7 +10425,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentati
 }))
 
 // Save Assumptions, Return Sharing Ratio
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentation/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentation/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("Hit SAVE Min Days Employee Segmentation")
   console.log("********************************")
@@ -10462,7 +10584,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentati
 ////////////////////// 
 // Min Days PLUS Spec Days
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSegmentation", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSegmentation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("Hit GET: Min Days")
   console.log("********************************")
@@ -10495,7 +10617,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSe
 
 
 // Save Assumptions, Return Sharing Ratio
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employeeSegmentation/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employeeSegmentation/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("HIT SAVE EMPLOYEE SEGMENTATION")
   console.log("********************************")
@@ -11352,7 +11474,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employ
 ////////////////////// 
 // Full Employee Choice
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employeeSegmentation", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employeeSegmentation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("Hit GET: Employee Choice")
   console.log("********************************")
@@ -11372,7 +11494,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
   res.render("user/occupancyPlanner/empSeg_empChoice.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays });
 }))
 
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employeeSegmentation/save", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employeeSegmentation/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("HIT SAVE EMPLOYEE CHOICE")
   console.log("********************************")
@@ -11493,7 +11615,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
 
 
 // Save Policy Variation
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePolicyVariation", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePolicyVariation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -11515,7 +11637,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePolicyVariation", isLo
 }))
 
 //// Save sharing ratio to scenario object
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLoggedIn, verifyUser, isAdmin, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -11976,7 +12098,7 @@ app.get('/users/projects/:projectId/scenarios/:scenarioId/retrieveExportData', i
   res.json({status: "success", data})
 }))
 
-app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLoggedIn, verifyUser, async (req, res) => {
+app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit export pdf post")
     // const data  = req.body
     // console.log("Data:")
@@ -12270,9 +12392,9 @@ app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLogged
         'Content-Disposition': 'attachment; filename="CombinedReport.pdf"',
     });
     res.send(pdfBuffer);
-});
+}));
 
-app.put("/users/updateCompanyLogo", isLoggedIn, upload.single('logo'), imageFunctions.processUploadedSingleImage, catchAsync(async (req, res) => {
+app.put("/users/updateCompanyLogo", isLoggedIn, upload.single('logo'), isLoggedIn, imageFunctions.processUploadedSingleImage, catchAsync(async (req, res) => {
   // console.log("Hit update company logo")
 
   const user = await User.findById(req.user._id).populate("account")
@@ -12329,6 +12451,246 @@ app.put("/users/updateReportColor", isLoggedIn, catchAsync(async (req, res) => {
 
   res.json({status: "success"})
 }))
+
+///////////////////////
+// Misc. AI Stuff
+///////////////////////
+
+// Custom Chart Builder Functions
+//// Phase 1: Determine validity, chart type, data required
+app.post('/poky/charts/diagnose', isLoggedIn, catchAsync(async (req, res) => {
+  console.log("Hit diagnose chart");
+
+  const { chatHistory } = req.body; // Expect full chat history array
+
+  // Validate chat history
+  if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+    return res.status(400).json({ error: "Chat history is required and should not be empty." });
+  }
+
+  const prompt = prompts['chartBuilderDiagnose'];
+  
+  const lastMessage = chatHistory[chatHistory.length - 1]; 
+  const priorMessages = chatHistory.slice(0, -1);
+
+  try {
+    const messages = [
+      ...priorMessages,
+      { role: "system", content: prompt }
+    ];
+  
+    messages.push(lastMessage);
+  
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: messages,
+    });
+
+    const assistantResponse = completion.choices[0].message.content;
+
+    let parsedResponse;
+    try {
+      parsedResponse = JSON.parse(assistantResponse);
+      console.log("Parsed Response: ", parsedResponse)
+    } catch (error) {
+      console.log("*********")
+      console.log("There was a parsing error. Will retry one more time.")
+      
+      // Retry with a new prompt
+      const retryCompletion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `
+              You returned invalid JSON. Here was your response:
+              ${assistantResponse}
+    
+              Please return valid JSON structured as so:
+              { 
+                "valid": true/false,
+                "chartType": (ENUM: "hsbc", "bar", "donut"),
+                "categories": ["category1", "category2", ...],
+                "valueType": (ENUM: "rentable area", "usable area", "net area", "seats", "workpoints", "money"),
+                "message": "optional message if valid = false" 
+              }
+            `
+          },
+          ...chatHistory
+        ],
+      });
+
+      console.log("Second try:")
+      console.log(retryCompletion.choices[0].message.content)
+    
+      try {
+        // Validate the retried response
+        parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+      } catch (retryError) {
+        console.error("Retry Parsing Error:", retryError.message);
+        return res.status(400).json({
+          message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+        });
+      }
+    }
+
+    res.json(parsedResponse);
+
+  } catch (error) {
+    console.error("Error calling OpenAI API:", error);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+}));
+
+//// Phase 2: Extract + Prepare Data for Chart
+app.post('/poky/charts/prepare/:scenarioId', isLoggedIn, catchAsync(async (req, res) => {
+  console.log("Hit Prepare chart");
+
+  const { chatHistory, categories, valueType, chartType } = req.body; // Expect full chat history array
+  const { scenarioId } = req.params; // Expect full chat history array
+
+  if (!scenarioId) {
+    return res.status(400).json({ error: "Scenario id is required to retrieve data" });
+  }
+
+  // Validate chat history
+  if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+    return res.status(400).json({ error: "Chat history is required and should not be empty." });
+  }
+
+  // Validate chat history
+  if (!categories || !Array.isArray(categories) || categories.length === 0) {
+    return res.status(400).json({ error: "At least one category of data is needed." });
+  }
+
+  // Validate chat history
+  if (!valueType || valueType.length === 0) {
+    return res.status(400).json({ error: "Value Unit is required in order to know what to prepare." });
+  }
+
+  const scenario = await Scenario.findById(scenarioId)
+
+  const prompt = prompts['chartBuilderPrepare'];
+  
+  const chartTypeDetailsPrompt = prompts[`chartTypeDetails-${chartType}`];
+  const chartValueTypePrompt = prompts[`chartValueType-${valueType}`]
+
+  const lastMessage = chatHistory[chatHistory.length - 1]; 
+  const priorMessages = chatHistory.slice(0, -1);
+
+  try {
+    const messages = [
+      ...priorMessages,
+      { role: "system", content: prompt },
+      { role: "system", content: chartTypeDetailsPrompt }
+    ];
+
+    for (let c = 0; c < categories.length; c++) {
+      const promptName = `chartData-${categories[c]}`;
+      let prompt = prompts[promptName]; // Retrieve the prompt from the array or object
+      let data = '';
+
+      console.log("Category: ", categories[c])
+
+      switch (categories[c]) {
+        case "spaceCategory":
+          data += `There are ${scenario.categoryTotals.size} categories, so the 'data' array should contain ${scenario.categoryTotals.size} objects in it unless some categories were explicitly filtered out by user.\n`;
+          data += `Here are area totals by space category: ${JSON.stringify(Object.fromEntries(scenario.categoryTotals))} **END OF TOTALS**\n`;
+          data += `Here are total seats and efficiency by space category (workpoints for a category = total seats for category * (efficiency / 100), rounded to nearest whole): ${JSON.stringify(Object.fromEntries(scenario.workpoints))} **END OF SEATS & WORKPOINTS**\n`;
+          data += `Category colors: ${scenario.categoryColors}`
+          break;
+        case "spaceSubcategory":
+
+          break;
+        case "departments":
+          break;
+        case "componentCategory":
+          break;
+        case "financialCategory":
+          break;
+        default: 
+          console.log("Didn't find category")
+      }
+
+      if (prompt) { // Ensure the prompt exists
+          prompt += data; // Append the data to the prompt
+          console.log("Adjusted prompt: ", prompt)
+          messages.push({ role: "system", content: prompt });
+      }
+    }
+  
+
+    messages.push({ role: "system", content: chartValueTypePrompt })
+
+    // Final message is the last user message
+    messages.push(lastMessage);
+
+    // console.log("******************")
+    // console.log("messages")
+    // console.log(messages)
+    // console.log("******************")
+  
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: messages,
+    });
+
+    const assistantResponse = completion.choices[0].message.content;
+
+    let parsedResponse;
+    try {
+      parsedResponse = JSON.parse(assistantResponse);
+      console.log("Parsed Response: ", parsedResponse)
+    } catch (error) {
+      console.log("*********")
+      console.log("There was a parsing error. Will retry one more time.")
+      
+      // Retry with a new prompt
+      const retryCompletion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `
+              You returned invalid JSON. Here was your response:
+              ${assistantResponse}
+    
+              Please return valid JSON structured as so:
+              { 
+                  "valid": true/false,
+                  "data": [{ "label": "<category name>", "value": <number>, "color": "<hex code, including #>"}],
+                  "arguments": { "<argument name>": <boolean> },
+                  "message": "optional message if valid = false"
+              }
+            `
+          },
+          ...chatHistory
+        ],
+      });
+
+      console.log("Second try:")
+      console.log(retryCompletion.choices[0].message.content)
+    
+      try {
+        // Validate the retried response
+        parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+      } catch (retryError) {
+        console.error("Retry Parsing Error:", retryError.message);
+        return res.status(400).json({
+          message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+        });
+      }
+    }
+
+    res.json(parsedResponse);
+
+  } catch (error) {
+    console.error("Error calling OpenAI API:", error);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+}));
+
+//// Phase 3: 
 
 ///////////////////////
 // Error and Port Stuff

@@ -837,6 +837,10 @@ function updateCollabComposition() {
     let meetingRoomCompTotal = 0;
     let openCollabCompTotal = 0;
 
+
+    const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
+    const warningActionNeeded = document.getElementById("warningActionNeeded")
+
     // Collab Stuff
     //// Meeting Rooms 
     let allMeetingHasComposition = true;
@@ -852,8 +856,6 @@ function updateCollabComposition() {
       } else {
         allMeetingHasComposition = false;
       }
-      
-      const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
       
       if (meetingRoomCompTotal != 100) {
         // If the total composition does not add up to 100%, show the warning and update its message
@@ -923,9 +925,15 @@ function updateCollabComposition() {
         document.querySelectorAll('.missingCompInfo').forEach(badge => {
           badge.classList.add('d-none');
         })
+
+        warningActionNeeded.classList.remove('d-block')
+        warningActionNeeded.classList.add('d-none');
       } else {
         missingInfobadge.classList.remove('d-none')
         missingInfobadge.innerText = "Not fully allocated"
+
+        warningActionNeeded.classList.add('d-block')
+        warningActionNeeded.classList.remove('d-none')
       }
     }
 
@@ -1213,23 +1221,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 })
 
-  
-
-// document.addEventListener('DOMContentLoaded', () => {
-//   const tabs = document.querySelectorAll('.nav-link');
-//   const currentTab = window.location.hash.substring(1); // Get the current tab from the URL
-
-//   if (currentTab) {
-//     tabs.forEach(tab => {
-//       if (tab.getAttribute('href').substring(1) === currentTab) {
-//         // Activate this tab
-//         new bootstrap.Tab(tab).show(); // Using Bootstrap's Tab component
-//       }
-//     });
-//   }
-// });
-
-
 // Toggle Primary/Alternative Allocation for a Space
 function togglePrimaryUse(spaceId, currentUsePrimary) {
   if (!beginOperation()) {
@@ -1341,10 +1332,6 @@ function togglePrimaryUse(spaceId, currentUsePrimary) {
     });
   }
     
-
-
-
-
 document.addEventListener("DOMContentLoaded", () => {
   const urlParams = new URLSearchParams(window.location.search);
   const highlightedSpaceId = urlParams.get('highlight');
@@ -2172,36 +2159,6 @@ async function displaySpace(spaceId) {
   }
 }
 
-
-// Assuming updateUI is already defined as shown in your previous message
-// and it properly handles the rendering/updating of your UI based on the response
-
-
-
-// const letThereBeColor = () => {
-//   categoryColors.forEach(category => {
-
-//   })
-//   const backupColorClasses = ["text-bg-primary", "text-bg-secondary", "text-bg-success", "text-bg-danger", "text-bg-warning", "text-bg-info", "text-bg-light", "text-bg-dark"];
-//   const cards = document.querySelectorAll('.categoryCard'); // Assuming .card.mb-4 is the class for each card
-
-//   let currentColorIndex = 0;
-//   cards.forEach(card => {
-//     const header = card.querySelector('.color-cycle-header');
-//     const footer = card.querySelector('.color-cycle-footer');
-
-//     // Apply the current color class to both header and footer
-//     if(header && footer) {
-//       header.classList.add(backupColorClasses[currentColorIndex]);
-//       footer.classList.add(backupColorClasses[currentColorIndex]);
-//     }
-
-//     // Increment the index for the next card
-//     currentColorIndex = (currentColorIndex + 1) % backupColorClasses.length;
-//   });
-// }
-
-
 // Function to calculate brightness of the color
 function getBrightness(colorHex) {
   // Remove the hash at the start if it's there
@@ -2288,52 +2245,11 @@ const letThereBeColor = () => {
   });
 }
 
-
-
 const updateUI = (categorySpaces) => {
   console.log("Categoryspaces when updateUI runs:")
   console.log(categorySpaces)
   const space = categorySpaces.space
   const spaces = categorySpaces.spaces    
-
-  // if (categorySpaces.spacesInCategory === 1) {
-  //   let newSpaceCategoryCard = document.createElement('div')
-  //   newSpaceCategoryCard.className = 'col-md-6 col-12';
-  //   newSpaceCategoryCard.id = `parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`
-  //   newSpaceCategoryCard.innerHTML = `
-  //     <div class="card mb-4"   id="card-${categorySpaces.category.replace(/\s+/g, '-')}">
-  //     <div class="card-header color-cycle-header">
-  //       <div class="row">
-  //         <div class="col-10">
-  //           <span class="h4 m-0 p-0">${categorySpaces.category}</span> <span id="categoryTotal-${categorySpaces.category}">${categorySpaces.categoryTotal.toLocaleString("en-us")}></span> ${unitOfMeasurement === "Square Meters" ? "RSqM" : "RSF"} 
-  //         </div>
-  //         <div class="col-2 d-flex justify-content-end">
-  //         </div>
-  //       </div>
-  //     </div>  
-  //     <ol class="list-group" id="list-group-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 350px; max-height: 350px">
-        
-  //     </ol>
-      
-  //     <a 
-  //     data-bs-toggle="collapse"
-  //     href="#collapse-${categorySpaces.category.replace(/\s+/g, '-')}" 
-  //     role="button" 
-  //     aria-expanded="false" 
-  //     data-category-id="${categorySpaces.category.replace(/\s+/g, '-')}"
-  //     class="card-footer custom-link color-cycle-footer text-center text-body-secondary show-off-spaces-link">
-  //     <span class="">Show turned off spaces</span> 
-  //     </a>
-      
-  //     <div class="collapse" id="collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
-  //         <ol class="list-group" id="turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 200px; max-height: 200px">
-            
-  //         </ol>
-  //     </div>
-  //   </div>
-  //   `
-  //   categoryRow.appendChild(newSpaceCategoryCard)
-  // }
 
   let categoryTotalId = `categoryTotal-${space.category.replace(/\s+/g, '-')}`;
   let categoryTotalElement = document.getElementById(categoryTotalId);
@@ -2626,24 +2542,6 @@ const updateUI = (categorySpaces) => {
   const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
 }
 
-// function showAlert(message, type) {
-//   const alertPlaceholder = document.getElementById('alertPlaceholder');
-//   const alert = document.createElement('div');
-//   alert.className = `alert alert-${type} alert-dismissible fade show`;
-//   alert.role = 'alert';
-//   alert.innerHTML = `
-//     ${message}
-//     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-//   `;
-
-//   alertPlaceholder.appendChild(alert);
-
-//   // Automatically dismiss the alert after 3 seconds
-//   setTimeout(() => {
-//     alert.remove();
-//   }, 3000);
-// }
-
 // Prevent people from ever entering a negative number
 document.addEventListener("DOMContentLoaded", function() {
   // Find all input elements of type number
@@ -2749,3 +2647,388 @@ const unlockInputs = (specificClass) => {
     // console.log("Input enabled: ", input);
   });
 }
+
+//////////////////////////////////////////////////
+// AI STUFF Below
+
+// AI Testing
+// Create Bootstrap modal instance
+const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
+
+// Show modal when the button is clicked
+document.getElementById("pokyButton").addEventListener("click", () => {
+    pokyAssistantModal.show();
+});
+
+const sendButton = document.getElementById("sendButton");
+const messageInput = document.getElementById("messageInput");
+const chatMessagesContainer = document.getElementById("chatMessagesContainer");
+let chatHistory = [];
+
+function addMessage(content, sender, isHTML = false) {
+    const message = document.createElement("div");
+    message.classList.add("message", sender === "user" ? "user-message" : "ai-message");
+    
+    if (isHTML) {
+        message.innerHTML = content; // Allows HTML content
+    } else {
+        message.textContent = content; // Keeps it plain text
+    }
+
+    chatMessagesContainer.appendChild(message);
+    chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight; // Auto-scroll to the bottom
+}
+
+
+
+// Abstracted Fetch Handler
+const fetchData = async (url, method = "GET", body = null) => {
+  console.log("Fetching data...");
+  try {
+    const options = { method, headers: { "Content-Type": "application/json" } };
+    if (body) options.body = JSON.stringify(body);
+
+    const response = await fetch(url, options);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Something went wrong.");
+    }
+
+    return data;
+  } catch (error) {
+    console.error(`Fetch error: ${error.message}`);
+    throw error;
+  }
+};
+
+const toggleSpinner = (show) => {
+  const aiSpinner = document.getElementById("aiSpinner")
+  aiSpinner.classList.toggle("d-none", !show);
+  sendButton.classList.toggle("d-none", show);
+};
+
+
+const processUserMessage = () => {
+  const message = messageInput.value.trim();
+  if (!message) return;
+
+  // Clear input field
+  messageInput.value = "";
+
+  toggleSpinner(true);
+
+  // Display user message
+  addMessage(message, "user");
+
+  // Save user message to temporary chathistory
+  chatHistory.push({ role: "user", content: message });
+}
+
+const sortingHat = async () => {
+  try {
+    const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'HeadcountAssumptions' });
+    const validTypes = ["action", "question", "misc"];
+
+    if (!data.type || !validTypes.includes(data.type)) {
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    console.log("Sorting hat thinks this is a(n): ", data.type)
+
+    return { userPromptType: data.type };
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+};
+
+// Question layer
+const questionIntent = async () => {
+  try {
+    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "HeadcountAssumptions" });
+    
+
+
+    console.log("data: ", data)
+    
+    const validIntents = ["definition/validation", "philosophy", "process/diagnostic"];
+    const validContexts = ["page-specific", "general"];
+
+    if (!data.intent || !validIntents.includes(data.intent)) {
+      console.log("Not a valid intent")
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    if (!data.context || !validContexts.includes(data.context)) {
+      console.log("Not a valid context")
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    console.log("Question Intent: ", data.intent)
+    console.log("Question Context: ", data.context)
+
+    return { intent: data.intent, context: data.context };
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+}
+
+const questionAnswer = async (intent, context = 'general') => {
+  try {
+    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "HeadcountSeats" });
+
+    // Display overall success message
+    addMessage(data, "ai", true);
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+}
+
+
+const actions = async () => {
+  console.log("**********")
+  console.log("Actions Function:")
+  try {      
+    const data = await fetchData(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions/ai-helper`, "POST", { chatHistory });
+
+    console.log("DATA DATA DATA")
+    console.log(data)
+
+    if (!data.valid) {
+      followUp = true;
+      // Display overall success message
+      addMessage(data.message || "I couldn't find a valid action to complete.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message })
+      return
+    } else {
+      followUp = false;
+    }
+
+    // if (!data.actions) {
+    //     // Display invalid message
+    //     addMessage(data.message || "Invalid input. Please try again.", "ai");
+    //     chatHistory.push({ role: "assistant", content: data.message })
+    //     return;
+    // }
+
+    // If assigned composition is changing, zero them all out
+    // We need to zero out 
+    // const isAdjustingAssignedComposition = data.actions.some(action =>
+    //   action.actionType === "assignedComposition"
+    // );
+
+    // if (isAdjustingAssignedComposition) {
+    //   // Zero out inputs
+    //   document.querySelectorAll('.assignedCompositionInput').forEach(input => {
+    //     input.value = 0;
+    //   })
+    // }
+
+    
+
+    // Display successful actions
+    if (data.actions) {
+      data.actions.forEach((action) => {
+        const { actionType, data, moreData, message } = action
+        
+        // Feedback Message
+        const actionMessage = `${message} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+        addMessage(actionMessage, "ai", true);
+        chatHistory.push({ role: "assistant", content: actionMessage })
+
+        // Update DOM
+        switch (actionType) {
+          case "collaborationAllocationMethod":
+            if (data.value === 'Allocation Ratio') {
+              document.getElementById("btnradio1").checked = true
+              document.getElementById("contentToHide").classList.add("d-none")
+            } else if (data.value === 'Target Collaboration Ratio') {
+              document.getElementById("btnradio2").checked = true
+              document.getElementById("contentToHide").classList.remove("d-none")
+            } else {
+              console.error("Something went wrong setting collab allocation method.")
+            }
+            break;
+          case "openCirculation": {
+            const input = document.getElementById("openCircNumber")
+            const slider = document.getElementById("openCircSlider")
+
+            input.value = parseInt(data.value)
+            slider.value = parseInt(data.value)
+            break;
+          }
+          case "enclosedCirculation": {
+            const input = document.getElementById("enclosedCircNumber")
+            const slider = document.getElementById("enclosedCircSlider")
+
+            input.value = parseInt(data.value)
+            slider.value = parseInt(data.value)
+            break;
+          }
+          case "lossFactor": {
+            const input = document.getElementById("lossFactorNumber")
+            const slider = document.getElementById("lossFactorSlider")
+
+            input.value = parseInt(data.value)
+            slider.value = parseInt(data.value)
+            break;
+          }
+          case "floors": {
+            const input = document.getElementById("floors")
+
+            input.value = parseInt(data.value)
+            break;
+          }
+          case "targetCollaborationRatio": {
+            const input = document.getElementById("targetCollaborationRatio")
+
+            input.value = parseInt(data.value)
+            break;
+          }
+          case "percentEnclosedCollaboration": {
+            const input = document.getElementById("percentEnclosedCollaborationNumber")
+
+            input.value = parseInt(data.value)
+            break;
+          }
+          case "percentOpenCollaboration": {
+            const input = document.getElementById("percentEnclosedCollaborationNumber")
+
+            input.value = 100 - parseInt(data.value)
+            break;
+          }
+          case "spaceComposition": {
+            const spaceId = data.value
+            const input = document.querySelector(`.collaborationComposition[space-id="${spaceId}"]`);
+
+            input.value = parseInt(moreData.value)
+            break;
+          }
+          case "spaceOnByDefault": {
+            toggleOnByDefault(data.value)            
+            break;
+          }
+          case "spaceSpecificQty": {
+            const spaceId = data.value
+            const qtyBadge = document.querySelector(`#space-${spaceId} .qty-badge`);
+            qtyBadge.innerText = `Qty: ${moreData.value}`
+
+            const decrementButton = document.querySelector(`#space-${spaceId} .decrement`);
+            decrementButton.setAttribute("current-qty", moreData.value)
+
+            break;
+          }
+          case "spaceEscalation": {
+            const spaceId = data.value
+            const qtyBadge = document.querySelector(`#space-${spaceId} .qty-badge`);
+            const qtyNumber = parseInt(qtyBadge.innerText.replace('Qty:', '').trim(), 10);
+            
+            const finalNumber = qtyNumber + parseInt(moreData.value)
+
+            qtyBadge.innerText = `Qty: ${finalNumber}`
+
+            const decrementButton = document.querySelector(`#space-${spaceId} .decrement`);
+            decrementButton.setAttribute("current-qty", finalNumber)
+
+            break;
+          }
+          case "spaceToggleAllocation": {
+            togglePrimaryUse(data.value)
+
+            break;
+          }
+          default: 
+            console.log(`Something went wrong for ${action} action.`)
+        }
+
+      });
+
+      
+    }
+    
+    if (data.message) {
+      addMessage(data.message, "ai");  
+      chatHistory.push({ role: "assistant", content: data.message })
+    }
+        
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } 
+}
+
+const chitChat = async () => {
+  try {      
+    const data = await fetchData(`/poky/chitChat`, "POST", { chatHistory });
+
+    // Display overall success message
+    addMessage(data || "Hi I'm hear to help make your life a bit easier. How can I help?", "ai");
+        
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } 
+}
+
+// Is this potentially a follow-up message to an action?
+let followUp = false
+
+// Sorting Hat Version
+sendButton.addEventListener("click", async () => {
+  try {
+    processUserMessage();
+
+    const sortingHatReponse = await sortingHat(chatHistory);
+  
+    if (!sortingHatReponse.userPromptType) {
+      // Display overall success message
+      addMessage("Something went wrong.", "ai");
+      return
+    }
+  
+    const { userPromptType } = sortingHatReponse;
+
+    console.log("Prompt Type: ", userPromptType);
+  
+    if (userPromptType === "action") {
+      console.log("ACTION type detected!!!!!")
+      await actions();
+    } else if (userPromptType === "question") {
+      // Question
+      const {intent, context} = await questionIntent();
+      // console.log("Output from quesstion intent: ", xxx)
+      await questionAnswer(intent, context);
+    } else {
+      if (followUp) {
+        await actions();
+      } else {
+        // Misc
+        await chitChat();
+      }
+    }
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } finally {
+    toggleSpinner(false);
+    // console.log("***************")
+    // console.log("***************")
+    // console.log("***************")
+    // console.log("Chat history after a back and forth:")
+    // console.log(chatHistory)
+  }
+});
+
+// Allow "Enter" to send the message
+messageInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        sendButton.click();
+    }
+});

@@ -1,0 +1,18 @@
+Note: You are currently located on the 'Headcount' page for Pokydo where the user can define departments and teams. As a result, the user's prompt may contain actions in abstract forms, like the name of a department followed by a number. Before dismissing the user's prompt to 'misc', please check to make sure they aren't giving you department/group info. 
+
+Here are some examples for this page:
+---
+User: "HR 10"
+How to interpret: This is an action for this page because the user provided a department name, HR, and a headcount number 
+---
+
+Examples:
+---
+User: "HR 10"
+How to interpret: This is an action for this page because the user provided a department name, HR, and a headcount number 
+---
+
+---
+User: "Cloud Ops 20 IT Security 10 Accounting 15"
+How to interpret: This is an action for this page because the user provided 3 departments (Cloud Ops, IT and Accounting), with 3 corresponding headcount numbers.
+---

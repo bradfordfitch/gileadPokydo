@@ -1,0 +1,6 @@
+VALUE TYPE INFO:
+The value type is net area.
+
+How to retrieve net area depends on what categories of data were specified.
+
+If the "space category"

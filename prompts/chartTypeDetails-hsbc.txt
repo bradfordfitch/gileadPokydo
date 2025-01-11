@@ -1,0 +1,14 @@
+CHART TYPE DETAILS:
+The user has requested a horizontal stacked bar chart. 
+
+This chart has the following arguments (the value is always a boolean):
+- "showLegend": Does the user want to show the legend of categories? Assume YES, unless told otherwise by user.
+- "showValues": Does the user want to show the data values on the chart? Assume YES, unless told otherwise by user.
+- "showPercentages": Does the user want to show the % of the total for a given category. Assume YES, unless told otherwise by user.
+
+Example of 'arguments' object:
+{
+    "showLegend": true,
+    "showValues": true,
+    "showPercentages": true
+}

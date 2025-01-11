@@ -454,10 +454,10 @@
   flex-shrink: 0; /* Prevent button from shrinking */
 }
 
-.btn-outline-secondary:hover {
+/* .btn-outline-secondary:hover {
   background-color: #f1efef11;
   color: #5e5e5e;
-}
+} */
 
 .bg-secondary {
   background-color: #868E96 !important;
@@ -1007,6 +1007,12 @@ tr:hover td {
   padding: 15px;
 }
 
+#chartChatMessagesContainer {
+  /* border: 1px solid #ddd;
+  border-radius: 10px; */
+  padding: 15px;
+}
+
 .chat-input-container {
   width: 100%;
   margin-top: 10px;
@@ -1090,4 +1096,15 @@ box-shadow: none; /* Removes any additional focus shadow */
   text-align: left;
   align-self: flex-start;
   margin-right: auto;
+}
+
+/* Get rid of the blue outline */
+#messageInput:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+#chartMessageInput:focus {
+  outline: none;
+  box-shadow: none;
 }
