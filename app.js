@@ -819,6 +819,18 @@ function getClientIp(req) {
   return req.ip;
 }
 
+// For browsers and scrapers
+// Redirect requests for old icon names to the correct file
+app.get(['/apple-touch-icon.png', '/apple-touch-icon-precomposed.png'], (req, res) => {
+  res.redirect('/visualAssets/pokydoLogo180x180.png'); // Use your actual 180x180 icon
+});
+
+app.get('/favicon.ico', (req, res) => {
+  res.redirect('/visualAssets/pokydoLogo.ico');
+});
+
+
+
 // Log In
 app.post('/login', storeReturnTo, async (req, res, next) => {
   passport.authenticate('local', async (err, user, info) => {

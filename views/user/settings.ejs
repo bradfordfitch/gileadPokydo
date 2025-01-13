@@ -71,7 +71,7 @@
             <table class="table table-striped">
                 <thead>
                     <tr>
-                        <th scope="col">Timestamp</th>
+                        <th scope="col">Timestamp (Pacific Time)</th>
                         <th scope="col">User</th>
                         <th scope="col">Action</th>
                         <th scope="col">Details</th>
@@ -80,7 +80,7 @@
                 <tbody>
                     <% userLogs.forEach(log => { %>
                         <tr>
-                            <td><%= log.timestamp.toISOString().replace('T', ' ').substring(0, 19) %></td>
+                            <td><%= log.timestamp.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }) %></td>
                             <td><%= log.user.fullName %> (<%= log.user.email %>)</td>
                             <td><%= log.action %></td>
                             <td><%= log.details %></td>

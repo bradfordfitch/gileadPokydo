@@ -6,7 +6,7 @@
   <table class="table">
     <thead>
       <tr>
-        <th>Date</th>
+        <th>Date (Pacific Time)</th>
         <th>User</th>
         <th>Type</th>
         <th>Message</th>
@@ -16,7 +16,7 @@
     <tbody>
       <% bugLogs.bugs.forEach(bug => { %>
         <tr>
-          <td><%= bug.date.toLocaleString() %></td>
+          <td><%= bug.date.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }) %></td>
           <td><%= bug.user ? bug.user.username : 'Unknown User' %></td>
           <td><%= bug.type ? bug.type : '' %></td>
           <td><%= bug.message %></td>
