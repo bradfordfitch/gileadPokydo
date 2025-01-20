@@ -1,6 +1,7 @@
 console.log("Custom charts on")
+const chartMessageInput = document.getElementById("chartMessageInput");
 
-function createCustomHorizontalBarChart(data, showLegend, showValues = true, showPercentages = true, location = "customChart") {
+function createCustomHorizontalBarChart(data, showLegend = true, showValues = true, showPercentages = true, location = "customChart") {
     const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"];
     let backupColorIndex = 0;
   
@@ -205,11 +206,9 @@ function createBarChart(data, showValues = true, showPercentages = false) {
         chart.appendChild(barContainer);
     });
     
-
     chartWrapper.appendChild(chart);
     container.appendChild(chartWrapper);
 }
-
 
 function createDonutChart(data, showValues = true, showPercentages = true, containerId = 'customChart') {
     const container = document.getElementById(containerId);
@@ -290,11 +289,6 @@ function createDonutChart(data, showValues = true, showPercentages = true, conta
     });
 }
 
-
-
-
-
-
 // Helper function to get coordinates for a given percent (for pie chart slices)
 function getCoordinatesForPercent(percent) {
     const x = Math.cos(2 * Math.PI * percent) * 16 + 16;
@@ -302,7 +296,6 @@ function getCoordinatesForPercent(percent) {
     return [x, y];
 }
 
-  
 // Helper function to determine font color based on background brightness
 function fontColorBasedOnBrightness(hexColor) {
     const rgb = hexColor.replace("#", "").match(/.{2}/g).map(x => parseInt(x, 16));
@@ -343,9 +336,8 @@ function createChartImage(imageSize) {
     });
 }
 
-
 document.addEventListener("DOMContentLoaded", () => {
-    const chartMessageInput = document.getElementById("chartMessageInput");
+    
     const chartTypeMenu = document.getElementById("chartTypeMenu");
   
     // Event listener for chart type menu items
@@ -386,15 +378,11 @@ document.addEventListener("DOMContentLoaded", () => {
         input.focus();
         input.setSelectionRange(newCursorPosition, newCursorPosition);
     }
-      
-      
+        
 });
   
-
-
 // Autocomplete Chart Type
 document.addEventListener("DOMContentLoaded", () => {
-    const chartMessageInput = document.getElementById("chartMessageInput");
     const chartSuggestionDiv = document.getElementById("chartSuggestionDiv");
     const chartSuggestionSpan = chartSuggestionDiv.querySelector(".halfP");
   
@@ -453,10 +441,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
   
-
-
 // API Calls
-const chartMessageInput = document.getElementById("chartMessageInput");
 const chartChatHistory = [];
 const chartSendButton = document.getElementById("chartSendButton");
 
@@ -488,14 +473,18 @@ const fetchData = async (url, method = "GET", body = null) => {
 };
 
 
-const diagnose = async () => {
+const diagnose = async (apiObject) => {
     console.log("Hit diagnose chart.")
 
     try {
-      const data = await fetchData("/poky/charts/diagnose", "POST", { chatHistory: chartChatHistory });
-      const validCategories = ["action", "question", "misc"];
-  
-      return { valid: data.valid, categories: data.categories, valueType: data.valueType, chartType: data.chartType };
+      const response = await fetchData(`/poky/charts/diagnose/${scenarioId}`, "POST", { apiObject });
+      
+      console.log("Data from DIAGNOSE:")
+      console.log(response)
+
+      return response
+
+    //   return { valid: data.valid, categories: data.categories, valueType: data.valueType, chartType: data.chartType };
     } catch (error) {
       addChartMessage("Something went wrong. Please try again.", "ai");
     }
@@ -517,77 +506,69 @@ const prepare = async (scenarioId, categories, valueType, chartType) => {
     }
 }
 
+document.querySelectorAll(".promptExamples").forEach(prompt => {
+    prompt.addEventListener("click", () => {
+        const text = prompt.innerText;
+        chartMessageInput.value = text;
+        document.getElementById("chartSendButton").click();
+    })
+})
+
 chartSendButton.addEventListener("click", async () => {
     try {
-        processUserChartMessage();
-  
-        const diagnoseResponse = await diagnose(chartChatHistory);
+        const apiObject = processUserChartMessage();
 
-        console.log("diagnoseResponse:")
-        console.log(diagnoseResponse)
+        // const userPrompt = chartMessageInput.value.trim();
+        // console.log("User Prompt: ", userPrompt)
+        const diagnoseResponse = await diagnose(apiObject);
 
-        if (!diagnoseResponse.valid) {
-            addChartMessage(diagnoseResponse.message || "Invalid input. Please try again.", "ai");
-            chartChatHistory.push({ role: "assistant", content: diagnoseResponse.message });
-            return;
+        const { chartData, chartType } = diagnoseResponse;
+
+        if (chartType === 'hsbc') {
+            createCustomHorizontalBarChart(chartData)
+        } else if (chartType === 'bar') {
+            createBarChart(chartData);
+            // createCustomHorizontalBarChart(data, prepareResponse.showLegend, prepareResponse.showValues = true, prepareResponse.showPercentages)
+        } else if (chartType === 'donut') {
+            createDonutChart(chartData);
         }
+
+        // if (!diagnoseResponse.valid) {
+        //     addChartMessage(diagnoseResponse.message || "Invalid input. Please try again.", "ai");
+        //     chartChatHistory.push({ role: "assistant", content: diagnoseResponse.message });
+        //     return;
+        // }
+
+        return
 
         // const { chartType, categories, valueType } = diagnoseResponse;
       
-        const prepareResponse = await prepare(scenarioId, diagnoseResponse.categories, diagnoseResponse.valueType, diagnoseResponse.chartType);
+        // const prepareResponse = await prepare(scenarioId, diagnoseResponse.categories, diagnoseResponse.valueType, diagnoseResponse.chartType);
         
-        const { data, chartType, valid, message } = prepareResponse;
+        // const { data, chartType, valid, message } = prepareResponse;
 
-        console.log("data: ", data)
-        console.log("chartType: ", chartType)
-        console.log("valid: ", valid)
-        console.log("message: ", message)
+        // console.log("data: ", data)
+        // console.log("chartType: ", chartType)
+        // console.log("valid: ", valid)
+        // console.log("message: ", message)
 
-        if (!valid) {
-            addChartMessage(message || "Invalid input. Please try again.", "ai");
-            chartChatHistory.push({ role: "assistant", content: message });
-            return;
-        }
+        // if (!valid) {
+        //     addChartMessage(message || "Invalid input. Please try again.", "ai");
+        //     chartChatHistory.push({ role: "assistant", content: message });
+        //     return;
+        // }
 
-        if (chartType === 'hsbc') {
-            createCustomHorizontalBarChart(data, prepareResponse.showLegend, prepareResponse.showValues = true, prepareResponse.showPercentages)
-        } else if (chartType === 'bar') {
-            // DO something
-        } else if (chartType === 'donut') {
-            // 
-        }
-        
-
-    
-    //   if (!sortingHatReponse.userPromptType) {
-    //     // Display overall success message
-    //     addChartMessage("Something went wrong.", "ai");
-    //     return
-    //   }
-    
-    //   const { userPromptType } = sortingHatReponse;
-  
-    //   console.log("Prompt Type: ", userPromptType);
-    
-    //   if (userPromptType === "action") {
-    //     console.log("ACTION type detected!!!!!")
-    //     await actions();
-    //   } else if (userPromptType === "question") {
-    //     // Question
-    //     const {intent, context} = await questionIntent();
-    //     // console.log("Output from quesstion intent: ", xxx)
-    //     await questionAnswer(intent, context);
-    //   } else {
-    //     if (followUp) {
-    //       await actions();
-    //     } else {
-    //       // Misc
-    //       await chitChat();
-    //     }
-    //   }
+        // if (chartType === 'hsbc') {
+        //     createCustomHorizontalBarChart(data, prepareResponse.showLegend, prepareResponse.showValues = true, prepareResponse.showPercentages)
+        // } else if (chartType === 'bar') {
+        //     createBarChart(data);
+        //     // createCustomHorizontalBarChart(data, prepareResponse.showLegend, prepareResponse.showValues = true, prepareResponse.showPercentages)
+        // } else if (chartType === 'donut') {
+        //     createDonutChart(data);
+        // }
     } catch (error) {
       console.error("Error:", error);
-      addChartMessage("Something went wrong. Please try again.", "ai");
+      addChartMessage(error.message, "ai");
     } finally {
         toggleChartSpinner(false);
       // console.log("***************")
@@ -624,6 +605,8 @@ const processUserChartMessage = () => {
     console.log("Processing user CHART message...")
     const message = chartMessageInput.value.trim();
     if (!message) return;
+
+    apiObject = { role: "user", content: message }
   
     // Clear input field
     chartMessageInput.value = "";
@@ -634,5 +617,7 @@ const processUserChartMessage = () => {
     addChartMessage(message, "user");
   
     // Save user message to temporary chathistory
-    chartChatHistory.push({ role: "user", content: message });
+    chartChatHistory.push(apiObject);
+
+    return apiObject;
 }

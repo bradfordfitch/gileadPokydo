@@ -1,4 +1,4 @@
 VALUE TYPE INFO:
 
-The value type is rentable area, which can be retrieved either from the area totals (if data category is spaceCategory) or by summing up 'rentableArea' within space objects (if data category is spaceSubcategory, for example)
+The value type is rentable area, which can be retrieved either from the area totals (if data category is spaceCategory) by retrieving 'rentableArea' for a category or by summing up 'rentableArea' within space objects (if data category is spaceSubcategory, for example)
 

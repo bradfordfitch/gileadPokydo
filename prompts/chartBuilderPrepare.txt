@@ -4,6 +4,7 @@ This is the data you are about to receive and what to do with it:
 1. CHART TYPE DETAILS: This tells you what type of chart the user requested.
 2. DATA FOR <insert category>: One or more data points used for preparing "data" output
 3. VALUE TYPE INFO: This goes more into detail of what you're retrieving from the "DATA FOR" data
+4. CHART TITLE: A short, newspaper-like chart title describing what the chart is and the data involved
 
 
 Return the response in the following JSON format: 
@@ -11,11 +12,15 @@ Return the response in the following JSON format:
     "valid": true/false,
     "data": [{ "label": "<category name>", "value": <number>, "color": "<hex code, including #>"}],
     "arguments": { "<argument name>": <boolean> },
-    "message": "optional message if valid = false"
+    "message": "optional message if valid = false",
+    "title": "Title for the chart which is required whenever valid = true"
+
 }
 
 About each key/value:
 - valid: Were you able to retrieve (and prepare if needed) the data successfuly? This should rarely be false because you likely have the information required.
 - data: This is always an array of objects, with the object structure always the same. You will need to retrieve the data necessary to populate the data array. You need an object in the array for each category in the chart. The "value" in each object in array will come from the "DATA CATEGORY" info; however, "VALUE TYPE INFO" will help point out what to look for within "DATA CATEGORY". Don't make up a color if no information was provided. Just leave the value of color blank.
 - arguments: The arguments vary slightly by chart type. This will be clarified in the "CHART TYPE DETAILS"
+- message: When necessary, this is always a string. You do not have access to chat history so instruct the user on how to give an appropriate prompt given this fact. 
+- title: When the prompt is valid (true), provide a title for the chart
 
