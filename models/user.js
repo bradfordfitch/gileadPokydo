@@ -131,7 +131,8 @@
               type: Schema.Types.ObjectId,
               ref: "Conversation",
             },
-        ]
+        ],
+        chartHistory: [{ type: String }]
     }, opts);
 
     UserSchema.virtual("fullName").get(function () {

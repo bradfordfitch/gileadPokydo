@@ -10,6 +10,11 @@ const spacesThatNeedMoreInfoString = document.getElementById("data").getAttribut
 const spacesThatNeedMoreInfo = JSON.parse(spacesThatNeedMoreInfoString);
 const categoryColorsString = document.getElementById("data").getAttribute("categoryColors");
 let categoryColors = JSON.parse(categoryColorsString);
+
+categoryColors.forEach(c => {
+  c.category = c.category.replace(/\s+/g, '-'); // Assign the modified value back
+});
+
 const specialtySpaceModalBody = document.getElementById("specialtySpaceModalBody");
 const saveSpecialtySpacesButton = document.getElementById("saveSpecialtySpaces")
 const categoryCards = document.getElementById("categoryCards");
@@ -2747,10 +2752,8 @@ const sortingHat = async () => {
 // Question layer
 const questionIntent = async () => {
   try {
-    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "HeadcountAssumptions" });
+    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "headcountAssumptions" });
     
-
-
     console.log("data: ", data)
     
     const validIntents = ["definition/validation", "philosophy", "process/diagnostic"];
@@ -2781,7 +2784,7 @@ const questionIntent = async () => {
 
 const questionAnswer = async (intent, context = 'general') => {
   try {
-    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "HeadcountSeats" });
+    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "headcountAssumptions" });
 
     // Display overall success message
     addMessage(data, "ai", true);

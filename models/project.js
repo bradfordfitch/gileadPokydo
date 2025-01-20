@@ -75,7 +75,7 @@ const sizeSchema = new Schema({
 sizeSchema.virtual("dimension").get(function () {
   if (this.dimensionL && this.dimensionW) {
     if (this.unitOfMeasurement === "Square Feet") {
-      return this.dimensionL+"'"+"x"+this.dimensionW+"'";
+      return this.dimensionL+"'"+" x "+this.dimensionW+"'";
     } else {
       return this.dimensionL+"m"+" x "+this.dimensionW+"m";
     }

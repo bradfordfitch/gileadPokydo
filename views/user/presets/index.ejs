@@ -410,6 +410,28 @@
           </div>
         </div>
       </div>
+
+
+      <!-- Delete Preset Confirmation Modal -->  
+      <div class="modal fade" id="deleteModal<%= preset._id %>" tabindex="-1" aria-labelledby="deletePresetModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="deletePresetModalLabel">Confirm Deletion</h5>
+            </div>
+            <div class="modal-body">
+              <p>Are you sure you want to delete this preset?</p>
+              <strong>This will delete the preset for <u>all users</u> in your organization.</strong>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <form action="/user/assumptions/presets/<%= preset._id %>?_method=DELETE" method="POST">
+                <button type="submit" class="btn btn-danger">Delete</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
     <% } %>
   <% } %>
 </div>

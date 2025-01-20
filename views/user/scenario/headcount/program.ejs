@@ -271,7 +271,7 @@
                     <% if (summaryStats.meetingRooms.settings && summaryStats.meetingRooms.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                           <h2 class="mb-1"><%= summaryStats.meetingRooms.seats.toLocaleString("en-US") %></h2>
-                          <h5 class="text-center mb-0">Total Seats</h5>
+                          <h5 class="text-center mb-0">Meeting Room Seats</h5>
                         </div>
                       <% } %>
                   </div>
@@ -299,7 +299,7 @@
                     <% if (summaryStats.openCollabs.settings && summaryStats.openCollabs.settings > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                           <h2 class="mb-1"><%= summaryStats.openCollabs.seats.toLocaleString("en-US") %></h2>
-                          <h5 class="text-center mb-0">Total Seats</h5>
+                          <h5 class="text-center mb-0">Open Collab Seats</h5>
                         </div>
                       <% } %>
                   </div>
@@ -1156,7 +1156,7 @@
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
     <div class="modal-content">
       <div class="modal-header" style="background-color: #88d8f5; color: white;">
-        <h5 class="modal-title">Create a Custom Chart</h5>
+        <h5 class="modal-title">Create a Custom Chart <span class="ms-1 badge text-bg-secondary">Beta</span></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body pt-4" id="customChart">
@@ -1166,7 +1166,7 @@
         <!-- Hidden Chat History Section -->
         <div
           id="chartChatMessagesContainer"
-          class="collapse"
+          class=" d-flex flex-column w-100"
           style="max-height: 300px; overflow-y: auto;"
         ><!-- Messages will appear here dynamically --></div>
 
@@ -1230,14 +1230,38 @@
         <!-- Row for "Examples" and "History" Buttons -->
         <div class="hstack gap-2 w-100 ms-3 mt-2">
           <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#examplesCollapse" aria-expanded="false" aria-controls="examplesCollapse"><i class="bi bi-bar-chart-line"></i> Examples</button>  
-          <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#chartChatMessagesContainer" aria-expanded="false" aria-controls="chartChatMessagesContainer"><i class="fa-solid fa-clock-rotate-left"></i> History</button>  
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#chartHistoryCollapse" aria-expanded="false" aria-controls="chartHistoryCollapse"><i class="fa-solid fa-clock-rotate-left"></i> History</button>  
         </div>
 
-        <!-- Row for Collapsible Examples Section -->
-        <div class="collapse mt-2 ps-2" id="examplesCollapse">
+        <!-- Row for Chart History Section -->
+        <div class="collapse mt-2 ps-2 w-100" id="chartHistoryCollapse">
+          <div class="fw-medium ms-2">Your last 5 charts:</div>
+          <% for (let i = 0; i < chartHistory.length; i++) { %>
+            <span class="btn btn-sm btn-outline-secondary me-1 mb-1 promptExamples"><%= chartHistory[i] %></span>
+          <% } %>
+        </div>
+
+        <div class="collapse mt-2 ps-2 w-100" id="examplesCollapse">
           <div class="fw-medium ms-2">Click it and build it:</div>
-          <span class="btn btn-sm btn-outline-secondary me-1 mb-1">Make a horizontal stacked bar chart of all category totals in USF</span>
-          <span class="btn btn-sm btn-outline-secondary me-1 mb-1">Create a donut chart breaking down the rsf of individual and focus space by subcategory</span>
+          <% 
+            // Array of chart prompts
+            const chartPrompts = [
+              "Give me an office breakdown by department",
+              "Create a donut chart breaking down the RSF of individual and focus space by subcategory",
+              "Make a donut chart of rentable area by space category",
+              "Give me a seat breakdown for collaboration space",
+              "Show a bar chart of assigned and shared seats for workstations and offices",
+              "Break down net area, usable area, and rentable area by area type",
+              "Show a stacked bar chart of rentable area by collaboration and amenity spaces"
+            ];
+
+            // Shuffle and select 3 random prompts
+            const shuffledPrompts = chartPrompts.sort(() => 0.5 - Math.random()).slice(0, 3);
+          %>
+
+          <% shuffledPrompts.forEach(prompt => { %>
+            <span class="btn btn-sm btn-outline-secondary me-1 mb-1 promptExamples"><%= prompt %></span>
+          <% }) %>
         </div>
       </div>
 

@@ -8,6 +8,13 @@ const numOpenCollabsOn = document.getElementById("data").getAttribute("data-numO
 const categoryColorsString = document.getElementById("data").getAttribute("categoryColors");
 let categoryColors = JSON.parse(categoryColorsString);
 
+categoryColors.forEach(c => {
+  c.category = c.category.replace(/\s+/g, '-'); // Assign the modified value back
+});
+
+console.log("Category Colors in script")
+console.log(categoryColors)
+
 const customizeColorModal = document.getElementById('customizeColorModal');
 const myCustomizeColorModal = new bootstrap.Modal(customizeColorModal);
 
@@ -193,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('updateColor').addEventListener('click', async () => {
         await updateCategoryColor();
         setTimeout(() => {
-          letThereBeColor();
+          letThereBeColor(document.getElementById('colorValue').value);
         }, 3000);
       })
 
@@ -1762,7 +1769,7 @@ function fontColorBasedOnBrightness(colorHex) {
   return getBrightness(colorHex) > 128 ? '#000000' : '#FFFFFF';
 }
 
-const letThereBeColor = () => {
+const letThereBeColor = (newColor = '') => {
   const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"]; // Example hex codes
   let backupColorIndex = 0; // Counter for backup colors
   
@@ -1771,7 +1778,7 @@ const letThereBeColor = () => {
   categories.forEach(cat => {
     const button = cat.querySelector('.categoryButton');
     const customizeButton = cat.querySelector('.customizeColor');
-    const spaceCategory = customizeButton.getAttribute('spaceCategory').replace(/-/g, ' '); // Retrieve the category name
+    const spaceCategory = customizeButton.getAttribute('spaceCategory'); // Retrieve the category name
     // const categoryHeaderSpan = cat.querySelector('.categoryCardHeader');
     // const categoryFooter = cat.querySelector('.categoryCardFooter');
 
@@ -1783,7 +1790,18 @@ const letThereBeColor = () => {
 
     if (categoryColorObject && categoryColorObject.color) {
       // If a specific color is set, apply it
-      const colorHex = categoryColorObject.color;
+
+      let colorHex;
+      const categoryName = document.getElementById('modalHeaderCategory').innerText.replace(/\s+/g, '-');
+      console.log("categoryName: ", categoryName)
+      console.log("spaceCategory: ", spaceCategory)
+      if (newColor && categoryName === spaceCategory) {
+        colorHex = newColor;
+      } else {
+        colorHex = categoryColorObject.color;
+      }
+
+      // const colorHex = categoryColorObject.color;
       finalColor = colorHex;
       if (button) {
         button.style.backgroundColor = colorHex

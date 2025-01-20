@@ -967,7 +967,7 @@ module.exports.grabWorkstationsAndOffices = async (scenarioId) => {
         let sharedWorkstations = individualSeatsObject.workstations.shared;
         let assignedOffices = individualSeatsObject.offices.assigned;
         let sharedOffices = individualSeatsObject.offices.shared
-        individualSeats = assignedWorkstations + sharedWorkstations + assignedOffices + sharedOffices
+        let individualSeats = assignedWorkstations + sharedWorkstations + assignedOffices + sharedOffices
         
         assignedWorkstationsObject.totalQty = assignedWorkstations
         assignedWorkstationsObject.spaces.push({ object: defaultWorkstation, qty: assignedWorkstations })

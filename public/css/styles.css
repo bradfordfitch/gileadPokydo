@@ -1108,3 +1108,8 @@ box-shadow: none; /* Removes any additional focus shadow */
   outline: none;
   box-shadow: none;
 }
+
+#pokyAssistantModal .modal-body {
+  overflow-y: hidden;
+}
+

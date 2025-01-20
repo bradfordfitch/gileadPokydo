@@ -38,8 +38,8 @@ module.exports.projectSchema = Joi.object({
         location: Joi.object({
             addressLine1: Joi.string().allow('').max(60).escapeHTML(),
             addressLine2: Joi.string().allow('').max(60).escapeHTML(),
-            city: Joi.string().allow('').max(50).escapeHTML(),
-            state: Joi.string().allow('').max(50).escapeHTML(),
+            city: Joi.string().allow('').max(60).escapeHTML(),
+            state: Joi.string().allow('').max(60).escapeHTML(),
             zip: Joi.number().allow(''),
             country: Joi.string().allow('').max(60).escapeHTML()
         })
@@ -50,7 +50,7 @@ module.exports.projectSchema = Joi.object({
 
 module.exports.scenarioSchema = Joi.object({
     scenario: Joi.object({
-        name: Joi.string().required().max(50).escapeHTML(),
+        name: Joi.string().required().max(60).escapeHTML(),
         flow: Joi.string().required().valid("Headcount", "Area").escapeHTML(),
         targetArea: Joi.object({
             area: Joi.string().optional().allow(null, '')
@@ -66,10 +66,10 @@ module.exports.scenarioSchema = Joi.object({
 module.exports.spaceSchema = Joi.object({
     space: Joi.object({
         onByDefault: Joi.boolean().required(),
-        name: Joi.string().required().max(40).escapeHTML(),
+        name: Joi.string().required().max(60).escapeHTML(),
         category: Joi.string().required().max(40).escapeHTML(),
         subcategory: Joi.string().allow('').optional().max(40).escapeHTML(),
-        style: Joi.string().allow('').optional().max(40).escapeHTML(),
+        style: Joi.string().allow('').optional().max(60).escapeHTML(),
         description: Joi.string().allow('').optional().max(800).escapeHTML(),
         openEnclosed: Joi.string().required().valid("Open", "Enclosed").escapeHTML(),
         seats: Joi.number().min(0).optional().allow(null, ''),
@@ -109,8 +109,8 @@ module.exports.spaceSchema = Joi.object({
 
 module.exports.departmentSchema = Joi.object({
     department: Joi.object({
-        name: Joi.string().required().max(40).escapeHTML(), // Department name is a required string
-        role: Joi.string().allow('').optional().max(40).escapeHTML(), // Role is an optional string, can be empty
+        name: Joi.string().required().max(50).escapeHTML(), // Department name is a required string
+        role: Joi.string().allow('').optional().max(50).escapeHTML(), // Role is an optional string, can be empty
         currentHeadcount: Joi.number().min(0).required(), // Current headcount is a required number, must be zero or positive
         growth: Joi.object({
             typeOfGrowth: Joi.string().valid('Straight-Line', 'Compounding', 'Manual', 'No Growth').required().escapeHTML(), // Growth type is required and must be one of the specified values

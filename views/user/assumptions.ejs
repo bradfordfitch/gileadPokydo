@@ -315,7 +315,7 @@
               id="collapse-<%= category.categoryName.replace(/\s+/g, '-') %>"
               class="accordion-collapse collapse"
               data-bs-parent="#accordionExample">
-              <div class="accordion-body">
+              <div class="accordion-body" style="max-height: 500px;">
                 <a class="btn btn-outline-secondary mb-0 h5" data-bs-toggle="collapse" href="#collapse-filters-<%= category.categoryName.replace(/\s+/g, '-') %>" role="button" aria-expanded="false" >
                   Filters
                 </a>
@@ -363,11 +363,11 @@
                               <div class="col-10 d-flex no-wrap align-items-center py-0">
                                 <div class="d-flex align-items-center">
                                   <p class="m-0 h5">
-                                    <%= space.size && space.size.dimension || '' %> <%= space.style || '' %> <%= space.name || '' %>
+                                    <%= space.size && space.size.dimension || '' %> <%= space.name || '' %> <%= space.style ? `(${space.style})` : '' %>
                                   </p>
                                   <span class="badge ms-1 text-bg-secondary">
                                     <% if (space.size.fixed === true) { %>
-                                      <%= space.size.size %> <%= space.size.unitOfMeasurement === "Square Feet" ? "SF" : "SqM" %>
+                                      <%= space.size.size.toLocaleString("en-US") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "SF" : "SqM" %>
                                     <% } else { %>
                                       Variable Size
                                     <% } %>
@@ -488,6 +488,9 @@
                           <% allOff = false %>
                         <% } %>
                       <% }) %>
+                      <% if (Object.keys(category.subcategories)[0] !== subcategory) { %>
+                        <hr class="mt-2 mb-3">
+                      <% } %>
                       <h5 class="ms-2 subcategoryHeader <%= !allOff ? '' : 'd-none' %>" category="<%= category.categoryName.replace(/\s+/g, '-') %>" subcategory="<%= subcategory.replace(/\s+/g, '-') %>"><%=subcategory%></h5>
                       <% category.subcategories[subcategory].forEach((space) => { %>
                         <div class="col-12 col-xl-6 space-card d-flex <%= space.onByDefault === false ? 'd-none' : '' %>" id="space-card-<%= space._id %>" category="<%= category.categoryName.replace(/\s+/g, '-') %>" onByDefault="<%= space.onByDefault %>" subcategory="<%= space.subcategory.replace(/\s+/g, '-') %>" data-dimension="<%= space.size.dimension %>">
@@ -497,11 +500,11 @@
                                 <div class="col-10 d-flex no-wrap align-items-center py-0">
                                   <div class="d-flex align-items-center">
                                     <p class="m-0 h5">
-                                      <%= space.size && space.size.dimension|| '' %> <%= space.style || '' %> <%= space.name || '' %>
+                                      <%= space.size && space.size.dimension || '' %> <%= space.name || '' %> <%= space.style ? `(${space.style})` : '' %>
                                     </p>
                                     <span class="badge ms-1 text-bg-secondary">
                                       <% if (space.size.fixed === true) { %>
-                                        <%= space.size.size %> <%= space.size.unitOfMeasurement === "Square Feet" ? "SF" : "SqM" %>
+                                        <%= space.size.size.toLocaleString("en-US") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "SF" : "SqM" %>
                                       <% } else { %>
                                         Variable Size
                                       <% } %>
@@ -1501,7 +1504,9 @@
 </div>
 </div>
   
-<!-- Close: Main Card -->  
+
+
+
 
 <!-- Delete SPACE Confirmation Modal -->
 <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">

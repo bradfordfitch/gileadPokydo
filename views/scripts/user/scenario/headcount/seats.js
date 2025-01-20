@@ -742,7 +742,7 @@ const processUserMessage = () => {
 
 const sortingHat = async () => {
   try {
-    const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'HeadcountSeats' });
+    const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'headcountSeats' });
     const validTypes = ["action", "question", "misc"];
 
     if (!data.type || !validTypes.includes(data.type)) {
@@ -762,10 +762,8 @@ const sortingHat = async () => {
 // Question layer
 const questionIntent = async () => {
   try {
-    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "HeadcountSeats" });
+    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "headcountSeats" });
     
-
-
     console.log("data: ", data)
     
     const validIntents = ["definition/validation", "philosophy", "process/diagnostic"];
@@ -796,7 +794,7 @@ const questionIntent = async () => {
 
 const questionAnswer = async (intent, context = 'general') => {
   try {
-    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "HeadcountSeats" });
+    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "headcountSeats" });
 
     // Display overall success message
     addMessage(data, "ai", true);
@@ -999,7 +997,7 @@ const actions = async () => {
     }
 
     // Display overall success message
-    addMessage(data.message || "All actions completed successfully.", "ai");
+    // addMessage(data.message || "All actions completed successfully.", "ai");
     
     if (data.message) {
       chatHistory.push({ role: "assistant", content: data.message })

@@ -23,6 +23,7 @@ const imageFunctions  = require("./controllers/images");
 const area = require("./controllers/area");
 const calculator = require("./controllers/calculator.js");
 const presentation = require("./controllers/presentation.js");
+const chartHelper = require("./controllers/chartHelper.js");
 // const survey = require("./controllers/survey")
 
 const methodOverride = require("method-override");
@@ -53,18 +54,7 @@ fs.readdirSync('./prompts').forEach((file) => {
     prompts[key] = fs.readFileSync(filePath, 'utf8'); // Store file content
 });
 
-// const completion = await openai.chat.completions.create({
-//     model: "gpt-4o-mini",
-//     messages: [
-//         { role: "system", content: "You are a helpful assistant." },
-//         {
-//             role: "user",
-//             content: "Write a haiku about recursion in programming.",
-//         },
-//     ],
-// });
 
-// console.log(completion.choices[0].message);
 
 
 
@@ -501,6 +491,8 @@ const checkProjectCap = catchAsync(async (req, res, next) => {
 // })
 
 app.post('/poky/sortingHat', isLoggedIn, catchAsync(async (req, res) => {
+  console.log("Hit sorting hat")
+  
   const { chatHistory, pageSpecificPrompt } = req.body; // Expect full chat history array
 
   // Validate chat history
@@ -535,54 +527,98 @@ app.post('/poky/sortingHat', isLoggedIn, catchAsync(async (req, res) => {
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       messages: messages,
+      functions: [
+        {
+          name: "identify_message_type",        
+          description: "Determines what type of message the user prompt is",
+          parameters: {                         
+            type: "object",
+            properties: {
+              type: { 
+                type: "string", 
+                description: "The type of user message.",
+                enum: ["action", "question", "misc"],  
+                nullable: false
+              },
+            },
+            required: ["type"]
+          }
+        }
+      ]
+      
     });
 
-    const assistantResponse = completion.choices[0].message.content;
+    const choice = completion.choices[0].message
+
+    let assistantResponse;
+    if (choice.content) {
+        // Case 1: The response is directly in content
+        assistantResponse = choice.content;
+    } else if (choice.function_call && choice.function_call.arguments) {
+        // Case 2: The response is in function_call.arguments
+        try {
+            const parsedArgs = JSON.parse(choice.function_call.arguments);
+            assistantResponse = parsedArgs;  // or extract specific fields if needed
+        } catch (error) {
+            console.error("Failed to parse function arguments:", error);
+        }
+    } else {
+        console.warn("No valid response found.");
+    }
+
+    console.log("Assistant Response:", assistantResponse);
 
     let parsedResponse;
-    try {
-      parsedResponse = JSON.parse(assistantResponse);
-    } catch (error) {
-      console.log("*********")
-      console.log("There was a parsing error. Will retry one more time.")
-      
-      // Retry with a new prompt
-      const retryCompletion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `
-              You returned invalid JSON. Here was your response:
-              ${assistantResponse}
-    
-              Please return valid JSON structured as so:
-              {
-                "type": (ENUM: "action", "question", "misc")
-              }
+    if (typeof assistantResponse === "string") {
+        try {
+            parsedResponse = JSON.parse(assistantResponse);
+        } catch (error) {
+            console.log("*********");
+            console.log("There was a parsing error. Will retry one more time.");
 
-              - The output must always be one of the following:
-                - {"type": "action"}
-                - {"type": "question"}
-                - {"type": "misc"}
-            `
-          },
-          ...chatHistory
-        ],
-      });
+            // Retry with a new prompt
+            const retryCompletion = await openai.chat.completions.create({
+                model: "gpt-4o-mini",
+                messages: [
+                    {
+                        role: "system",
+                        content: `
+                          You returned invalid JSON. Here was your response:
+                          ${assistantResponse}
+                
+                          Please return valid JSON structured as so:
+                          {
+                            "type": (ENUM: "action", "question", "misc")
+                          }
 
-      console.log("Second try:")
-      console.log(retryCompletion.choices[0].message.content)
-    
-      try {
-        // Validate the retried response
-        parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-      } catch (retryError) {
-        console.error("Retry Parsing Error:", retryError.message);
-        return res.status(400).json({
-          message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-        });
-      }
+                          - The output must always be one of the following:
+                            - {"type": "action"}
+                            - {"type": "question"}
+                            - {"type": "misc"}
+
+                        Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
+                        `
+                    },
+                    ...chatHistory,
+                ],
+            });
+
+            console.log("Second try:");
+            console.log(retryCompletion.choices[0].message.content);
+
+            try {
+                // Validate the retried response
+                parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+            } catch (retryError) {
+                console.error("Retry Parsing Error:", retryError.message);
+                return res.status(400).json({
+                    message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+                });
+            }
+        }
+    } else {
+        // If assistantResponse is already an object, assign it directly
+        parsedResponse = assistantResponse;
     }
 
     res.json(parsedResponse);
@@ -594,6 +630,8 @@ app.post('/poky/sortingHat', isLoggedIn, catchAsync(async (req, res) => {
 }));
 
 app.post('/poky/question/intent', isLoggedIn, catchAsync(async (req, res) => {
+  console.log("Question intent and context")
+  
   const { chatHistory, page } = req.body; // Expect full chat history array
 
   // Validate chat history
@@ -601,8 +639,8 @@ app.post('/poky/question/intent', isLoggedIn, catchAsync(async (req, res) => {
     return res.status(400).json({ error: "Chat history is required and should not be empty." });
   }
 
-  const prompt = prompts['questionIntent'];
-  const specificPagePrompt = prompts[`specificPageContext${page}`]
+  const prompt = prompts['questionIntentAndContext'];
+  const specificPagePrompt = prompts[`context-${page}`]
 
   const lastMessage = chatHistory[chatHistory.length - 1]; 
   const priorMessages = chatHistory.slice(0, -1);
@@ -610,7 +648,6 @@ app.post('/poky/question/intent', isLoggedIn, catchAsync(async (req, res) => {
   try {
     const completion = await openai.chat.completions.create({
         model: "gpt-4o-mini",
-
         messages: [
           ...priorMessages,
           {
@@ -623,67 +660,113 @@ app.post('/poky/question/intent', isLoggedIn, catchAsync(async (req, res) => {
           },
           lastMessage
         ],
+        functions: [
+          {
+            name: "questionIntentAndContext",        
+            description: "identify the intent and context of the user message",
+            parameters: {                         
+              type: "object",
+              properties: {
+                intent: { 
+                  type: "string", 
+                  description: "The presumed intent of the user message",
+                  enum: ["definition/validation", "philosophy", "process/diagnostic"],
+                  nullable: false  
+                },
+                context: { 
+                  type: "string", 
+                  description: "Identify if user message is page-specific to current page or is general",
+                  enum: ["general", "page-specific"],
+                  nullable: false
+                }
+              },
+              required: ["intent", "context"]
+            }
+          }
+        ]
     });
 
-    const assistantResponse = completion.choices[0].message.content;
+    const choice = completion.choices[0].message;
 
-    console.log("First API output for intent: ", assistantResponse)
+    let assistantResponse;
+    if (choice.content) {
+        // Case 1: The response is directly in content
+        assistantResponse = choice.content;
+    } else if (choice.function_call && choice.function_call.arguments) {
+        // Case 2: The response is in function_call.arguments
+        try {
+            const parsedArgs = JSON.parse(choice.function_call.arguments);
+            assistantResponse = parsedArgs;  // or extract specific fields if needed
+        } catch (error) {
+            console.error("Failed to parse function arguments:", error);
+        }
+    } else {
+        console.warn("No valid response found.");
+    }
+
+    console.log("Assistant Response:", assistantResponse);
+
 
     let parsedResponse;
-    try {
-      parsedResponse = JSON.parse(assistantResponse);
-    } catch (error) {
-      console.log("*********")
-      console.log("There was a parsing error. Will retry one more time.")
-      
-      // Retry with a new prompt
-      const retryCompletion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `
-              You returned invalid JSON. Here was your response:
-              ${assistantResponse}
-    
-              Please return valid JSON structured as so:
-              {
-                "intent": (ENUM: "definition/validation", "philosophy", "process/diagnostic"),
-                "context": (ENUM: "page-specific", "general")
-              }
+    if (typeof assistantResponse === "string") {
+        try {
+            parsedResponse = JSON.parse(assistantResponse);
+        } catch (error) {
+            console.log("*********");
+            console.log("There was a parsing error. Will retry one more time.");
 
-              - The output must always be one of the following:
-                { "intent": "definition/validation", "context": "page-specific" } 
-                OR
-                { "intent": "definition/validation", "context": "general" } 
-                OR
-                { "intent": "philosophy", "context": "general" } 
-                OR
-                { "intent": "process/diagnostic", "context": "page-specific" }
-                OR
-                { "intent": "process/diagnostic", "context": "general" }
+            // Retry with a new prompt
+            const retryCompletion = await openai.chat.completions.create({
+                model: "gpt-4o-mini",
+                messages: [
+                    {
+                        role: "system",
+                        content: `
+                          You returned invalid JSON. Here was your response:
+                          ${assistantResponse}
 
-            `
-          },
-          ...chatHistory
-        ],
-      });
+                          Please return valid JSON structured as so:
+                          {
+                            "intent": (ENUM: "definition/validation", "philosophy", "process/diagnostic"),
+                            "context": (ENUM: "page-specific", "general")
+                          }
 
-      console.log("Second try:")
-      console.log(retryCompletion.choices[0].message.content)
-    
-      try {
-        // Validate the retried response
-        parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-      } catch (retryError) {
-        console.error("Retry Parsing Error:", retryError.message);
-        return res.status(400).json({
-          message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-        });
-      }
+                          - The output must always be one of the following:
+                            { "intent": "definition/validation", "context": "page-specific" } 
+                            OR
+                            { "intent": "definition/validation", "context": "general" } 
+                            OR
+                            { "intent": "philosophy", "context": "general" } 
+                            OR
+                            { "intent": "process/diagnostic", "context": "page-specific" }
+                            OR
+                            { "intent": "process/diagnostic", "context": "general" }
+                        `,
+                    },
+                    ...chatHistory,
+                ],
+            });
+
+            console.log("Second try:");
+            console.log(retryCompletion.choices[0].message.content);
+
+            try {
+                // Validate the retried response
+                parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+            } catch (retryError) {
+                console.error("Retry Parsing Error:", retryError.message);
+                return res.status(400).json({
+                    message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+                });
+            }
+        }
+    } else {
+        // If assistantResponse is already an object, assign it directly
+        parsedResponse = assistantResponse;
     }
 
     res.json(parsedResponse);
+
   } catch (error) {
     console.error("Error calling question intent OpenAI API:", error);
     res.status(500).json({ error: "Something went wrong. Please try again." });
@@ -704,13 +787,13 @@ app.post('/poky/question/answer', isLoggedIn, catchAsync(async (req, res) => {
     prompt = prompts['philosophy'];
   } else if (intent === 'definition/validation') {
     if (context === 'page-specific') {
-      prompt = prompts[`pageSpecificDefinition${page}`];
+      prompt = prompts[`definition-${page}`];
     } else {
       prompt = prompts['generalDefinition'];
     }
   } else if (intent === 'process/diagnostic') {
     if (context === 'page-specific') {
-      prompt = prompts[`pageSpecificProcess${page}`];
+      prompt = prompts[`process-${page}`];
     } else {
       prompt = prompts['generalProcess'];
     }
@@ -1361,7 +1444,7 @@ app.delete("/user/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => 
 
 // Delete User
 app.delete("/user/owner/:userId", isLoggedIn, isOwner, catchAsync(async (req, res) => {
-  console.log("Hit Dilete User via owner")
+  console.log("Hit Delete User via owner")
   
   const { userId } = req.params;
   console.log(userId)
@@ -3110,7 +3193,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/updateScenarioName", is
 
 // Define Input
 // HEAD
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
 
     console.log("HIT GET HEADCOUNT")
@@ -3276,9 +3359,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
 }));
 
 // AI Version
-app.post(
-  "/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", isLoggedIn, verifyUser, 
-  catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
     const { chatHistory } = req.body; // Expect full chat history array
 
@@ -3469,28 +3550,148 @@ app.post(
               "message": "The prompt does not give me enough information to proceed."
             }
 
-            Only return JSON. Do not include any additional text or explanations.`,
+            ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.`,
           },
           lastMessage
         ],
+        functions: [
+          {
+            name: "populate-headcount-info",
+            description: "Populates headcount information based on user input, including department names, roles, current headcount, and growth details if provided.",
+            parameters: {
+              type: "object",
+              properties: {
+                valid: {
+                  type: "boolean",
+                  description: "Whether the user input contains sufficient headcount information to proceed."
+                },
+                departments: {
+                  type: "array",
+                  description: "An array of department objects with headcount information.",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: {
+                        type: "string",
+                        description: "The name of the department."
+                      },
+                      role: {
+                        type: "string",
+                        description: "The role or seniority level in the department, if specified by the user.",
+                        nullable: true
+                      },
+                      currentHeadcount: {
+                        type: "number",
+                        description: "The current number of people in the department."
+                      },
+                      growth: {
+                        type: "object",
+                        description: "Details about department growth, including type of growth and growth rate.",
+                        properties: {
+                          typeOfGrowth: {
+                            type: "string",
+                            enum: ["Straight-Line", "Compounding", "Manual", "No Growth"],
+                            description: "The type of growth specified or inferred.",
+                            default: "No Growth"
+                          },
+                          growthRate: {
+                            type: "number",
+                            description: "The percentage or number of people by which the department is expected to grow.",
+                            default: 0
+                          }
+                        },
+                        nullable: true
+                      }
+                    },
+                    required: ["name", "currentHeadcount"]
+                  }
+                },
+                message: {
+                  type: "string",
+                  description: "Optional message explaining why the prompt was invalid or incomplete, only included if valid is false.",
+                  nullable: true
+                }
+              },
+              required: ["valid"]
+            }
+          }
+        ]        
       });
 
-      const assistantResponse = completion.choices[0].message.content;
+      //////////////////////////////
 
-      // Log the raw GPT response for debugging
-      console.log("Raw GPT Response:", assistantResponse);
+      const choice = completion.choices[0].message
 
-      // Parse the JSON response
-      let parsedResponse;
-      try {
-        parsedResponse = JSON.parse(assistantResponse);
-      } catch (error) {
-        console.error("Parsing Error:", error.message);
-        return res.status(400).json({
-          message: "AI could not parse your input. Please clarify your request.",
-          rawResponse: assistantResponse,
-        });
-      }   
+    let assistantResponse;
+    if (choice.content) {
+        // Case 1: The response is directly in content
+        assistantResponse = choice.content;
+    } else if (choice.function_call && choice.function_call.arguments) {
+        // Case 2: The response is in function_call.arguments
+        try {
+            const parsedArgs = JSON.parse(choice.function_call.arguments);
+            assistantResponse = parsedArgs;  // or extract specific fields if needed
+        } catch (error) {
+            console.error("Failed to parse function arguments:", error);
+        }
+    } else {
+        console.warn("No valid response found.");
+    }
+
+    console.log("Assistant Response:", assistantResponse);
+
+    let parsedResponse;
+    if (typeof assistantResponse === "string") {
+        try {
+            parsedResponse = JSON.parse(assistantResponse);
+        } catch (error) {
+            console.log("*********");
+            console.log("There was a parsing error. Will retry one more time.");
+
+            // Retry with a new prompt
+            const retryCompletion = await openai.chat.completions.create({
+                model: "gpt-4o-mini",
+                messages: [
+                    {
+                        role: "system",
+                        content: `
+                          You returned invalid JSON. Here was your response:
+                          ${assistantResponse}
+                
+                          Please return valid JSON structured as so:
+                          - valid (boolean): true if the prompt contains sufficient headcount information to create departments; false otherwise.
+                          - departments (array): An array of department objects if valid is true. Each object includes:
+                            - name (string, required)
+                            - role (string, optional; only include if explicitly mentioned)
+                            - currentHeadcount (number, required)
+                            - growth (object, optional) with:
+                                - typeOfGrowth (enum: "Straight-Line", "Compounding", "Manual", "No Growth", default: "Straight-Line"; required; default to "No Growth" if not provided)
+                                - growthRate (number, optional; default to 0 if not provided)
+
+                          (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made)
+                        `
+                    },
+                    ...chatHistory,
+                ],
+            });
+
+            console.log("Second try:");
+            console.log(retryCompletion.choices[0].message.content);
+
+            try {
+                // Validate the retried response
+                parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+            } catch (retryError) {
+                console.error("Retry Parsing Error:", retryError.message);
+                return res.status(400).json({
+                    message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+                });
+            }
+        }
+    } else {
+        // If assistantResponse is already an object, assign it directly
+        parsedResponse = assistantResponse;
+    }
 
       const parsedDepartments = parsedResponse.departments;
 
@@ -3749,7 +3950,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/special
 }));
 
 // ASSUMPTIONS via Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
     // console.log("HIT THE GET ROUTE FOR ASSUMPTIONS")
     // console.log("**********************")
     const { projectId, scenarioId } = req.params;
@@ -4043,7 +4244,7 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
 }));
 
 // Seat Allocation for Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
 
     const project = await Project.findById(projectId);
@@ -4130,9 +4331,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", 
 
 // AI Version of Update Seat Allocation
 // AI Version
-app.post(
-  "/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-helper", isLoggedIn, verifyUser,
-  catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
     const { chatHistory } = req.body; // Expect full chat history array
 
@@ -4141,8 +4340,8 @@ app.post(
       return res.status(400).json({ error: "Chat history is required and should not be empty." });
     }
 
-    console.log("chatHistory")
-    console.log(chatHistory)
+    // console.log("chatHistory")
+    // console.log(chatHistory)
 
     // Validate project and scenario
     let scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -4277,6 +4476,9 @@ app.post(
     // console.log("Current State:")
     // console.log(currentState)
 
+    console.log("State Details:")
+    console.log(stateDetails)
+
     try {
       // Call OpenAI API
       const completion = await openai.chat.completions.create({
@@ -4314,14 +4516,14 @@ app.post(
 
               Smallest Workstation: ${stateDetails.smallestWorkstation}
               Biggest Workstation: ${stateDetails.biggestWorkstation}
-              Next Smallest Workstation: ${stateDetails.nextSmallestWorkstation}
-              Next Biggest Workstation: ${stateDetails.nextBiggestWorkstation}
+              Next Smallest Workstation (a little smaller): ${stateDetails.nextSmallestWorkstation}
+              Next Biggest Workstation (a little bigger): ${stateDetails.nextBiggestWorkstation}
               Key Details for Offices:
 
               Smallest Office: ${stateDetails.smallestOffice}
               Biggest Office: ${stateDetails.biggestOffice}
-              Next Smallest Office: ${stateDetails.nextSmallestOffice}
-              Next Biggest Office: ${stateDetails.nextBiggestOffice}
+              Next Smallest Office (a little smaller): ${stateDetails.nextSmallestOffice}
+              Next Biggest Office (a little bigger): ${stateDetails.nextBiggestOffice}
               Available Workstations: ${promptWorkstations}
               Available Offices: ${promptOffices}
 
@@ -4385,8 +4587,8 @@ app.post(
               Filter the available options to only include workstations (for defaultWorkstation) or offices (for defaultOffice).
               Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
               Locate the current default in this sorted list.
-              For "next smallest": Select the next smaller option. If none exists, return a message indicating no smaller option is available.
-              For "next biggest": Select the next larger option. If none exists, return a message indicating no larger option is available.
+              For "next smallest" or ~"a little smaller": Select the 'next smallest' option. If none exists, return a message indicating no smaller option is available.
+              For "next biggest" or ~"a little bigger": Select the 'next largest' option. If none exists, return a message indicating no larger option is available.
               Return the "spaceId" (the part in parentheses) as the "value" in the action's "data" field. Do not include any additional description or context in the "value" field.
               Data: { "dataType": "string", "value": <spaceId> }
 
@@ -4456,86 +4658,170 @@ app.post(
                     ] 
                 }
 
-              ALWAYS return JSON objects as output. Do not include additional text or explanations. No exceptions.
+              ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
             `
           },
           lastMessage
         ],
+        functions: [
+          {
+            name: "populate_seating_assumptions",
+            description: "Populates seating assumptions and actions based on user input, including workpoint utilization and allocation methods.",
+            parameters: {
+              type: "object",
+              properties: {
+                valid: {
+                  type: "boolean",
+                  description: "Whether the user input contains sufficient information to process seating assumptions."
+                },
+                message: {
+                  type: "string",
+                  description: "Optional clarification or explanation when valid is false or when partial inputs are provided.",
+                  nullable: true
+                },
+                actions: {
+                  type: "array",
+                  description: "An array of detected actions, including updates to seating assumptions, workpoint utilization, and allocation methods.",
+                  items: {
+                    type: "object",
+                    properties: {
+                      action: {
+                        type: "string",
+                        description: "The type of action to be performed, such as setting default workstations, adjusting percentages, or changing allocation methods."
+                      },
+                      data: {
+                        type: "object",
+                        description: "The main data for the action, including the data type and value.",
+                        properties: {
+                          dataType: {
+                            type: "string",
+                            enum: ["string", "percent", "number"],
+                            description: "The type of data being provided (e.g., string, percent, or number)."
+                          },
+                          value: {
+                            type: ["string", "number"],
+                            description: "The value associated with the action."
+                          }
+                        },
+                        required: ["dataType", "value"]
+                      },
+                      moreData: {
+                        type: "object",
+                        description: "Supplementary data for the action, if provided.",
+                        properties: {
+                          dataType: {
+                            type: "string",
+                            enum: ["string", "percent", "number"],
+                            description: "The type of supplementary data."
+                          },
+                          value: {
+                            type: ["string", "number"],
+                            description: "The supplementary value."
+                          }
+                        },
+                        nullable: true
+                      }
+                    },
+                    required: ["action", "data"]
+                  }
+                },
+                individualAllocationMethod: {
+                  type: "string",
+                  description: "The current individual allocation method ('Standard' or 'Advanced'). Always included if relevant.",
+                  enum: ["Standard", "Advanced"],
+                  nullable: true
+                }
+              },
+              required: ["valid", "actions"]
+            }
+          }
+        ]        
       });
 
-      const assistantResponse = completion.choices[0].message.content;
+      ///////////////////////////////////////
+      const choice = completion.choices[0].message
 
-      // Log the raw GPT response for debugging
-      console.log("Raw GPT Response:", assistantResponse);
-
-      // Parse the JSON response
-      let parsedResponse;
-      try {
-        // First attempt to parse the JSON
-        parsedResponse = JSON.parse(assistantResponse);
-      } catch (error) {
-        console.log("*********")
-        console.log("There was a parsing error")
-        // console.error("JSON Parsing Error:", error.message);
-      
-        // Log the invalid JSON for debugging
-        // console.error("Raw GPT Response:", assistantResponse);
-      
-        // Retry with a new prompt
-        const retryCompletion = await openai.chat.completions.create({
-          model: "gpt-4o-mini",
-          messages: [
-            {
-              role: "system",
-              content: `
-                You returned invalid JSON. Here was your response:
-                ${assistantResponse}
-      
-                Please return valid JSON structured as so:
-                "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
-                "message" (string, optional):
-                  - Included only if "valid = false". Provides:
-                  - Answers to user questions or clarification if the input is unclear.
-                  - Prompts to clarify incomplete inputs.
-
-                "actions" (array): An array of objects representing detected actions. Each action includes:
-                  - "action" (string, required): Action type.
-                  - "data" (object, required): Includes:
-                    - "dataType" (ENUM: "string", "percent", "number")
-                    - "value" (string or number)
-                  - "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
-              `
-            },
-            ...chatHistory
-          ],
-        });
-
-        console.log("Second try:")
-        console.log(retryCompletion.choices[0].message.content)
-      
-        try {
-          // Validate the retried response
-          parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-        } catch (retryError) {
-          console.error("Retry Parsing Error:", retryError.message);
-          return res.status(400).json({
-            message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-            rawResponse: retryCompletion.choices[0].message.content,
-            errorDetails: retryError.message,
-          });
-        }
+      let assistantResponse;
+      if (choice.content) {
+          // Case 1: The response is directly in content
+          assistantResponse = choice.content;
+      } else if (choice.function_call && choice.function_call.arguments) {
+          // Case 2: The response is in function_call.arguments
+          try {
+              const parsedArgs = JSON.parse(choice.function_call.arguments);
+              assistantResponse = parsedArgs;  // or extract specific fields if needed
+          } catch (error) {
+              console.error("Failed to parse function arguments:", error);
+          }
+      } else {
+          console.warn("No valid response found.");
       }
+
+      console.log("Assistant Response:", assistantResponse);
+
+      let parsedResponse;
+      if (typeof assistantResponse === "string") {
+          try {
+              parsedResponse = JSON.parse(assistantResponse);
+          } catch (error) {
+              console.log("*********");
+              console.log("There was a parsing error. Will retry one more time.");
+
+              // Retry with a new prompt
+              const retryCompletion = await openai.chat.completions.create({
+                  model: "gpt-4o-mini",
+                  messages: [
+                      {
+                          role: "system",
+                          content: `
+                            You returned invalid JSON. Here was your response:
+                            ${assistantResponse}
+                  
+                            Please return valid JSON structured as so:
+                            "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+                            "message" (string, optional):
+                              - Included only if "valid = false". Provides:
+                              - Answers to user questions or clarification if the input is unclear.
+                              - Prompts to clarify incomplete inputs.
+
+                            "actions" (array): An array of objects representing detected actions. Each action includes:
+                              - "action" (string, required): Action type.
+                              - "data" (object, required): Includes:
+                                - "dataType" (ENUM: "string", "percent", "number")
+                                - "value" (string or number)
+                              - "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+
+                            (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made)
+                          `
+                      },
+                      ...chatHistory,
+                  ],
+              });
+
+              console.log("Second try:");
+              console.log(retryCompletion.choices[0].message.content);
+
+              try {
+                  // Validate the retried response
+                  parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+              } catch (retryError) {
+                  console.error("Retry Parsing Error:", retryError.message);
+                  return res.status(400).json({
+                      message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+                  });
+              }
+          }
+      } else {
+          // If assistantResponse is already an object, assign it directly
+          parsedResponse = assistantResponse;
+      }
+      
+      ///////////////////////////////////////
 
       // Identify and Validate Actions
       let actions;
       let hasActions = false;
       
-      // if (!Array.isArray(actions) || actions.length === 0) {
-      //   return res.status(400).json({
-      //     message: "No actions could be made. Please clarify your input.",
-      //     rawResponse: assistantResponse,
-      //   });
-      // }
       if (Array.isArray(parsedResponse.actions) && parsedResponse.actions.length >= 0) {
         actions = parsedResponse.actions
         hasActions = true;
@@ -4636,6 +4922,8 @@ app.post(
             let dataIsValid = false;
   
             const specificAction = potentialActions[action]
+
+            console.log("Specific action found: ", specificAction)
   
             if (specificAction.needsMoreData) {
               // Validate moreData
@@ -4650,6 +4938,8 @@ app.post(
             } else {
               // Validate data
               const { dataType, value } = data
+              console.log("Doesn't need more data")
+              console.log("Data Type:", dataType)
   
               if (dataType === 'number') {
                 if (isValidNumber(value)) {
@@ -4666,19 +4956,25 @@ app.post(
               }
   
               if (dataType === 'string') {
+                console.log("Data type is string")
+                console.log("Value is: ", value)
+                console.log("Value Length is: ", value.length)
                 if (value.length > 0) {
                   dataIsValid = true
+                } else {
+                  console.log("Not a valid string")
                 }
               }
             } 
   
-            if (!dataIsValid) {
+            if (dataIsValid === false) {
               return res.status(400).json({
                 message: "The data provided was not valid for the intended action.",
                 rawResponse: assistantResponse,
               });
             }
   
+
             // 3. How may I transfer your call?
             switch (action) {
               case "individualAllocationMethod":
@@ -4693,6 +4989,7 @@ app.post(
                   const workstation = scenario.spaces.id(data.value);
                   scenario.defaultSeating.defaultWorkstation = workstation;
                 } else {
+                  console.log("Workstation wasn't found!")
                   dataIsValid = false;
                 }
                 break;
@@ -4701,6 +4998,7 @@ app.post(
                   const office = scenario.spaces.id(data.value);
                   scenario.defaultSeating.defaultOffice = office;
                 } else {
+                  console.log("Office wasn't found!")
                   dataIsValid = false;
                 }
                 break;
@@ -4747,9 +5045,9 @@ app.post(
                 console.log(`Something went wrong for ${action} action.`)
             }
   
-            if (!dataIsValid) {
+            if (dataIsValid === false) {
               return res.status(400).json({
-                message: "The data provided was not valid for the intended action.",
+                message: "We couldn't save changes to scenario object due to some issue.",
                 rawResponse: assistantResponse,
               });
             }
@@ -4810,8 +5108,6 @@ app.post(
                 `Set workpoint utilization for ${value} to ${moreData.value}%`
         }
       };
-
-      
 
       res.json({
         valid: parsedResponse.valid,
@@ -4945,9 +5241,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
   }
 }));
 
-app.post(
-  "/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/ai-helper", isLoggedIn, verifyUser,
-  catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
     const { chatHistory } = req.body; // Expect full chat history array
 
@@ -4956,8 +5250,8 @@ app.post(
       return res.status(400).json({ error: "Chat history is required and should not be empty." });
     }
 
-    console.log("Chat History:")
-    console.log(chatHistory)
+    // console.log("Chat History:")
+    // console.log(chatHistory)
 
     // Validate project and scenario
     let scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -5174,74 +5468,93 @@ app.post(
               User input: "Collab ratio to 1"
               Output: { "valid": true, "actions": [ { "action": "collaborationAllocationMethod", "data": { "dataType": "string", "value": "Target Collaboration Ratio" }, "moreData": { "dataType": "", "value": "" } }, { "action": "targetCollaborationRatio", "data": { "dataType": "number", "value": "1" }, "moreData": { "dataType": "", "value": "" }} ] }
 
-              ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers.). No exceptions.
+              ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
             `
           },
           lastMessage
         ],
       });
 
-      const assistantResponse = completion.choices[0].message.content;
+      //////////////////////
 
-      // Log the raw GPT response for debugging
-      console.log("Raw GPT Response:", assistantResponse);
+      const choice = completion.choices[0].message
 
-      // Parse the JSON response
-      let parsedResponse;
-      try {
-        // First attempt to parse the JSON
-        parsedResponse = JSON.parse(assistantResponse);
-      } catch (error) {
-        console.log("*********")
-        console.log("There was a parsing error")
-        
-        // If first response is not valid JSON, try one more time
-        // Retry with a new prompt
-        const retryCompletion = await openai.chat.completions.create({
-          model: "gpt-4o-mini",
-          messages: [
-            {
-              role: "system",
-              content: `
-                You returned invalid JSON. Here was your response:
-                ${assistantResponse}
-      
-                Please return valid JSON structured as so:
-                "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
-                "message" (string, optional):
-                  - Included only if "valid = false". Provides:
-                  - Answers to user questions or clarification if the input is unclear.
-                  - Prompts to clarify incomplete inputs.
-
-                "actions" (array): An array of objects representing detected actions. Each action includes:
-                  - "action" (string, required): Action type.
-                  - "data" (object, required): Includes:
-                    - "dataType" (ENUM: "string", "percent", "number")
-                    - "value" (string or number)
-                  - "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
-                
-                 (Do NOT wrap the JSON response in triple backticks or any code block markers.)
-              `
-            },
-            ...chatHistory
-          ],
-        });
-
-        console.log("Second try:")
-        console.log(retryCompletion.choices[0].message.content)
-      
-        try {
-          // Validate the retried response
-          parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-        } catch (retryError) {
-          console.error("Retry Parsing Error:", retryError.message);
-          return res.status(400).json({
-            message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-            rawResponse: retryCompletion.choices[0].message.content,
-            errorDetails: retryError.message,
-          });
-        }
+      let assistantResponse;
+      if (choice.content) {
+          // Case 1: The response is directly in content
+          assistantResponse = choice.content;
+      } else if (choice.function_call && choice.function_call.arguments) {
+          // Case 2: The response is in function_call.arguments
+          try {
+              const parsedArgs = JSON.parse(choice.function_call.arguments);
+              assistantResponse = parsedArgs;  // or extract specific fields if needed
+          } catch (error) {
+              console.error("Failed to parse function arguments:", error);
+          }
+      } else {
+          console.warn("No valid response found.");
       }
+  
+      console.log("Assistant Response:", assistantResponse);
+  
+      let parsedResponse;
+      if (typeof assistantResponse === "string") {
+          try {
+              parsedResponse = JSON.parse(assistantResponse);
+          } catch (error) {
+              console.log("*********");
+              console.log("There was a parsing error. Will retry one more time.");
+  
+              // Retry with a new prompt
+              const retryCompletion = await openai.chat.completions.create({
+                  model: "gpt-4o-mini",
+                  messages: [
+                      {
+                          role: "system",
+                          content: `
+                            You returned invalid JSON. Here was your response:
+                            ${assistantResponse}
+                  
+                            Please return valid JSON structured as so:
+                            "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+                            "message" (string, optional):
+                              - Included only if "valid = false". Provides:
+                              - Answers to user questions or clarification if the input is unclear.
+                              - Prompts to clarify incomplete inputs.
+
+                            "actions" (array): An array of objects representing detected actions. Each action includes:
+                              - "action" (string, required): Action type.
+                              - "data" (object, required): Includes:
+                                - "dataType" (ENUM: "string", "percent", "number")
+                                - "value" (string or number)
+                              - "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+                            
+                            (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made)
+                          `
+                      },
+                      ...chatHistory,
+                  ],
+              });
+  
+              console.log("Second try:");
+              console.log(retryCompletion.choices[0].message.content);
+  
+              try {
+                  // Validate the retried response
+                  parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+              } catch (retryError) {
+                  console.error("Retry Parsing Error:", retryError.message);
+                  return res.status(400).json({
+                      message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+                  });
+              }
+          }
+      } else {
+          // If assistantResponse is already an object, assign it directly
+          parsedResponse = assistantResponse;
+      }
+      
+      //////////////////////
 
       // Identify and Validate Actions
       let actions;
@@ -5581,6 +5894,15 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
   if (!user) {
     return res.json({ status: "error", message: "User not found" });
   }
+
+  // if (!user.chartHistory) {
+  //   console.log("No chart history")
+  //   user.chartHistory = [];
+  //   await user.save();
+  // } else {
+  //   console.log("Chart History:")
+  //   console.log(user.chartHistory)
+  // }
   
   const account = await Company.findById(user.account._id)
 
@@ -5840,9 +6162,6 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
   res.render("user/scenario/headcount/program", {
     projectId,
     projectName: project.name,
-
-
-
     scenarioId,
     programHelper,
     departments: scenario.departments,
@@ -5875,7 +6194,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     financials: scenario.financials,
     currentRentable: project.currentRentable,
     currentNumFloors: project.currentNumFloors,
-    currency: project.currency
+    currency: project.currency,
+    chartHistory: user.chartHistory ? user.chartHistory : [] 
   });
    
 }));
@@ -5987,7 +6307,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/saveTotalCost", isLogge
   res.json({ success: true });
 }))
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const project = await Project.findById(projectId);
   if(!project) {
@@ -6259,7 +6579,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
 }));
 
 // Seat Allocation for Headcount Route BY DEPARTMENT
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   
   const project = await Project.findById(projectId);
@@ -6507,7 +6827,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", i
 }));
 
 // AREA
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   console.log("*****************")
   console.log("*****************")
   console.log("*****************")
@@ -7156,9 +7476,11 @@ app.put("/user/scenarios/:scenarioId/updateCategoryOrder", isLoggedIn, verifyUse
 
   // Step 2: Sort the spaces based on the category order
   const orderedSpaces = scenario.spaces.sort((a, b) => {
+    const categoryA = a.category.replace(/\s+/g, '-'); 
+    const categoryB = b.category.replace(/\s+/g, '-'); 
     // Retrieve the order for each category from the mapping
-    const orderA = categoryOrderMap[a.category];
-    const orderB = categoryOrderMap[b.category];
+    const orderA = categoryOrderMap[categoryA];
+    const orderB = categoryOrderMap[categoryB];
 
     // Compare the order numbers
     return orderA - orderB;
@@ -12470,87 +12792,327 @@ app.put("/users/updateReportColor", isLoggedIn, catchAsync(async (req, res) => {
 
 // Custom Chart Builder Functions
 //// Phase 1: Determine validity, chart type, data required
-app.post('/poky/charts/diagnose', isLoggedIn, catchAsync(async (req, res) => {
+app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req, res) => {
   console.log("Hit diagnose chart");
 
-  const { chatHistory } = req.body; // Expect full chat history array
+  const { apiObject } = req.body; // apiObject is just the user's message already in the object structure that goes into array
+  const { scenarioId } = req.params;
 
   // Validate chat history
-  if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
-    return res.status(400).json({ error: "Chat history is required and should not be empty." });
+  if (!apiObject || !apiObject.role || !apiObject.content) {
+    console.log("No user prompt")
+    return res.status(400).json({ error: "Invalid api object" });
+  } else {
+    console.log("User prompt: ", apiObject)
   }
 
-  const prompt = prompts['chartBuilderDiagnose'];
+  if (!scenarioId) {
+    return res.status(400).json({ error: "Missing scenario id" })
+  }
+
+  const project = await Project.findOne({ scenarios: scenarioId })
+
+  const { shortRentableUnitOfMeasurement, shortUsableUnitOfMeasurement, shortNetUnitOfMeasurement } = project;
   
-  const lastMessage = chatHistory[chatHistory.length - 1]; 
-  const priorMessages = chatHistory.slice(0, -1);
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  const hasDepartments = scenario.departments.length > 0 || scenario.flow === 'Headcount'
+
+  const prompt = prompts['chartBuilderDiagnoseNEW'];
+
+  // Grab data that goes into prompt
+  let spaceCategories = [];
+  let spaceSubcategories = [];  
+  let spaceCategoryAndSubcategory = [];
+  let componentCategories = [];
+
+  scenario.spaces.forEach(space => {
+    const { category } = space;
+    if (!spaceCategories.includes(category)) {
+      spaceCategories.push(category);
+    }
+
+    if (!spaceSubcategories.includes(space.subcategory) && space.subcategory) {
+      spaceSubcategories.push(space.subcategory);
+      spaceCategoryAndSubcategory.push(`${space.subcategory} (${category})`)
+    }
+
+    if (space.attributes && space.attributes.length > 0) {
+      space.attributes.forEach(attribute => {
+        if (!componentCategories.includes(attribute.category)) {
+          componentCategories.push(attribute.category);
+        }
+      })
+    }
+  })
+
+  let departments = [];
+  if (hasDepartments) {
+    scenario.departments.forEach(department => {
+      departments.push(department.name);
+    })
+  } else {
+    departments.push("There are no departments in this scenario so if the user request is related to departments, set valid to false and explain to the user this is the issue.")
+  }
+
+  const populatedPrompt = prompt
+  .replace('${spaceCategories}', spaceCategories)
+  .replace('${spaceCategoryAndSubcategory}', spaceCategoryAndSubcategory)
+  .replace('${departments}', departments)
+  .replace('${componentCategories}', componentCategories)
+  .replace('${shortRentableUnitOfMeasurement}', shortRentableUnitOfMeasurement)
+  .replace('${shortUsableUnitOfMeasurement}', shortUsableUnitOfMeasurement)
+  .replace('${shortNetUnitOfMeasurement}', shortNetUnitOfMeasurement);
+  
+  // const lastMessage = chatHistory[chatHistory.length - 1]; 
+  // const priorMessages = chatHistory.slice(0, -1);
 
   try {
     const messages = [
-      ...priorMessages,
-      { role: "system", content: prompt }
+      { role: "system", content: populatedPrompt },
+      apiObject
     ];
-  
-    messages.push(lastMessage);
+
+    console.log("messages:")
+    console.log(messages)
   
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
-      messages: messages,
+      messages,
+      functions: [
+        {
+          name: "create_chart_response",
+          description: "Diagnoses the chart request and provides structured details including validity, chart type, required category, value type, filters, and an optional message.",
+          parameters: {
+            type: "object",
+            properties: {
+              valid: { 
+                type: "boolean", 
+                description: "Indicates if the chart request is valid (true) or invalid (false)." 
+              },
+              chartType: { 
+                type: "string", 
+                description: "The type of chart to create. Possible values: 'hsbc', 'bar', 'donut'. Default is 'hsbc' if unspecified.",
+                enum: ["hsbc", "bar", "donut"]
+              },
+              category: {
+                type: "string",
+                description: "The category of data to group by.",
+                enum: [
+                  "spaceCategory",               // High-level space categories
+                  "spaceSubcategory",            // Detailed space subcategories
+                  "department",                  // Grouping by department
+                  "componentCategory",           // Space component categories
+                  "financialCategory",           // Financial data grouping
+                  "workstationsAndOffices",      // Combined group of workstations and offices
+                  "workstationsAndOfficesByAssignment", // Breakdown by assignment (e.g., assigned/shared)
+                  "areaType"                     // Breakdowns of area types (net, usable, rentable)
+                ]
+              },
+              valueType: {
+                type: "string",
+                description: "The type of value to measure. Examples include rentable area, usable area, seats, or monetary values.",
+                enum: [
+                  "rentableArea",                 // Rentable area
+                  "usableArea",                   // Usable area
+                  "netArea",                      // Net area
+                  "seats",                        // Total seats
+                  "workpoints",                   // Workpoints count
+                  "settings",                     // Count of spaces/settings
+                  "money",                        // Cost or financial values
+                  "workstations",                 // Seat count specific to workstations
+                  "offices",                      // Seat count specific to offices
+                  "components",                   // Component breakdown
+                  "area"                          // Generic area breakdown (net, usable, rentable)
+                ]
+              },
+              isFiltered: {
+                type: "boolean",
+                description: "Indicates if the chart includes a filter (true) or not (false)."
+              },
+              filterCategory: {
+                type: "string",
+                description: "The category being filtered if a filter is applied. Examples include space categories or departments.",
+                enum: [
+                  "spaceCategory",                // High-level space category filtering
+                  "spaceSubcategory",             // Space subcategory filtering
+                  "department",                   // Department-level filtering
+                  "componentCategory"             // Filtering by component category
+                ]
+              },
+              byOnly: {
+                type: "array",
+                description: "Specific items to include in the filter.",
+                items: { type: "string" }
+              },
+              everythingExcept: {
+                type: "array",
+                description: "Specific items to exclude in the filter.",
+                items: { type: "string" }
+              },
+              message: { 
+                type: "string", 
+                description: "Optional message for invalid requests or additional clarification for valid ones." 
+              },
+              title: { 
+                type: "string", 
+                description: "Optional chart title for valid requests to describe the chart in 10 or fewer words" 
+              }
+            },
+            required: ["valid", "chartType", "category", "valueType", "isFiltered"]
+          }
+        }
+      ]
+      
     });
 
-    const assistantResponse = completion.choices[0].message.content;
+    ////////////
 
-    let parsedResponse;
-    try {
-      parsedResponse = JSON.parse(assistantResponse);
-      console.log("Parsed Response: ", parsedResponse)
-    } catch (error) {
-      console.log("*********")
-      console.log("There was a parsing error. Will retry one more time.")
-      
-      // Retry with a new prompt
-      const retryCompletion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `
-              You returned invalid JSON. Here was your response:
-              ${assistantResponse}
-    
-              Please return valid JSON structured as so:
-              { 
-                "valid": true/false,
-                "chartType": (ENUM: "hsbc", "bar", "donut"),
-                "categories": ["category1", "category2", ...],
-                "valueType": (ENUM: "rentable area", "usable area", "net area", "seats", "workpoints", "money"),
-                "message": "optional message if valid = false" 
-              }
-            `
-          },
-          ...chatHistory
-        ],
-      });
+    const choice = completion.choices[0].message
 
-      console.log("Second try:")
-      console.log(retryCompletion.choices[0].message.content)
-    
-      try {
-        // Validate the retried response
-        parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-      } catch (retryError) {
-        console.error("Retry Parsing Error:", retryError.message);
-        return res.status(400).json({
-          message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-        });
-      }
+    let assistantResponse;
+    if (choice.content) {
+        // Case 1: The response is directly in content
+        assistantResponse = choice.content;
+    } else if (choice.function_call && choice.function_call.arguments) {
+        // Case 2: The response is in function_call.arguments
+        try {
+            const parsedArgs = JSON.parse(choice.function_call.arguments);
+            assistantResponse = parsedArgs;  // or extract specific fields if needed
+        } catch (error) {
+            console.error("Failed to parse function arguments:", error);
+        }
+    } else {
+        console.warn("No valid response found.");
     }
 
-    res.json(parsedResponse);
+    console.log("Assistant Response:", assistantResponse);
 
+    let parsedResponse;
+    if (typeof assistantResponse === "string") {
+        try {
+            parsedResponse = JSON.parse(assistantResponse);
+        } catch (error) {
+            console.log("*********");
+            console.log("There was a parsing error. Will retry one more time.");
+
+            // Retry with a new prompt
+            const retryCompletion = await openai.chat.completions.create({
+                model: "gpt-4o-mini",
+                messages: [
+                    {
+                        role: "system",
+                        content: `
+                          You returned invalid JSON. Here was your response:
+                          ${assistantResponse}
+                
+                          Please return valid JSON structured as so:
+                          { 
+                            "valid": true/false,
+                            "chartType": (ENUM: "hsbc", "bar", "donut"),
+                            "categories": ["category1", "category2", ...],
+                            "valueType": (ENUM: "rentable area", "usable area", "net area", "seats", "workpoints", "money"),
+                            "message": "optional message if valid = false" 
+                          }
+
+                          Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
+                        `
+                    },
+                    ...chatHistory,
+                ],
+            });
+
+            console.log("Second try:");
+            console.log(retryCompletion.choices[0].message.content);
+
+            try {
+                // Validate the retried response
+                parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+            } catch (retryError) {
+                console.error("Retry Parsing Error:", retryError.message);
+                return res.status(400).json({
+                    message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+                });
+            }
+        }
+    } else {
+        // If assistantResponse is already an object, assign it directly
+        parsedResponse = assistantResponse;
+    }
+    
+    // If the chart is valid, save it to user history.
+    if (parsedResponse && parsedResponse.valid) {
+      console.log("Saving chart prompt to user history...")
+      const id = res.locals.currentUser._id; // or req.user._id
+      const user = await User.findById(id)
+
+      if (!user) {
+        return res.status(400).json({ error: "Couldn't find the user" })
+      }
+      
+      if (user.chartHistory) {
+        if (!user.chartHistory.includes(apiObject.content)) {
+          if (user.chartHistory.length < 5) {
+            user.chartHistory.push(apiObject.content)
+          } else {
+            user.chartHistory.shift(); // Removes the first (oldest) item
+            user.chartHistory.push(apiObject.content); // Adds the new item
+          }
+          console.log("Prompt added to chart history")
+        } else {
+          console.log("Chart history already has prompt")
+        }
+      } else {
+        console.log("No chart history")
+        user.chartHistory = [];
+      }
+
+      await user.save();
+    }
+
+    const { chartType, category, valueType, isFiltered } = parsedResponse;
+    const comboValidity = chartHelper.checkComboValidity(category, valueType)
+    const filterValidity = !isFiltered || (scenario.flow === 'Area' && parsedResponse.filterCategory === 'department') || chartHelper.checkFilterValidity(parsedResponse.filterCategory, valueType, category)
+    console.log("Combo Valid: ", comboValidity)
+    console.log("Filter Valid: ", filterValidity)
+
+    if (!comboValidity || !filterValidity) {
+      console.log("Something isn't valid")
+    }
+
+    
+
+    // if (comboValidity) {
+    //   // Verify filter validity
+    //   // if (parsedResponse.isFiltered) {
+    //   //   // Make Sure Filter is Filterable
+    //   //   const validCategories = ['spaceCategory', 'spaceSubcategory', 'department', 'componentCategory'];
+    //   //   if (parsedResponse.filterCategory && validCategories.includes(parsedResponse.filterCategory)) {
+          
+    //   //   }
+    //   // }
+    // } else {
+    //   // Throw an error
+    //   everythingIsValid = false;
+    // }
+    console.log("****************")
+    console.log("****************")
+    console.log("****************")
+    console.log("Grabbing Data...")
+
+    let chartData;
+
+    if (comboValidity && filterValidity) {
+      chartData = await chartHelper.grabChartData(scenarioId, category, valueType, isFiltered, parsedResponse.filterCategory, parsedResponse.byOnly.length > 0 ? parsedResponse.byOnly : [], parsedResponse.everythingExcept.length > 0 ? parsedResponse.everythingExcept : [] )
+    } else {
+      console.log("Not a valid combo")
+      return
+    }
+
+    /////////
+    res.json({ chartData, chartType });
   } catch (error) {
     console.error("Error calling OpenAI API:", error);
-    res.status(500).json({ error: "Something went wrong. Please try again." });
+    res.status(500).json({ error: error.message});
   }
 }));
 
@@ -12592,9 +13154,10 @@ app.post('/poky/charts/prepare/:scenarioId', isLoggedIn, catchAsync(async (req, 
 
   try {
     const messages = [
-      ...priorMessages,
+      // ...priorMessages,
       { role: "system", content: prompt },
-      { role: "system", content: chartTypeDetailsPrompt }
+      { role: "system", content: chartTypeDetailsPrompt },
+      { role: "system", content: chartValueTypePrompt }
     ];
 
     for (let c = 0; c < categories.length; c++) {
@@ -12609,7 +13172,7 @@ app.post('/poky/charts/prepare/:scenarioId', isLoggedIn, catchAsync(async (req, 
           data += `There are ${scenario.categoryTotals.size} categories, so the 'data' array should contain ${scenario.categoryTotals.size} objects in it unless some categories were explicitly filtered out by user.\n`;
           data += `Here are area totals by space category: ${JSON.stringify(Object.fromEntries(scenario.categoryTotals))} **END OF TOTALS**\n`;
           data += `Here are total seats and efficiency by space category (workpoints for a category = total seats for category * (efficiency / 100), rounded to nearest whole): ${JSON.stringify(Object.fromEntries(scenario.workpoints))} **END OF SEATS & WORKPOINTS**\n`;
-          data += `Category colors: ${scenario.categoryColors}`
+          data += `Here are the colors for categories (used for the color argument in data array for chart...if there is a match use it): ${scenario.categoryColors}`
           break;
         case "spaceSubcategory":
 
@@ -12626,73 +13189,98 @@ app.post('/poky/charts/prepare/:scenarioId', isLoggedIn, catchAsync(async (req, 
 
       if (prompt) { // Ensure the prompt exists
           prompt += data; // Append the data to the prompt
-          console.log("Adjusted prompt: ", prompt)
+          // console.log("Adjusted prompt: ", prompt)
           messages.push({ role: "system", content: prompt });
       }
     }
-  
-
-    messages.push({ role: "system", content: chartValueTypePrompt })
 
     // Final message is the last user message
     messages.push(lastMessage);
 
-    // console.log("******************")
-    // console.log("messages")
-    // console.log(messages)
-    // console.log("******************")
+    console.log("******************")
+    console.log("messages")
+    console.log(messages)
+    console.log("******************")
   
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       messages: messages,
     });
 
-    const assistantResponse = completion.choices[0].message.content;
+    ///////////////////
+    const choice = completion.choices[0].message
+
+    let assistantResponse;
+    if (choice.content) {
+        // Case 1: The response is directly in content
+        assistantResponse = choice.content;
+    } else if (choice.function_call && choice.function_call.arguments) {
+        // Case 2: The response is in function_call.arguments
+        try {
+            const parsedArgs = JSON.parse(choice.function_call.arguments);
+            assistantResponse = parsedArgs;  // or extract specific fields if needed
+        } catch (error) {
+            console.error("Failed to parse function arguments:", error);
+        }
+    } else {
+        console.warn("No valid response found.");
+    }
+
+    console.log("Assistant Response:", assistantResponse);
 
     let parsedResponse;
-    try {
-      parsedResponse = JSON.parse(assistantResponse);
-      console.log("Parsed Response: ", parsedResponse)
-    } catch (error) {
-      console.log("*********")
-      console.log("There was a parsing error. Will retry one more time.")
-      
-      // Retry with a new prompt
-      const retryCompletion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `
-              You returned invalid JSON. Here was your response:
-              ${assistantResponse}
-    
-              Please return valid JSON structured as so:
-              { 
-                  "valid": true/false,
-                  "data": [{ "label": "<category name>", "value": <number>, "color": "<hex code, including #>"}],
-                  "arguments": { "<argument name>": <boolean> },
-                  "message": "optional message if valid = false"
-              }
-            `
-          },
-          ...chatHistory
-        ],
-      });
+    if (typeof assistantResponse === "string") {
+        try {
+            parsedResponse = JSON.parse(assistantResponse);
+        } catch (error) {
+            console.log("*********");
+            console.log("There was a parsing error. Will retry one more time.");
 
-      console.log("Second try:")
-      console.log(retryCompletion.choices[0].message.content)
-    
-      try {
-        // Validate the retried response
-        parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-      } catch (retryError) {
-        console.error("Retry Parsing Error:", retryError.message);
-        return res.status(400).json({
-          message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-        });
-      }
+            // Retry with a new prompt
+            const retryCompletion = await openai.chat.completions.create({
+                model: "gpt-4o-mini",
+                messages: [
+                    {
+                        role: "system",
+                        content: `
+                          You returned invalid JSON. Here was your response:
+                          ${assistantResponse}
+                
+                          Please return valid JSON structured as so:
+                          { 
+                              "valid": true/false,
+                              "data": [{ "label": "<category name>", "value": <number>, "color": "<hex code, including #>"}],
+                              "arguments": { "<argument name>": <boolean> },
+                              "message": "optional message if valid = false",
+                              "title": "Title for the chart which is required whenever valid = true"
+                          }
+
+                          Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
+                        `
+                    },
+                    ...chatHistory,
+                ],
+            });
+
+            console.log("Second try:");
+            console.log(retryCompletion.choices[0].message.content);
+
+            try {
+                // Validate the retried response
+                parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+            } catch (retryError) {
+                console.error("Retry Parsing Error:", retryError.message);
+                return res.status(400).json({
+                    message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+                });
+            }
+        }
+    } else {
+        // If assistantResponse is already an object, assign it directly
+        parsedResponse = assistantResponse;
     }
+
+    ///////////////////
 
     res.json(parsedResponse);
 

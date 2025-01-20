@@ -53,10 +53,10 @@ const calcPopulations = async (scenario) => {
 
 
 const calcIndividualSpace = async (scenario) => {
-    console.log("************************");
-    console.log("************************");
-    console.log("************************");
-    console.log("Hit calc individual space");
+    // console.log("************************");
+    // console.log("************************");
+    // console.log("************************");
+    // console.log("Hit calc individual space");
     // console.log("Scenario Design Assumptions: ", scenario.designAssumptions)
     const { openCirculation, enclosedCirculation, lossFactor, individualAllocation } = scenario.designAssumptions;
   
@@ -836,11 +836,11 @@ module.exports.exportCalculateWorkpoints = async (scenarioId) => {
       }
   }
 
-  console.log("scenario.workpoints");
-  console.log(scenario.workpoints);
+  // console.log("scenario.workpoints");
+  // console.log(scenario.workpoints);
 
-  console.log("Total Workpoints:");
-  console.log(scenario.totalWorkpoints)
+  // console.log("Total Workpoints:");
+  // console.log(scenario.totalWorkpoints)
 
   await scenario.save();
 };
