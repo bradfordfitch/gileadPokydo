@@ -135,8 +135,4 @@ KNOWLEDGE:
             * All data is encrypted at rest and in transit
             * Projects are only accessible by users in a given company account with expressed access
                 ** Account owners have access to all projects within their account
-
-
-
-
 ------

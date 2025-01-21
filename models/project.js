@@ -517,11 +517,6 @@ const surveySchema = new Schema ({
   selectedPolicy: policySchema
 })
 
-
-
-
-
-
 const defaultSeatsSchema = new Schema({
   dsr: { type: Number, default: 1.0 },
   percentAssigned: Number,

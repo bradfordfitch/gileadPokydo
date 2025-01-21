@@ -33,6 +33,7 @@ function createCustomHorizontalBarChart(data, showLegend = true, showValues = tr
   
     // Loop through data and create segments for each category
     data.forEach(item => {
+        console.log("ITEM: ", item)
         const { label, value, color } = item;
         const percentage = (value / totalValue) * 100;
         const finalColor = color || backupColorClasses[backupColorIndex++ % backupColorClasses.length];

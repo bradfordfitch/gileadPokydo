@@ -773,7 +773,7 @@ app.post('/poky/question/intent', isLoggedIn, catchAsync(async (req, res) => {
   }
 }));
 
-app.post('/poky/question/answer', isLoggedIn, catchAsync(async (req, res) => {
+app.post("/poky/question/answer", isLoggedIn, catchAsync(async (req, res) => {
   const { chatHistory, intent, context, page } = req.body; // Expect full chat history array
 
   // Validate chat history
@@ -786,11 +786,11 @@ app.post('/poky/question/answer', isLoggedIn, catchAsync(async (req, res) => {
   if (intent === 'philosophy') {
     prompt = prompts['philosophy'];
   } else if (intent === 'definition/validation') {
-    if (context === 'page-specific') {
-      prompt = prompts[`definition-${page}`];
-    } else {
+    // if (context === 'page-specific') {
+    //   prompt = prompts[`definition-${page}`];
+    // } else {
       prompt = prompts['generalDefinition'];
-    }
+    // }
   } else if (intent === 'process/diagnostic') {
     if (context === 'page-specific') {
       prompt = prompts[`process-${page}`];
@@ -816,7 +816,10 @@ app.post('/poky/question/answer', isLoggedIn, catchAsync(async (req, res) => {
         ],
     });
 
-    const assistantResponse = completion.choices[0].message.content;
+    let assistantResponse = completion.choices[0].message.content;
+
+    // Replace **bold text** with <strong>bold text</strong>
+    assistantResponse = assistantResponse.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
 
     res.json(assistantResponse);
   } catch (error) {
@@ -12990,6 +12993,15 @@ app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req,
     let parsedResponse;
     if (typeof assistantResponse === "string") {
         try {
+            // Check if the response is wrapped in triple backticks
+            const regex = /^```json\s*([\s\S]*?)\s*```$/;
+            const match = assistantResponse.match(regex);
+            
+            if (match) {
+                console.log("Response wrapped in triple backticks. Cleaning up...");
+                assistantResponse = match[1]; // Extract the JSON content without the backticks
+            }
+
             parsedResponse = JSON.parse(assistantResponse);
         } catch (error) {
             console.log("*********");
