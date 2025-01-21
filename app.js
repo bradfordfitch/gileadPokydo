@@ -6577,7 +6577,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
     workpoints: scenario.workpoints,
     totalWorkpoints: scenario.totalWorkpoints,
     assignedSeats: workstations.assigned.totalQty + offices.assigned.totalQty,
-    sharedSeats: workstations.shared.totalQty + offices.shared.totalQty
+    sharedSeats: workstations.shared.totalQty + offices.shared.totalQty,
+    chartHistory: user.chartHistory ? user.chartHistory : [] 
   });
 }));
 
@@ -12814,8 +12815,6 @@ app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req,
   }
 
   const project = await Project.findOne({ scenarios: scenarioId })
-
-  const { shortRentableUnitOfMeasurement, shortUsableUnitOfMeasurement, shortNetUnitOfMeasurement } = project;
   
   const scenario = await Scenario.findById(scenarioId).populate("departments");
   const hasDepartments = scenario.departments.length > 0 || scenario.flow === 'Headcount'
@@ -12861,10 +12860,7 @@ app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req,
   .replace('${spaceCategories}', spaceCategories)
   .replace('${spaceCategoryAndSubcategory}', spaceCategoryAndSubcategory)
   .replace('${departments}', departments)
-  .replace('${componentCategories}', componentCategories)
-  .replace('${shortRentableUnitOfMeasurement}', shortRentableUnitOfMeasurement)
-  .replace('${shortUsableUnitOfMeasurement}', shortUsableUnitOfMeasurement)
-  .replace('${shortNetUnitOfMeasurement}', shortNetUnitOfMeasurement);
+  .replace('${componentCategories}', componentCategories);
   
   // const lastMessage = chatHistory[chatHistory.length - 1]; 
   // const priorMessages = chatHistory.slice(0, -1);

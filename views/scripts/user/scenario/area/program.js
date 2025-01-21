@@ -10,6 +10,8 @@ let categoryColors = JSON.parse(categoryColorsString);
 const collaborationModal = document.getElementById('collaborationModal');
 const myCollaborationModal = new bootstrap.Modal(collaborationModal);
 
+const chartModal = document.getElementById("chartModal");
+const myChartModal = new bootstrap.Modal(chartModal);
 
 const workpointsRaw = document.getElementById("data").getAttribute("workpoints");
 const workpoints = new Map(Object.entries(JSON.parse(workpointsRaw)));
@@ -1319,5 +1321,10 @@ document.addEventListener("DOMContentLoaded", () => {
     alternateWorkpoints, // Alternative Workpoints
     totalPopulation // Total Population
   );
+
+})
+
+document.getElementById("moreChartsButton").addEventListener("click", () => {
+  myChartModal.show();
 
 })

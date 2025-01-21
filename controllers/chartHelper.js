@@ -856,7 +856,7 @@ module.exports.grabChartData = async (scenarioId, category, valueType, isFiltere
                 addDataToData("Cost to Build", costToBuild)
                 addDataToData("Space Component Cost", componentCost)
             }
-            
+
             break;
         }
         ////////////////////////////
@@ -877,8 +877,8 @@ module.exports.grabChartData = async (scenarioId, category, valueType, isFiltere
             const rentableMinusUsable = rentable - usable;
 
             addDataToData("Net Area", net)
-            addDataToData("Usable Area", usableMinusNet)
-            addDataToData("Rentable Area", rentableMinusUsable)
+            addDataToData("Usable Area", Math.round(usableMinusNet))
+            addDataToData("Rentable Area", Math.round(rentableMinusUsable))
             break;
         }
         ////////////////////////////
