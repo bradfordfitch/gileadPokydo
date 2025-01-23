@@ -450,7 +450,7 @@ module.exports.grabChartData = async (scenarioId, category, valueType, isFiltere
                 const turnedOnSpaces = scenario.spaces.filter(space => space.onByDefault === true)
         
                 // Iterate over spaces to calculate totals
-                turnedOnSpaces.spaces.forEach((space) => {
+                turnedOnSpaces.forEach((space) => {
                     const subcategory = space.subcategory || `${space.category} - No Subcategory`;
         
                     // Check if the subcategory is already in the map, otherwise initialize it

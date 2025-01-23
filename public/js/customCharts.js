@@ -576,6 +576,9 @@ chartSendButton.addEventListener("click", async () => {
         const apiObject = processUserChartMessage();
         const diagnoseResponse = await diagnose(apiObject);
 
+        console.log("Diagnose Reponse:")
+        console.log(diagnoseResponse)
+
         if (!diagnoseResponse.valid) {
             addChartMessage(diagnoseResponse.message || "Invalid input. Please try again.", "ai");
             chartChatHistory.push({ role: "assistant", content: diagnoseResponse.message || "Invalid input. Please try again." });
