@@ -180,9 +180,12 @@
               <strong><%= currentUser.firstName %></strong>
             </a>
             <ul class="dropdown-menu dropdown-menu-dark text-small shadow">
-              <li><a class="dropdown-item" href="/user/settings">User Settings</a></li>
-              <li><hr class="dropdown-divider"></li>
-              <li><a class="dropdown-item" href="/logout"><strong>Log Out</strong></a></li>
+                <% if (currentUser.admin) { %>
+                    <li><a class="dropdown-item" href="/admin">Admin</a></li>      
+                <% } %>
+                <li><a class="dropdown-item" href="/user/settings">User Settings</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="/logout"><strong>Log Out</strong></a></li>
             </ul>
           </div>
         <% } %>

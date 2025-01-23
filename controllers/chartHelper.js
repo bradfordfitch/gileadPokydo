@@ -862,11 +862,24 @@ module.exports.grabChartData = async (scenarioId, category, valueType, isFiltere
         ////////////////////////////
         case "workstationsAndOffices": {
             // Value Types: Areas, Seats
+            if (valueType === 'seats' || valueType === 'workstations' || valueType === 'offices' || valueType === 'settings') {
+                addDataToData("Workstations", scenario.summaryStats.workstations.all)
+                addDataToData("Offices", scenario.summaryStats.offices.all)
+            }
+
             break;
         }
         ////////////////////////////
         case "workstationsAndOfficesByAssignment": {
             // Value Types: Areas, Seats
+
+            if (valueType === 'seats' || valueType === 'workstations' || valueType === 'offices' || valueType === 'settings') {
+                addDataToData("Assigned Workstations", scenario.summaryStats.workstations.assigned)
+                addDataToData("Shared Workstations", scenario.summaryStats.workstations.shared)
+                addDataToData("Assigned Offices", scenario.summaryStats.offices.assigned)
+                addDataToData("Shared Offices", scenario.summaryStats.offices.shared)
+            }
+
             break;
         }
         ////////////////////////////

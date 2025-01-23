@@ -1,7 +1,7 @@
 console.log("Custom charts on")
 const chartMessageInput = document.getElementById("chartMessageInput");
 
-function createCustomHorizontalBarChart(data, showLegend = true, showValues = true, showPercentages = true, location = "customChart") {
+function createCustomHorizontalBarChart(data, title = "", showLegend = true, showValues = true, showPercentages = true, location = "customChart") {
     const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"];
     let backupColorIndex = 0;
   
@@ -13,6 +13,14 @@ function createCustomHorizontalBarChart(data, showLegend = true, showValues = tr
   
     // Clear previous content in the container
     container.innerHTML = "";
+
+    if (title) {
+        const titleElement = document.createElement("h4");
+        titleElement.style.textAlign = "center";
+        titleElement.style.marginBottom = "15px";
+        titleElement.textContent = title;
+        container.appendChild(titleElement);
+    }
   
     // Calculate total value for percentage calculations
     const totalValue = data.reduce((sum, item) => sum + item.value, 0);
@@ -114,104 +122,119 @@ function createCustomHorizontalBarChart(data, showLegend = true, showValues = tr
     });
 }
 
-function createBarChart(data, showValues = true, showPercentages = false) {
-    const container = document.getElementById("customChart");
+function createBarChart(data, title, showValues = true, showPercentages = false, containerId = 'customChart') {
+    const container = document.getElementById(containerId);
 
     if (!container) {
-        console.error("customChart container not found!");
+        console.error(`Container with ID "${containerId}" not found!`);
         return;
     }
 
     // Clear previous content
     container.innerHTML = "";
 
-    // Set chart dimensions
-    const totalChartHeight = 350;
-    const barAreaHeight = totalChartHeight * 0.8; // Use 80% of total height for the bar area
+    // Add chart title
+    if (title) {
+        const titleElement = document.createElement("h4");
+        titleElement.style.textAlign = "center";
+        titleElement.style.marginBottom = "15px";
+        titleElement.style.fontSize = "1.5rem";
+        titleElement.textContent = title;
+        container.appendChild(titleElement);
+    }
 
-    // Create chart wrapper
-    const chartWrapper = document.createElement("div");
-    chartWrapper.style.display = "flex";
-    chartWrapper.style.flexDirection = "column";
-    chartWrapper.style.alignItems = "center";
-    chartWrapper.style.height = `${totalChartHeight}px`;
-    chartWrapper.style.width = "100%";
-    chartWrapper.style.paddingTop = "50px"; // Slight padding at the top
-    chartWrapper.style.paddingBottom = "10px"; // Add bottom margin for category labels
+    // Create canvas for the chart
+    const canvas = document.createElement('canvas');
+    canvas.id = 'barChartCanvas';
+    canvas.style.width = '100%';
+    canvas.style.height = 'auto';
+    container.appendChild(canvas);
 
-    // Create chart container for bars
-    const chart = document.createElement("div");
-    chart.style.display = "flex";
-    chart.style.alignItems = "flex-end"; // Anchor bars to the bottom
-    chart.style.justifyContent = "space-around";
-    chart.style.height = `${barAreaHeight}px`;
-    chart.style.width = "80%";
-    chart.style.borderBottom = "1px solid #ccc";
+    // Dynamic width calculation based on number of categories
+    const dynamicWidth = Math.max(data.length * 80, 600);
+    canvas.width = dynamicWidth;
+    container.style.overflowX = "auto"; // Enable horizontal scrolling if needed
 
-    // Calculate total sum for percentage calculation
-    const totalSum = data.reduce((sum, item) => sum + item.value, 0);
-    const maxValue = Math.max(...data.map(item => item.value));
+    // Extract labels, values, and colors from data
+    const labels = data.map(item => item.label);
+    const values = data.map(item => item.value);
+    const backgroundColors = data.map(item => item.color || '#007bff');
 
-    // Loop through data and create bars
-    data.forEach(item => {
-        const barContainer = document.createElement("div");
-        barContainer.style.display = "flex";
-        barContainer.style.flexDirection = "column";
-        barContainer.style.alignItems = "center";
-        barContainer.style.minWidth = "70px"; // Increased minimum width
-        barContainer.style.margin = "0 10px"; // Add horizontal spacing between bars
-    
-        const bar = document.createElement("div");
-        bar.style.width = "100%";
-        bar.style.height = `${(item.value / maxValue) * barAreaHeight}px`;
-        bar.style.backgroundColor = item.color || "#007bff";
-        bar.style.position = "relative";
-    
-        // Add value/percentage label above the bar
-        if (showValues || showPercentages) {
-            const label = document.createElement("div");
-            label.style.position = "absolute";
-            label.style.top = "-20px";
-            label.style.left = "50%";
-            label.style.transform = "translateX(-50%)";
-            label.style.fontSize = "12px";
-            label.style.textAlign = "center";
-    
-            const valueText = showValues ? `${item.value.toLocaleString("en")}` : "";
-            const percentText = showPercentages ? `${((item.value / totalSum) * 100).toFixed(0)}%` : "";
-    
-            // Determine font color for percentage when both value and percentage are shown
-            if (showValues && showPercentages) {
-                const percentSpan = document.createElement("span");
-                percentSpan.innerText = percentText;
-                percentSpan.style.color = fontColorBasedOnBrightness(item.color); // Set font color based on background brightness
-                label.innerHTML = `${valueText}<br>`;
-                label.appendChild(percentSpan);
-            } else {
-                label.innerHTML = valueText || percentText;
+    // Chart.js configuration
+    const chartData = {
+        labels: labels,
+        datasets: [{
+            data: values,
+            backgroundColor: backgroundColors
+        }]
+    };
+
+    const options = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            datalabels: {
+                anchor: 'end',
+                align: 'end',
+                color: '#000',
+                font: {
+                    size: data.length > 8 ? 10 : 14 // Adjust font size based on number of categories
+                },
+                display: showValues || showPercentages,
+                formatter: (value) => {
+                    const percentage = ((value / values.reduce((a, b) => a + b, 0)) * 100).toFixed(0) + '%';
+                    return showPercentages ? `${value.toLocaleString()} (${percentage})` : value.toLocaleString();
+                }
+            },
+            legend: {
+                display: false
             }
-    
-            bar.appendChild(label);
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    font: {
+                        size: 14
+                    }
+                },
+                grid: {
+                    display: false  // Hide grid lines
+                }
+            },
+            x: {
+                ticks: {
+                    font: {
+                        size: data.length > 8 ? 10 : 14
+                    },
+                    autoSkip: false,
+                    maxRotation: 45,  // Rotate labels for better readability
+                    minRotation: 20
+                },
+                grid: {
+                    display: false  // Hide grid lines
+                }
+            }
+        },
+        layout: {
+            padding: {
+                top: 20,
+                bottom: 20
+            }
         }
-    
-        // Add category label below the bar
-        const categoryLabel = document.createElement("div");
-        categoryLabel.style.marginTop = "5px";
-        categoryLabel.style.fontSize = "12px";
-        categoryLabel.style.textAlign = "center";
-        categoryLabel.style.whiteSpace = "nowrap"; // Prevent text wrapping
-        categoryLabel.textContent = item.label;
-    
-        barContainer.appendChild(bar);
-        barContainer.appendChild(categoryLabel);
-        chart.appendChild(barContainer);
+    };
+
+    // Initialize Chart.js bar chart
+    new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: chartData,
+        options: options
     });
-    
-    chartWrapper.appendChild(chart);
-    container.appendChild(chartWrapper);
 }
 
-function createDonutChart(data, showValues = true, showPercentages = true, containerId = 'customChart') {
+
+
+function createDonutChart(data, title = "", showValues = true, showPercentages = true, containerId = 'customChart') {
     const container = document.getElementById(containerId);
 
     if (!container) {
@@ -221,6 +244,15 @@ function createDonutChart(data, showValues = true, showPercentages = true, conta
 
     // Clear previous chart content
     container.innerHTML = '';
+
+    // Add chart title
+    if (title) {
+        const titleElement = document.createElement("h4");
+        titleElement.style.textAlign = "center";
+        titleElement.style.marginBottom = "15px";
+        titleElement.textContent = title;
+        container.appendChild(titleElement);
+    }
 
     // Create canvas element for the Chart.js chart
     const canvas = document.createElement('canvas');
@@ -313,6 +345,16 @@ function createChartImage(imageSize) {
         return;
     }
 
+    // Backup original styles
+    const originalMaxHeight = chartElement.style.maxHeight;
+    const originalOverflow = chartElement.style.overflow;
+    const originalHeight = chartElement.style.height;
+
+    // Temporarily remove height restrictions to capture full content
+    chartElement.style.maxHeight = "none";
+    chartElement.style.overflow = "visible";
+    chartElement.style.height = "auto";
+
     // Set sizes for different image size options
     const sizeMap = {
         small: 1.5,  // Scale factor for small image
@@ -322,11 +364,17 @@ function createChartImage(imageSize) {
 
     const scaleFactor = sizeMap[imageSize] || sizeMap.medium; // Default to medium size
 
-    // Use html2canvas with proper scale for high resolution
     html2canvas(chartElement, {
         scale: scaleFactor,
-        backgroundColor: "white" // Ensures a white background for the image
+        backgroundColor: "white", // Ensures a white background for the image
+        scrollY: -window.scrollY, // Capture full content even if scrolled
+        windowHeight: chartElement.scrollHeight // Capture full content height
     }).then(canvas => {
+        // Restore original styles after capture
+        chartElement.style.maxHeight = originalMaxHeight;
+        chartElement.style.overflow = originalOverflow;
+        chartElement.style.height = originalHeight;
+
         // Create a link to download the image
         const link = document.createElement("a");
         link.href = canvas.toDataURL("image/png");
@@ -334,8 +382,16 @@ function createChartImage(imageSize) {
         link.click();
     }).catch(error => {
         console.error("Failed to create chart image:", error);
+
+        // Restore styles in case of error
+        chartElement.style.maxHeight = originalMaxHeight;
+        chartElement.style.overflow = originalOverflow;
+        chartElement.style.height = originalHeight;
     });
 }
+
+
+
 
 document.addEventListener("DOMContentLoaded", () => {
     
@@ -518,69 +574,34 @@ document.querySelectorAll(".promptExamples").forEach(prompt => {
 chartSendButton.addEventListener("click", async () => {
     try {
         const apiObject = processUserChartMessage();
-
-        // const userPrompt = chartMessageInput.value.trim();
-        // console.log("User Prompt: ", userPrompt)
         const diagnoseResponse = await diagnose(apiObject);
 
-        const { chartData, chartType } = diagnoseResponse;
-
-        if (chartType === 'hsbc') {
-            createCustomHorizontalBarChart(chartData)
-        } else if (chartType === 'bar') {
-            createBarChart(chartData);
-            // createCustomHorizontalBarChart(data, prepareResponse.showLegend, prepareResponse.showValues = true, prepareResponse.showPercentages)
-        } else if (chartType === 'donut') {
-            createDonutChart(chartData);
+        if (!diagnoseResponse.valid) {
+            addChartMessage(diagnoseResponse.message || "Invalid input. Please try again.", "ai");
+            chartChatHistory.push({ role: "assistant", content: diagnoseResponse.message || "Invalid input. Please try again." });
+            return;
         }
 
-        // if (!diagnoseResponse.valid) {
-        //     addChartMessage(diagnoseResponse.message || "Invalid input. Please try again.", "ai");
-        //     chartChatHistory.push({ role: "assistant", content: diagnoseResponse.message });
-        //     return;
-        // }
+        const { chartData, chartType, title } = diagnoseResponse;
 
-        return
+        if (chartType === 'hsbc') {
+            createCustomHorizontalBarChart(chartData, title);
+        } else if (chartType === 'bar') {
+            createBarChart(chartData, title);
+        } else if (chartType === 'donut') {
+            createDonutChart(chartData, title);
+        }
 
-        // const { chartType, categories, valueType } = diagnoseResponse;
-      
-        // const prepareResponse = await prepare(scenarioId, diagnoseResponse.categories, diagnoseResponse.valueType, diagnoseResponse.chartType);
-        
-        // const { data, chartType, valid, message } = prepareResponse;
-
-        // console.log("data: ", data)
-        // console.log("chartType: ", chartType)
-        // console.log("valid: ", valid)
-        // console.log("message: ", message)
-
-        // if (!valid) {
-        //     addChartMessage(message || "Invalid input. Please try again.", "ai");
-        //     chartChatHistory.push({ role: "assistant", content: message });
-        //     return;
-        // }
-
-        // if (chartType === 'hsbc') {
-        //     createCustomHorizontalBarChart(data, prepareResponse.showLegend, prepareResponse.showValues = true, prepareResponse.showPercentages)
-        // } else if (chartType === 'bar') {
-        //     createBarChart(data);
-        //     // createCustomHorizontalBarChart(data, prepareResponse.showLegend, prepareResponse.showValues = true, prepareResponse.showPercentages)
-        // } else if (chartType === 'donut') {
-        //     createDonutChart(data);
-        // }
     } catch (error) {
-      console.error("Error:", error);
-      addChartMessage(error.message, "ai");
+        console.error("Error:", error);
+        addChartMessage(error.message, "ai");
     } finally {
         toggleChartSpinner(false);
-      // console.log("***************")
-      // console.log("***************")
-      // console.log("***************")
-      // console.log("Chat history after a back and forth:")
-      // console.log(chatHistory)
     }
-  });
+});
 
-  const chartChatMessagesContainer = document.getElementById("chartChatMessagesContainer");
+
+const chartChatMessagesContainer = document.getElementById("chartChatMessagesContainer");
 
 function addChartMessage(content, sender, isHTML = false) {
     const message = document.createElement("div");

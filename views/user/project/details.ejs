@@ -528,7 +528,7 @@
             </div>
 
             <div class="col-lg-6 col-12">
-              <label class="mb-2" for="assumptions">Assumptions</label>
+              <label class="mb-2" for="assumptions">Assumption Presets</label>
               <select name="assumptions" class="form-select form-select-md mb-3" aria-label="Which assumptions do you want to use?">
                 <option value="default.default" selected>Default Assumptions</option>
                 <% if (presets && presets.length > 0) {%>
@@ -567,7 +567,6 @@
                 <div class="btn btn-danger mt-2 d-none" id="tooSmallArea"><%= project.unitOfMeasurement === "Square Feet" ? "This tool is designed for office footprints of at least 10,000 rentable square feet" : "This tool is designed for office footprints of at least 900 rentable square meters" %></div>
               </div>
             </div>
-
             <div class="col-12" id="headcountInputMethod">
               <label class="mb-2" for="headcountInputMethodRadio">Define Headcount by:</label>
               <div
@@ -593,7 +592,6 @@
                 <label class="btn btn-outline-primary px-4" for="byTeam">Multiple Teams</label>
               </div>
             </div>
-
             <div class="col-lg-6 col-12" id="lumpPopulationInput">
               <div class="mb-3">
                 <label for="lumpPopulation" class="form-label">Population</label>
@@ -611,9 +609,7 @@
                 </div> 
               </div>
             </div>
-
             <div class="col-lg-6 col-12" id="startingLocation">
-              
                 <label class="mb-2" for="inputMethodButtonGroup">Start at</label>
                 <div
                   class="btn-group d-flex mb-3"
@@ -639,12 +635,7 @@
                   <label class="btn btn-outline-primary px-4" for="startAtProgram">Program</label>
                 </div>
             </div>
-            
           </div>
-
-          
-          
-        
       </div>
       <div class="modal-footer">        
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>

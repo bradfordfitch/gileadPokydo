@@ -12799,330 +12799,479 @@ app.put("/users/updateReportColor", isLoggedIn, catchAsync(async (req, res) => {
 app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req, res) => {
   console.log("Hit diagnose chart");
 
-  const { apiObject } = req.body; // apiObject is just the user's message already in the object structure that goes into array
+  const { apiObject } = req.body;
   const { scenarioId } = req.params;
 
-  // Validate chat history
   if (!apiObject || !apiObject.role || !apiObject.content) {
-    console.log("No user prompt")
-    return res.status(400).json({ error: "Invalid api object" });
+      console.log("No user prompt");
+      return res.status(400).json({ error: "Invalid api object" });
   } else {
-    console.log("User prompt: ", apiObject)
+      console.log("User prompt: ", apiObject);
   }
 
   if (!scenarioId) {
-    return res.status(400).json({ error: "Missing scenario id" })
+      return res.status(400).json({ error: "Missing scenario id" });
   }
 
-  const project = await Project.findOne({ scenarios: scenarioId })
-  
   const scenario = await Scenario.findById(scenarioId).populate("departments");
-  const hasDepartments = scenario.departments.length > 0 || scenario.flow === 'Headcount'
+  const hasDepartments = scenario.departments.length > 0 || scenario.flow === 'Headcount';
 
   const prompt = prompts['chartBuilderDiagnoseNEW'];
 
-  // Grab data that goes into prompt
   let spaceCategories = [];
-  let spaceSubcategories = [];  
+  let spaceSubcategories = [];
   let spaceCategoryAndSubcategory = [];
   let componentCategories = [];
 
   scenario.spaces.forEach(space => {
-    const { category } = space;
-    if (!spaceCategories.includes(category)) {
-      spaceCategories.push(category);
-    }
+      const { category } = space;
+      if (!spaceCategories.includes(category)) {
+          spaceCategories.push(category);
+      }
 
-    if (!spaceSubcategories.includes(space.subcategory) && space.subcategory) {
-      spaceSubcategories.push(space.subcategory);
-      spaceCategoryAndSubcategory.push(`${space.subcategory} (${category})`)
-    }
+      if (!spaceSubcategories.includes(space.subcategory) && space.subcategory) {
+          spaceSubcategories.push(space.subcategory);
+          spaceCategoryAndSubcategory.push(`${space.subcategory} (${category})`);
+      }
 
-    if (space.attributes && space.attributes.length > 0) {
-      space.attributes.forEach(attribute => {
-        if (!componentCategories.includes(attribute.category)) {
-          componentCategories.push(attribute.category);
-        }
-      })
-    }
-  })
+      if (space.attributes && space.attributes.length > 0) {
+          space.attributes.forEach(attribute => {
+              if (!componentCategories.includes(attribute.category)) {
+                  componentCategories.push(attribute.category);
+              }
+          });
+      }
+  });
 
   let departments = [];
   if (hasDepartments) {
-    scenario.departments.forEach(department => {
-      departments.push(department.name);
-    })
+      scenario.departments.forEach(department => {
+          departments.push(department.name);
+      });
   } else {
-    departments.push("There are no departments in this scenario so if the user request is related to departments, set valid to false and explain to the user this is the issue.")
+      departments.push("There are no departments in this scenario. If the request is related to departments, set valid to false and explain to the user.");
   }
 
   const populatedPrompt = prompt
-  .replace('${spaceCategories}', spaceCategories)
-  .replace('${spaceCategoryAndSubcategory}', spaceCategoryAndSubcategory)
-  .replace('${departments}', departments)
-  .replace('${componentCategories}', componentCategories);
-  
-  // const lastMessage = chatHistory[chatHistory.length - 1]; 
-  // const priorMessages = chatHistory.slice(0, -1);
+      .replace('${spaceCategories}', spaceCategories)
+      .replace('${spaceCategoryAndSubcategory}', spaceCategoryAndSubcategory)
+      .replace('${departments}', departments)
+      .replace('${componentCategories}', componentCategories);
 
   try {
-    const messages = [
-      { role: "system", content: populatedPrompt },
-      apiObject
-    ];
+      const messages = [
+          { role: "system", content: populatedPrompt },
+          apiObject
+      ];
 
-    console.log("messages:")
-    console.log(messages)
-  
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages,
-      functions: [
-        {
-          name: "create_chart_response",
-          description: "Diagnoses the chart request and provides structured details including validity, chart type, required category, value type, filters, and an optional message.",
-          parameters: {
-            type: "object",
-            properties: {
-              valid: { 
-                type: "boolean", 
-                description: "Indicates if the chart request is valid (true) or invalid (false)." 
-              },
-              chartType: { 
-                type: "string", 
-                description: "The type of chart to create. Possible values: 'hsbc', 'bar', 'donut'. Default is 'hsbc' if unspecified.",
-                enum: ["hsbc", "bar", "donut"]
-              },
-              category: {
-                type: "string",
-                description: "The category of data to group by.",
-                enum: [
-                  "spaceCategory",               // High-level space categories
-                  "spaceSubcategory",            // Detailed space subcategories
-                  "department",                  // Grouping by department
-                  "componentCategory",           // Space component categories
-                  "financialCategory",           // Financial data grouping
-                  "workstationsAndOffices",      // Combined group of workstations and offices
-                  "workstationsAndOfficesByAssignment", // Breakdown by assignment (e.g., assigned/shared)
-                  "areaType"                     // Breakdowns of area types (net, usable, rentable)
-                ]
-              },
-              valueType: {
-                type: "string",
-                description: "The type of value to measure. Examples include rentable area, usable area, seats, or monetary values.",
-                enum: [
-                  "rentableArea",                 // Rentable area
-                  "usableArea",                   // Usable area
-                  "netArea",                      // Net area
-                  "seats",                        // Total seats
-                  "workpoints",                   // Workpoints count
-                  "settings",                     // Count of spaces/settings
-                  "money",                        // Cost or financial values
-                  "workstations",                 // Seat count specific to workstations
-                  "offices",                      // Seat count specific to offices
-                  "components",                   // Component breakdown
-                  "area"                          // Generic area breakdown (net, usable, rentable)
-                ]
-              },
-              isFiltered: {
-                type: "boolean",
-                description: "Indicates if the chart includes a filter (true) or not (false)."
-              },
-              filterCategory: {
-                type: "string",
-                description: "The category being filtered if a filter is applied. Examples include space categories or departments.",
-                enum: [
-                  "spaceCategory",                // High-level space category filtering
-                  "spaceSubcategory",             // Space subcategory filtering
-                  "department",                   // Department-level filtering
-                  "componentCategory"             // Filtering by component category
-                ]
-              },
-              byOnly: {
-                type: "array",
-                description: "Specific items to include in the filter.",
-                items: { type: "string" }
-              },
-              everythingExcept: {
-                type: "array",
-                description: "Specific items to exclude in the filter.",
-                items: { type: "string" }
-              },
-              message: { 
-                type: "string", 
-                description: "Optional message for invalid requests or additional clarification for valid ones." 
-              },
-              title: { 
-                type: "string", 
-                description: "Optional chart title for valid requests to describe the chart in 10 or fewer words" 
-              }
-            },
-            required: ["valid", "chartType", "category", "valueType", "isFiltered"]
-          }
-        }
-      ]
-      
-    });
-
-    ////////////
-
-    const choice = completion.choices[0].message
-
-    let assistantResponse;
-    if (choice.content) {
-        // Case 1: The response is directly in content
-        assistantResponse = choice.content;
-    } else if (choice.function_call && choice.function_call.arguments) {
-        // Case 2: The response is in function_call.arguments
-        try {
-            const parsedArgs = JSON.parse(choice.function_call.arguments);
-            assistantResponse = parsedArgs;  // or extract specific fields if needed
-        } catch (error) {
-            console.error("Failed to parse function arguments:", error);
-        }
-    } else {
-        console.warn("No valid response found.");
-    }
-
-    console.log("Assistant Response:", assistantResponse);
-
-    let parsedResponse;
-    if (typeof assistantResponse === "string") {
-        try {
-            // Check if the response is wrapped in triple backticks
-            const regex = /^```json\s*([\s\S]*?)\s*```$/;
-            const match = assistantResponse.match(regex);
-            
-            if (match) {
-                console.log("Response wrapped in triple backticks. Cleaning up...");
-                assistantResponse = match[1]; // Extract the JSON content without the backticks
-            }
-
-            parsedResponse = JSON.parse(assistantResponse);
-        } catch (error) {
-            console.log("*********");
-            console.log("There was a parsing error. Will retry one more time.");
-
-            // Retry with a new prompt
-            const retryCompletion = await openai.chat.completions.create({
-                model: "gpt-4o-mini",
-                messages: [
-                    {
-                        role: "system",
-                        content: `
-                          You returned invalid JSON. Here was your response:
-                          ${assistantResponse}
-                
-                          Please return valid JSON structured as so:
-                          { 
-                            "valid": true/false,
-                            "chartType": (ENUM: "hsbc", "bar", "donut"),
-                            "categories": ["category1", "category2", ...],
-                            "valueType": (ENUM: "rentable area", "usable area", "net area", "seats", "workpoints", "money"),
-                            "message": "optional message if valid = false" 
-                          }
-
-                          Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
-                        `
+      const responseFormat = {
+        type: "json_schema",
+        json_schema: {
+            name: "chart_response",
+            strict: true,  // Enforces JSON strict mode
+            schema: {
+                type: "object",
+                properties: {
+                    valid: { type: "boolean" },
+                    chartType: { 
+                        type: "string",
+                        enum: ["hsbc", "bar", "donut"]
                     },
-                    ...chatHistory,
+                    category: { type: "string" },
+                    valueType: { type: "string" },
+                    isFiltered: { type: "boolean" },
+                    filterCategory: { type: "string" },
+                    byOnly: {
+                        type: "array",
+                        items: { type: "string" }
+                    },
+                    everythingExcept: {
+                        type: "array",
+                        items: { type: "string" }
+                    },
+                    message: { type: "string" },
+                    title: { type: "string" }
+                },
+                required: [
+                    "valid", 
+                    "chartType", 
+                    "category", 
+                    "valueType", 
+                    "isFiltered", 
+                    "filterCategory", 
+                    "byOnly", 
+                    "everythingExcept", 
+                    "message", 
+                    "title"
                 ],
-            });
-
-            console.log("Second try:");
-            console.log(retryCompletion.choices[0].message.content);
-
-            try {
-                // Validate the retried response
-                parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-            } catch (retryError) {
-                console.error("Retry Parsing Error:", retryError.message);
-                return res.status(400).json({
-                    message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-                });
+                additionalProperties: false
             }
         }
-    } else {
-        // If assistantResponse is already an object, assign it directly
-        parsedResponse = assistantResponse;
-    }
-    
-    // If the chart is valid, save it to user history.
-    if (parsedResponse && parsedResponse.valid) {
-      console.log("Saving chart prompt to user history...")
-      const id = res.locals.currentUser._id; // or req.user._id
-      const user = await User.findById(id)
+      };
 
-      if (!user) {
-        return res.status(400).json({ error: "Couldn't find the user" })
-      }
-      
-      if (user.chartHistory) {
-        if (!user.chartHistory.includes(apiObject.content)) {
-          if (user.chartHistory.length < 5) {
-            user.chartHistory.push(apiObject.content)
-          } else {
-            user.chartHistory.shift(); // Removes the first (oldest) item
-            user.chartHistory.push(apiObject.content); // Adds the new item
+      const completion = await openai.chat.completions.create({
+          model: "gpt-4o-mini-2024-07-18",
+          messages,
+          response_format: responseFormat  // Strict JSON format enforcement
+      });
+
+      let assistantResponse = completion.choices[0].message.content;
+
+      console.log("Assistant Response:", assistantResponse);
+
+      let parsedResponse;
+      if (typeof assistantResponse === "string") {
+          try {
+              parsedResponse = JSON.parse(assistantResponse);
+          } catch (error) {
+              console.error("Error parsing assistant response:", error);
+              return res.status(400).json({
+                  message: "Failed to parse AI response. Please try again."
+              });
           }
-          console.log("Prompt added to chart history")
-        } else {
-          console.log("Chart history already has prompt")
-        }
       } else {
-        console.log("No chart history")
-        user.chartHistory = [];
+          parsedResponse = assistantResponse;  // It's already an object if strict mode worked correctly
       }
 
-      await user.save();
-    }
+      if (!parsedResponse.valid) {
+          return res.json({ valid: false, message: parsedResponse.message || "Invalid input provided." });
+      }
 
-    const { chartType, category, valueType, isFiltered } = parsedResponse;
-    const comboValidity = chartHelper.checkComboValidity(category, valueType)
-    const filterValidity = !isFiltered || (scenario.flow === 'Area' && parsedResponse.filterCategory === 'department') || chartHelper.checkFilterValidity(parsedResponse.filterCategory, valueType, category)
-    console.log("Combo Valid: ", comboValidity)
-    console.log("Filter Valid: ", filterValidity)
+      const { chartType, category, valueType, isFiltered, filterCategory, byOnly, everythingExcept, message, title } = parsedResponse;
 
-    if (!comboValidity || !filterValidity) {
-      console.log("Something isn't valid")
-    }
+      console.log("****************");
+      console.log("Grabbing Data...");
 
-    
+      const chartData = await chartHelper.grabChartData(
+          scenarioId,
+          category,
+          valueType,
+          isFiltered,
+          filterCategory,
+          byOnly.length > 0 ? byOnly : [],
+          everythingExcept.length > 0 ? everythingExcept : []
+      );
 
-    // if (comboValidity) {
-    //   // Verify filter validity
-    //   // if (parsedResponse.isFiltered) {
-    //   //   // Make Sure Filter is Filterable
-    //   //   const validCategories = ['spaceCategory', 'spaceSubcategory', 'department', 'componentCategory'];
-    //   //   if (parsedResponse.filterCategory && validCategories.includes(parsedResponse.filterCategory)) {
-          
-    //   //   }
-    //   // }
-    // } else {
-    //   // Throw an error
-    //   everythingIsValid = false;
-    // }
-    console.log("****************")
-    console.log("****************")
-    console.log("****************")
-    console.log("Grabbing Data...")
+      res.json({ valid: true, chartData, chartType, message, title });
 
-    let chartData;
-
-    if (comboValidity && filterValidity) {
-      chartData = await chartHelper.grabChartData(scenarioId, category, valueType, isFiltered, parsedResponse.filterCategory, parsedResponse.byOnly.length > 0 ? parsedResponse.byOnly : [], parsedResponse.everythingExcept.length > 0 ? parsedResponse.everythingExcept : [] )
-    } else {
-      console.log("Not a valid combo")
-      return
-    }
-
-    /////////
-    res.json({ chartData, chartType });
   } catch (error) {
-    console.error("Error calling OpenAI API:", error);
-    res.status(500).json({ error: error.message});
+      console.error("Error calling OpenAI API:", error);
+      res.status(500).json({ error: error.message });
   }
 }));
+
+
+// app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req, res) => {
+//   console.log("Hit diagnose chart");
+
+//   const { apiObject } = req.body; // apiObject is just the user's message already in the object structure that goes into array
+//   const { scenarioId } = req.params;
+
+//   // Validate chat history
+//   if (!apiObject || !apiObject.role || !apiObject.content) {
+//     console.log("No user prompt")
+//     return res.status(400).json({ error: "Invalid api object" });
+//   } else {
+//     console.log("User prompt: ", apiObject)
+//   }
+
+//   if (!scenarioId) {
+//     return res.status(400).json({ error: "Missing scenario id" })
+//   }
+
+//   const project = await Project.findOne({ scenarios: scenarioId })
+  
+//   const scenario = await Scenario.findById(scenarioId).populate("departments");
+//   const hasDepartments = scenario.departments.length > 0 || scenario.flow === 'Headcount'
+
+//   const prompt = prompts['chartBuilderDiagnoseNEW'];
+
+//   // Grab data that goes into prompt
+//   let spaceCategories = [];
+//   let spaceSubcategories = [];  
+//   let spaceCategoryAndSubcategory = [];
+//   let componentCategories = [];
+
+//   scenario.spaces.forEach(space => {
+//     const { category } = space;
+//     if (!spaceCategories.includes(category)) {
+//       spaceCategories.push(category);
+//     }
+
+//     if (!spaceSubcategories.includes(space.subcategory) && space.subcategory) {
+//       spaceSubcategories.push(space.subcategory);
+//       spaceCategoryAndSubcategory.push(`${space.subcategory} (${category})`)
+//     }
+
+//     if (space.attributes && space.attributes.length > 0) {
+//       space.attributes.forEach(attribute => {
+//         if (!componentCategories.includes(attribute.category)) {
+//           componentCategories.push(attribute.category);
+//         }
+//       })
+//     }
+//   })
+
+//   let departments = [];
+//   if (hasDepartments) {
+//     scenario.departments.forEach(department => {
+//       departments.push(department.name);
+//     })
+//   } else {
+//     departments.push("There are no departments in this scenario so if the user request is related to departments, set valid to false and explain to the user this is the issue.")
+//   }
+
+//   const populatedPrompt = prompt
+//   .replace('${spaceCategories}', spaceCategories)
+//   .replace('${spaceCategoryAndSubcategory}', spaceCategoryAndSubcategory)
+//   .replace('${departments}', departments)
+//   .replace('${componentCategories}', componentCategories);
+  
+//   // const lastMessage = chatHistory[chatHistory.length - 1]; 
+//   // const priorMessages = chatHistory.slice(0, -1);
+
+//   try {
+//     const messages = [
+//       { role: "system", content: populatedPrompt },
+//       apiObject
+//     ];
+
+//     console.log("messages:")
+//     console.log(messages)
+  
+//     const completion = await openai.chat.completions.create({
+//       model: "gpt-4o-mini",
+//       messages,
+//       functions: [
+//         {
+//           name: "create_chart_response",
+//           description: "Diagnoses the chart request and provides structured details including validity, chart type, required category, value type, filters, and an optional message.",
+//           parameters: {
+//             type: "object",
+//             properties: {
+//               valid: { 
+//                 type: "boolean", 
+//                 description: "Indicates if the chart request is valid (true) or invalid (false)." 
+//               },
+//               chartType: { 
+//                 type: "string", 
+//                 description: "The type of chart to create. Possible values: 'hsbc', 'bar', 'donut'. Default is 'hsbc' if unspecified.",
+//                 enum: ["hsbc", "bar", "donut"]
+//               },
+//               category: {
+//                 type: "string",
+//                 description: "The category of data to group by.",
+//                 enum: [
+//                   "spaceCategory",               // High-level space categories
+//                   "spaceSubcategory",            // Detailed space subcategories
+//                   "department",                  // Grouping by department
+//                   "componentCategory",           // Space component categories
+//                   "financialCategory",           // Financial data grouping
+//                   "workstationsAndOffices",      // Combined group of workstations and offices
+//                   "workstationsAndOfficesByAssignment", // Breakdown by assignment (e.g., assigned/shared)
+//                   "areaType"                     // Breakdowns of area types (net, usable, rentable)
+//                 ]
+//               },
+//               valueType: {
+//                 type: "string",
+//                 description: "The type of value to measure. Examples include rentable area, usable area, seats, or monetary values.",
+//                 enum: [
+//                   "rentableArea",                 // Rentable area
+//                   "usableArea",                   // Usable area
+//                   "netArea",                      // Net area
+//                   "seats",                        // Total seats
+//                   "workpoints",                   // Workpoints count
+//                   "settings",                     // Count of spaces/settings
+//                   "money",                        // Cost or financial values
+//                   "workstations",                 // Seat count specific to workstations
+//                   "offices",                      // Seat count specific to offices
+//                   "components",                   // Component breakdown
+//                   "area"                          // Generic area breakdown (net, usable, rentable)
+//                 ]
+//               },
+//               isFiltered: {
+//                 type: "boolean",
+//                 description: "Indicates if the chart includes a filter (true) or not (false)."
+//               },
+//               filterCategory: {
+//                 type: "string",
+//                 description: "The category being filtered if a filter is applied. Examples include space categories or departments.",
+//                 enum: [
+//                   "spaceCategory",                // High-level space category filtering
+//                   "spaceSubcategory",             // Space subcategory filtering
+//                   "department",                   // Department-level filtering
+//                   "componentCategory"             // Filtering by component category
+//                 ]
+//               },
+//               byOnly: {
+//                 type: "array",
+//                 description: "Specific items to include in the filter.",
+//                 items: { type: "string" }
+//               },
+//               everythingExcept: {
+//                 type: "array",
+//                 description: "Specific items to exclude in the filter.",
+//                 items: { type: "string" }
+//               },
+//               message: { 
+//                 type: "string", 
+//                 description: "Optional message for invalid requests or additional clarification for valid ones." 
+//               },
+//               title: { 
+//                 type: "string", 
+//                 description: "Optional chart title for valid requests to describe the chart in 10 or fewer words" 
+//               }
+//             },
+//             required: ["valid", "chartType", "category", "valueType", "isFiltered"]
+//           }
+//         }
+//       ]
+      
+//     });
+
+//     ////////////
+
+//     const choice = completion.choices[0].message
+
+//     let assistantResponse;
+//     if (choice.content) {
+//         // Case 1: The response is directly in content
+//         assistantResponse = choice.content;
+//     } else if (choice.function_call && choice.function_call.arguments) {
+//         // Case 2: The response is in function_call.arguments
+//         try {
+//             const parsedArgs = JSON.parse(choice.function_call.arguments);
+//             assistantResponse = parsedArgs;  // or extract specific fields if needed
+//         } catch (error) {
+//             console.error("Failed to parse function arguments:", error);
+//         }
+//     } else {
+//         console.warn("No valid response found.");
+//     }
+
+//     console.log("Assistant Response:", assistantResponse);
+
+//     let parsedResponse;
+//     if (typeof assistantResponse === "string") {
+//         try {
+//             // Check if the response is wrapped in triple backticks
+//             const regex = /^```json\s*([\s\S]*?)\s*```$/;
+//             const match = assistantResponse.match(regex);
+            
+//             if (match) {
+//                 console.log("Response wrapped in triple backticks. Cleaning up...");
+//                 assistantResponse = match[1]; // Extract the JSON content without the backticks
+//             }
+
+//             parsedResponse = JSON.parse(assistantResponse);
+//         } catch (error) {
+//             console.log("*********");
+//             console.log("There was a parsing error. Will retry one more time.");
+
+//             // Retry with a new prompt
+//             const retryCompletion = await openai.chat.completions.create({
+//                 model: "gpt-4o-mini",
+//                 messages: [
+//                     {
+//                         role: "system",
+//                         content: `
+//                           You returned invalid JSON. Here was your response:
+//                           ${assistantResponse}
+                
+//                           Please return valid JSON structured as so:
+//                           { 
+//                             "valid": true/false,
+//                             "chartType": (ENUM: "hsbc", "bar", "donut"),
+//                             "categories": ["category1", "category2", ...],
+//                             "valueType": (ENUM: "rentable area", "usable area", "net area", "seats", "workpoints", "money"),
+//                             "message": "optional message if valid = false" 
+//                           }
+
+//                           Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
+//                         `
+//                     }
+//                 ],
+//             });
+
+//             console.log("Second try:");
+//             console.log(retryCompletion.choices[0].message.content);
+
+//             try {
+//                 // Validate the retried response
+//                 parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+//             } catch (retryError) {
+//                 console.error("Retry Parsing Error:", retryError.message);
+//                 return res.status(400).json({
+//                     message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+//                 });
+//             }
+//         }
+//     } else {
+//         // If assistantResponse is already an object, assign it directly
+//         parsedResponse = assistantResponse;
+//     }
+    
+//     // If the chart is valid, save it to user history.
+//     if (parsedResponse && parsedResponse.valid) {
+//       console.log("Saving chart prompt to user history...")
+//       const id = res.locals.currentUser._id; // or req.user._id
+//       const user = await User.findById(id)
+
+//       if (!user) {
+//         return res.status(400).json({ error: "Couldn't find the user" })
+//       }
+      
+//       if (user.chartHistory) {
+//         if (!user.chartHistory.includes(apiObject.content)) {
+//           if (user.chartHistory.length < 5) {
+//             user.chartHistory.push(apiObject.content)
+//           } else {
+//             user.chartHistory.shift(); // Removes the first (oldest) item
+//             user.chartHistory.push(apiObject.content); // Adds the new item
+//           }
+//           console.log("Prompt added to chart history")
+//         } else {
+//           console.log("Chart history already has prompt")
+//         }
+//       } else {
+//         console.log("No chart history")
+//         user.chartHistory = [];
+//       }
+
+//       await user.save();
+//     }
+
+//     const { chartType, category, valueType, isFiltered, message, title } = parsedResponse;
+//     const comboValidity = chartHelper.checkComboValidity(category, valueType)
+//     const filterValidity = !isFiltered || (scenario.flow === 'Area' && parsedResponse.filterCategory === 'department') || chartHelper.checkFilterValidity(parsedResponse.filterCategory, valueType, category)
+//     console.log("Combo Valid: ", comboValidity)
+//     console.log("Filter Valid: ", filterValidity)
+
+//     if (!comboValidity || !filterValidity) {
+//       console.log("Something isn't valid")
+//     }
+
+//     console.log("****************")
+//     console.log("****************")
+//     console.log("****************")
+//     console.log("Grabbing Data...")
+
+//     let chartData;
+
+//     if (comboValidity && filterValidity) {
+//       chartData = await chartHelper.grabChartData(scenarioId, category, valueType, isFiltered, parsedResponse.filterCategory, parsedResponse.byOnly.length > 0 ? parsedResponse.byOnly : [], parsedResponse.everythingExcept.length > 0 ? parsedResponse.everythingExcept : [] )
+//     } else {
+//       console.log("Not a valid combo")
+//       return
+//     }
+
+//     /////////
+//     res.json({ chartData, chartType, message, title });
+//   } catch (error) {
+//     console.error("Error calling OpenAI API:", error);
+//     res.status(500).json({ error: error.message});
+//   }
+// }));
 
 //// Phase 2: Extract + Prepare Data for Chart
 app.post('/poky/charts/prepare/:scenarioId', isLoggedIn, catchAsync(async (req, res) => {
