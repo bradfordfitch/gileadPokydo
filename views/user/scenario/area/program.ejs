@@ -1100,7 +1100,7 @@
               "Give a breakdown of usf by space category",
               "Make a donut chart of rentable area by space category",
               "Give me a cost breakdown by financial category",
-              "Give an area breakdown of net, usable and rentable"
+              "Give a breakdown of net, usable and rentable"
             ];
 
             // Shuffle and select 3 random prompts
@@ -1111,17 +1111,62 @@
             <span class="btn btn-sm btn-outline-secondary me-1 mb-1 promptExamples"><%= prompt %></span>
           <% }) %>
         </div>
+        
       </div>
-
-
-
-
-
     </div>
   </div>
 </div>
 
 <style>
+  .input-group .chat-send-button {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    outline: none;
+    color: #33a2cc;
+    font-size: 1.5rem;
+    cursor: pointer;
+    border-radius: 50%;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  .input-group .chat-send-button:hover {
+    background-color: #33a2cc;
+    color: white;
+  }
+
+  .input-group-prepend button {
+    border-radius: 50%;
+  }
+
+
+  .input-group {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    background-color: #f8f9fa; /* Light grey background */
+    border-radius: 50px;
+  }
+
+  #chartMessageInput {
+    background-color: #f8f9fa; /* Ensure the input background matches the group */
+    padding-left: 10px;
+    padding-right: 10px;
+    border: none;
+    outline: none;
+  }
+
+
+  #chartSendButton {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
   .list-group-item:hover {
     background-color: lightgray;
   }

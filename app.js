@@ -204,6 +204,7 @@ app.use(helmet({
         "'self'",
         "https://calendly.com",
         "https://www.youtube.com/",
+        "https://outlook.office365.com/"
       ], // Default policy for loading HTML5 content
       baseUri: ["'self'"],
       blockAllMixedContent: [],
@@ -1218,6 +1219,10 @@ app.post('/reset-password', catchAsync(async (req, res) => {
 
 app.get("/contact", (req, res) => {
   res.render('general/contact')
+})
+
+app.get("/contact/brad", (req, res) => {
+  res.render('general/contactBrad')
 })
 
 app.get("/about", (req, res) => {
@@ -5848,15 +5853,6 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
   if (!user) {
     return res.json({ status: "error", message: "User not found" });
   }
-
-  // if (!user.chartHistory) {
-  //   console.log("No chart history")
-  //   user.chartHistory = [];
-  //   await user.save();
-  // } else {
-  //   console.log("Chart History:")
-  //   console.log(user.chartHistory)
-  // }
   
   const account = await Company.findById(user.account._id)
 
@@ -6356,6 +6352,15 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
 
   const combinedWorkstations = combineWorkstations(workstations);
   const combinedOffices = combineOffices(offices);
+
+  console.log("Combined Workstations:")
+  console.log(combinedWorkstations)
+
+  console.log("********")
+
+  console.log("Combined Offices:")
+  console.log(combinedOffices)
+
   // END Stuff for parsing workstation totals now that it's more complicated due to advanced assumptions
   
   let missingCollaborationData = false;
@@ -12927,6 +12932,28 @@ app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req,
       if (!parsedResponse.valid) {
           return res.json({ valid: false, message: parsedResponse.message || "Invalid input provided." });
       }
+
+      const id = res.locals.currentUser._id; 
+      const user = await User.findById(id)
+
+      if (user.chartHistory) {
+        if (!user.chartHistory.includes(apiObject.content)) {
+          if (user.chartHistory.length < 5) {
+            user.chartHistory.push(apiObject.content)
+          } else {
+            user.chartHistory.shift(); // Removes the first (oldest) item
+            user.chartHistory.push(apiObject.content); // Adds the new item
+          }
+          console.log("Prompt added to chart history")
+        } else {
+          console.log("Chart history already has prompt")
+        }
+      } else {
+        console.log("No chart history")
+        user.chartHistory = [];
+      }
+        
+      await user.save();
 
       const { chartType, category, valueType, isFiltered, filterCategory, byOnly, everythingExcept, message, title } = parsedResponse;
 
