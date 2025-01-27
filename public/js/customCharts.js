@@ -232,9 +232,10 @@ function createBarChart(data, title, showValues = true, showPercentages = false,
     });
 }
 
-
-
 function createDonutChart(data, title = "", showValues = true, showPercentages = true, containerId = 'customChart') {
+    const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"];
+    let backupColorIndex = 0;
+
     const container = document.getElementById(containerId);
 
     if (!container) {
@@ -265,10 +266,10 @@ function createDonutChart(data, title = "", showValues = true, showPercentages =
     // Calculate total sum for percentage calculation
     const totalSum = data.reduce((sum, item) => sum + item.value, 0);
 
-    // Extract labels, values, and colors from data
+    // Extract labels, values, and assign colors with fallback options
     const labels = data.map(item => item.label);
     const values = data.map(item => item.value);
-    const backgroundColors = data.map(item => item.color || '#007bff');
+    const backgroundColors = data.map(item => item.color || backupColorClasses[backupColorIndex++ % backupColorClasses.length]);
 
     // Chart.js configuration
     const chartData = {
@@ -321,6 +322,7 @@ function createDonutChart(data, title = "", showValues = true, showPercentages =
         options: options
     });
 }
+
 
 // Helper function to get coordinates for a given percent (for pie chart slices)
 function getCoordinatesForPercent(percent) {
@@ -483,8 +485,8 @@ document.addEventListener("DOMContentLoaded", () => {
         event.preventDefault(); // Prevent default Tab behavior
   
         const inputText = chartMessageInput.value;
-        const words = inputText.split(/\s+/);
-        const latestWord = words[words.length - 1];
+        const words = inputText.trim().split(/\s+/);  // Trim leading/trailing spaces before splitting
+        const latestWord = words[words.length - 1];   // Get the last word
   
         const matchingChart = chartTypes.find((chart) => chart.startsWith(latestWord.toLowerCase()));
         if (matchingChart) {
@@ -540,28 +542,26 @@ const diagnose = async (apiObject) => {
       console.log(response)
 
       return response
-
-    //   return { valid: data.valid, categories: data.categories, valueType: data.valueType, chartType: data.chartType };
     } catch (error) {
       addChartMessage("Something went wrong. Please try again.", "ai");
     }
 };
 
-const prepare = async (scenarioId, categories, valueType, chartType) => {
-    console.log("Hit prepare chart.")
+// const prepare = async (scenarioId, categories, valueType, chartType) => {
+//     console.log("Hit prepare chart.")
 
-    try {
-        const response = await fetchData(`/poky/charts/prepare/${scenarioId}`, "POST", { chatHistory: chartChatHistory, categories, valueType, chartType });
-        // const validCategories = ["action", "question", "misc"];
+//     try {
+//         const response = await fetchData(`/poky/charts/prepare/${scenarioId}`, "POST", { chatHistory: chartChatHistory, categories, valueType, chartType });
+//         // const validCategories = ["action", "question", "misc"];
     
-        console.log("Response from prepare function: ")
-        console.log(response)
+//         console.log("Response from prepare function: ")
+//         console.log(response)
     
-        return { valid: response.valid, data: response.data, ...response.arguments, chartType };
-    } catch (error) {
-        addChartMessage("Something went wrong. Please try again.", "ai");
-    }
-}
+//         return { valid: response.valid, data: response.data, ...response.arguments, chartType };
+//     } catch (error) {
+//         addChartMessage("Something went wrong. Please try again.", "ai");
+//     }
+// }
 
 document.querySelectorAll(".promptExamples").forEach(prompt => {
     prompt.addEventListener("click", () => {

@@ -318,8 +318,7 @@ const saveCostToBuild = async (costToBuild) => {
 }
 
 const saveTotalCost = async (totalCost) => {
-  showAlert('Saving total cost..', 'primary', true);
-  
+  // showAlert('Saving total cost..', 'primary', true);
   const url = `/user/projects/${projectId}/scenarios/${scenarioId}/saveTotalCost`;
 
   fetch(url, {
@@ -337,7 +336,7 @@ const saveTotalCost = async (totalCost) => {
   })
   .then(data => {
     // Handle success
-    showAlert('Total cost saved to scenario', 'success');
+    // showAlert('Total cost saved to scenario', 'success');
   })
   .catch(error => {
     showAlert('Error saving total cost to scenario', 'danger');

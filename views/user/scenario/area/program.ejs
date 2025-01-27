@@ -289,7 +289,7 @@
                       <% if (meetingRooms.qty && meetingRooms.qty > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                           <h2 class="mb-1"><%= meetingRooms.seats.toLocaleString("en-US") %></h2>
-                          <h5 class="text-center mb-0">Total Seats</h5>
+                          <h5 class="text-center mb-0">Meeting Room Seats</h5>
                         </div>
                       <% } %>
                   </div>
@@ -319,7 +319,7 @@
                     <% if (openCollab && openCollab.qty > 0) {%>
                         <div class="card card-body d-flex align-items-center h-100 p-2 pb-3">
                           <h2 class="mb-1"><%= openCollab.seats.toLocaleString("en-US") %></h2>
-                          <h5 class="text-center mb-0">Total Seats</h5>
+                          <h5 class="text-center mb-0">Open Collab Seats</h5>
                         </div>
                       <% } %>
                   </div>
@@ -1100,7 +1100,7 @@
               "Give a breakdown of usf by space category",
               "Make a donut chart of rentable area by space category",
               "Give me a cost breakdown by financial category",
-              "Give a breakdown of net, usable and rentable"
+              "Give a breakdown of net, usable and rentable area"
             ];
 
             // Shuffle and select 3 random prompts

@@ -6,6 +6,9 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     let totalUsable = 0
     let totalNet = 0
 
+    let individualNet = 0;
+    let individualUsable = 0;
+
     const scenario = await Scenario.findById(scenarioId);
     const { spaces } = scenario;
     const noIndividual = spaces.filter(space => space.category != "Individual");
@@ -57,8 +60,6 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     let individualSpace = 0;
     let collaborationSpace = 0;
     let restOfSpace = 0;
-
-    
 
     while (dynamicArea < targetArea) {
       // console.log("*********************")
@@ -343,10 +344,12 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       scenario.summaryStats.offices.shared += sharedOffices
       scenario.summaryStats.offices.all += (assignedOffices + sharedOffices)
 
+      individualNet += ((assignedWorkstations + sharedWorkstations) * workstationSize + (assignedOffices + sharedOffices) * officeSize)
       totalNet += ((assignedWorkstations + sharedWorkstations) * workstationSize + (assignedOffices + sharedOffices) * officeSize)
+      
+      individualUsable += ((assignedWorkstations + sharedWorkstations) * workstationSize / (1 - designAssumptions.openCirculation / 100)) + ((assignedOffices + sharedOffices) * officeSize / (1 - designAssumptions.enclosedCirculation / 100))
       totalUsable += ((assignedWorkstations + sharedWorkstations) * workstationSize / (1 - designAssumptions.openCirculation / 100)) + ((assignedOffices + sharedOffices) * officeSize / (1 - designAssumptions.enclosedCirculation / 100))
     
-
       allocationUnits['individual seats'] = individualSeats;
       allocationUnits['sharing population'] = dynamicHeadcount - assignedWorkstations - assignedOffices;
     } else {
@@ -378,8 +381,12 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           assignedWorkstationsObject.totalQty += qty
           assignedWorkstationsObject.spaces.push({ object: space, qty: qty })
 
+          individualNet += space.size.size * qty;
           totalNet += space.size.size * qty;
-          totalUsable += space.size.size * qty * (1 - designAssumptions.openCirculation / 100)
+          
+          individualUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
+          totalUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
+          
           individualSpace += space.size.size * qty / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
         })
 
@@ -391,8 +398,12 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           assignedOfficesObject.totalQty += qty
           assignedOfficesObject.spaces.push({ object: space, qty: qty })
 
+          individualNet += space.size.size * qty;
           totalNet += space.size.size * qty;
-          totalUsable += space.size.size * qty * (1 - designAssumptions.enclosedCirculation / 100)
+
+          individualUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
+          totalUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
+
           individualSpace += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
         })
       } else {
@@ -420,8 +431,12 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           assignedWorkstationsObject.totalQty += qty
           assignedWorkstationsObject.spaces.push({ object: space, qty: qty })
 
+          individualNet += space.size.size * qty;
           totalNet += space.size.size * qty;
-          totalUsable += space.size.size * qty * (1 - designAssumptions.openCirculation / 100)
+
+          individualUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
+          totalUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
+          
           individualSpace += space.size.size * qty / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
         })
 
@@ -438,8 +453,12 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           assignedOfficesObject.totalQty += qty
           assignedOfficesObject.spaces.push({ object: space, qty: qty })
 
+          individualNet += space.size.size * qty;
           totalNet += space.size.size * qty;
-          totalUsable += space.size.size * qty * (1 - designAssumptions.enclosedCirculation / 100)
+          
+          individualUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
+          totalUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
+          
           individualSpace += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
         })
 
@@ -456,8 +475,12 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           sharedWorkstationsObject.totalQty += qty
           sharedWorkstationsObject.spaces.push({ object: space, qty: qty })
 
+          individualNet += space.size.size * qty;
           totalNet += space.size.size * qty;
-          totalUsable += space.size.size * qty * (1 - designAssumptions.openCirculation / 100)
+          
+          individualUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
+          totalUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
+          
           individualSpace += space.size.size * qty / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
         })
 
@@ -474,8 +497,12 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           sharedOfficesObject.totalQty += qty
           sharedOfficesObject.spaces.push({ object: space, qty: qty })
 
+          individualNet += space.size.size * qty;
           totalNet += space.size.size * qty;
-          totalUsable += space.size.size * qty * (1 - designAssumptions.enclosedCirculation / 100)
+
+          individualUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
+          totalUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
+          
           individualSpace += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
         })
       }
@@ -489,6 +516,9 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       allocationUnits['individual seats'] = individualSeats;
       allocationUnits['sharing population'] = sharingPopulation;
     }
+
+    console.log("Individual Net: ", individualNet)
+    console.log("Individual Usable: ", individualUsable)
 
     scenario.sharingPopulation = allocationUnits['sharing population']
 
@@ -571,8 +601,8 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
   scenario.categoryTotals.clear();
 
   scenario.categoryTotals.set('Individual', {
-    netArea: 0,
-    usableArea: 0,
+    netArea: Math.round(individualNet),
+    usableArea: Math.round(individualUsable),
     rentableArea: Math.round(individualSpace)
   });
 

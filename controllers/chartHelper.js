@@ -71,7 +71,7 @@ module.exports.checkFilterValidity = (filterCategory, valueType, category) => {
 
     if (filterCategory === "spaceSubcategory") {
         const validValueTypes = ['rentableArea', 'usableArea', 'netArea', 'seats', 'settings', 'workpoints']
-        const validCategories = ['spaceCategory', 'spaceSubcategory']
+        const validCategories = ['spaceSubcategory']
 
         filterIsValid = validValueTypes.includes(valueType) || validCategories.includes(category);
     }
@@ -217,7 +217,7 @@ module.exports.grabChartData = async (scenarioId, category, valueType, isFiltere
                             let categoryColor = '';
                             if (scenario.categoryColors) {
                                 categoryColor = scenario.categoryColors.find(
-                                    (c) => c.category === category
+                                    (c) => c.category === cat
                                 )?.color || '';
                             }
 
@@ -235,7 +235,7 @@ module.exports.grabChartData = async (scenarioId, category, valueType, isFiltere
                             
                             if (scenario.categoryColors) {
                                 categoryColor = scenario.categoryColors.find(
-                                    (c) => c.category === category
+                                    (c) => c.category === cat
                                 )?.color || '';
                             }
 
@@ -288,44 +288,6 @@ module.exports.grabChartData = async (scenarioId, category, valueType, isFiltere
                             }
                         });
                     }
-
-                    // if (filterCategory === 'spaceSubcategory') {
-                    //     // Example: Show me seats excluding "First floor amenity"
-                    //     const spaces = scenario.spaces.filter((space) => {
-                    //         if (byOnly.length > 0) {
-                    //             return byOnly.includes(space.subcategory) && space.onByDefault === true && space.seats > 0;
-                    //         } else {
-                    //             return !everythingExcept.includes(space.subcategory) && space.onByDefault === true && space.seats > 0;
-                    //         }
-                    //     });
-
-                    //     const subcategoryTotals = new Map();
-
-                    //     spaces.forEach((space) => {
-                    //         const subcategory = space.subcategory;
-                    //         const seats = space.seats * space.finalQty;
-
-                    //         if (subcategoryTotals.has(subcategory)) {
-                    //             subcategoryTotals.set(subcategory, subcategoryTotals.get(subcategory) + seats);
-                    //         } else {
-                    //             subcategoryTotals.set(subcategory, seats);
-                    //         }
-                    //     });
-
-                    //     subcategoryTotals.forEach((subtotal, subcategory) => {
-                    //         if (subtotal > 0) {
-                    //             let subcategoryColor = '';
-
-                    //             if (scenario.categoryColors) {
-                    //                 subcategoryColor = scenario.categoryColors.find(
-                    //                     (c) => c.category === subcategory
-                    //                 )?.color || '';
-                    //             }
-
-                    //             addDataToData(subcategory, subtotal, !!subcategoryColor, subcategoryColor);
-                    //         }
-                    //     });
-                    // }
                 }
             }
 
@@ -559,20 +521,20 @@ module.exports.grabChartData = async (scenarioId, category, valueType, isFiltere
                         subcategoryTotals.set("Office", Math.round(officeArea));
         
                     } else if (flow === 'Area') {
-                        console.log("Grabbing workstations and offices")
+                        // console.log("Grabbing workstations and offices")
                         // Fetch workstation and office data dynamically
                         const { workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId);
 
-                        console.log("Workstations:")
-                        console.log(workstations)
+                        // console.log("Workstations:")
+                        // console.log(workstations)
 
-                        console.log("Offices:")
-                        console.log(offices)
+                        // console.log("Offices:")
+                        // console.log(offices)
         
                         // Process and combine workstation data
                         const combinedWorkstations = combineWorkstations(workstations);
-                        console.log("Combined Workstations:")
-                        console.log(combinedWorkstations)
+                        // console.log("Combined Workstations:")
+                        // console.log(combinedWorkstations)
                         let workstationArea = combinedWorkstations.reduce((sum, ws) => sum + (ws.object.size.size * ws.totalQty), 0);
 
                         if (valueType === "usableArea") {

@@ -12787,7 +12787,7 @@ app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req,
 
       if (!spaceSubcategories.includes(space.subcategory) && space.subcategory) {
           spaceSubcategories.push(space.subcategory);
-          spaceCategoryAndSubcategory.push(`${space.subcategory} (${category})`);
+          spaceCategoryAndSubcategory.push(`${space.subcategory}`);
       }
 
       if (space.attributes && space.attributes.length > 0) {
