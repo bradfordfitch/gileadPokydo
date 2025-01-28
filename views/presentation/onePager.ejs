@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+    <meta charset="UTF-8" />
+    <title>Pokydo PDF Test</title>
+    <!-- Bootstrap CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.8.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chart.js@latest"></script>
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@latest"></script>
+    
+    <style>
+      tbody {
+          font-size: 0.8em; /* Adjust this value to make text smaller or larger */
+      }
+    </style>
+    </head>
+
+    <body>
+      <main class="mx-5 px-1 mt-2 pt-4">
+        <h1><%= projectName %></h1>
+        <div class="row h6 mb-5">
+          <div class="col"><%= scenarioName %></div>
+          <div class="col text-end"><%= Math.round(totalNet).toLocaleString("en") %> <%= shortNetUnitOfMeasurement %> | <%= Math.round(totalUsable).toLocaleString("en") %> <%= shortUsableUnitOfMeasurement %> | <%= Math.round(totalRentable).toLocaleString("en") %> <%= shortRentableUnitOfMeasurement %></div>
+        </div>
+        
+        <div class="row">
+          <!-- Left Column -->
+          <div class="col px-2">
+            <div class="row">
+              <div class="col-12">
+                <h4 class="mb-0">Key Info</h4>
+                <hr class="my-0">
+                <div class="row h6 mt-2">
+                  <div class="col-12 d-flex justify-content-between">
+                    <span>Total Headcount: <%= population.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Sharing Population: <%= sharingPopulation.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Seats: <%= individualSeats.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Sharing Ratio: <%= effectiveSharingRatio %> : 1.0<%= effectiveSharingRatio.length > 0 ? '0' : ''%></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span><%= shortPreferred %> / Seat: <%= areaPerSeat.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span><%= shortPreferred %> / Person: <%= areaPerPerson.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Floors: <%= numFloors.toLocaleString("en") %></span>
+                  </div>
+                  
+                </div>
+              </div>
+              <div class="col-12 mt-5 pt-3">
+                <h4 class="mb-0">Collaboration</h4>
+                <hr class="my-0">
+                <div class="row h6 mt-2">
+                  <div class="col-12 d-flex justify-content-between">
+                    <span>Open Collab Seats: <%= openCollabSeats.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Enclosed Collab Seats: <%= meetingRoomSeats.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Total Collab Seats: <%= collaborationSeats.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Open Collab Settings: <%= openCollabs.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Enclosed Collab Settings: <%= meetingRooms.toLocaleString("en") %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Total Collab Settings: <%= collaborationSettings.toLocaleString("en") %></span>
+                  </div>
+                  
+                  
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Middle Column -->
+          <div class="col px-2">
+            <div class="row">
+              <div class="col-12 mt-4"> <!-- Increase height if needed -->
+                <img src="<%= chartImage %>" alt="Chart" style="width: 100%; height: 100%; object-fit: contain; border-radius: 15px;">
+              </div>
+              <div class="col-12 mt-4 py-0" >
+                <h4 class="mb-0">Design Factors</h4>
+                <hr class="my-0">
+                <div class="row h6 mt-2">
+                  <div class="col-12 d-flex justify-content-between">
+                    <span>Open Circulation Factor: <%= openCirculation %>%</span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Enclosed Circulation Factor: <%= enclosedCirculation %>%</span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Total Circulation: <%= Math.round(totalUsable - totalNet).toLocaleString("en") %> <%= unitOfMeasurement === 'Square Feet' ? 'SF' : 'SqM' %></span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Loss Factor: <%= lossFactor %>%</span>
+                  </div>
+                  <div class="col-12 mt-2 d-flex justify-content-between">
+                    <span>Loss Factor Allocation: <%= Math.round(totalRentable - totalUsable).toLocaleString("en") %> <%= unitOfMeasurement === 'Square Feet' ? 'SF' : 'SqM' %></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Right Column -->
+          <div class="col-6 px-2">
+            <div>
+              <table class="table mb-3">
+                <thead class="mb-0">
+                  <tr>
+                    <th scope="col" style="padding-top: 1px; padding-bottom: 1px;">Space</th>
+                    <th class="text-center" scope="col" style="padding-top: 1px; padding-bottom: 1px;">Qty</th>
+                    <th class="text-center" scope="col" style="padding-top: 1px; padding-bottom: 1px;"><%= shortNetUnitOfMeasurement %></th>
+                    <th class="text-center" scope="col" style="padding-top: 1px; padding-bottom: 1px;"><%= shortUsableUnitOfMeasurement %></th>
+                    <th class="text-center" scope="col" style="padding-top: 1px; padding-bottom: 1px;"><%= shortRentableUnitOfMeasurement %></th>
+                  </tr>
+                </thead>
+
+                <% 
+                  const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"];
+                  let backupColorIndex = 0;
+
+
+                  function getBrightness(colorHex) {
+                    // Remove the hash at the start if it's there
+                    colorHex = colorHex.replace('#', '');
+
+                    // Parse the r, g, b values
+                    const r = parseInt(colorHex.substr(0, 2), 16);
+                    const g = parseInt(colorHex.substr(2, 2), 16);
+                    const b = parseInt(colorHex.substr(4, 2), 16);
+
+                    // Calculate brightness using YIQ equation
+                    return ((r * 299) + (g * 587) + (b * 114)) / 1000;
+                  }
+
+                  function fontColorBasedOnBrightness(colorHex) {
+                    // Dark background, return white; light background, return black
+                    return getBrightness(colorHex) > 128 ? '#000000' : '#FFFFFF';
+                  }
+                %>
+
+                  <%
+                    let fontSize = '.7';
+
+                    if (numSpaces > 25) {
+                      fontSize = '.45'
+                    } else if (numSpaces > 20) {
+                      fontSize = '.55'
+                    } else if (numSpaces > 15) {
+                      fontSize = '.65'
+                    } 
+                  %>
+                <tbody class="table-group-divider" style="font-size: <%= fontSize %>rem;">
+                  <!-- Individual Category -->
+
+                  <% 
+                    let categoryColor = '';
+                    if (categoryColors) {
+                        categoryColor = categoryColors.find(
+                            (c) => c.category === "Individual"
+                        )?.color || backupColorClasses[backupColorIndex];
+                        backupColorIndex += 1;
+                    }
+
+                    let fontColor = fontColorBasedOnBrightness(categoryColor)
+                  %>
+                  <tr >
+                    <td style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;"><strong>Individual</strong></td>
+                    <td style="background-color: <%= categoryColor %> !important;"></td>
+                    <td class="text-center" style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;"><strong><%= categoryTotals.get("Individual").netArea.toLocaleString("en-US") %></strong></td>
+                    <td class="text-center" style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;"><strong><%= categoryTotals.get("Individual").usableArea.toLocaleString("en-US") %></strong></td>
+                    <td class="text-center" style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;"><strong><%= categoryTotals.get("Individual").rentableArea.toLocaleString("en-US") %></strong></td>
+                  </tr>
+                  <% if (flow === 'Headcount') { %>
+                    <% if (numWorkstations > 0) { %>
+                      <% for (const key in workstations) { %>
+                        <% const workstation = workstations[key]; %>
+                        <tr>
+                          <td><%= workstation.name %></td>
+                          <td class="text-center"><%= workstation.qty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(workstation.size * workstation.qty); %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - openCirculation / 100)); %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)); %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% } %>
+                    <% } %>
+                    <% if (numOffices > 0) { %>
+                      <% for (const key in offices) { %>
+                        <% const office = offices[key]; %>
+                        <tr>
+                          <td><%= office.name %></td>
+                          <td class="text-center"><%= office.qty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(office.size * office.qty); %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - enclosedCirculation / 100)); %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)); %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% } %>
+                    <% } %>
+                  <% } else { %>
+                    <% if (numWorkstations > 0) { %>
+                      <% combinedWorkstations.forEach(workstation => { %>
+                        <tr>
+                          <td><%= workstation.object.fullName %> - <%= workstation.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                          <td class="text-center"><%= workstation.totalQty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(workstation.object.size.size * workstation.totalQty) %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - openCirculation / 100)) %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% }) %>
+                    <% } %>
+                    <% if (numOffices > 0) { %>
+                      <% combinedOffices.forEach(office => { %>
+                        <tr>
+                          <td><%= office.object.fullName %> - <%= office.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                          <td class="text-center"><%= office.totalQty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(office.object.size.size * office.totalQty) %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - enclosedCirculation / 100)) %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% }) %>
+                    <% } %>
+                  <% } %>
+
+                  <!-- Collab Space -->
+                  <% 
+                    if (categoryColors) {
+                        categoryColor = categoryColors.find(
+                            (c) => c.category === "Collaboration"
+                        )?.color || backupColorClasses[backupColorIndex];
+                        backupColorIndex += 1;
+                    }
+
+                    fontColor = fontColorBasedOnBrightness(categoryColor)
+                  %>
+
+                  <tr>
+                    <td style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;"><strong>Collaboration</strong></td>
+                    <td style="background-color: <%= categoryColor %> !important;"></td>
+                    <td style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;" class="text-center"><strong><%= categoryTotals.get("Collaboration").netArea.toLocaleString("en-US") %></strong></td>
+                    <td style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;" class="text-center"><strong><%= categoryTotals.get("Collaboration").usableArea.toLocaleString("en-US") %></strong></td>
+                    <td style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;" class="text-center"><strong><%= categoryTotals.get("Collaboration").rentableArea.toLocaleString("en-US") %></strong></td>
+                  </tr>
+                  <% for (const [subcategoryName, spaces] of Object.entries(collaborationSpace.subcategories)) { %>
+                    <% for (const s of spaces) {%>
+                      <tr>
+                        <td ><%=s.fullName%></td>
+                        <td class="text-center"><%= s.finalQty.toLocaleString("en-US") %></td>  
+                        <td class="text-center"><%=s.netArea.toLocaleString("en-US")%></td>
+                        <td class="text-center"><%=s.usableArea.toLocaleString("en-US")%></td>
+                        <td class="text-center"><%=s.rentableArea.toLocaleString("en-US")%></td>
+                      </tr>
+                    <% } %>
+                  <% } %>
+
+                  <!-- Other Categories -->
+                  <% 
+                    for (let j = 0; j < programHelper.length; j++) {
+                      const currentCategory = programHelper[j];
+                      const categoryName = currentCategory.categoryName;
+                      const categoryTotal = categoryTotals.get(categoryName);
+
+                    let categoryColor = '';
+                    if (categoryColors) {
+                        categoryColor = categoryColors.find(
+                            (c) => c.category === categoryName
+                        )?.color || backupColorClasses[backupColorIndex];
+                        backupColorIndex += 1;
+                    }
+                  %>
+                    <tr style="background-color: <%= categoryColor %> !important;">
+                      <td style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;"><strong><%= categoryName %></strong></td>
+                      <td style="background-color: <%= categoryColor %> !important;"></td>
+                      <td style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;" class="text-center"><strong><%= categoryTotal.netArea.toLocaleString("en-US") %></strong></td>
+                      <td style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;" class="text-center"><strong><%= categoryTotal.usableArea.toLocaleString("en-US") %></strong></td>
+                      <td style="background-color: <%= categoryColor %> !important; color: <%= fontColor %>;" class="text-center"><strong><%= categoryTotal.rentableArea.toLocaleString("en-US") %></strong></td>
+                    </tr>
+                    <% if (currentCategory.noSubcategory.length > 0) { %>
+                      <% for (const s of currentCategory.noSubcategory) { %>
+                        <tr>
+                            <td><%=s.fullName%></td>
+                            <td class="text-center"><%= s.finalQty.toLocaleString("en-US") %></td>                 
+                            <td class="text-center"><%= s.netArea.toLocaleString("en-US") %></td>
+                            <td class="text-center"><%= s.usableArea.toLocaleString("en-US") %></td>
+                            <td class="text-center"><%= s.rentableArea.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% } %>
+                    <% } %>
+          
+                    <% if (Object.keys(currentCategory.subcategories).length > 0) { %>
+                        <% for (const [subcategoryName, spaces] of Object.entries(currentCategory.subcategories)) { %>
+                            <% for (const s of spaces) { %>
+                            <tr>
+                              <td><%=s.fullName%></td>
+                              <td class="text-center"><%= s.finalQty.toLocaleString("en-US") %></td>  
+                              <td class="text-center"><%= s.netArea.toLocaleString("en-US") %></td>
+                              <td class="text-center"><%= s.usableArea.toLocaleString("en-US") %></td>
+                              <td class="text-center"><%= s.rentableArea.toLocaleString("en-US") %></td>
+                            </tr>
+                            <% } %>
+                        <% } %>
+                    <% } %>
+                  <% } %> 
+
+
+
+
+                  
+                  
+                  
+
+                  
+                </tbody>  
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </body>
+</html>
+
+<style>
+  td {
+    padding: 2px 8px !important; /* Adjust as needed for vertical and horizontal padding */
+  }  
+</style>

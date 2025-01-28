@@ -157,6 +157,111 @@ module.exports.generateCombinedPDF = async (templates, data) => {
     return combinedPdfBuffer;
 };
 
+module.exports.generateOnePagerPDF = async (data) => {
+    const PDFMerger = (await import('pdf-merger-js')).default; // Use for multiple pages if needed
+    const browser = await chromium.launch({ headless: true, chromiumSandbox: false });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+  
+    // Render the EJS template
+    const templatePath = path.join(__dirname, '../views/presentation/onePager.ejs');
+    const templateContent = fs.readFileSync(templatePath, 'utf-8');
+    const compiledTemplate = ejs.compile(templateContent);
+    const htmlContent = compiledTemplate(data);
+  
+    // Set the rendered content in the browser
+    await page.setContent(htmlContent, { waitUntil: 'networkidle' });
+  
+    // Generate the PDF buffer
+    const pdfBuffer = await page.pdf({
+      format: 'A4', // Adjust the format as needed (e.g., landscape or custom size)
+      landscape: true,
+      printBackground: true,
+    });
+  
+    await browser.close();
+  
+    return pdfBuffer;
+};
+  
+module.exports.generateChartImageOnePager = async (categoryTotals, categoryColors) => {
+    categoryTotals = Object.fromEntries(categoryTotals);
+    
+    const totalRentableArea = Object.values(categoryTotals).reduce((acc, item) => acc + item.rentableArea, 0);
+    const labels = Object.keys(categoryTotals);
+    const data = Object.values(categoryTotals).map(item => item.rentableArea);
+    const backgroundColors = [];
+
+    const backupColorClasses = ["#007bff", "#6c757d", "#28a745", "#dc3545", "#ffc107", "#17a2b8", "#f8f9fa", "#343a40"];
+    let backupColorIndex = 0;
+
+    for (let category in categoryTotals) {
+        let colorEntry = categoryColors.find(c => c.category === category);
+        let currentColor = colorEntry ? colorEntry.color : backupColorClasses[backupColorIndex++];
+        backgroundColors.push(currentColor);
+    }
+
+    const conicGradient = backgroundColors
+        .map((color, index) => {
+            const startPercent = (data.slice(0, index).reduce((a, b) => a + b, 0) / totalRentableArea) * 100;
+            const endPercent = (data.slice(0, index + 1).reduce((a, b) => a + b, 0) / totalRentableArea) * 100;
+            return `${color} ${startPercent}%, ${color} ${endPercent}%`;
+        })
+        .join(', ') + `, ${backgroundColors[backgroundColors.length - 1]} 100%`;
+
+    const htmlContent = `
+        <html>
+        <body>
+            <style>
+                .chart-container {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    margin-top: 20px;
+                    height: 100vh;
+                }
+                .donut-chart {
+                    position: relative;
+                    width: 900px; /* Increased size */
+                    height: 900px; /* Increased size */
+                    border-radius: 50%;
+                    background: conic-gradient(${conicGradient});
+                }
+                .donut-chart::before {
+                    content: "";
+                    position: absolute;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    width: 60%; /* Inner circle size for donut effect */
+                    height: 60%;
+                    background: white;
+                    border-radius: 50%;
+                }
+                .label {
+                    position: absolute;
+                    transform: translate(-50%, -50%);
+                    font-family: Arial, sans-serif;
+                    font-size: 18px;
+                    text-align: center;
+                }
+            </style>
+            <div class="chart-container">
+                <div class="donut-chart"></div>
+            </div>
+        </body>
+        </html>`;
+
+    const browser = await chromium.launch();
+    const context = await browser.newContext({ viewport: { width: 1100, height: 1100 } }); // Increased viewport
+    const page = await context.newPage();
+
+    await page.setContent(htmlContent, { waitUntil: 'domcontentloaded' });
+    const imageBuffer = await page.screenshot({ type: 'png' });
+    await browser.close();
+
+    return `data:image/png;base64,${imageBuffer.toString('base64')}`;
+};
 
 function getBrightness(colorHex) {
     // Remove the hash at the start if it's there

@@ -1327,3 +1327,61 @@ document.getElementById("moreChartsButton").addEventListener("click", () => {
   myChartModal.show();
 
 })
+
+// One Pager
+const defaultOnePagerUnit = document.getElementById("data").getAttribute("onePagerUnit");
+
+async function exportOnePager(unit) {
+  const exportButton = document.getElementById("exportOnePagerButton")
+  const exportSpinner = document.getElementById("exportOnePagerSpinner")
+
+  exportButton.disabled = true
+  exportSpinner.classList.remove("d-none")
+
+  const postUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/onePager`;
+
+  // Fetch the data needed for the PDF
+  fetch(postUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({unit})
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('Failed to generate PDF');
+    }
+    return response.blob();
+  })
+  .then(blob => {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Pokydo_Report.pdf';
+    a.click();
+    window.URL.revokeObjectURL(url);
+  })
+  .catch(error => {
+    console.error('Error exporting PDF:', error);
+    showAlert('Error generating report', 'danger');
+  })
+  .finally(() => {
+    exportButton.disabled = false;
+    exportSpinner.classList.add("d-none");
+  });
+}
+
+document.getElementById("exportOnePagerButton").addEventListener("click", async () => {
+  await exportOnePager(defaultOnePagerUnit);
+})
+
+document.getElementById("onePagerUnitNet").addEventListener("click", async () => {
+  await exportOnePager("net");
+})
+
+document.getElementById("onePagerUnitUsable").addEventListener("click", async () => {
+  await exportOnePager("usable");
+})
+
+document.getElementById("onePagerUnitRentable").addEventListener("click", async () => {
+  await exportOnePager("rentable");
+})

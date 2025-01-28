@@ -6145,7 +6145,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     currentRentable: project.currentRentable,
     currentNumFloors: project.currentNumFloors,
     currency: project.currency,
-    chartHistory: user.chartHistory ? user.chartHistory : [] 
+    chartHistory: user.chartHistory ? user.chartHistory : [],
+    onePagerUnit: account.onePagerUnit 
   });
    
 }));
@@ -6534,7 +6535,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
     totalWorkpoints: scenario.totalWorkpoints,
     assignedSeats: workstations.assigned.totalQty + offices.assigned.totalQty,
     sharedSeats: workstations.shared.totalQty + offices.shared.totalQty,
-    chartHistory: user.chartHistory ? user.chartHistory : [] 
+    chartHistory: user.chartHistory ? user.chartHistory : [],
+    onePagerUnit: account.onePagerUnit  
   });
 }));
 
@@ -12687,6 +12689,209 @@ app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLogged
     });
     res.send(pdfBuffer);
 }));
+
+app.post('/user/projects/:projectId/scenarios/:scenarioId/onePager', isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+
+  // Fetch project, scenario, and relevant data
+  const project = await Project.findById(projectId);
+  if (!project) {
+    return res.status(404).send("No project found.");
+  }
+
+  const scenario = await Scenario.findById(scenarioId).populate('departments');
+  if (!scenario) {
+    return res.status(404).send("No scenario found.");
+  }
+
+  const user = await User.findById(req.user._id).populate("account")
+  
+  if (!user) {
+    return res.json({ status: "error", message: "User not found" });
+  }
+  
+  const account = await Company.findById(user.account._id)
+
+  if (!account) {
+    return res.json({ status: "error", message: "Account not found" });
+  }
+
+  const turnedOnSpaces = scenario.spaces.filter(space => space.onByDefault === true && space.category !== 'Individual')
+  console.log(turnedOnSpaces.length)
+
+  if (turnedOnSpaces.length > 30) {
+    return res.status(500).send("Too many spaces to fit onto one page.")
+  }
+
+  // Eventually change this as something in the body
+  // console.log("Body:")
+  // console.log(req.body)
+
+  if (!req.body.unit) {
+    return res.status(500).send("Missing Preferred Unit")
+  }
+
+  const preferredUnit = req.body.unit
+
+  if (account.onePagerUnit && account.onePagerUnit !== preferredUnit) {
+    account.onePagerUnit = preferredUnit
+    await account.save();
+  }
+
+  let programHelper;
+  let combinedWorkstations;
+  let combinedOffices;
+
+  if (scenario.flow === 'Headcount') {
+    programHelper = programFunctions.organizeSpaces(turnedOnSpaces);
+  } else {
+    programHelper = area.organizeSpaces(turnedOnSpaces);
+
+    const { workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId);
+
+    // START Stuff for parsing workstation totals now that it's more complicated due to advanced assumptions
+    function combineWorkstations(workstations) {
+      const combinedWorkstations = {};
+    
+      const processSpaces = (spaces, type) => {
+        spaces.forEach(space => {
+          const id = space.object._id.toString();
+          if (!combinedWorkstations[id]) {
+            combinedWorkstations[id] = {
+              object: space.object,
+              assignedQty: 0,
+              sharedQty: 0,
+              totalQty: 0,
+            };
+          }
+          combinedWorkstations[id][type] += space.qty;
+          combinedWorkstations[id].totalQty += space.qty;
+        });
+      };
+    
+      processSpaces(workstations.assigned.spaces, 'assignedQty');
+      processSpaces(workstations.shared.spaces, 'sharedQty');
+    
+      return Object.values(combinedWorkstations);
+    }
+
+    function combineOffices(offices) {
+      const combinedOffices = {};
+    
+      const processSpaces = (spaces, type) => {
+        spaces.forEach(space => {
+          const id = space.object._id.toString();
+          if (!combinedOffices[id]) {
+            combinedOffices[id] = {
+              object: space.object,
+              assignedQty: 0,
+              sharedQty: 0,
+              totalQty: 0,
+            };
+          }
+          combinedOffices[id][type] += space.qty;
+          combinedOffices[id].totalQty += space.qty;
+        });
+      };
+    
+      processSpaces(offices.assigned.spaces, 'assignedQty');
+      processSpaces(offices.shared.spaces, 'sharedQty');
+    
+      return Object.values(combinedOffices);
+    }
+
+    combinedWorkstations = combineWorkstations(workstations);
+    combinedOffices = combineOffices(offices);
+  }
+
+  const individualSpace = programHelper.find(section => section.categoryName === 'Individual')
+  const collaborationSpace = programHelper.find(section => section.categoryName === 'Collaboration')
+  
+  const { workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId);
+  
+  let areaPerSeat;
+  let areaPerPerson;
+  let shortPreferred;
+
+  if (preferredUnit === 'net') {
+    areaPerSeat = Math.round(scenario.totalArea.net / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all))
+    areaPerPerson = Math.round(scenario.totalArea.net / (scenario.flow === 'Headcount' ? scenario.planningPopulation : scenario.dynamicHeadcount))
+    shortPreferred = project.shortNetUnitOfMeasurement
+  } else if (preferredUnit === 'usable') {
+    areaPerSeat = Math.round(scenario.totalArea.usable / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all))
+    areaPerPerson = Math.round(scenario.totalArea.usable / (scenario.flow === 'Headcount' ? scenario.planningPopulation : scenario.dynamicHeadcount))
+    shortPreferred = project.shortUsableUnitOfMeasurement
+  } else {
+    areaPerSeat = Math.round(scenario.totalArea.rentable / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all))
+    areaPerPerson = Math.round(scenario.totalArea.rentable / (scenario.flow === 'Headcount' ? scenario.planningPopulation : scenario.dynamicHeadcount))
+    shortPreferred = project.shortRentableUnitOfMeasurement
+  }
+
+  programHelper = programHelper.filter(section => {
+    return section.categoryName !== "Collaboration";
+  });
+
+  // console.log("Program Helper:")
+  // console.log(programHelper)
+
+  const chartImage = await presentation.generateChartImageOnePager(scenario.categoryTotals, scenario.categoryColors);
+
+  const data = {
+    shortPreferred,
+    projectName: project.name,
+    scenarioName: scenario.name,
+    unitOfMeasurement: project.unitOfMeasurement,
+    shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
+    shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
+    shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
+    population: scenario.flow === 'Headcount' ? scenario.planningPopulation : scenario.dynamicHeadcount,
+    sharingPopulation: scenario.sharingPopulation,
+    individualSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    effectiveSharingRatio: ((scenario.flow === 'Headcount' ? scenario.planningPopulation : scenario.dynamicHeadcount) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2),
+    areaPerSeat,
+    areaPerPerson,
+    totalRentable: scenario.totalArea.rentable,
+    totalUsable: scenario.totalArea.usable,
+    totalNet: scenario.totalArea.net,
+    numFloors: scenario.designAssumptions.numFloors,
+    openCirculation: scenario.designAssumptions.openCirculation, 
+    enclosedCirculation: scenario.designAssumptions.enclosedCirculation,
+    lossFactor: scenario.designAssumptions.lossFactor,
+    collaborationSettings: scenario.summaryStats.meetingRooms.settings + scenario.summaryStats.openCollabs.settings,
+    meetingRooms: scenario.summaryStats.meetingRooms.settings,
+    openCollabs: scenario.summaryStats.openCollabs.settings,
+    meetingRoomSeats: scenario.summaryStats.meetingRooms.seats,
+    openCollabSeats: scenario.summaryStats.openCollabs.seats,
+    numWorkstations: scenario.summaryStats.workstations.all,
+    numOffices: scenario.summaryStats.offices.all,
+    collaborationSeats: scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats,
+    workstations: scenario.flow === 'Headcount' ? Object.fromEntries(scenario.workstations) : '',
+    areaFlowWorkstations: workstations,
+    areaFlowOffices: offices,
+    offices: scenario.flow === 'Headcount' ? Object.fromEntries(scenario.offices) : '',
+    combinedWorkstations,
+    combinedOffices,
+    programHelper,
+    individualSpace,
+    collaborationSpace,
+    categoryColors: scenario.categoryColors,
+    flow: scenario.flow,
+    categoryTotals: scenario.categoryTotals,
+    numSpaces: turnedOnSpaces.length,
+    chartImage
+  }
+
+  // Generate the PDF
+  const pdfBuffer = await presentation.generateOnePagerPDF(data);
+
+  // Respond with the generated PDF
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `attachment; filename="${project.name}_OnePager.pdf"`,
+  });
+  res.send(pdfBuffer);
+}));
+
 
 app.put("/users/updateCompanyLogo", isLoggedIn, upload.single('logo'), isLoggedIn, imageFunctions.processUploadedSingleImage, catchAsync(async (req, res) => {
   // console.log("Hit update company logo")

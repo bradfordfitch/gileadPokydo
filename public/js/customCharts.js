@@ -338,6 +338,14 @@ function fontColorBasedOnBrightness(hexColor) {
     return brightness > 0.5 ? "#000" : "#fff";
 }
 
+document.querySelectorAll(".downloadChart").forEach(button => {
+    button.addEventListener("click", function (event) {
+        event.preventDefault();
+        const imageSize = this.getAttribute("image-size");
+        createChartImage(imageSize);
+    });
+});
+
 // Function to create and download PNG of the chart
 function createChartImage(imageSize) {
     const chartElement = document.getElementById("customChart");

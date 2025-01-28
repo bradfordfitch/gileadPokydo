@@ -26,6 +26,7 @@
   alternate-workpoints="<%= totalWorkpoints - tradWorkpoints %>"
   collaboration-workpoints="<%= workpoints.get("Collaboration") ? Math.round(workpoints.get("Collaboration").totalSeats * workpoints.get("Collaboration").efficiency / 100) : 0 %>"
   total-population="<%= dynamicHeadcount %>"
+  onePagerUnit="<%= onePagerUnit %>"
   >
 </div>
 
@@ -140,7 +141,7 @@
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center pb-2 <% (dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty) ? 'h-100' : '' %>">
-                      <h2 class="mb-1"><%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? 1 : ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)).toFixed(2) %> : 1 <%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? '' : '.00' %></h2>
+                      <h2 class="mb-1"><%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? 1 : ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)).toFixed(2) %> : 1<%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? '' : '.00' %></h2>
                       <h5 class="text-center mb-0">Sharing Ratio</h5>
                       <p id="halfP" class="mb-0">Entire Population</p>
                     </div>
@@ -988,11 +989,35 @@
                 
               <hr>
 
-              <button class="btn btn-primary btn-lg mt-3" id="exportPdfButton" style="display: block; visibility: visible;">
-                  Export PDF
-                  <span id="exportPdfSpinner" class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+              
+
+              <div class="d-grid gap-2">
+                <!-- Multi-Page PDF Button -->
+                <button class="btn btn-primary d-flex align-items-center justify-content-center" id="exportPdfButton">
+                  <span class="me-2">Multi-Page PDF</span>
+                  <i class="fa-solid fa-file-arrow-down fa-md text-white" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download a multi-page pdf report"></i>
+                  <span id="exportPdfSpinner" class="spinner-border spinner-border-sm d-none ms-2" aria-hidden="true"></span>
                   <span class="visually-hidden" role="status">Loading...</span>
-              </button>  
+                </button>
+              
+                <!-- One-Pager PDF Button with Dropdown -->
+                <div class="btn-group w-100">
+                  <a type="button" class="btn btn-primary d-flex align-items-center justify-content-center w-100" id="exportOnePagerButton">
+                    One-Pager PDF 
+                    <i class="fa-solid fa-file-arrow-down fa-md text-white ms-2" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download a one-pager pdf report"></i>
+                    <span id="exportOnePagerSpinner" class="spinner-border spinner-border-sm d-none ms-2" aria-hidden="true"></span>
+                    <span class="visually-hidden" role="status">Loading...</span>
+                  </a>
+                  <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split ps-2" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="visually-hidden">Toggle Dropdown</span>
+                  </button>
+                  <ul class="dropdown-menu">
+                    <li><a class="dropdown-item onePagerOption" id="onePagerUnitNet">Report Unit: <%= shortNetUnitOfMeasurement %></a></li>
+                    <li><a class="dropdown-item onePagerOption" id="onePagerUnitUsable">Report Unit: <%= shortUsableUnitOfMeasurement %></a></li>
+                    <li><a class="dropdown-item onePagerOption" id="onePagerUnitRentable">Report Unit: <%= shortRentableUnitOfMeasurement %></a></li>
+                  </ul>
+                </div>
+              </div>
               
             </div>
           </div>

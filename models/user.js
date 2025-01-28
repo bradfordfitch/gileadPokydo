@@ -71,6 +71,10 @@
         },
         reportColor: {
             type: String
+        },
+        onePagerUnit: {
+            type: String,
+            default: "usable"
         }
     })
 

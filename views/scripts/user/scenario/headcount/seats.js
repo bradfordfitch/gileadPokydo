@@ -1055,7 +1055,6 @@ sendButton.addEventListener("click", async () => {
         // Misc
         await chitChat();
       }
-      
     }
   } catch (error) {
     console.error("Error:", error);

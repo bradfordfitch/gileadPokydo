@@ -29,6 +29,7 @@
   alternate-workpoints="<%= totalWorkpoints - tradWorkpoints %>"
   collaboration-workpoints="<%= workpoints.get("Collaboration") ? Math.round(workpoints.get("Collaboration").totalSeats * workpoints.get("Collaboration").efficiency / 100) : 0 %>"
   total-population="<%= planningPopulation %>"
+  onePagerUnit="<%= onePagerUnit %>"
   >
 </div>
 
@@ -541,7 +542,7 @@
           <div class="row">
             <div class="col-6 col-xl-2 col-md-4">
               <h2>Excel File</h2>
-              <button class="exportData btn btn-lg btn-success text-white">
+              <button class="exportData btn btn-success text-white">
                 Export Excel <i class="fa-solid fa-file-arrow-down fa-md  text-white" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download an excel file of your space program."></i>
               </button>
             </div>
@@ -551,29 +552,74 @@
               <input data-jscolor="{}" id="colorValue">
 
               <hr>
-                <p class="mb-1">Company Logo:</p>
-                <% if (logo) { %>
-                  <img src="<%= logo %>" class="card-img-top mb-2" alt="Company Image" style="max-height: 100px; max-width: 100px;">
-                <% } %>
-                
-                <% if (logo) {%>
-                  <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" href="#replaceLogo" role="button" aria-expanded="false" aria-controls="replaceLogo">
-                    Replace Current Logo
-                  </a>
-                  <div class="collapse" id="replaceLogo">
-                    <input class="mb-1" type="file" name="logo" id="logo" >
-                  </div>
-                <% } else { %>
-                  <input class="mb-1" type="file" name="logo" id="logo" >
-                <% } %>
-                
-              <hr>
 
-              <button class="btn btn-primary btn-lg mt-3" id="exportPdfButton">
-                  Export PDF
-                  <span id="exportPdfSpinner" class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+              <p class="mb-1">Company Logo:</p>
+              <% if (logo) { %>
+                <img src="<%= logo %>" class="card-img-top mb-2" alt="Company Image" style="max-height: 100px; max-width: 100px;">
+              <% } %>
+              
+              <% if (logo) {%>
+                <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" href="#replaceLogo" role="button" aria-expanded="false" aria-controls="replaceLogo">
+                  Replace Current Logo
+                </a>
+                <div class="collapse" id="replaceLogo">
+                  <input class="mb-1" type="file" name="logo" id="logo" >
+                </div>
+              <% } else { %>
+                <input class="mb-1" type="file" name="logo" id="logo" >
+              <% } %>
+                
+              <hr class="mb-0">
+
+              <div class="d-grid gap-2">
+                <!-- Multi-Page PDF Button -->
+                <button class="btn btn-primary d-flex align-items-center justify-content-center" id="exportPdfButton">
+                  <span class="me-2">Multi-Page PDF</span>
+                  <i class="fa-solid fa-file-arrow-down fa-md text-white" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download a multi-page pdf report"></i>
+                  <span id="exportPdfSpinner" class="spinner-border spinner-border-sm d-none ms-2" aria-hidden="true"></span>
                   <span class="visually-hidden" role="status">Loading...</span>
-              </button>  
+                </button>
+              
+                <!-- One-Pager PDF Button with Dropdown -->
+                <div class="btn-group w-100">
+                  <a type="button" class="btn btn-primary d-flex align-items-center justify-content-center w-100" id="exportOnePagerButton">
+                    One-Pager PDF 
+                    <i class="fa-solid fa-file-arrow-down fa-md text-white ms-2" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download a one-pager pdf report"></i>
+                    <span id="exportOnePagerSpinner" class="spinner-border spinner-border-sm d-none ms-2" aria-hidden="true"></span>
+                    <span class="visually-hidden" role="status">Loading...</span>
+                  </a>
+                  <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split ps-2" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="visually-hidden">Toggle Dropdown</span>
+                  </button>
+                  <ul class="dropdown-menu">
+                    <li><a class="dropdown-item onePagerOption" id="onePagerUnitNet">Report Unit: <%= shortNetUnitOfMeasurement %></a></li>
+                    <li><a class="dropdown-item onePagerOption" id="onePagerUnitUsable">Report Unit: <%= shortUsableUnitOfMeasurement %></a></li>
+                    <li><a class="dropdown-item onePagerOption" id="onePagerUnitRentable">Report Unit: <%= shortRentableUnitOfMeasurement %></a></li>
+                  </ul>
+                </div>
+              </div>
+              
+
+               
+
+              <!-- <button class="btn btn-primary btn-lg mt-3" id="exportOnePagerButton">
+                Export One-Pager PDF
+                <span id="exportOnePagerSpinner" class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+                <span class="visually-hidden" role="status">Loading...</span>
+              </button>   -->
+
+              
+
+
+
+
+
+
+
+
+
+
+
               
             </div>
           </div>
