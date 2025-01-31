@@ -495,6 +495,8 @@ newScenarioModal.addEventListener('shown.bs.modal', () => {
             return;
         }
 
+        isSubmitting = true;
+
         if (!scenarioForm.checkValidity()) {
             event.preventDefault();
             event.stopPropagation();
@@ -504,14 +506,16 @@ newScenarioModal.addEventListener('shown.bs.modal', () => {
         }
 
         // Added this to remove comma no matter what (just in case user jumps back and forth)
-        const areaInput = document.getElementById('targetArea');
-        if (areaInput) {
-            areaInput.value = parseInt(stripCommas(areaInput.value), 10);
-        }
+        // const areaInput = document.getElementById('targetArea');
+        // if (areaInput) {
+        //     areaInput.value = parseInt(stripCommas(areaInput.value), 10);
+        // }
+
+        
 
         console.log("Create scenario form was submitted!");
         disableButtonAndShowSpinner(createButton);
-        isSubmitting = true;
+        
 
         // Let the form submit naturally
         console.log("Scenario form is valid and will be submitted");
