@@ -14,20 +14,6 @@ let currentUpdateFunction = null; // Store the current update function
 
 const targetArea = document.getElementById('targetArea');
 
-// Protecting Inputs from 'bad' inputs
-// Commented out as per your request to use the new logic
-// document.addEventListener('DOMContentLoaded', function() {
-//     const lumpPopulation = document.getElementById('lumpPopulation');
-  
-//     lumpPopulation.addEventListener('input', function() {
-//         let value = parseFloat(this.value);
-//         if (value <= 0) {
-//             this.value = 1;
-//         }
-//     });
-
-// });
-
 const shareAccessToScenarioModal = document.getElementById("shareAccessToScenarioModal");
 const myShareAccessToScenarioModal = new bootstrap.Modal(shareAccessToScenarioModal);
 const shareAccessToScenarioForm = document.getElementById("shareAccessToScenarioForm");
@@ -252,9 +238,12 @@ document.addEventListener("DOMContentLoaded", function() {
             headcountDiv.classList.add('d-none');
             lumpPopulationDiv.classList.add('d-none');
             lumpPopulationInput.required = false; // Not required when "Area" is selected
+            lumpPopulationInput.value = '';
             targetArea.required = true;
             startingLocation.classList.remove("d-none")
+            
         } else {
+            targetArea.value = '';
             headcountDiv.classList.remove('d-none');
             // Further check for "One Large Population" or "Multiple Teams" under "Headcount"
             const isOneLargePopulationSelected = document.getElementById('overallPopulation').checked;
@@ -265,6 +254,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 lumpPopulationDiv.classList.remove('d-none');
                 lumpPopulationInput.required = true; // Make required when "One Large Population" is selected
             } else {
+                lumpPopulationInput.value = '';
                 startingLocation.classList.add("d-none")
                 lumpPopulationDiv.classList.add('d-none');
                 lumpPopulationInput.required = false; // Not required when "Multiple Teams" is selected
@@ -511,6 +501,12 @@ newScenarioModal.addEventListener('shown.bs.modal', () => {
             console.log("Scenario form was invalid");
             scenarioForm.classList.add('was-validated');
             return;
+        }
+
+        // Added this to remove comma no matter what (just in case user jumps back and forth)
+        const areaInput = document.getElementById('targetArea');
+        if (areaInput) {
+            areaInput.value = parseInt(stripCommas(areaInput.value), 10);
         }
 
         console.log("Create scenario form was submitted!");
