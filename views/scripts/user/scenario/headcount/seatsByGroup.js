@@ -689,7 +689,7 @@ const createNewDepartmentListItem = (id, department) => {
     departmentListItem.innerHTML = `
         <div class="ms-2 me-auto">
             <div class="fw-bold">
-                ${department.name} ${department.role && department.role.length > 0 ? ` - ${department.role}` : ''}
+                ${department.name} ${department.role && department.role.length > 0 ? `(${department.role})` : ''}
                 <span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: ${department.planningHeadcount}">
                     <i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> ${department.planningHeadcount.toLocaleString("en-US")}
                 </span>
@@ -701,7 +701,7 @@ const createNewDepartmentListItem = (id, department) => {
                 </span>` : ''}
             ${(100 - department.individualWorkSeating.percentAssigned) > 0 ? 
                 `<span class="badge text-bg-light rounded-pill">
-                    ${100 - department.individualWorkSeating.percentAssigned}% shared: ${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off
+                    ${100 - department.individualWorkSeating.percentAssigned}% shared (@ ${department.individualWorkSeating.dsr} : 1.0${department.individualWorkSeating.dsr.toString().length > 3 ? '0' : ''}): ${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off
                 </span>` : ''}
         </div>
         <span class="btn btn-sm btn-success customizeButton" departmentName="${department.name.replace(/\s+/g, '-')}" departmentId="${department.id}" data-bs-toggle="tooltip" title="Customize Seat Assumptions for ${department.name}">
@@ -782,36 +782,6 @@ const flipTeamList = async (departmentId) => {
     }) 
 }
 
-// document.querySelectorAll('.form-control').forEach(element => {
-//     element.addEventListener('change', async function() {
-//         const departmentId = this.dataset.departmentId;
-//         const fieldName = this.name;
-//         const fieldValue = this.value;
-//         const url = `/user/projects/${projectId}/scenarios/${scenarioId}/departments/${departmentId}`;
-
-//         try {
-//             const response = await fetch(url, {
-//                 method: 'PUT',
-//                 headers: {
-//                     'Content-Type': 'application/json'
-//                 },
-//                 body: JSON.stringify({
-//                     fieldName: fieldName,
-//                     fieldValue: fieldValue
-//                 }) // Adjusted to match the required structure
-//             });
-
-//             if (!response.ok) {
-//                 console.log("Network response was not ok")
-//                 throw new Error('Network response was not ok');
-//             }
-            
-//         } catch (error) {
-//             showAlert('Error updating department', 'danger');
-//         }
-//     });
-// });
-
 
 ////////////////////////////////////////////////////////////
 // Seat Total Stuff
@@ -822,6 +792,7 @@ const assignedSeats = document.getElementById("assignedSeats");
 const sharedWks = document.getElementById("sharedWks");
 const sharedOff = document.getElementById("sharedOff");
 const sharedSeats = document.getElementById("sharedSeats");
+const totalSeats = document.getElementById("totalSeats");
 
 
   
@@ -834,6 +805,8 @@ function updateSeatInformation(seats) {
     sharedWks.innerText = seats.shared.workstations;
     sharedOff.innerText = seats.shared.offices;
     sharedSeats.innerText = seats.shared.total;
+
+    totalSeats.innerText = seats.assigned.total + seats.shared.total;
 }
 
 
@@ -935,13 +908,293 @@ document.getElementById('helpButton').addEventListener('click', function() {
       videoContainer.style.display = 'none';
       videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
     }
-  });
+});
   
-  // Close button functionality
-  document.getElementById('videoContainer').addEventListener('click', function(e) {
+// Close button functionality
+document.getElementById('videoContainer').addEventListener('click', function(e) {
     if (e.target && e.target.id === 'closeButton') {
-      let videoContainer = document.getElementById('videoContainer');
-      videoContainer.style.display = 'none';
-      videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
+        let videoContainer = document.getElementById('videoContainer');
+        videoContainer.style.display = 'none';
+        videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
     }
-  });
+});
+
+
+
+
+/////////////////
+/////////////////
+/////////////////
+/////////////////
+// AI Testing
+// Create Bootstrap modal instance
+const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
+
+// Show modal when the button is clicked
+document.getElementById("pokyButton").addEventListener("click", () => {
+    pokyAssistantModal.show();
+});
+
+const sendButton = document.getElementById("sendButton");
+const messageInput = document.getElementById("messageInput");
+const chatMessagesContainer = document.getElementById("chatMessagesContainer");
+let chatHistory = [];
+
+function addMessage(content, sender, isHTML = false) {
+    const message = document.createElement("div");
+    message.classList.add("message", sender === "user" ? "user-message" : "ai-message");
+    
+    if (isHTML) {
+        message.innerHTML = content; // Allows HTML content
+    } else {
+        message.textContent = content; // Keeps it plain text
+    }
+
+    chatMessagesContainer.appendChild(message);
+    chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight; // Auto-scroll to the bottom
+}
+
+
+
+// Abstracted Fetch Handler
+const fetchData = async (url, method = "GET", body = null) => {
+  try {
+    const options = { method, headers: { "Content-Type": "application/json" } };
+    if (body) options.body = JSON.stringify(body);
+
+    const response = await fetch(url, options);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Something went wrong.");
+    }
+
+    return data;
+  } catch (error) {
+    console.error(`Fetch error: ${error.message}`);
+    throw error;
+  }
+};
+
+const toggleSpinner = (show) => {
+  const aiSpinner = document.getElementById("aiSpinner")
+  aiSpinner.classList.toggle("d-none", !show);
+  sendButton.classList.toggle("d-none", show);
+};
+
+
+const processUserMessage = () => {
+  const message = messageInput.value.trim();
+  if (!message) return;
+
+  // Clear input field
+  messageInput.value = "";
+
+  toggleSpinner(true);
+
+  // Display user message
+  addMessage(message, "user");
+
+  // Save user message to temporary chathistory
+  chatHistory.push({ role: "user", content: message });
+}
+
+const sortingHat = async () => {
+  try {
+    const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'headcountSeatsByGroup' });
+    const validTypes = ["action", "question", "misc"];
+
+    if (!data.type || !validTypes.includes(data.type)) {
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    console.log("Sorting hat thinks this is a(n): ", data.type)
+
+    return { userPromptType: data.type };
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+};
+
+// Question layer
+const questionIntent = async () => {
+  try {
+    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "headcountSeats" });
+    
+    console.log("data: ", data)
+    
+    const validIntents = ["definition/validation", "philosophy", "process/diagnostic"];
+    const validContexts = ["page-specific", "general"];
+
+    if (!data.intent || !validIntents.includes(data.intent)) {
+      console.log("Not a valid intent")
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    if (!data.context || !validContexts.includes(data.context)) {
+      console.log("Not a valid context")
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    console.log("Question Intent: ", data.intent)
+    console.log("Question Context: ", data.context)
+
+    return { intent: data.intent, context: data.context };
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+}
+
+const questionAnswer = async (intent, context = 'general') => {
+  try {
+    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "headcountSeats" });
+
+    // Display overall success message
+    addMessage(data, "ai", true);
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+}
+
+const actions = async () => {
+  console.log("**********")
+  console.log("Actions Function:")
+  try {      
+    const data = await fetchData(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seatsByGroup/ai-helper`, "POST", { chatHistory });
+
+    console.log("Data from ai helper route:")
+    console.log(data)
+
+    if (!data.valid) {
+      console.log("Invalid user prompt")
+      // If invalid, display AI's response message in chat
+      addMessage(data.message || "Invalid request. Please check your input.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message })
+      // chatHistory.push({ role: "assistant", content: data.message || "Invalid request. Please check your input." });
+      return;
+    }
+
+    if (data.departments) {
+      for (const department of data.departments) {
+        console.log(`Updating UI for department: ${department._id}`);
+
+        // ✅ Refresh seat totals in UI
+        await updateSeatTotals();
+
+        // ✅ Update department list (moves department if `useDefault` changed)
+        await flipTeamList(department._id);
+      }
+    }
+
+     // ✅ Display summary messages
+     const actionMessage = `${data.message} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+     addMessage(actionMessage, "ai", true);
+    // chatHistory.push({ role: "assistant", content: data.message || "All actions completed successfully." });
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } 
+}
+
+const chitChat = async () => {
+  try {      
+    const data = await fetchData(`/poky/chitChat`, "POST", { chatHistory });
+
+    // Display overall success message
+    addMessage(data || "Hi I'm hear to help make your life a bit easier. How can I help?", "ai");
+        
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } 
+}
+
+// Is this potentially a follow-up message to an action?
+let followUp = false
+
+// Sorting Hat Version
+sendButton.addEventListener("click", async () => {
+  try {
+    processUserMessage();
+
+    const sortingHatReponse = await sortingHat(chatHistory);
+  
+    if (!sortingHatReponse.userPromptType) {
+      // Display overall success message
+      addMessage("Something went wrong.", "ai");
+      return
+    }
+  
+    const { userPromptType } = sortingHatReponse;
+  
+    if (userPromptType === "action") {
+      console.log("ACTION type detected!!!!!")
+      await actions();
+    } else if (userPromptType === "question") {
+      // Question
+      const {intent, context} = await questionIntent();
+      // console.log("Output from quesstion intent: ", xxx)
+      await questionAnswer(intent, context);
+    } else {
+      if (followUp) {
+        await actions();
+      } else {
+        // Misc
+        await chitChat();
+      }
+    }
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } finally {
+    toggleSpinner(false);
+    // console.log("***************")
+    // console.log("***************")
+    // console.log("***************")
+    // console.log("Chat history after a back and forth:")
+    // console.log(chatHistory)
+  }
+});
+
+// Allow "Enter" to send the message
+messageInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        sendButton.click();
+    }
+});
+
+const createPutObjectsFromDepartment = (department) => {
+  return {
+      planningHeadcount: department.planningHeadcount,
+      defaultWorkstation: department.individualWorkSeating.defaultWorkstation._id,
+      defaultOffice: department.individualWorkSeating.defaultOffice._id,
+      individualWorkSeating: {
+          useDefault: department.individualWorkSeating.useDefault,
+          dsr: Number(department.individualWorkSeating.dsr),
+          percentAssigned: Number(department.individualWorkSeating.percentAssigned),
+          assignedPercentEnclosed: Number(department.individualWorkSeating.assignedPercentEnclosed),
+          sharedPercentEnclosed: Number(department.individualWorkSeating.sharedPercentEnclosed),
+          defaultWorkstation: department.individualWorkSeating.defaultWorkstation._id,
+          defaultOffice: department.individualWorkSeating.defaultOffice._id
+      },
+      seats: {
+          workstations: {
+              assigned: Number(department.seats.workstations.assigned),
+              shared: Number(department.seats.workstations.shared),
+              total: Number(department.seats.workstations.assigned) + Number(department.seats.workstations.shared)
+          },
+          offices: {
+              assigned: Number(department.seats.offices.assigned),
+              shared: Number(department.seats.offices.shared),
+              total: Number(department.seats.offices.assigned) + Number(department.seats.offices.shared)
+          }
+      }
+  };
+};

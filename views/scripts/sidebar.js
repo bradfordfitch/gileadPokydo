@@ -35,9 +35,6 @@ document.getElementById('reportIssueForm').addEventListener('submit', function (
     showAlert('Issue Submitted', 'primary')
 });
 
-
-
-
 // console.log("NAVBAR")
 document.addEventListener('DOMContentLoaded', function () {
     const navbar = document.querySelector('.navbar');
@@ -78,8 +75,6 @@ document.addEventListener('DOMContentLoaded', function () {
         
     });
     
-    
-
     // Optional: Close sidebar by clicking outside of it
     document.addEventListener('click', function(event) {
         if (window.innerWidth <= 992) {

@@ -172,7 +172,7 @@
             <hr>
           </div>
           <div class="col-12">
-            <h5 id="totalPlanningHeadcount">Planning Population: <%= planningPopulation.toLocaleString('en-US'); %> <span class="fw-light" id="totalPlusMinus"> <%= scenario.populationPlusMinus >= 0 ? "(+"+scenario.populationPlusMinus+")" : "(-"+scenario.populationPlusMinus+")" %></span></h5>
+            <h5 id="totalPlanningHeadcount">Planning Population: <%= planningPopulation.toLocaleString('en-US'); %> <span class="fw-light" id="totalPlusMinus"> <%= scenario.populationPlusMinus >= 0 ? `(+${scenario.populationPlusMinus})` : `(${scenario.populationPlusMinus})` %></span></h5>
           </div>
           <div class="col-12">
             <hr>

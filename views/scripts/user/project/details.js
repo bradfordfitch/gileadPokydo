@@ -221,46 +221,50 @@ document.getElementById("displayNewScenarioModal").addEventListener("click", () 
     myNewScenarioModal.show();
 })
 
+
+function toggleVisibilityAndRequirement() {
+    console.log("Toggling Visibility and Requirements")
+    const headcountDiv = document.getElementById('headcountInputMethod');
+    const lumpPopulationDiv = document.getElementById('lumpPopulationInput');
+    const lumpPopulationInput = document.getElementById('lumpPopulation');
+    const selectedValue = document.querySelector('input[name="scenario[flow]"]:checked').value;
+    const startingLocation = document.getElementById("startingLocation")
+
+    // Check if "Area" is selected
+    if (selectedValue === "Area") {
+        headcountDiv.classList.add('d-none');
+        lumpPopulationDiv.classList.add('d-none');
+        lumpPopulationInput.required = false; // Not required when "Area" is selected
+        lumpPopulationInput.value = '';
+        targetArea.required = true;
+        startingLocation.classList.remove("d-none")
+        
+    } else {
+        targetArea.value = '';
+        headcountDiv.classList.remove('d-none');
+        // Further check for "One Large Population" or "Multiple Teams" under "Headcount"
+        const isOneLargePopulationSelected = document.getElementById('overallPopulation').checked;
+        targetArea.required = false;
+
+        if (isOneLargePopulationSelected) {
+            startingLocation.classList.remove("d-none")
+            lumpPopulationDiv.classList.remove('d-none');
+            lumpPopulationInput.required = true; // Make required when "One Large Population" is selected
+        } else {
+            lumpPopulationInput.value = '';
+            startingLocation.classList.add("d-none")
+            lumpPopulationDiv.classList.add('d-none');
+            lumpPopulationInput.required = false; // Not required when "Multiple Teams" is selected
+        }
+    }
+}
+
 document.addEventListener("DOMContentLoaded", function() {
     const inputMethodRadios = document.querySelectorAll('input[name="scenario[flow]"]');
     const headcountOptionsRadios = document.querySelectorAll('input[name="populationType"]'); // Assuming this is the name attribute for "One Large Population" and "Multiple Teams"
 
     // Function to toggle visibility and required attribute
-    function toggleVisibilityAndRequirement() {
-        const headcountDiv = document.getElementById('headcountInputMethod');
-        const lumpPopulationDiv = document.getElementById('lumpPopulationInput');
-        const lumpPopulationInput = document.getElementById('lumpPopulation');
-        const selectedValue = document.querySelector('input[name="scenario[flow]"]:checked').value;
-        const startingLocation = document.getElementById("startingLocation")
-
-        // Check if "Area" is selected
-        if (selectedValue === "Area") {
-            headcountDiv.classList.add('d-none');
-            lumpPopulationDiv.classList.add('d-none');
-            lumpPopulationInput.required = false; // Not required when "Area" is selected
-            lumpPopulationInput.value = '';
-            targetArea.required = true;
-            startingLocation.classList.remove("d-none")
-            
-        } else {
-            targetArea.value = '';
-            headcountDiv.classList.remove('d-none');
-            // Further check for "One Large Population" or "Multiple Teams" under "Headcount"
-            const isOneLargePopulationSelected = document.getElementById('overallPopulation').checked;
-            targetArea.required = false;
-
-            if (isOneLargePopulationSelected) {
-                startingLocation.classList.remove("d-none")
-                lumpPopulationDiv.classList.remove('d-none');
-                lumpPopulationInput.required = true; // Make required when "One Large Population" is selected
-            } else {
-                lumpPopulationInput.value = '';
-                startingLocation.classList.add("d-none")
-                lumpPopulationDiv.classList.add('d-none');
-                lumpPopulationInput.required = false; // Not required when "Multiple Teams" is selected
-            }
-        }
-    }
+    toggleVisibilityAndRequirement();
 
     // Attach the event listener to both input methods for the scenario flow
     inputMethodRadios.forEach(function(radio) {
@@ -614,18 +618,18 @@ document.getElementById('helpButton').addEventListener('click', function() {
     }
   });
   
-  // Close button functionality
-  document.getElementById('videoContainer').addEventListener('click', function(e) {
+// Close button functionality
+document.getElementById('videoContainer').addEventListener('click', function(e) {
     if (e.target && e.target.id === 'closeButton') {
-      let videoContainer = document.getElementById('videoContainer');
-      videoContainer.style.display = 'none';
-      videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
+        let videoContainer = document.getElementById('videoContainer');
+        videoContainer.style.display = 'none';
+        videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
     }
-  });
+});
 
 
 
-  document.addEventListener("DOMContentLoaded", () => {
-    const startingLocation = document.getElementById("startingLocation")
+//   document.addEventListener("DOMContentLoaded", () => {
+//     const startingLocation = document.getElementById("startingLocation")
     
-  })
+//   })

@@ -278,9 +278,9 @@
 
 
 <div class="container">
-  <h1 class="my-3"><a class="me-3" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seats"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Seat Allocation by Team</h1>
+  <h1 class="my-3"><a class="me-3" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seats"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Seat Allocation by Department</h1>
   <div class="card grey-fill mx-0 p-3 pt-0 d-flex flex-column mb-3">
-    <h4 class="mb-0 mt-2">Seat Totals</h4>
+    <h4 class="mb-0 mt-2">Total Seats: <span id="totalSeats"><%= scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all %></span></h4>
     <div class="col-12 col-xl-8">
       <div class="row">
         <div class="col-md-6 col-12 pe-md-1">
@@ -330,7 +330,7 @@
     <div class="col-12 col-md-6">
       <div class="card">
         <div class="card-header h6 text-bg-primary" style="height: 70px;">
-          Teams Using <u>Default</u> Assumptions
+          Departments Using <u>Default</u> Assumptions
           <div class="halfP mt-1">
             <span class="badge text-bg-light rounded-pill"><%= scenario.defaultSeating.percentAssigned %>% Assigned</span>
             <% if (scenario.defaultSeating.percentAssigned < 100) { %>
@@ -350,7 +350,7 @@
               <% counter += 1 %>
               <li class="list-group-item d-flex justify-content-between align-items-center py-3" departmentId="<%= department._id %>">
                 <div class="ms-2 me-auto">
-                  <div class="fw-bold"><%= department.name %> <%= department.role && department.role.length > 0 ? `${' - ' + department.role}` : '' %> <span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: <%= department.planningHeadcount %>"><i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> <%= department.planningHeadcount.toLocaleString("en-US") %></span></div>
+                  <div class="fw-bold"><%= department.name %> <%= department.role && department.role.length > 0 ? `(${department.role})` : '' %> <span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: <%= department.planningHeadcount %>"><i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> <%= department.planningHeadcount.toLocaleString("en-US") %></span></div>
                   
                   <% if (department.individualWorkSeating.percentAssigned > 0 ) {%>
                     <span class="badge text-bg-light rounded-pill">
@@ -360,7 +360,7 @@
 
                   <% if ((100 - department.individualWorkSeating.percentAssigned) > 0 ) {%>
                     <span class="badge text-bg-light rounded-pill">
-                      <%= 100 - department.individualWorkSeating.percentAssigned  %>% Shared: <%= `${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off`%>
+                      <%= 100 - department.individualWorkSeating.percentAssigned  %>% Shared (@ <%= department.individualWorkSeating.dsr %> : 1.0<%= department.individualWorkSeating.dsr.toString().length > 3 ? '0' : '' %>): <%= `${department.seats.workstations.shared} wks | ${department.seats.offices.shared} off`%>
                     </span>
                   <% } %>
                   
@@ -378,7 +378,7 @@
     <!-- Teams Using Customized Assumptions -->
     <div class="col-12 col-md-6 mt-3 mt-md-0">
       <div class="card">
-        <div class="card-header h6 text-bg-success" style="height: 70px;">Teams Using <u>Customized</u> Assumptions</div>
+        <div class="card-header h6 text-bg-success" style="height: 70px;">Departments Using <u>Customized</u> Assumptions</div>
         <ol class="list-group list-group-numbered" id="customDepartments">
           <% counter = 0 %>
           <% for (const department of departments) {%>
@@ -386,16 +386,16 @@
               <% counter += 1 %>
               <li class="list-group-item d-flex justify-content-between align-items-start py-3" departmentId="<%= department._id %>">
                 <div class="ms-2 me-auto">
-                  <div class="fw-bold"><%= department.name %> <%= department.role && department.role.length > 0 ? `${' - ' + department.role}` : '' %><span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: <%= department.planningHeadcount %>"><i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> <%= department.planningHeadcount.toLocaleString("en-US") %></span></div>
+                  <div class="fw-bold"><%= department.name %> <%= department.role && department.role.length > 0 ? `(${department.role})` : '' %> <span class="badge text-bg-secondary rounded-pill" data-bs-toggle="tooltip" title="Planning Headcount: <%= department.planningHeadcount %>"><i class="fa-regular fa-user" style="font-size: 0.9em; position: relative; bottom: 1px;"></i> <%= department.planningHeadcount.toLocaleString("en-US") %></span></div>
                   <!-- Content for list item -->
-                   <% if (department.individualWorkSeating.percentAssigned > 0) { %>
+                  <% if (department.individualWorkSeating.percentAssigned > 0) { %>
                     <span class="badge text-bg-light rounded-pill">
                       <%= department.individualWorkSeating.percentAssigned  %>% Assigned: <%= department.seats.workstations.assigned %> wks | <%= department.seats.offices.assigned %> off
                     </span>  
-                   <% } %>
+                  <% } %>
                   <% if ((100 - department.individualWorkSeating.percentAssigned) > 0) { %>
                     <span class="badge text-bg-light rounded-pill">
-                      <%= 100 - department.individualWorkSeating.percentAssigned %>% Shared: <%= department.seats.workstations.shared %> wks | <%= department.seats.offices.shared %> off
+                      <%= 100 - department.individualWorkSeating.percentAssigned %>% Shared (@ <%= department.individualWorkSeating.dsr %> : 1.0<%= department.individualWorkSeating.dsr.toString().length > 3 ? '0' : '' %>): <%= department.seats.workstations.shared %> wks | <%= department.seats.offices.shared %> off
                     </span>
                   <% } %>
                 </div>
@@ -417,7 +417,52 @@
 
 
 
-
+<!-- Poky Assistant Modal -->
+<div class="modal fade" id="pokyAssistantModal" tabindex="-1" aria-labelledby="Poky AI Assistant" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <i class="fa-regular fa-comments me-1 pb-1"></i>
+        <h5 class="modal-title ms-2" id="pokyAssistantModalLabel">Poky AI Assistant</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-1">
+        <!-- Chat Messages Container -->
+        <div class="col-12   px-1">
+            <div
+                id="chatMessagesContainer"
+                class="d-flex flex-column py-0"
+                style="max-height: 700px; overflow-y: auto;"
+            >
+                <!-- Messages will appear here dynamically -->
+            </div>
+        </div>
+    
+        <!-- Chat Input -->
+        <div class="chat-input-container">
+            <div class="mx-auto">
+                <div class="chat-input-box">
+                    <input
+                        type="text"
+                        placeholder="Message Poky"
+                        class="form-control"
+                        aria-label="Chat input"
+                        id="messageInput"
+                    />
+                    <button>
+                        <i id="sendButton" class="fa-regular fa-paper-plane"></i>
+                        <div class="spinner-grow spinner-grow-sm d-none" id="aiSpinner" role="status">
+                          <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+      </div>
+    
+    </div>
+  </div>
+</div>
 
 <script src="/scripts/user/scenario/headcount/seatsByGroup.js"></script>
 <script src="/js/preventDoubleClick.js"></script>

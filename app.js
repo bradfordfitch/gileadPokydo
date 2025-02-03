@@ -24,6 +24,7 @@ const area = require("./controllers/area");
 const calculator = require("./controllers/calculator.js");
 const presentation = require("./controllers/presentation.js");
 const chartHelper = require("./controllers/chartHelper.js");
+const poky = require("./controllers/poky.js");
 // const survey = require("./controllers/survey")
 
 const methodOverride = require("method-override");
@@ -504,9 +505,9 @@ app.post('/poky/sortingHat', isLoggedIn, catchAsync(async (req, res) => {
   const sortingHatPrompt = prompts['sortingHat'];
 
   let pageSpecificSortingHatPrompt;
-  if (prompts[`pageSpecificSortingHat${pageSpecificPrompt}`]) {
+  if (prompts[`pageSpecificSortingHat-${pageSpecificPrompt}`]) {
     console.log("There is a specific prompt on this page for sorting hat");
-    pageSpecificSortingHatPrompt = prompts[`pageSpecificSortingHat${pageSpecificPrompt}`];
+    pageSpecificSortingHatPrompt = prompts[`pageSpecificSortingHat-${pageSpecificPrompt}`];
   }
 
   const lastMessage = chatHistory[chatHistory.length - 1];
@@ -3188,6 +3189,19 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", checkSessio
     const departmentNames = [...new Set(scenario.departments.map(dept => dept.name))];
     const departmentRoles = [...new Set(scenario.departments.map(dept => dept.role))];
 
+    const departments = scenario.departments
+
+    // departments.forEach(department => {
+    //   console.log("Department: ", department.name)
+
+    //   if (department.role) {
+    //     console.log("Role: ", department.role)
+    //   }
+
+    //   console.log("Current Headcount: ", department.currentHeadcount)
+    //   console.log("Planning Headcount: ", department.planningHeadcount)
+    // })
+
     // await scenario.save();
 
     res.render("user/scenario/headcount/headcount", {
@@ -3797,7 +3811,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:de
   console.log(scenario.departments)
 
   await scenario.save();
-  scenario = await Scenario.findById(scenario).populate('departments');
+  scenario = await Scenario.findById(scenarioId).populate('departments');
 
   departments.setupDepartmentSeats(scenario.departments, scenario);
   await scenario.save();
@@ -4221,13 +4235,28 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
     let hasRogueDepartments = false;
 
     let numRogueDepartments = 0
+
+    let defaultDepartments = []
+    let customDepartments = []
     
     scenario.departments.forEach(d => {
+      let name;
+      if (d.role) {
+        name = `${d.name} (${d.role})`
+      } else {
+        name = d.name
+      }
+
       if (d.individualWorkSeating.useDefault === false) {
         hasRogueDepartments = true;
         numRogueDepartments += 1;
+        customDepartments.push(d);
+      } else {
+        defaultDepartments.push(name);
       }
     })
+
+    
 
     res.render("user/scenario/headcount/seats", {
       projectId,
@@ -4237,7 +4266,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
       departments: scenario.departments,
       project,
       hasRogueDepartments,
-      numRogueDepartments
+      numRogueDepartments,
+      defaultDepartments,
+      customDepartments
     });
 }));
 
@@ -6572,6 +6603,454 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup"
     offices
   });
 }));
+
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  const { chatHistory } = req.body; // Expect full chat history array
+
+  // Validate chat history
+  if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+    return res.status(400).json({ error: "Chat history is required and should not be empty." });
+  }
+
+  // console.log("chatHistory")
+  // console.log(chatHistory)
+
+  // Validate project and scenario
+  let scenario = await Scenario.findById(scenarioId).populate("departments");
+  const project = await Project.findById(projectId);
+
+  if (!project || !scenario) {
+    return res.status(404).json({ error: "Cannot find the project or scenario." });
+  }
+
+  // Grab Dynamic Data for Prompt
+  // Initialize arrays and variables
+  let promptWorkstations = [];
+  let promptOffices = [];
+
+  let smallestWorkstation = null;
+  let biggestWorkstation = null;
+
+  let smallestOffice = null;
+  let biggestOffice = null;
+
+  // Sort the spaces by size
+  const individualSpace = scenario.spaces.filter(space => space.category === 'Individual');
+  let sortedSpaces = individualSpace.sort((a, b) => a.size.size - b.size.size);
+
+  // Iterate over sorted spaces
+  sortedSpaces.forEach((space, index) => {
+    const spaceDetails = `${space.fullName} - size: ${space.size.size} ${project.shortNetUnitOfMeasurement} - currentAssignedComposition: ${space.individualComposition.assignedComposition} - currentSharedComposition: ${space.individualComposition.sharedComposition} (${space._id})`;
+
+    if (space.subcategory === 'Workstation') {
+      // Add to promptWorkstations
+      promptWorkstations.push(spaceDetails);
+
+      // Determine smallest and biggest workstations
+      if (!smallestWorkstation) smallestWorkstation = space;
+      biggestWorkstation = space;
+    }
+
+    if (space.subcategory === 'Office') {
+      // Add to promptOffices
+      promptOffices.push(spaceDetails);
+
+      // Determine smallest and biggest offices
+      if (!smallestOffice) smallestOffice = space;
+      biggestOffice = space;
+    }
+  });
+
+  const defaultWorkstationId = scenario.defaultSeating.defaultWorkstation._id.toString();
+  const defaultOfficeId = scenario.defaultSeating.defaultOffice._id.toString();
+
+  // Add calculated variables to the context
+  const stateDetails = {
+    smallestWorkstation: smallestWorkstation
+      ? `${smallestWorkstation.fullName} - size: ${smallestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${smallestWorkstation._id})`
+      : null,
+    biggestWorkstation: biggestWorkstation
+      ? `${biggestWorkstation.fullName} - size: ${biggestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${biggestWorkstation._id})`
+      : null,
+    smallestOffice: smallestOffice
+      ? `${smallestOffice.fullName} - size: ${smallestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${smallestOffice._id})`
+      : null,
+    biggestOffice: biggestOffice
+      ? `${biggestOffice.fullName} - size: ${biggestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${biggestOffice._id})`
+      : null
+  };
+
+  let departmentList = []
+
+  if (scenario.departments && scenario.departments.length > 0) {
+    scenario.departments.forEach(department => {
+      departmentList.push({name: department.name , role: department.role , id: department._id.toString()})
+    })
+  }
+
+  console.log("departmentList:")
+  console.log(departmentList)
+
+  
+
+  // console.log("Current State:")
+  // console.log(currentState)
+
+  // console.log("State Details:")
+  // console.log(stateDetails)
+
+  // Order of Messages: Prior Messages, System Prompt, Last Message
+  const lastMessage = chatHistory[chatHistory.length - 1]; 
+  const priorMessages = chatHistory.slice(0, -1);
+  
+  const messages = [
+    ...priorMessages,
+    { 
+      role: "system",
+      content: `
+        You are Poky, a workplace strategy assistant. You help users set and calibrate individual seating assumptions by departments and roles. Always process the provided chat history as a continuous conversation, understanding context and prior actions.
+          
+        Always review the entire chat history to understand user intent and context.
+
+        Your role is to process user inputs and return a structured JSON object based on the defined actions below.
+
+        *****
+        The structured json output is this:
+        "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+        "message" (string, optional):
+            Included only if "valid = false". Provides:
+            Answers to user questions or clarification if the input is unclear.
+            Prompts to clarify incomplete inputs.
+        "actions" (array): An array of objects representing detected actions. Each action includes:
+            "action" (string, required): Action type.
+            "departmentId" (string, required): Object ID of department that needs to be updated.
+            "data" (object, required): Includes:
+            "dataType" (ENUM: "string", "percent", "number", "boolean")
+            "value" (string or number)
+        *****
+
+        Below are all the departments in this scenario, which is structured:
+        {name: <department name>, role: <name of title/role, if available>, id: <departmentId>}
+
+        START OF REAL DEPARTMENT LIST:
+        ${JSON.stringify(departmentList, null, 2)}
+        END OF REAL DEPARTMENT LIST
+
+        Note: Refer to the above department list to identify:
+        1. Does the department the user referenced exist and/or does the department and role combo (if applicable) exist?
+        2. If so retrieve the departmentId for the JSON output
+
+        *****
+
+        Key Details for Workstations:
+        Smallest Workstation: ${stateDetails.smallestWorkstation}
+        Biggest Workstation: ${stateDetails.biggestWorkstation}
+
+        Key Details for Offices:
+        Smallest Office: ${stateDetails.smallestOffice}
+        Biggest Office: ${stateDetails.biggestOffice}
+        Available Workstations: ${promptWorkstations}
+        Available Offices: ${promptOffices}
+
+        Current Default Workstation Id: "${defaultWorkstationId}"
+        Current Default Office Id: "${defaultOfficeId}"
+
+        Refer to this information above to know what assumptions are set to prior to the user's prompt or if the user asks for a relative change. 
+
+        Key Rules:
+
+        If the input is unrelated to seating assumptions or is unclear, set "valid": false and provide a "message" field with:
+            - Before you deem the user's prompt not valid (valid: false), ALWAYS check the chat history! We already deemed the user's message a potential action, so if it is not immediately clear try to use the chat history to piece together the request. The user may have only provided the required info for you to proceed without rephrasing their entire past request.
+            - If it appears that the user was trying to define a valid action:
+                - a concise explanation of why the input is invalid.
+                - Specific clarification questions or instructions for rephrasing the input.
+                - Example:
+                - User Prompt: "Change percent assigned"
+                - Output Response:  { "valid": false, "message": "I can help set percent assigned but I need to know what percent and for which department(s)! Let me know and I'll set it for you." }
+            - If the user is clearly asking about something not seating related, kindly and succinctly answer their question. Don't just ignore them. Answer their off topic question and then remind them you are trained to help with seating assumptions specifically.
+
+        For valid inputs, minimize redundant changes. Include only the specific areas that need to be updated. Do not rewrite the entire configuration.
+
+        If the user input includes a number without explicitly stating a percentage symbol, assume it represents a percent (e.g., "Set percent assigned to 80" means 80% for 'percentAssigned' setting).
+
+        If the input specifies a percentage but does not mention workstation or office types, use the existing defaults. Only request clarification if the user asks for something that explicitly requires new seat assignments.
+
+        If the request changes a seating assumption (e.g., percent assigned/shared) but does not specify workstation or office types, use existing defaults. Do not ask for clarification unless required to proceed.
+
+        If the input is partially valid (e.g., one valid action and one invalid action):
+            - Include the valid actions in "actions".
+            - Set "valid": true.
+            - Add an optional "message" field explaining the invalid part of the input.
+            - Only ask the user for clarification if the input is ambiguous or conflicts with prior inputs. If you can apply an assumption without losing accuracy, proceed without asking.
+
+        ----
+        Seating Assumptions and Actions:
+
+        "defaultWorkstation" or "defaultOffice":
+        Action: Set a single default workstation or office.
+        If the prompt specifies "next smallest" or "next biggest":
+        Identify the current default workstation or office from the "Current State".
+        Filter the available options to only include workstations (for defaultWorkstation) or offices (for defaultOffice).
+        Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
+        Locate the current default in this sorted list.
+        For "next smallest" or ~"a little smaller": Select the 'next smallest' option. If none exists, return a message indicating no smaller option is available.
+        For "next biggest" or ~"a little bigger": Select the 'next largest' option. If none exists, return a message indicating no larger option is available.
+        Return the "spaceId" (the part in parentheses) as the "value" in the action's "data" field. Do not include any additional description or context in the "value" field.
+        Data: { "dataType": "string", "value": <spaceId> }
+
+        "percentAssigned": Percentage of assigned seats.
+        Action: Set "percentAssigned".
+        Data: { "dataType": "percent", "value": <0-100> }
+
+        "assignedPercentEnclosed": Enclosed seat percentages (percentage of seats that are offices [vs workstations] for assigned populations).
+        "sharedPercentEnclosed": Defines what percent of shared seats are offices for shared population.
+        For both "assignedPercentEnclosed" or "sharedPercentEnclosed" only update this if the user explicitly states a change to percent offices (or percent enclosed) for the respective population.
+        Action: Adjust "assignedPercentEnclosed" or "sharedPercentEnclosed".
+        Data: { "dataType": "percent", "value": <0-100> }
+
+        "dsr" (Desk Sharing Ratio):
+        Action: Set the desk sharing ratio (number of people sharing one desk).
+        Data: { "dataType": "number", "value": <float> }
+
+        "useDefault":
+        Action: Set the department's assumtions back to the default.
+        This action's value will always be true, if it's being used.
+        Data: { "dataType": "boolean", "value": true }
+
+        Input Validation:
+        If the input is sufficient to determine an action, set "valid": true and return the appropriate "actions".
+        Do not flag inputs as invalid if they provide clear instructions for a valid action and valid department(s).
+
+        Default Behavior:
+        Do not prompt for unnecessary details unless explicitly mentioned by the user.
+
+        Key Rules Relating to Chat History:
+        - Due to the fact you are seeing the chat history, there is a chance you have already completed an action in the chat history. If any of the requested action(s) have already been completed, do not include it in the response. Only include actions that were previously unresolved.
+
+        Examples:
+
+        For the sake of example, here are some HYPOTHETICAL departments. These are NOT the real departments to refer to and are meant ONLY FOR DEMONSTRATION PURPOSES. 
+
+        START HYPOTHETICAL DEPARTMENTS:
+        {name: "Department A", role: "", id: 654adfdf2ec62203928ef05d}
+        {name: "Department B", role: "Individual Contributor", id: 298adfdf2ec69903928ef05d}
+        {name: "Department B", role: "Managers", id: 118adfdf2ec62203928ef05d}
+        {name: "Department C", role: "Individual Contributor", id: 333adfdf2ec64903928ef05d}
+        {name: "Department C", role: "Managers", id: 654adere2ec61203928ef05d}
+        END HYPOTHETICAL DEPARTMENTS
+
+        Input: "Set sharing for Department B to 1.5"
+        Ouput:  { "valid": true, "actions": [ { "departmentId": "298adfdf2ec69903928ef05d", "action": "dsr", "data": { "dataType": "number", "value": "1.5" }, "moreData": { "dataType": "", "value": "" } }, { "departmentId": "118adfdf2ec62203928ef05d", "action": "dsr", "data": { "dataType": "number", "value": "1.5" } } ], "message": "" }
+
+        --
+
+        Input: "Make all managers 100% assigned 10x10 offices"
+        Note: Assume for this example (and ONLY this hypothetical example) that the spaceId for a 10x10 office is "65ebc019783849799253b9cb"
+        Ouput:  { "valid": true, "actions": [ { "departmentId": "118adfdf2ec62203928ef05d", "action": "percentAssigned", "data": { "dataType": "number", "value": "100" } }, { "departmentId": "654adere2ec61203928ef05d", "action": "percentAssigned", "data": { "dataType": "number", "value": "100" } }, { "departmentId": "118adfdf2ec62203928ef05d", "action": "defaultOffice", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" } }, { "departmentId": "654adere2ec61203928ef05d", "action": "defaultOffice", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" } }, { "departmentId": "118adfdf2ec62203928ef05d", "action": "assignedPercentEnclosed", "data": { "dataType": "number", "value": "100" } }, { "departmentId": "654adere2ec61203928ef05d", "action": "assignedPercentEnclosed", "data": { "dataType": "number", "value": "100" } } ], "message": "" }
+
+        --
+
+        Input: "Make all individual contributors 100% shared with 90% of those seats 72 Inch Benches and the rest 10x10 offices"
+        Note: Assume for this example (and ONLY this hypothetical example) that the spaceId for a 72 Inch bench is "23idn95837949799253b9ee" and the spaceId for a 10x10 office is "65ebc019799949799253b9cb"
+        Ouput:  { "valid": true, "actions": [ 
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "percentAssigned", "data": { "dataType": "number", "value": "0" } },
+
+        { "departmentId": "333adfdf2ec64903928ef05d", "action": "percentAssigned", "data": { "dataType": "number", "value": "0" } }, 
+
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "defaultOffice", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" } }, 
+
+        { "departmentId": "333adfdf2ec64903928ef05d", "action": "defaultOffice", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" } }, 
+
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "defaultWorkstation", "data": { "dataType": "string", "value": "23idn95837949799253b9ee" } }, 
+
+        { "departmentId": "333adfdf2ec64903928ef05d", "action": "defaultWorkstation", "data": { "dataType": "string", "value": "23idn95837949799253b9ee" } }, 
+
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "sharedPercentEnclosed", "data": { "dataType": "number", "value": "10" } }, 
+
+        { "departmentId": "333adfdf2ec64903928ef05d", "action": "sharedPercentEnclosed", "data": { "dataType": "number", "value": "10" } } ], "message": "" }
+
+        --
+
+        Input: "Department B managers: 50% assigned and 50% sharing at 2. They need 12x12 offices and 6x6 workstations. All assigned seats should be offices and all shared seating should be workstations"
+        Note: Assume for this example (and ONLY this hypothetical example) that the spaceId for a 6x6 workstation is "23idn11111222799253b9ee" and the spaceId for a 12x12 office is "25aop947505850599253b9cb"
+        Ouput:  { "valid": true, "actions": [ 
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "percentAssigned", "data": { "dataType": "number", "value": "50" } },
+
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "dsr", "data": { "dataType": "number", "value": "2" } },
+
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "defaultOffice", "data": { "dataType": "string", "value": "25aop947505850599253b9cb" } }, 
+
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "defaultWorkstation", "data": { "dataType": "string", "value": "23idn11111222799253b9ee" } }, 
+
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "assignedPercentEnclosed", "data": { "dataType": "number", "value": "100" } }, 
+
+        { "departmentId": "333adfdf2ec64903928ef05d", "action": "sharedPercentEnclosed", "data": { "dataType": "number", "value": "0" } } ], "message": "" }
+
+        --
+
+        Input: "Make department A 100% shared"
+        Ouput:  { "valid": true, "actions": [ { "departmentId": "654adfdf2ec62203928ef05d", "action": "percentAssigned", "data": { "dataType": "number", "value": "0" } } ], "message": "" }
+
+        --
+
+        Input: "Set department A back to the default"
+        Ouput:  { "valid": true, "actions": [ { "departmentId": "654adfdf2ec62203928ef05d", "action": "percentAssigned", "data": { "dataType": "number", "value": "0" } } ], "message": "" }
+
+        --
+
+        Input: "Set the default workstation for individual contributors to the smallest option and make shared seating 100% workstations"
+        Note: Assume for this example (and ONLY this hypothetical example) that the smallest workstation option is "23idn11111222799253b9ee"
+        Output: { "valid": true, "actions": [ 
+
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "defaultWorkstation", "data": { "dataType": "string", "value": "23idn11111222799253b9ee" } }, 
+
+        { "departmentId": "333adfdf2ec64903928ef05d", "action": "defaultWorkstation", "data": { "dataType": "string", "value": "23idn11111222799253b9ee" } }, 
+
+        { "departmentId": "298adfdf2ec69903928ef05d", "action": "sharedPercentEnclosed", "data": { "dataType": "number", "value": "0" } }, 
+
+        { "departmentId": "333adfdf2ec64903928ef05d", "action": "sharedPercentEnclosed", "data": { "dataType": "number", "value": "0" } } ], "message": "" }
+
+        ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers like markdown. No exceptions.
+      ` 
+    },
+    lastMessage
+  ]
+
+  // console.log("System Prompt:")
+  // console.log(messages[0])
+
+  try {
+    const responseFormat = {
+      type: "json_schema",
+      json_schema: {
+        name: "seatsByGroupResponse",
+        strict: true, // Enforces strict JSON output
+        schema: {
+          type: "object",
+          properties: {
+            valid: {
+              type: "boolean",
+              description: "Is the user's request valid?"
+            },
+            message: {
+              type: "string",
+              description: "If invalid user request, explain why it's invalid.",
+            },
+            actions: {
+              type: "array",
+              description: "An array of actions representing detected updates to department seating.",
+              items: {
+                type: "object",
+                properties: {
+                  action: {
+                    type: "string",
+                    description: "Action type."
+                  },
+                  departmentId: {
+                    type: "string",
+                    description: "Object ID of the department that needs to be updated."
+                  },
+                  data: {
+                    type: "object",
+                    properties: {
+                      dataType: {
+                        type: "string",
+                        enum: ["string", "percent", "number", "boolean"],
+                        description: "The type of data being modified."
+                      },
+                      value: {
+                        type: ["string", "number", "boolean"],
+                        description: "The value of the updated data."
+                      }
+                    },
+                    required: ["dataType", "value"],
+                    additionalProperties: false
+                  }
+                },
+                required: ["action", "departmentId", "data"],
+                additionalProperties: false
+              }
+            }
+          },
+          required: ["valid", "message", "actions"],
+          additionalProperties: false
+        }
+      }
+    };
+    
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o-mini-2024-07-18",
+      messages: messages,
+      response_format: responseFormat  // Ensuring structured JSON response
+    });
+
+    ///////////////////////////////////////
+    let assistantResponse = completion.choices[0].message.content;
+
+    console.log("Assistant Response:", assistantResponse);
+
+    let parsedResponse;
+    if (typeof assistantResponse === "string") {
+      try {
+        parsedResponse = JSON.parse(assistantResponse);
+      } catch (error) {
+        console.error("Error parsing assistant response:", error);
+
+        // Retry with stricter instructions
+        const retryCompletion = await openai.chat.completions.create({
+          model: "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `
+                You returned invalid JSON. Here was your response:
+                ${assistantResponse}
+
+                Please return valid JSON.
+
+                - Ensure no additional text, no markdown formatting, and no explanations.
+              `
+            }
+          ]
+        });
+
+        console.log("Second try response:", retryCompletion.choices[0].message.content);
+
+        try {
+          parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+        } catch (retryError) {
+          console.error("Retry Parsing Error:", retryError.message);
+          return res.status(400).json({
+            message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+          });
+        }
+      }
+    } else {
+      parsedResponse = assistantResponse;  // If already an object due to strict mode
+    }
+
+    if (!parsedResponse.valid) {
+      console.log("User prompt was invalid")
+      return res.status(400).json({ valid: false, message: parsedResponse.message });
+    }
+    // console.log("Parsed Response:")
+    // console.log(JSON.stringify(parsedResponse, null, 2))
+
+    const response = await poky.validateAndProcessActions(parsedResponse.actions, scenarioId);
+
+    if (!response.valid) {
+        return res.status(400).json({ valid: false, message: parsedResponse.message });
+    }
+
+    return res.json({ valid: true, message: response.message, departments: response.departments }); // Use AI message
+   
+  } catch (error) {
+    console.error("Error calling OpenAI API:", error);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+}
+));
 
 app.put("/user/projects/:projectId/scenarios/:scenarioId/updateCategoryColor", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   try {

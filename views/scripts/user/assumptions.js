@@ -743,84 +743,6 @@ document.addEventListener("DOMContentLoaded", () => {
     })
   })
   
-  // document.getElementById('defaultWorkstation').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('defaultOffice').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('targetCollaborationRatio').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('percentEnclosedCollaborationNumber').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('openCircNumber').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('openCircSlider').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-
-  // document.getElementById('enclosedCircNumber').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-
-  // document.getElementById('enclosedCircSlider').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('lossFactorNumber').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-
-  // document.getElementById('lossFactorSlider').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('seatAssignmentInput').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('seatAssignmentSlider').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('levelOfSharingInput').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('levelOfSharingSlider').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('assignedPopulationInput').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('assignedPopulationSlider').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('sharingPopulationInput').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // document.getElementById('sharingPopulationSlider').addEventListener('change', () => {
-  //   saveChangesAndRedirect(scenarioId);
-  // });
-  
-  // Radio buttons for 'collaborationAllocation'
-  // document.querySelectorAll('input[name="scenario[designAssumptions][collaborationAllocation]"]').forEach(radio => {
-  //   radio.addEventListener('change', () => {
-  //     saveChangesAndRedirect(scenarioId);
-  //   });
-  // });
   
 
   // Listen for click events on all links
@@ -842,22 +764,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   });
-
-  // // When the user chooses to leave without saving, navigate to the stored URL
-  // document.getElementById('leaveWithoutSaving').addEventListener('click', async () => {
-  //   if (intendedNavigationUrl) {
-  //     window.location.href = intendedNavigationUrl;
-  //   }
-  // });
-
-  // // If the user decides to save the changes
-  // document.getElementById('saveChanges').addEventListener('click', async () => {
-  //   console.log("Save changes modal button")
-  //   await saveChangesAndRedirect();
-  // });
-
-  // Start off Page with turned off spaces off
-  // filterOnByDefault(true)
 })
 
 function updateOpenCircNumberInput(value) {
@@ -888,19 +794,23 @@ function updateLossFactorSliderInput(value) {
 function updateTextInput(inputId, value) {
   document.getElementById(inputId).value = value;
   if (inputId === 'levelOfSharingInput') {
-    updateLevelOfSharing(value);
+    updateLevelOfSharingInput(value);
   }
 }
 
 function updateRangeInput(rangeId, value) {
   document.getElementById(rangeId).value = value;
   if (rangeId === 'levelOfSharingSlider') {
-    updateLevelOfSharing(value);
+    updateLevelOfSharingSlider(value);
   }
 }
 
-function updateLevelOfSharing(value) {
+function updateLevelOfSharingInput(value) {
   document.getElementById('levelOfSharingInput').value = value;
+  document.getElementById('sharingRatioText').innerText = `${value} people for every 1 individual seat (workstations + offices)`;
+}
+
+function updateLevelOfSharingSlider(value) {
   document.getElementById('levelOfSharingSlider').value = value;
   document.getElementById('sharingRatioText').innerText = `${value} people for every 1 individual seat (workstations + offices)`;
 }
@@ -1249,12 +1159,12 @@ document.addEventListener('DOMContentLoaded', function() {
 // Level of Sharing
   // Number
   document.getElementById('levelOfSharingInput').addEventListener('input', function() {
-    updateLevelOfSharing(this.value);
+    updateLevelOfSharingSlider(this.value);
   });
 
   // Slider
   document.getElementById('levelOfSharingSlider').addEventListener('input', function() {
-    updateLevelOfSharing(this.value);
+    updateLevelOfSharingInput(this.value);
   });
 
 // Percent Offices - Assigned

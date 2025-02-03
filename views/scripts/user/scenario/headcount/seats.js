@@ -22,8 +22,8 @@ const sharedSeats = document.getElementById("sharedSeats");
 
 const totalSeats = document.getElementById("totalSeats");
 
-const hybridPlannerModal = document.getElementById('hybridPlannerModal');
-const myHybridPlannerModal = new bootstrap.Modal(hybridPlannerModal);
+// const hybridPlannerModal = document.getElementById('hybridPlannerModal');
+// const myHybridPlannerModal = new bootstrap.Modal(hybridPlannerModal);
 
 
 

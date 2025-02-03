@@ -33,17 +33,12 @@
         </a>
         Individual Seat Allocation
     </h1>
-    <!-- <button class="btn btn-success btn-md ms-auto" id="triggerHybridPlanner">
-        Hybrid Planning 
-    </button> -->
-</div>
+  </div>
 
-  
+  <!-- Seat Totals Card -->
   <div class="card grey-fill mx-0 p-3 pt-0 d-flex flex-column mb-3">
     <h4 class="mb-0 mt-2">Total Seats: <span id="totalSeats"><%= scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned + scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared %></span></h4>
-    <% if (hasRogueDepartments === true) { %>
-      <a class="btn btn-warning mt-3 p-2" style="border-radius: 5px;" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup"><strong>Note:</strong> <%= numRogueDepartments %> out of <%= departments.length %> departments currently use custom seat allocation and <strong>won't be effected by changes made here</strong>. Click to review their assumptions.</a>
-    <% } %>
+    
     <div class="col-12 col-xl-8">
       <div class="row">
         <div class="col-md-6 col-12 pe-md-1">
@@ -86,9 +81,87 @@
         </div>
       </div>
     </div>
-    
-      
   </div>
+
+
+  
+
+  
+  
+  <% if (hasRogueDepartments === true) { %>
+    <a class="btn btn-warning mt-1 mb-3 ms-2 p-2" style="border-radius: 5px;" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup"><strong>Note:</strong> <%= numRogueDepartments %> out of <%= departments.length %> departments currently use custom seat allocation and <strong>won't be effected by changes made here</strong>. Click to modify their assumptions.</a>
+
+    <div class="row ms-2">
+      <% if (defaultDepartments && defaultDepartments.length > 0) { %>
+        <div class="col-12 col-lg-6 col-xl-4">
+          <h6 class="mb-1">Departments Using <u>Default Assumptions</u>:</h6>
+          <ul class="scrollable-list">
+            <% defaultDepartments.forEach(department => { %>
+              <li><%= department %></li>
+            <% }) %> 
+          </ul>
+        </div>
+      <% } %>
+      
+      <div class="col-12 col-lg-6 col-xl-4">
+        <h6 class="mb-1">Departments With <u>Custom Assumptions</u>:</h6>
+        <ul class="scrollable-list">
+          <% customDepartments.forEach(department => { %>
+            <% 
+              let name;
+              if (department.role) {
+                name = `${department.name} (${department.role})`
+              } else {
+                name = department.name
+              }
+            %>
+            
+            <% if (department.individualWorkSeating.percentAssigned === 100) { %>
+              <li>
+                <span 
+                  data-bs-toggle="tooltip"
+                  data-bs-placement="right" 
+                  title="100% Assigned: <%= department.seats.workstations.assigned %> wks | <%= department.seats.offices.assigned %> off">
+                  <%= name %>
+                </span>
+              </li>
+            <% } %>
+            <% if (department.individualWorkSeating.percentAssigned === 0) { %>
+              <li>
+                <span 
+                  data-bs-toggle="tooltip"
+                  data-bs-placement="right"
+                  title="100% Shared (@ <%= department.individualWorkSeating.dsr %> : 1.0<%= department.individualWorkSeating.dsr.toString().length > 3 ? '0' : '' %>): <%= department.seats.workstations.shared %> wks | <%= department.seats.offices.shared %> off">
+                  <%= name %>
+                </span>
+              </li>
+            <% } %>
+            <% if (department.individualWorkSeating.percentAssigned > 0 && department.individualWorkSeating.percentAssigned < 100) { %>
+              <li>
+                <span 
+                  data-bs-toggle="tooltip"
+                  data-bs-placement="right"
+                  title="<%= 100 - department.individualWorkSeating.percentAssigned %>% Shared (@ <%= department.individualWorkSeating.dsr %> : 1.0<%= department.individualWorkSeating.dsr.toString().length > 3 ? '0' : '' %>): <%= department.seats.workstations.shared %> shared wks | <%= department.seats.offices.shared %> shared off | <%= department.seats.workstations.assigned %> assigned wks | <%= department.seats.offices.assigned %> assigned off">
+                  <%= name %>
+                </span>
+              </li>
+            <% } %>
+          <% }) %> 
+        </ul>
+      </div>
+    </div>
+    
+    <hr class="my-2">
+    
+  <% } %>
+
+  <div class="d-flex justify-content-between align-items-center">
+    <h2 class="mb-1 ms-2">Default Assumptions</h2>
+    <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup" class="btn <%= hasRogueDepartments ? 'btn-warning' : 'btn-primary' %> mt-3"><%= hasRogueDepartments ? '' : 'Optional:' %> Customize Seating By Department</a>
+  </div>
+
+  <p class="lead mb-1 ms-2">All departments will use these assumptions, unless <a style="color: black" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup">manually customized</a>.</p>
+
   <div class="row">
     <div class="col">
       <div class="card grey-fill mx-0 p-3 d-flex flex-column">
@@ -97,7 +170,7 @@
           method="POST"
           action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seats?_method=PUT">
           <div class="d-flex justify-content-between align-items-center">
-            <span class="h4 card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></span>
+            <span class="h5 card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></span>
             <span id="triggerWorkpointModal" class="btn btn-sm btn-outline-secondary ms-auto triggerWorkpointModal">Workpoint Utilization <i class="fas fa-info-circle" data-bs-toggle="tooltip" title='If you desire to plan around total workpoints, not just traditional individual seating, this is where you can define the utilization, or "efficiency," of workpoints.'></i></span>  
           </div>
           <div
@@ -113,7 +186,7 @@
               value="Standard"
               <%= scenario.designAssumptions.individualAllocation === "Standard" ? "checked" : "" %>
               />
-            <label class="btn btn-outline-primary flex-grow-1" for="individualStandard">
+            <label class="btn btn-outline-secondary flex-grow-1" for="individualStandard">
               Standard
             </label>
             <input
@@ -124,7 +197,7 @@
               value="Advanced" 
               <%= scenario.designAssumptions.individualAllocation === "Advanced" ? "checked" : "" %>
               />
-            <label class="btn btn-outline-primary flex-grow-1" for="individualAdvanced">
+            <label class="btn btn-outline-secondary flex-grow-1" for="individualAdvanced">
               Advanced
             </label>
           </div>
@@ -163,7 +236,7 @@
           
           <div class="row">
             <div class="col-12 col-lg-6">
-              <h4 class="mb-0 mt-2">Seat Assignment</h4>
+              <h5 class="mb-0 mt-2">Seat Assignment</h5>
               <p class="lead d-flex align-items-center mt-2">
                 What portion of population needs an assigned seat?
               </p>
@@ -191,7 +264,7 @@
             </div>
 
             <div class="col-12 col-lg-6 levelOfSharing">
-              <h4 class="mb-0 mt-4 mt-xl-2">Level of Sharing <a class="btn btn-sm btn-outline-success" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">Occupancy Planner</a></h4>
+              <h5 class="mb-0 mt-4 mt-xl-2">Level of Sharing <a class="btn btn-sm btn-outline-success" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">Occupancy Planner</a></h5>
               <p class="lead d-flex align-items-center">
                 Specify a Desk Sharing Ratio (DSR)
               </p>
@@ -230,7 +303,7 @@
           <hr class="my-2 hideIfAdvanced <%= scenario.designAssumptions.individualAllocation === "Standard" ? "" : "d-none" %>" />
           <div class="row hideIfAdvanced <%= scenario.designAssumptions.individualAllocation === "Standard" ? "" : "d-none" %>">
             <div class="col-12">
-              <h4 class="mb-0 mt-1">Offices : Workstations</h4>
+              <h5 class="mb-0 mt-1">Offices : Workstations</h5>
               <p class="lead m-0">What will the mix of offices and workstations be?</p>
             </div>
             <div class="col-12">
@@ -334,7 +407,7 @@
                 <div class="row">
                   <div class="col-lg-6 col-12 pe-0">
                     <div class="card card-body pb-1 m-1 mb-2">
-                      <h4 >Workstations</h4>
+                      <h5 >Workstations</h5>
                       <% const numWorkstations = spaces.filter(space => space.subcategory === 'Workstation').length %> 
                       <% let counter = 0 %>
                       <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
@@ -358,7 +431,7 @@
                   </div>  
                   <div class="col-lg-6 col-12 ps-1">
                     <div class="card card-body pb-1 m-1 mb-2">
-                      <h4>Offices</h4>
+                      <h5>Offices</h5>
                       <% const numOffices = spaces.filter(space => space.subcategory === 'Office').length %> 
                       <% counter = 0 %>
                       <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
@@ -393,7 +466,7 @@
                 <div class="row">
                   <div class="col-lg-6 col-12 pe-0">
                     <div class="card card-body pb-1 m-1 mb-2">
-                      <h4><u>Workstations</u></h4>
+                      <h5><u>Workstations</u></h5>
                       <% counter = 0 %>
                       <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
                         <span class="fw-bold"><%= space.fullName %></span>
@@ -417,7 +490,7 @@
                   </div>  
                   <div class="col-lg-6 col-12 ps-1">
                     <div class="card card-body pb-1 m-1 mb-2">
-                      <h4><u>Offices</u></h4>
+                      <h5><u>Offices</u></h5>
                       <% counter = 0 %>
                       <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
                         <span class="fw-bold"><%= space.fullName %></span>
@@ -447,11 +520,7 @@
           
           <!-- Hidden input to identify the action -->
           <input type="hidden" name="action" id="formAction" value="saveContinue">
-
-          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup" class="btn btn-secondary mt-3">Optional: Customize Seating By Group</a>
-          <% if (hasRogueDepartments === true) { %>
-            <a class="btn btn-warning mt-3" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup"><strong>Note:</strong> Some departments currently use custom seat allocation.</a>
-          <% } %>
+          
         </div>
         <!-- Submit Button -->
         <div class="row my-3 mx-1">
@@ -463,100 +532,7 @@
 </div>
 <br />
 
-<div class="modal fade" id="hybridPlannerModal">
-  <div class="modal-dialog modal-dialog-centered modal-xl">
-    <div class="modal-content">
-      <div class="modal-header" style="background-color: #8bd7f3;">
-        <h5 class="modal-title" id="componentModalTitle">Hybrid Planner</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body" id="componentModalBody" style="max-height: 70vh; overflow-y: auto;">
-        <div class="row">
-          <div class="col-4">
-            <nav id="hybridPlannerNavbar" class="h-100 flex-column align-items-stretch pe-4 border-end">
-              <nav class="nav nav-pills flex-column">
-                <a class="nav-link active" id="policyApplicability" href="#item-1">Policy Applicability</a>
-                <a class="nav-link d-none" id="scrollSpyPolicyType" href="#item-2">Policy Type(s)</a>
-                <a class="nav-link d-none" id="scrollSpyMustBeInOffice" href="#item-3">Role Requirements</a>
-                <a class="nav-link d-none" id="scrollSpyAmountMustBeInOffice" href="#item-4"># Must Be In</a>
-              </nav>
-            </nav>
-          </div>
 
-          <div class="col-8">
-            <div data-bs-spy="scroll" id="questionContainer" data-bs-target="#hybridPlannerNavbar" data-bs-smooth-scroll="true" tabindex="0">
-              <div id="item-1">
-                <span class="btn btn-primary btn-sm mb-2"><strong>1</strong></span><h4>Our policy is...</h3>
-                <div class="row">
-                  <div class="col-6 d-grid"><button id="oneSizeFitsAll" class="multipleChoice btn btn-md btn-outline-secondary">One Size Fits All</button></div>  
-                  <div class="col-6 d-grid"><button id="itVaries" class="multipleChoice btn btn-md btn-outline-secondary">Varied</button></div>  
-                </div>
-              </div>
-              
-              <div class="d-none" id="item-2">
-                <hr>
-                <span class="btn btn-primary btn-sm mb-2"><strong>2</strong></span><h4>Our policy is...</h4>
-                <div class="row">
-                  <div class="col-6 d-grid"><button id="overallMandate"  class="multipleChoice btn btn-md btn-outline-secondary">A Mandate</button></div>  
-                  <div class="col-6 d-grid"><button id="overallEmployeeChoice"  class="multipleChoice btn btn-md btn-outline-secondary">Full Employee Choice</button></div>  
-                </div>
-              </div>
-              
-              <div class="d-none" id="item-3">
-                <hr>
-                <span class="btn btn-primary btn-sm mb-2"><strong>3</strong></span><h4>Is there a portion of the population that must be in the office in order to perform their role?</h4>
-                <div class="row">
-                  <div  class="col-6 d-grid"><button id="yesMustBeInTheOffice" class="multipleChoice btn btn-md btn-outline-secondary">Yes</button></div>  
-                  <div  class="col-6 d-grid"><button id="noMustBeInTheOffice" class="multipleChoice btn btn-md btn-outline-secondary">No</button></div>  
-                </div>
-              </div>
-
-              <div class="d-none" id="item-4">
-                <hr>
-                <span class="btn btn-primary btn-sm mb-2"><strong>4</strong></span><h4>How do you want to identify these people?</h4>
-                <div class="row">
-                  <div  class="col-6 d-grid"><button id="specifyDepartments" class="multipleChoice btn btn-md btn-outline-secondary">Specify specific departments</button></div>  
-                  <div  class="col-6 d-grid"><button id="percentPopulation" class="multipleChoice btn btn-md btn-outline-secondary">% of total population</button></div>  
-                </div>
-              </div>
-
-              <div class="d-none" id="item-5">
-                <hr>
-                <span class="btn btn-primary btn-sm mb-2"><strong>5</strong></span><h4>Select which departments/roles must be in the office due to their role</h4>
-                <div class="row ms-2">
-                  <% let counterD = 0; %>
-                  <% departments.forEach(department => { %>
-                    <div class="form-check">
-                      <input class="form-check-input" type="checkbox" value="" id="departmentCheck<%= counterD %>">
-                      <label class="form-check-label" for="departmentCheck<%= counterD %>">
-                        <%= department.fullName %>
-                      </label>
-                    </div>
-                    <% counter += 1 %>  
-                  <% }) %>
-                  
-                </div>
-              </div>
-
-              <div class="d-none" id="item-6">
-                <hr>
-                <span class="btn btn-primary btn-sm mb-2"><strong>5</strong></span><h4>Select which departments must be in the office due to their role</h4>
-                <div class="col-12 col-md-4 col-xl-3 ms-2">
-                  <div class="input-group mb-3">
-                    <input id="percentMustBeInOffice" type="number" min="0" max="100" step="1" class="form-control"  aria-label="% of population that must be in the office to perform their role" aria-describedby="labelMustBeInOffice">
-                    <span class="input-group-text" id="labelMustBeInOffice">%</span>
-                  </div>
-                  
-                </div>
-              </div>
-              
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
 
 
 <!-- Workpoint Modal -->
@@ -625,6 +601,14 @@
     </div>
   </div>
 </div>
+
+<style>
+  .scrollable-list {
+    max-height: 150px; /* Adjust as needed */
+    overflow-y: auto;
+  }
+
+</style>
 
 <script src="/scripts/user/scenario/headcount/seats.js"></script>
 <script src="/js/preventDoubleClick.js"></script>

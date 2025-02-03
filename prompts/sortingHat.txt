@@ -8,6 +8,7 @@ Three Categories:
         - "Set the sharing ratio to 1.2"
         - "Create an office for 200 people"
         - "Give me a high five"
+    - If it appears the user prompt contains partially or entirely copy/pasted spreadsheet data, more than likely this is intended as an action.
 
 2. Relevant Question (type: 'question')
     - Criteria: User prompt contains a 'RELEVANT' question and/or the user is confused or asking for help.
