@@ -333,6 +333,7 @@
                     id="minSize"
                     name="space[size][min]" 
                     aria-describedby="unitOfMeasurement" 
+                    value="<%= space.size.min %>"
                     min="0"/>
                     <span class="input-group-text"><%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? 'SF' : 'SqM' %> </span>
                   </div>
@@ -345,6 +346,7 @@
                     class="form-control"
                     id="maxSize"
                     name="space[size][max]" 
+                    value="<%= space.size.max %>"
                     aria-describedby="unitOfMeasurement" 
                     min="0"/>
                     <span class="input-group-text"><%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? 'SF' : 'SqM' %> </span>
