@@ -1,0 +1,27 @@
+Note: You are currently located on the 'Assumptions' page for Pokydo where the user can set all settings related to an office scenario using target area (rsf or rsqm) as an input. Use this context to help determine if the user's question is page-specific:
+
+Assume the user's prompt is page-specific if it pertains to the following (unless intent is philosophy...see next system prompt):
+- Default workstations or Default Offices or workstations and offices in general
+- Percentage of assigned seats.
+- Enclosed seat percentages (percentage of seats that are offices [vs workstations] for assigned populations [or shared populations]).
+- Workstations : Offices (or "Workstations to Offices")
+- Desk Sharing Ratio (aka 'sharing ratio', 'level of sharing', 'dsr')
+- Workpoints
+- Workpoint Utilization
+- Open Circulation
+- Enclosed Circulation
+- Loss Factor
+- Collaboration Assumptions
+- Target Collaboration Ratio (also known as 'collab ratio' or 'collaboration ratio')
+- Percent of Collaboration Seats that are meeting rooms (vs open collaboration)
+- Percent of Collaboration Seats that are open collaboration (vs meeting rooms)
+- % Composition of meeting room seats that are a certain meeting room
+- % Composition of open collaboration seats that are a certain open collaboration setting
+- Turn off a space
+- Turn on a space
+- Adjust quantity / escalations for a space
+- Toggle/switch allocation method for a space
+- Net Area (aka if in square feet: 'NSF', 'Net Square Feet' | aka if in square meters: 'NSqM', 'Net Square Meters')
+- Usable Area (aka if in square feet: 'USF', 'Usable Square Feet' | aka if in square meters: 'USqM', 'Usable Square Meters')
+- Rentable Area (aka if in square feet: 'RSF', 'Rentable Square Feet' | aka if in square meters: 'RSqM', 'Rentable Square Meters')
+- Target Area (may be described as 'existing area')

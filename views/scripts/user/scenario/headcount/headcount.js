@@ -483,7 +483,7 @@ const addDepartmentToTable = (dept) => {
   
     const sortingHat = async () => {
         try {
-            const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'Headcount' });
+            const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'headcount' });
             const validTypes = ["action", "question", "misc"];
 
             if (!data.type || !validTypes.includes(data.type)) {

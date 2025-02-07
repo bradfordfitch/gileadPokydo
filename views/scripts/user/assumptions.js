@@ -486,6 +486,14 @@ async function saveChangesAndRedirect(scenarioId) {
     // If beginOperation returns false, it means an operation is already in progress.
     return;
   }
+
+  // If Sharing Ratio is Blank, make it 1
+  if (document.getElementById('levelOfSharingInput').value === '' || document.getElementById('levelOfSharingInput').value === '0') {
+    document.getElementById('levelOfSharingInput').value = 1
+  } else {
+    console.log("Level of sharing fine")
+  }
+
   lockInputs("scenario-setting");
   showAlert('Updating assumptions...', 'primary', true);
   console.log("HIT SAVE CHANGES AND REDIRECT")
@@ -594,6 +602,8 @@ function prepareDataForSubmission() {
         }
         return null; // or a default value if needed
     }
+
+    
 
     const jsonData = {
         defaultWorkstation: document.getElementById('defaultWorkstation').value,
@@ -2141,7 +2151,7 @@ const lockInputs = (specificClass) => {
   console.log("Locking inputs");
   document.querySelectorAll(`.${specificClass}`).forEach(input => {
     input.disabled = true; // Disable the input
-    console.log("Input disabled: ", input);
+    // console.log("Input disabled: ", input);
   });
 }
 
@@ -2149,6 +2159,6 @@ const unlockInputs = (specificClass) => {
   console.log("Unlocking inputs");
   document.querySelectorAll(`.${specificClass}`).forEach(input => {
     input.disabled = false; // Enable the input
-    console.log("Input enabled: ", input);
+    // console.log("Input enabled: ", input);
   });
 }

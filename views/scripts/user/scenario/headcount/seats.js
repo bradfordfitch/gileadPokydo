@@ -25,7 +25,11 @@ const totalSeats = document.getElementById("totalSeats");
 // const hybridPlannerModal = document.getElementById('hybridPlannerModal');
 // const myHybridPlannerModal = new bootstrap.Modal(hybridPlannerModal);
 
-
+// Current Values
+let percentAssigned = document.getElementById("data").getAttribute("percentAssigned");
+let dsr = document.getElementById("data").getAttribute("dsr");
+let assignedPercentEnclosed = document.getElementById("data").getAttribute("assignedPercentEnclosed");
+let sharedPercentEnclosed = document.getElementById("data").getAttribute("sharedPercentEnclosed");
 
 let assignedTotal = 0;
 let sharedTotal = 0;
@@ -150,7 +154,7 @@ async function saveAdvancedIndividual(scenarioId) {
   const inputs = document.querySelectorAll(".advancedIndividual");
   const data = Array.from(inputs).map(input => ({
       spaceId: input.getAttribute("space-id"),
-      value: parseInt(input.value), // convert input value to integer
+      value: input.value ? parseInt(input.value) : 0, // convert input value to integer
       type: input.id.includes("Assigned") ? 'assignedComposition' : 'sharedComposition' // Check if the ID includes 'Assigned' or 'Shared'
   }));
 
@@ -229,12 +233,64 @@ function getSelectedRadioValue(name) {
   return null; // or a default value if needed
 }
 
+function preventBlankInputs () {
+  const individualAllocation = getSelectedRadioValue('scenario[designAssumptions][individualAllocation]')
+  const assignedPopulationInput = document.getElementById("assignedPopulationInput");
+  const sharingPopulationInput = document.getElementById("sharingPopulationInput");
+  const levelOfSharingInput = document.getElementById("levelOfSharingInput");
+  const seatAssignmentInput = document.getElementById("seatAssignmentInput");
+
+  let somethingWasBlank = false;
+
+  if (!seatAssignmentInput.value) {
+    seatAssignmentInput.value = parseInt(percentAssigned)
+    somethingWasBlank = true;
+  } else {
+    percentAssigned = seatAssignmentInput.value
+  }
+
+  if (!levelOfSharingInput.value) {
+    levelOfSharingInput.value = parseFloat(dsr)
+    somethingWasBlank = true;
+  } else {
+    dsr = levelOfSharingInput.value
+  }
+
+  if (individualAllocation === "Standard") {
+    if (!assignedPopulationInput.value) {
+      assignedPopulationInput.value = parseInt(assignedPercentEnclosed)
+      somethingWasBlank = true;
+    } else {
+      assignedPercentEnclosed = assignedPopulationInput.value
+    }
+
+    if (!sharingPopulationInput.value) {
+      sharingPopulationInput.value = parseInt(sharedPercentEnclosed)
+      somethingWasBlank = true;
+    } else {
+      sharedPercentEnclosed = sharingPopulationInput.value
+    }
+  } 
+
+  return somethingWasBlank
+}
+
 // Function to handle form input/change event
 function handleFormChange(event) {
   if (!beginOperation()) {
     // If beginOperation returns false, it means an operation is already in progress.
     return;
   }
+
+  const somethingWasBlank = preventBlankInputs();
+
+  if (somethingWasBlank) {
+    showAlert("Please don't leave assumptions blank.", 'warning');
+    unlockInputs('scenario-setting');
+    endOperation();
+    return
+  }
+
   lockInputs('scenario-setting');
   const assignedPopulationInput = document.getElementById("assignedPopulationInput");
   const sharingPopulationInput = document.getElementById("sharingPopulationInput");
@@ -623,7 +679,7 @@ const saveWorkpoints = () => {
   const data = []
   document.querySelectorAll(".workpoint").forEach(category => {
     const name = category.getAttribute("category-name")
-    data.push({ name, efficiency: category.value})
+    data.push({ name, efficiency: category.value ? category.value : 0})
   })
 
   myWorkpointModal.hide();

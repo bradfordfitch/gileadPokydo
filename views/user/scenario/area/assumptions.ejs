@@ -70,6 +70,13 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   scenarioName="<%= scenarioName %>"
   unitOfMeasurement="<%= unitOfMeasurement %>"
   areaPerFloor="<%= areaPerFloor %>"
+  numFloors = "<%= numFloors %>"
+  openCirculation = "<%= openCirculation %>"
+  enclosedCirculation = "<%= enclosedCirculation %>"
+  lossFactor = "<%= lossFactor %>"
+  targetCollaborationRatio = "<%= targetCollaborationRatio %>"
+  percentEnclosedCollaboration = "<%= percentEnclosedCollaboration %>"
+  targetArea = "<%= targetArea %>"
   >
 </div>
 
@@ -1312,6 +1319,53 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
         <button type="button" class="btn btn-success" id="updateColor">Update Color</button>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Poky Assistant Modal -->
+<div class="modal fade" id="pokyAssistantModal" tabindex="-1" aria-labelledby="Poky AI Assistant" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <i class="fa-regular fa-comments me-1 pb-1"></i>
+        <h5 class="modal-title ms-2" id="pokyAssistantModalLabel">Poky AI Assistant</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-1">
+        <!-- Chat Messages Container -->
+        <div class="col-12   px-1">
+            <div
+                id="chatMessagesContainer"
+                class="d-flex flex-column py-0"
+                style="max-height: 700px; overflow-y: auto;"
+            >
+                <!-- Messages will appear here dynamically -->
+            </div>
+        </div>
+    
+        <!-- Chat Input -->
+        <div class="chat-input-container">
+            <div class="mx-auto">
+                <div class="chat-input-box">
+                    <input
+                        type="text"
+                        placeholder="Message Poky"
+                        class="form-control"
+                        aria-label="Chat input"
+                        id="messageInput"
+                    />
+                    <button>
+                        <i id="sendButton" class="fa-regular fa-paper-plane"></i>
+                        <div class="spinner-grow spinner-grow-sm d-none" id="aiSpinner" role="status">
+                          <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+      </div>
+    
     </div>
   </div>
 </div>

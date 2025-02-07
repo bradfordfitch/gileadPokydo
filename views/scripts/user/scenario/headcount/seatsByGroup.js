@@ -1021,7 +1021,7 @@ const sortingHat = async () => {
 // Question layer
 const questionIntent = async () => {
   try {
-    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "headcountSeats" });
+    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "headcountSeatsByGroup" });
     
     console.log("data: ", data)
     
@@ -1053,7 +1053,7 @@ const questionIntent = async () => {
 
 const questionAnswer = async (intent, context = 'general') => {
   try {
-    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "headcountSeats" });
+    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "headcountSeatsByGroup" });
 
     // Display overall success message
     addMessage(data, "ai", true);

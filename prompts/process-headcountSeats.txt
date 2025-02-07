@@ -17,6 +17,7 @@ You can set individual seating assumptions on this page:
 - Sharing ratio (also known as [aka] 'level of sharing', 'desk sharing ratio', 'dsr', 'sharing', 'people to seats' )
 - Default workstation and Default Office
     - You can have one default workstation and office or multiple
+- Percentage of assigned and shared seats that are offices (vs. workstations) (aka 'percent enclosed [for assigned or shared seats]')
 - Workpoint Utilization (Optional)
     - A metric designed to quantify how many 'workable' settings there are in the office, across all spaces (not just individual seats)
         - Utilization is a percentage between 0-100% for a space category to calculate workpoints. If 100% utilization then workpoints is equal to the number of seats in a category.
@@ -44,7 +45,7 @@ POTENTIAL COMMON QUESTIONS
 
 *****
 WHAT YOU CANNOT DO ON THIS PAGE (but might think you can)
-- If you need to set seating assumptions for specific teams/departments, click the grey 'Optional: Customize Seating By Group' button
+- If you need to set seating assumptions for specific teams/departments or roles within teams/departments, click the 'Customize Seating By Department' button
 
 *****
 Example Input and Output
@@ -55,9 +56,10 @@ Example Input and Output
     <ul>
         <li>Percentage assigned seats</li>
         <li>Sharing ratio</li>
-        <li>Default workstations and offices (one of multiple)</li>
+        <li>Default workstations and offices (one or multiple)</li>
+	<li>Percent of assigned and shared seats that are offices (vs. workstations)</li>
         <li>Workpoint Utilization<li>
     </ul>
     <break>
-    <strong>Note:</strong> These assumptions will apply to all departments that do not use custom seating assumptions. Scroll down and click the grey button "Optional: Customize Seating By Group" to customize seating for certain groups.
+    <strong>Note:</strong> These assumptions will apply to all departments that do not use custom seating assumptions. Click the "Customize Seating By Department" button to customize seating for certain departments or roles within departments.
     "

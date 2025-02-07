@@ -18,6 +18,83 @@ const areaPerFloor = document.getElementById("data").getAttribute("areaPerFloor"
 let assignedTotal = 0;
 let sharedTotal = 0;
 
+// Current State of Certain Inputs (used for preventing blanks)
+let numFloors = document.getElementById("data").getAttribute("numFloors");
+let openCirculation = document.getElementById("data").getAttribute("openCirculation");
+let enclosedCirculation = document.getElementById("data").getAttribute("enclosedCirculation");
+let lossFactor = document.getElementById("data").getAttribute("lossFactor");
+let targetCollaborationRatio = document.getElementById("data").getAttribute("targetCollaborationRatio");
+let percentEnclosedCollaboration = document.getElementById("data").getAttribute("percentEnclosedCollaboration");
+let targetArea = document.getElementById("data").getAttribute("targetArea");
+
+function preventBlankInputs () {
+  const selectedCollaborationAllocation = document.querySelector('input[name="scenario[designAssumptions][collaborationAllocation]"]:checked').value;
+  const floorInput = document.getElementById("floors");
+  const openCircInput = document.getElementById("openCircNumber");
+  const enclosedCircInput = document.getElementById("enclosedCircNumber");
+  const lossFactorInput = document.getElementById("lossFactorNumber");
+  const targetCollaborationRatioInput = document.getElementById("targetCollaborationRatio");
+  const percentEnclosedCollaborationNumberInput = document.getElementById("percentEnclosedCollaborationNumber");
+  const targetAreaInput = document.getElementById("targetArea");
+
+  let somethingWasBlank = false;
+  
+  console.log("Target Area Input: ", targetAreaInput.value)
+
+  if (!targetAreaInput.value || targetAreaInput.value === '0') {
+    targetAreaInput.value = parseInt(targetArea)
+    somethingWasBlank = true;
+  } else {
+    targetArea = parseInt(targetAreaInput.value)
+  }
+
+  if (!floorInput.value || floorInput.value === '0') {
+    floorInput.value = parseInt(numFloors)
+    somethingWasBlank = true;
+  } else {
+    numFloors = floorInput.value
+  }
+
+  if (!openCircInput.value || openCircInput.value === '0') {
+    openCircInput.value = parseFloat(openCirculation)
+    somethingWasBlank = true;
+  } else {
+    openCirculation = openCircInput.value
+  }
+
+  if (!enclosedCircInput.value || enclosedCircInput.value === '0') {
+    enclosedCircInput.value = parseFloat(enclosedCirculation)
+    somethingWasBlank = true;
+  } else {
+    enclosedCirculation = enclosedCircInput.value
+  }
+
+  if (!lossFactorInput.value || lossFactorInput.value === '0') {
+    lossFactorInput.value = parseFloat(lossFactor)
+    somethingWasBlank = true;
+  } else {
+    lossFactor = lossFactorInput.value
+  }
+
+  if (selectedCollaborationAllocation === "Target Collaboration Ratio") {
+    if (!targetCollaborationRatioInput.value || targetCollaborationRatioInput.value === '0') {
+      targetCollaborationRatioInput.value = parseInt(targetCollaborationRatio)
+      somethingWasBlank = true;
+    } else {
+      targetCollaborationRatio = targetCollaborationRatioInput.value
+    }
+
+    if (!percentEnclosedCollaborationNumberInput.value || percentEnclosedCollaborationNumberInput.value === '0') {
+      percentEnclosedCollaborationNumberInput.value = parseInt(percentEnclosedCollaboration)
+      somethingWasBlank = true;
+    } else {
+      percentEnclosedCollaboration = percentEnclosedCollaborationNumberInput.value
+    }
+  } 
+
+  return somethingWasBlank
+}
+
 // Use to prevent concurrent operations
 let operationInProgress = false;
 
@@ -207,7 +284,7 @@ const saveWorkpoints = () => {
   const data = []
   document.querySelectorAll(".workpoint").forEach(category => {
     const name = category.getAttribute("category-name")
-    data.push({ name, efficiency: category.value})
+    data.push({ name, efficiency: category.value ? category.value : 0 })
   })
 
   myWorkpointModal.hide();
@@ -2122,6 +2199,18 @@ function updateLevelOfSharing(value) {
     }
     lockInputs('scenario-setting')
     showAlert('Updating scenario settings...', 'primary', true);
+
+    const somethingWasBlank = preventBlankInputs();
+
+    if (somethingWasBlank) {
+      showAlert("Please don't leave assumptions blank.", 'warning');
+      unlockInputs('scenario-setting');
+      endOperation();
+      return
+    } else {
+      console.log("Nothing was blank")
+    }
+
     let collaborationAllocation;
     // Directly retrieve the currently selected value for collaboration allocation
     const selectedCollaborationAllocation = document.querySelector('input[name="scenario[designAssumptions][collaborationAllocation]"]:checked').value;
@@ -3148,4 +3237,389 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
     videoContainer.style.display = 'none';
     videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
   }
+});
+
+
+
+//////////////////////////////////////////////////
+// AI STUFF Below
+
+// AI Testing
+// Create Bootstrap modal instance
+const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
+
+// Show modal when the button is clicked
+document.getElementById("pokyButton").addEventListener("click", () => {
+    pokyAssistantModal.show();
+});
+
+const sendButton = document.getElementById("sendButton");
+const messageInput = document.getElementById("messageInput");
+const chatMessagesContainer = document.getElementById("chatMessagesContainer");
+let chatHistory = [];
+
+function addMessage(content, sender, isHTML = false) {
+    const message = document.createElement("div");
+    message.classList.add("message", sender === "user" ? "user-message" : "ai-message");
+    
+    if (isHTML) {
+        message.innerHTML = content; // Allows HTML content
+    } else {
+        message.textContent = content; // Keeps it plain text
+    }
+
+    chatMessagesContainer.appendChild(message);
+    chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight; // Auto-scroll to the bottom
+}
+
+
+
+// Abstracted Fetch Handler
+const fetchData = async (url, method = "GET", body = null) => {
+  console.log("Fetching data...");
+  try {
+    const options = { method, headers: { "Content-Type": "application/json" } };
+    if (body) options.body = JSON.stringify(body);
+
+    const response = await fetch(url, options);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Something went wrong.");
+    }
+
+    return data;
+  } catch (error) {
+    console.error(`Fetch error: ${error.message}`);
+    throw error;
+  }
+};
+
+const toggleSpinner = (show) => {
+  const aiSpinner = document.getElementById("aiSpinner")
+  aiSpinner.classList.toggle("d-none", !show);
+  sendButton.classList.toggle("d-none", show);
+};
+
+
+const processUserMessage = () => {
+  const message = messageInput.value.trim();
+  if (!message) return;
+
+  // Clear input field
+  messageInput.value = "";
+
+  toggleSpinner(true);
+
+  // Display user message
+  addMessage(message, "user");
+
+  // Save user message to temporary chathistory
+  chatHistory.push({ role: "user", content: message });
+}
+
+const sortingHat = async () => {
+  try {
+    const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'areaAssumptions' });
+    const validTypes = ["action", "question", "misc"];
+
+    if (!data.type || !validTypes.includes(data.type)) {
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    console.log("Sorting hat thinks this is a(n): ", data.type)
+
+    return { userPromptType: data.type };
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+};
+
+// Question layer
+const questionIntent = async () => {
+  try {
+    const data = await fetchData("/poky/question/intent", "POST", { chatHistory, page: "areaAssumptions" });
+    
+    console.log("data: ", data)
+    
+    const validIntents = ["definition/validation", "philosophy", "process/diagnostic"];
+    const validContexts = ["page-specific", "general"];
+
+    if (!data.intent || !validIntents.includes(data.intent)) {
+      console.log("Not a valid intent")
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    if (!data.context || !validContexts.includes(data.context)) {
+      console.log("Not a valid context")
+      addMessage(data.message || "Invalid input. Please try again.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message });
+      return;
+    }
+
+    console.log("Question Intent: ", data.intent)
+    console.log("Question Context: ", data.context)
+
+    return { intent: data.intent, context: data.context };
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+}
+
+const questionAnswer = async (intent, context = 'general') => {
+  try {
+    const data = await fetchData("/poky/question/answer", "POST", { chatHistory, intent, context, page: "areaAssumptions" });
+
+    // Display overall success message
+    addMessage(data, "ai", true);
+  } catch (error) {
+    addMessage("Something went wrong. Please try again.", "ai");
+  }
+}
+
+
+const actions = async () => {
+  console.log("**********")
+  console.log("Actions Function:")
+  try {      
+    const data = await fetchData(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions/ai-helper`, "POST", { chatHistory });
+
+    console.log("DATA DATA DATA")
+    console.log(data)
+
+    if (!data.valid) {
+      followUp = true;
+      // Display overall success message
+      addMessage(data.message || "I couldn't find a valid action to complete.", "ai");
+      chatHistory.push({ role: "assistant", content: data.message })
+      return
+    } else {
+      followUp = false;
+    }
+
+    // if (!data.actions) {
+    //     // Display invalid message
+    //     addMessage(data.message || "Invalid input. Please try again.", "ai");
+    //     chatHistory.push({ role: "assistant", content: data.message })
+    //     return;
+    // }
+
+    // If assigned composition is changing, zero them all out
+    // We need to zero out 
+    // const isAdjustingAssignedComposition = data.actions.some(action =>
+    //   action.actionType === "assignedComposition"
+    // );
+
+    // if (isAdjustingAssignedComposition) {
+    //   // Zero out inputs
+    //   document.querySelectorAll('.assignedCompositionInput').forEach(input => {
+    //     input.value = 0;
+    //   })
+    // }
+
+    
+
+    // Display successful actions
+    if (data.actions) {
+      data.actions.forEach((action) => {
+        const { actionType, data, moreData, message } = action
+        
+        // Feedback Message
+        const actionMessage = `${message} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+        addMessage(actionMessage, "ai", true);
+        chatHistory.push({ role: "assistant", content: actionMessage })
+
+        // Update DOM
+        switch (actionType) {
+          case "collaborationAllocationMethod":
+            if (data.value === 'Allocation Ratio') {
+              document.getElementById("btnradio1").checked = true
+              document.getElementById("contentToHide").classList.add("d-none")
+            } else if (data.value === 'Target Collaboration Ratio') {
+              document.getElementById("btnradio2").checked = true
+              document.getElementById("contentToHide").classList.remove("d-none")
+            } else {
+              console.error("Something went wrong setting collab allocation method.")
+            }
+            break;
+          case "openCirculation": {
+            const input = document.getElementById("openCircNumber")
+            const slider = document.getElementById("openCircSlider")
+
+            input.value = parseInt(data.value)
+            slider.value = parseInt(data.value)
+            break;
+          }
+          case "enclosedCirculation": {
+            const input = document.getElementById("enclosedCircNumber")
+            const slider = document.getElementById("enclosedCircSlider")
+
+            input.value = parseInt(data.value)
+            slider.value = parseInt(data.value)
+            break;
+          }
+          case "lossFactor": {
+            const input = document.getElementById("lossFactorNumber")
+            const slider = document.getElementById("lossFactorSlider")
+
+            input.value = parseInt(data.value)
+            slider.value = parseInt(data.value)
+            break;
+          }
+          case "floors": {
+            const input = document.getElementById("floors")
+
+            input.value = parseInt(data.value)
+            break;
+          }
+          case "targetCollaborationRatio": {
+            const input = document.getElementById("targetCollaborationRatio")
+
+            input.value = parseInt(data.value)
+            break;
+          }
+          case "percentEnclosedCollaboration": {
+            const input = document.getElementById("percentEnclosedCollaborationNumber")
+
+            input.value = parseInt(data.value)
+            break;
+          }
+          case "percentOpenCollaboration": {
+            const input = document.getElementById("percentEnclosedCollaborationNumber")
+
+            input.value = 100 - parseInt(data.value)
+            break;
+          }
+          case "spaceComposition": {
+            const spaceId = data.value
+            const input = document.querySelector(`.collaborationComposition[space-id="${spaceId}"]`);
+
+            input.value = parseInt(moreData.value)
+            break;
+          }
+          case "spaceOnByDefault": {
+            toggleOnByDefault(data.value)            
+            break;
+          }
+          case "spaceSpecificQty": {
+            const spaceId = data.value
+            const qtyBadge = document.querySelector(`#space-${spaceId} .qty-badge`);
+            qtyBadge.innerText = `Qty: ${moreData.value}`
+
+            const decrementButton = document.querySelector(`#space-${spaceId} .decrement`);
+            decrementButton.setAttribute("current-qty", moreData.value)
+
+            break;
+          }
+          case "spaceEscalation": {
+            const spaceId = data.value
+            const qtyBadge = document.querySelector(`#space-${spaceId} .qty-badge`);
+            const qtyNumber = parseInt(qtyBadge.innerText.replace('Qty:', '').trim(), 10);
+            
+            const finalNumber = qtyNumber + parseInt(moreData.value)
+
+            qtyBadge.innerText = `Qty: ${finalNumber}`
+
+            const decrementButton = document.querySelector(`#space-${spaceId} .decrement`);
+            decrementButton.setAttribute("current-qty", finalNumber)
+
+            break;
+          }
+          case "spaceToggleAllocation": {
+            togglePrimaryUse(data.value)
+
+            break;
+          }
+          default: 
+            console.log(`Something went wrong for ${action} action.`)
+        }
+
+      });
+
+      
+    }
+    
+    if (data.message) {
+      addMessage(data.message, "ai");  
+      chatHistory.push({ role: "assistant", content: data.message })
+    }
+        
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } 
+}
+
+const chitChat = async () => {
+  try {      
+    const data = await fetchData(`/poky/chitChat`, "POST", { chatHistory });
+
+    // Display overall success message
+    addMessage(data || "Hi I'm hear to help make your life a bit easier. How can I help?", "ai");
+        
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } 
+}
+
+// Is this potentially a follow-up message to an action?
+let followUp = false
+
+// Sorting Hat Version
+sendButton.addEventListener("click", async () => {
+  try {
+    processUserMessage();
+
+    const sortingHatReponse = await sortingHat(chatHistory);
+  
+    if (!sortingHatReponse.userPromptType) {
+      // Display overall success message
+      addMessage("Something went wrong.", "ai");
+      return
+    }
+  
+    const { userPromptType } = sortingHatReponse;
+
+    console.log("Prompt Type: ", userPromptType);
+  
+    if (userPromptType === "action") {
+      console.log("ACTION type detected!!!!!")
+      await actions();
+    } else if (userPromptType === "question") {
+      // Question
+      const {intent, context} = await questionIntent();
+      // console.log("Output from quesstion intent: ", xxx)
+      await questionAnswer(intent, context);
+    } else {
+      if (followUp) {
+        await actions();
+      } else {
+        // Misc
+        await chitChat();
+      }
+    }
+  } catch (error) {
+    console.error("Error:", error);
+    addMessage("Something went wrong. Please try again.", "ai");
+  } finally {
+    toggleSpinner(false);
+    // console.log("***************")
+    // console.log("***************")
+    // console.log("***************")
+    // console.log("Chat history after a back and forth:")
+    // console.log(chatHistory)
+  }
+});
+
+// Allow "Enter" to send the message
+messageInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        sendButton.click();
+    }
 });

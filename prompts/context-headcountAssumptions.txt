@@ -1,6 +1,6 @@
-Note: You are currently located on the 'Design Assumptions' page for Pokydo where the user can define design assumptions and spaces. The user's prompt may contain actions in abstract forms, like the name of a setting followed by a number. Before dismissing the user's prompt to 'misc', please check to make sure they aren't giving you an action. 
+Note: You are currently located on the 'Design Assumptions' page for Pokydo where the user can define design assumptions and spaces. Use this context to help determine if the user's question is page-specific:
 
-Assumptions/Potential Actions on this page:
+Assume the user's prompt is page-specific if it pertains to the following (unless intent is philosophy...see next system prompt):
 - Open Circulation
 - Enclosed Circulation
 - Loss Factor
@@ -14,6 +14,6 @@ Assumptions/Potential Actions on this page:
 - Turn on a space
 - Adjust quantity / escalations for a space
 - Toggle/switch allocation method for a space
-
-------
-If the user's prompt sounds like it could be related to the above, assume it is an action, not misc
+- Net Area (aka if in square feet: 'NSF', 'Net Square Feet' | aka if in square meters: 'NSqM', 'Net Square Meters')
+- Usable Area (aka if in square feet: 'USF', 'Usable Square Feet' | aka if in square meters: 'USqM', 'Usable Square Meters')
+- Rentable Area (aka if in square feet: 'RSF', 'Rentable Square Feet' | aka if in square meters: 'RSqM', 'Rentable Square Meters')

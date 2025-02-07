@@ -1,0 +1,12 @@
+Note: You are currently located on the 'Seats Allcoation' page for Pokydo where the user can define default seating assumptions for a scenario. Use this context to help determine if the user's question is page-specific:
+
+Assume the user's prompt is page-specific if it pertains to the following (unless intent is philosophy...see next system prompt):
+- Default workstations or Default Offices or workstations and offices in general
+- Percentage of assigned seats.
+- Enclosed seat percentages (percentage of seats that are offices [vs workstations] for assigned populations [or shared populations]).
+- Workstations : Offices (or "Workstations to Offices")
+- Desk Sharing Ratio (aka 'sharing ratio', 'level of sharing', 'dsr')
+- Using default assumptions vs custom seating assumptions
+- Subpopulation
+- Workpoints
+- Workpoint Utilization

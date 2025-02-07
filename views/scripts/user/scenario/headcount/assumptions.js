@@ -29,6 +29,72 @@ const myCustomizeColorModal = new bootstrap.Modal(customizeColorModal);
 const categoryRow = document.getElementById("categoryRow");
 const turnedOffCategories = document.getElementById("turnedOffCategoriesColumn");
 
+// Current State of Certain Inputs (used for preventing blanks)
+let numFloors = document.getElementById("data").getAttribute("numFloors");
+let openCirculation = document.getElementById("data").getAttribute("openCirculation");
+let enclosedCirculation = document.getElementById("data").getAttribute("enclosedCirculation");
+let lossFactor = document.getElementById("data").getAttribute("lossFactor");
+let targetCollaborationRatio = document.getElementById("data").getAttribute("targetCollaborationRatio");
+let percentEnclosedCollaboration = document.getElementById("data").getAttribute("percentEnclosedCollaboration");
+
+function preventBlankInputs () {
+  const selectedCollaborationAllocation = document.querySelector('input[name="scenario[designAssumptions][collaborationAllocation]"]:checked').value;
+  const floorInput = document.getElementById("floors");
+  const openCircInput = document.getElementById("openCircNumber");
+  const enclosedCircInput = document.getElementById("enclosedCircNumber");
+  const lossFactorInput = document.getElementById("lossFactorNumber");
+  const targetCollaborationRatioInput = document.getElementById("targetCollaborationRatio");
+  const percentEnclosedCollaborationNumberInput = document.getElementById("percentEnclosedCollaborationNumber");
+
+  let somethingWasBlank = false;
+
+  if (!floorInput.value || floorInput.value === '0') {
+    floorInput.value = parseInt(numFloors)
+    somethingWasBlank = true;
+  } else {
+    numFloors = floorInput.value
+  }
+
+  if (!openCircInput.value || openCircInput.value === '0') {
+    openCircInput.value = parseFloat(openCirculation)
+    somethingWasBlank = true;
+  } else {
+    openCirculation = openCircInput.value
+  }
+
+  if (!enclosedCircInput.value || enclosedCircInput.value === '0') {
+    enclosedCircInput.value = parseFloat(enclosedCirculation)
+    somethingWasBlank = true;
+  } else {
+    enclosedCirculation = enclosedCircInput.value
+  }
+
+  if (!lossFactorInput.value || lossFactorInput.value === '0') {
+    lossFactorInput.value = parseFloat(lossFactor)
+    somethingWasBlank = true;
+  } else {
+    lossFactor = lossFactorInput.value
+  }
+
+  if (selectedCollaborationAllocation === "Target Collaboration Ratio") {
+    if (!targetCollaborationRatioInput.value || targetCollaborationRatioInput.value === '0') {
+      targetCollaborationRatioInput.value = parseInt(targetCollaborationRatio)
+      somethingWasBlank = true;
+    } else {
+      targetCollaborationRatio = targetCollaborationRatioInput.value
+    }
+
+    if (!percentEnclosedCollaborationNumberInput.value || percentEnclosedCollaborationNumberInput.value === '0') {
+      percentEnclosedCollaborationNumberInput.value = parseInt(percentEnclosedCollaboration)
+      somethingWasBlank = true;
+    } else {
+      percentEnclosedCollaboration = percentEnclosedCollaborationNumberInput.value
+    }
+  } 
+
+  return somethingWasBlank
+}
+
 // Used to prevent concurrent operations
 let operationInProgress = false;
 
@@ -504,16 +570,22 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-function updateFloorStuff() {
-
-}
-
 function updateScenarioSettings() {
   if (!beginOperation()) {
     // If beginOperation returns false, it means an operation is already in progress.
     return;
   }
   lockInputs('scenario-setting')
+
+  const somethingWasBlank = preventBlankInputs();
+
+  if (somethingWasBlank) {
+    showAlert("Please don't leave assumptions blank.", 'warning');
+    unlockInputs('scenario-setting');
+    endOperation();
+    return
+  }
+
   // Directly retrieve the currently selected value for collaboration allocation
   const selectedCollaborationAllocation = document.querySelector('input[name="scenario[designAssumptions][collaborationAllocation]"]:checked').value;
   console.log("Selected Collaboration Allocation: ", selectedCollaborationAllocation);
@@ -2732,7 +2804,7 @@ const processUserMessage = () => {
 
 const sortingHat = async () => {
   try {
-    const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'HeadcountAssumptions' });
+    const data = await fetchData("/poky/sortingHat", "POST", { chatHistory, pageSpecificPrompt: 'headcountAssumptions' });
     const validTypes = ["action", "question", "misc"];
 
     if (!data.type || !validTypes.includes(data.type)) {

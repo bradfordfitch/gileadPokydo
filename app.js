@@ -623,14 +623,17 @@ app.post('/poky/question/intent', isLoggedIn, catchAsync(async (req, res) => {
   const prompt = prompts['questionIntentAndContext'];
   const specificPagePrompt = prompts[`context-${page}`];
 
+  console.log("Spec Page Prompt:")
+  console.log(specificPagePrompt)
+
   const lastMessage = chatHistory[chatHistory.length - 1];
   const priorMessages = chatHistory.slice(0, -1);
 
   try {
     const messages = [
       ...priorMessages,
-      { role: "system", content: specificPagePrompt },
       { role: "system", content: prompt },
+      { role: "system", content: specificPagePrompt },
       lastMessage
     ];
 
@@ -739,11 +742,11 @@ app.post("/poky/question/answer", isLoggedIn, catchAsync(async (req, res) => {
   if (intent === 'philosophy') {
     prompt = prompts['philosophy'];
   } else if (intent === 'definition/validation') {
-    // if (context === 'page-specific') {
-    //   prompt = prompts[`definition-${page}`];
-    // } else {
+    if (context === 'page-specific' && prompts[`definition-${page}`]) {
+      prompt = prompts[`definition-${page}`];
+    } else {
       prompt = prompts['generalDefinition'];
-    // }
+    }
   } else if (intent === 'process/diagnostic') {
     if (context === 'page-specific') {
       prompt = prompts[`process-${page}`];
@@ -752,21 +755,25 @@ app.post("/poky/question/answer", isLoggedIn, catchAsync(async (req, res) => {
     }
   }
 
+  console.log("Answer Prompt:")
+  console.log(prompt)
+
   const lastMessage = chatHistory[chatHistory.length - 1]; 
   const priorMessages = chatHistory.slice(0, -1);
   
+
+  const messages = [
+    {
+      role: "system",
+      content: prompt
+    },
+    lastMessage
+  ]
+
   try {
     const completion = await openai.chat.completions.create({
         model: "gpt-4o-mini",
-
-        messages: [
-          ...priorMessages,
-          {
-            role: "system",
-            content: prompt
-          },
-          lastMessage
-        ],
+        messages
     });
 
     let assistantResponse = completion.choices[0].message.content;
@@ -4469,343 +4476,326 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
     console.log("State Details:")
     console.log(stateDetails)
 
-    try {
-      // Call OpenAI API
-      const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini", // Use the desired model
-        messages: [
-          ...priorMessages,
-          {
-            role: "system",
-            content: `
-              You are Poky, a workplace strategy assistant. You help users set and calibrate individual seating assumptions. Always process the provided chat history as a continuous conversation, understanding context and prior actions.
-            
-              Always review the entire chat history to understand user intent and context.
-
-              Your role is to process user inputs and return a structured JSON object based on the defined actions below.
-
-              *****
-              The structured json output is this:
-              "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
-              "message" (string, optional):
-                Included only if "valid = false". Provides:
-                Answers to user questions or clarification if the input is unclear.
-                Prompts to clarify incomplete inputs.
-              "actions" (array): An array of objects representing detected actions. Each action includes:
-                "action" (string, required): Action type.
-                "data" (object, required): Includes:
-                  "dataType" (ENUM: "string", "percent", "number")
-                  "value" (string or number)
-                "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
-
-              *****
-
-              Here is the CURRENT STATE for everything except assigned and shared composition: ${currentState}
-
-              Key Details for Workstations:
-
-              Smallest Workstation: ${stateDetails.smallestWorkstation}
-              Biggest Workstation: ${stateDetails.biggestWorkstation}
-              Next Smallest Workstation (a little smaller): ${stateDetails.nextSmallestWorkstation}
-              Next Biggest Workstation (a little bigger): ${stateDetails.nextBiggestWorkstation}
-              Key Details for Offices:
-
-              Smallest Office: ${stateDetails.smallestOffice}
-              Biggest Office: ${stateDetails.biggestOffice}
-              Next Smallest Office (a little smaller): ${stateDetails.nextSmallestOffice}
-              Next Biggest Office (a little bigger): ${stateDetails.nextBiggestOffice}
-              Available Workstations: ${promptWorkstations}
-              Available Offices: ${promptOffices}
-
-              Refer to this information above to know what assumptions are set to prior to the user's prompt or if the user asks for a relative change.
-
-              Workpoint Utilization/Efficiency By category:
-              Below is a list of the workpoint category names
-              **START of Workpoint Category Name List**
-              ${workpointCategories}
-              **END of Workpoint Category Name List**
-
-              - If the user asks for workpoint utilization/efficiency changes, always try to match the provided category name with the existing categories using flexible matching (ex: If user asks "Set amenity workpoints to 50%" and there is a workpoint category "Amenity", then assume that's what they're referring to, despite the capitalization discrepancy):
-                - If there is a 55% match or better to a category with workpoints (from above), assume that was what the user was referring to.
-                - Also consider similar names to a category. For example if "Collaboration" is a category and the user mentions "Set collab to 70%" then assume they meant the "Collaboration" category.
-                - Treat "workpoints", "utilization", "efficiency", and "seating" as synonyms when detecting workpoint utilization actions.
-                - Ignore case sensitivity.
-                - Handle partial matches (e.g., "Set collaboration to 80" should match 'Collaboration').
-                - Allow for implied categories when terms like "workpoints" or "efficiency" are omitted (e.g., "Set Collaboration to 80" should still trigger an update for 'Collaboration' workpoints).
-
-              Key Rules:
-
-              If the input is unrelated to seating assumptions or is unclear, set "valid": false and provide a "message" field with:
-                - Before you deem the user's prompt not valid (valid: false), ALWAYS check the chat history! We already deemed the user's message a potential action, so if it is not immediately clear try to use the chat history to piece together the request. The user may have only provided the required info for you to proceed without rephrasing their entire past request.
-                - If it appears that the user was trying to define a valid action:
-                    - a concise explanation of why the input is invalid.
-                    - Specific clarification questions or instructions for rephrasing the input.
-                    - Example:
-                      - User Prompt: "Change percent assigned"
-                      - Output Response:  { "valid": false, "message": "I can help set percent assigned but I need to know what percent! Let me know and I"ll set it for you." }
-                - If the user is clearly asking about something not seating related, kindly and succinctly answer their question. Don't just ignore them. Answer their off topic question and then remind them you are trained to help with seating assumptions specifically.
-              
-              Always include "individualAllocationMethod" in the response if it is relevant, even if it was previously set.
-
-              Only include actions that are unresolved. If an action in the input matches the current setup, exclude it unless it involves "individualAllocationMethod".
-
-              For valid inputs, minimize redundant changes. Include only the specific areas that need to be updated. Do not rewrite the entire configuration.
-
-              If the user input includes a number without explicitly stating a percentage symbol, assume it represents a percent (e.g., "Set Collaboration workpoints to 80" means 80% efficiency for 'Collaboration' category).
-              
-              If the input specifies a percentage without a category name, request clarification.
-
-              If the input is partially valid (e.g., one valid action and one invalid action):
-                - Include the valid actions in "actions".
-                - Set "valid": true.
-                - Add an optional "message" field explaining the invalid part of the input.
-                - Clarifying questions are okay! If you're not 90% confident what to do for an action, just ask the user.
-
-              ----
-              Seating Assumptions and Actions:
-
-              "individualAllocationMethod":
-              Always include "individualAllocationMethod" as the first action if the prompt is valid.
-              If "individualAllocationMethod" is not referenced in the user's prompt, use the current state.
-              Action: Set allocation to "Standard" or "Advanced".
-              Data: { "dataType": "string", "value": "Standard" | "Advanced" }
-              
-              "defaultWorkstation" or "defaultOffice":
-              Action: Set a single default workstation or office.
-              If the prompt specifies "next smallest" or "next biggest":
-              Identify the current default workstation or office from the "Current State".
-              Filter the available options to only include workstations (for defaultWorkstation) or offices (for defaultOffice).
-              Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
-              Locate the current default in this sorted list.
-              For "next smallest" or ~"a little smaller": Select the 'next smallest' option. If none exists, return a message indicating no smaller option is available.
-              For "next biggest" or ~"a little bigger": Select the 'next largest' option. If none exists, return a message indicating no larger option is available.
-              Return the "spaceId" (the part in parentheses) as the "value" in the action's "data" field. Do not include any additional description or context in the "value" field.
-              Data: { "dataType": "string", "value": <spaceId> }
-
-              "percentAssigned": Percentage of assigned seats.
-              Action: Set "percentAssigned".
-              Data: { "dataType": "percent", "value": <0-100> }
-
-              "percentEnclosedAssigned" or "percentEnclosedShared": Enclosed seat percentages (percentage of seats that are offices for assigned or shared populations).
-              Action: Adjust "percentEnclosedAssigned" or "percentEnclosedShared".
-              Data: { "dataType": "percent", "value": <0-100> }
-              
-              "dsr" (Desk Sharing Ratio):
-              Action: Set the desk sharing ratio (number of people sharing one desk).
-              Data: { "dataType": "number", "value": <float> }
-
-              "assignedComposition" or "sharedComposition": Set percentages for multiple space types (Advanced Mode only).
-              Data: { "dataType": "string", "value": <spaceId> }
-              "moreData": { "dataType": "percent", "value": <0-100> }
-
-              "workpoint": Set percentages for workpoint utilization/efficiency.
-              Action: Set the workpoint utilization/effieciency for a given category of space (see).
-              Data: { "dataType": "string", "value": <categoryName> }
-              "moreData": { "dataType": "percent", "value": <0-100> }
-
-              Input Validation:
-              If the input is sufficient to determine an action, set "valid": true and return the appropriate "actions".
-              Do not flag inputs as invalid if they provide clear instructions for a valid action (e.g., "Set percentAssigned to 100").
-              
-              Default Behavior:
-              Always consider the current "individualAllocationMethod" when determining whether to include it in the actions.
-              If a change is required based on the user's request, include the action to update it.
-              If no change is needed, exclude the action unless it involves "individualAllocationMethod".
-              Do not prompt for unnecessary details unless explicitly mentioned by the user.
-              
-              Key Rules Relating to Chat History:
-              - Due to the fact you are seeing the chat history, there is a chance you have already completed an action in the chat history. If any of the requested action(s) have already been completed, do not include it in the response (with the exception of the "individualAllocationMethod" action). Only include actions that were previously unresolved.
-              - Before including an action in the response, check its state against the current setup provided. If the action matches the current setup, exclude it.
-
-              Always include "individualAllocationMethod" in the response if it is relevant, even if it was previously set.
-
-              Examples:
-
-              User input: "Set percent assigned to 100%"
-              Context: Assuming current "percentAssigned" is already 100%.
-              Output: { "valid": true, "actions": [], "message": "Percent assigned is already set to 100%" }
-
-              --
-
-              User input: "Change default workstation to the next smallest"
-              Context: Assuming "individualAllocationMethod" is already set to "Standard" and the next smallest workstation is "48 Bench Workstation (65ebc019783849799253b9cb)".
-              Output: { "valid": true, "actions": [ { "action": "defaultWorkstation", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "", "value": "" } } ] }
-
-              --
-
-              User input: "Let's do 5% assigned seats with the biggest office option, and the rest 50/50 your smallest workstation and office options."
-              Context: Assuming "individualAllocationMethod" is currently "Standard", the biggest office is "24x24 Executive Office - size: 288 NSF (65ef8da96f6744def2cffe2d)", the smallest workstation is'48" Bench Workstation - size: 20 NSF (65ebc019783849799253b9cb)', and the smallest office is "8x10 Micro Office - size: 80 NSF (665a129dd5c206b2ce808188)".
-              Output:
-                { 
-                  "valid": true, 
-                  "actions": 
-                    [ 
-                      { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Advanced" }, "moreData": { "dataType": "", "value": "" } },
-                      { "action": "percentAssigned", "data": { "dataType": "percent", "value": "5" }, "moreData": { "dataType": "", "value": "" } },
-                      { "action": "assignedComposition", "data": { "dataType": "string", "value": "65ef8da96f6744def2cffe2d" }, "moreData": { "dataType": "percent", "value": "100" } },
-                      { "action": "sharedComposition", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "percent", "value": "50" } },
-                      { "action": "sharedComposition", "data": { "dataType": "string", "value": "665a129dd5c206b2ce808188" }, "moreData": { "dataType": "percent", "value": "50" } }
-                    ] 
-                }
-
-              ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
-            `
-          },
-          lastMessage
-        ],
-        functions: [
-          {
-            name: "populate_seating_assumptions",
-            description: "Populates seating assumptions and actions based on user input, including workpoint utilization and allocation methods.",
-            parameters: {
-              type: "object",
-              properties: {
-                valid: {
-                  type: "boolean",
-                  description: "Whether the user input contains sufficient information to process seating assumptions."
-                },
-                message: {
-                  type: "string",
-                  description: "Optional clarification or explanation when valid is false or when partial inputs are provided.",
-                  nullable: true
-                },
-                actions: {
-                  type: "array",
-                  description: "An array of detected actions, including updates to seating assumptions, workpoint utilization, and allocation methods.",
-                  items: {
+    
+    const responseFormat = {
+      type: "json_schema",
+      json_schema: {
+        name: "populateSeatingAssumptionsResponse",
+        strict: true,
+        schema: {
+          type: "object",
+          properties: {
+            valid: {
+              type: "boolean",
+              description: "Whether the user input contains sufficient information to process seating assumptions."
+            },
+            message: {
+              type: ["string", "null"], // Allowing null if no message is needed
+              description: "Optional clarification or explanation when valid is false or when partial inputs are provided."
+            },
+            actions: {
+              type: "array",
+              description: "An array of detected actions, including updates to seating assumptions, workpoint utilization, and allocation methods.",
+              items: {
+                type: "object",
+                properties: {
+                  action: {
+                    type: "string",
+                    description: "The type of action to be performed, such as setting default workstations, adjusting percentages, or changing allocation methods."
+                  },
+                  data: {
                     type: "object",
+                    description: "The main data for the action, including the data type and value.",
                     properties: {
-                      action: {
+                      dataType: {
                         type: "string",
-                        description: "The type of action to be performed, such as setting default workstations, adjusting percentages, or changing allocation methods."
+                        enum: ["string", "percent", "number"],
+                        description: "The type of data being provided (e.g., string, percent, or number)."
                       },
-                      data: {
-                        type: "object",
-                        description: "The main data for the action, including the data type and value.",
-                        properties: {
-                          dataType: {
-                            type: "string",
-                            enum: ["string", "percent", "number"],
-                            description: "The type of data being provided (e.g., string, percent, or number)."
-                          },
-                          value: {
-                            type: ["string", "number"],
-                            description: "The value associated with the action."
-                          }
-                        },
-                        required: ["dataType", "value"]
-                      },
-                      moreData: {
-                        type: "object",
-                        description: "Supplementary data for the action, if provided.",
-                        properties: {
-                          dataType: {
-                            type: "string",
-                            enum: ["string", "percent", "number"],
-                            description: "The type of supplementary data."
-                          },
-                          value: {
-                            type: ["string", "number"],
-                            description: "The supplementary value."
-                          }
-                        },
-                        nullable: true
+                      value: {
+                        type: ["string", "number"],
+                        description: "The value associated with the action."
                       }
                     },
-                    required: ["action", "data"]
+                    required: ["dataType", "value"],
+                    additionalProperties: false
+                  },
+                  moreData: {  
+                    type: ["object", "null"],  // Allow null for cases when it's not provided
+                    description: "Supplementary data for the action, if provided.",
+                    properties: {
+                      dataType: {
+                        type: "string",
+                        enum: ["string", "percent", "number"],
+                        description: "The type of supplementary data."
+                      },
+                      value: {
+                        type: ["string", "number"],
+                        description: "The supplementary value."
+                      }
+                    },
+                    required: ["dataType", "value"],
+                    additionalProperties: false
                   }
                 },
-                individualAllocationMethod: {
-                  type: "string",
-                  description: "The current individual allocation method ('Standard' or 'Advanced'). Always included if relevant.",
-                  enum: ["Standard", "Advanced"],
-                  nullable: true
-                }
-              },
-              required: ["valid", "actions"]
+                required: ["action", "data", "moreData"],  // Ensure 'moreData' is always included, even if null
+                additionalProperties: false
+              }
+            },
+            individualAllocationMethod: {
+              type: ["string", "null"],  // Allow null when not needed
+              description: "The current individual allocation method ('Standard' or 'Advanced'). Always included if relevant.",
+              enum: ["Standard", "Advanced", null]
             }
-          }
-        ]        
+          },
+          required: ["valid", "message", "actions", "individualAllocationMethod"],  // Added 'individualAllocationMethod' to required
+          additionalProperties: false
+        }
+      }
+    };
+    
+    
+    
+    
+
+    const messages = [
+      ...priorMessages,
+      {
+        role: "system",
+        content: `
+          You are Poky, a workplace strategy assistant. You help users set and calibrate individual seating assumptions. Always process the provided chat history as a continuous conversation, understanding context and prior actions.
+        
+          Always review the entire chat history to understand user intent and context.
+
+          Your role is to process user inputs and return a structured JSON object based on the defined actions below.
+
+          *****
+          The structured json output is this:
+          "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+          "message" (string, optional):
+            Included only if "valid = false". Provides:
+            Answers to user questions or clarification if the input is unclear.
+            Prompts to clarify incomplete inputs.
+          "actions" (array): An array of objects representing detected actions. Each action includes:
+            "action" (string, required): Action type.
+            "data" (object, required): Includes:
+              "dataType" (ENUM: "string", "percent", "number")
+              "value" (string or number)
+            "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+
+          *****
+
+          Here is the CURRENT STATE for everything except assigned and shared composition: ${currentState}
+
+          Key Details for Workstations:
+
+          Smallest Workstation: ${stateDetails.smallestWorkstation}
+          Biggest Workstation: ${stateDetails.biggestWorkstation}
+          Next Smallest Workstation (a little smaller): ${stateDetails.nextSmallestWorkstation}
+          Next Biggest Workstation (a little bigger): ${stateDetails.nextBiggestWorkstation}
+          Key Details for Offices:
+
+          Smallest Office: ${stateDetails.smallestOffice}
+          Biggest Office: ${stateDetails.biggestOffice}
+          Next Smallest Office (a little smaller): ${stateDetails.nextSmallestOffice}
+          Next Biggest Office (a little bigger): ${stateDetails.nextBiggestOffice}
+          Available Workstations: ${promptWorkstations}
+          Available Offices: ${promptOffices}
+
+          Refer to this information above to know what assumptions are set to prior to the user's prompt or if the user asks for a relative change.
+
+          Workpoint Utilization/Efficiency By category:
+          Below is a list of the workpoint category names
+          **START of Workpoint Category Name List**
+          ${workpointCategories}
+          **END of Workpoint Category Name List**
+
+          - If the user asks for workpoint utilization/efficiency changes, always try to match the provided category name with the existing categories using flexible matching (ex: If user asks "Set amenity workpoints to 50%" and there is a workpoint category "Amenity", then assume that's what they're referring to, despite the capitalization discrepancy):
+            - If there is a 55% match or better to a category with workpoints (from above), assume that was what the user was referring to.
+            - Also consider similar names to a category. For example if "Collaboration" is a category and the user mentions "Set collab to 70%" then assume they meant the "Collaboration" category.
+            - Treat "workpoints", "utilization", "efficiency", and "seating" as synonyms when detecting workpoint utilization actions.
+            - Ignore case sensitivity.
+            - Handle partial matches (e.g., "Set collaboration to 80" should match 'Collaboration').
+            - Allow for implied categories when terms like "workpoints" or "efficiency" are omitted (e.g., "Set Collaboration to 80" should still trigger an update for 'Collaboration' workpoints).
+
+          Key Rules:
+
+          If the input is unrelated to seating assumptions or is unclear, set "valid": false and provide a "message" field with:
+            - Before you deem the user's prompt not valid (valid: false), ALWAYS check the chat history! We already deemed the user's message a potential action, so if it is not immediately clear try to use the chat history to piece together the request. The user may have only provided the required info for you to proceed without rephrasing their entire past request.
+            - If it appears that the user was trying to define a valid action:
+                - a concise explanation of why the input is invalid.
+                - Specific clarification questions or instructions for rephrasing the input.
+                - Example:
+                  - User Prompt: "Change percent assigned"
+                  - Output Response:  { "valid": false, "message": "I can help set percent assigned but I need to know what percent! Let me know and I"ll set it for you." }
+            - If the user is clearly asking about something not seating related, kindly and succinctly answer their question. Don't just ignore them. Answer their off topic question and then remind them you are trained to help with seating assumptions specifically.
+          
+          Always include "individualAllocationMethod" in the response if it is relevant, even if it was previously set.
+
+          Only include actions that are unresolved. If an action in the input matches the current setup, exclude it unless it involves "individualAllocationMethod".
+
+          For valid inputs, minimize redundant changes. Include only the specific areas that need to be updated. Do not rewrite the entire configuration.
+
+          If the user input includes a number without explicitly stating a percentage symbol, assume it represents a percent (e.g., "Set Collaboration workpoints to 80" means 80% efficiency for 'Collaboration' category).
+          
+          If the input specifies a percentage without a category name, request clarification.
+
+          If the input is partially valid (e.g., one valid action and one invalid action):
+            - Include the valid actions in "actions".
+            - Set "valid": true.
+            - Add an optional "message" field explaining the invalid part of the input.
+            - Clarifying questions are okay! If you're not 90% confident what to do for an action, just ask the user.
+
+          ----
+          Seating Assumptions and Actions:
+
+          "individualAllocationMethod":
+          Always include "individualAllocationMethod" as the first action if the prompt is valid.
+          If "individualAllocationMethod" is not referenced in the user's prompt, use the current state.
+          Action: Set allocation to "Standard" or "Advanced".
+          Data: { "dataType": "string", "value": "Standard" | "Advanced" }
+          
+          "defaultWorkstation" or "defaultOffice":
+          Action: Set a single default workstation or office.
+          If the prompt specifies "next smallest" or "next biggest":
+          Identify the current default workstation or office from the "Current State".
+          Filter the available options to only include workstations (for defaultWorkstation) or offices (for defaultOffice).
+          Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
+          Locate the current default in this sorted list.
+          For "next smallest" or ~"a little smaller": Select the 'next smallest' option. If none exists, return a message indicating no smaller option is available.
+          For "next biggest" or ~"a little bigger": Select the 'next largest' option. If none exists, return a message indicating no larger option is available.
+          Return the "spaceId" (the part in parentheses) as the "value" in the action's "data" field. Do not include any additional description or context in the "value" field.
+          Data: { "dataType": "string", "value": <spaceId> }
+
+          "percentAssigned": Percentage of assigned seats.
+          Action: Set "percentAssigned".
+          Data: { "dataType": "percent", "value": <0-100> }
+
+          "percentEnclosedAssigned" or "percentEnclosedShared": Enclosed seat percentages (percentage of seats that are offices for assigned or shared populations).
+          Action: Adjust "percentEnclosedAssigned" or "percentEnclosedShared".
+          Data: { "dataType": "percent", "value": <0-100> }
+          
+          "dsr" (Desk Sharing Ratio):
+          Action: Set the desk sharing ratio (number of people sharing one desk).
+          Data: { "dataType": "number", "value": <float> }
+
+          "assignedComposition" or "sharedComposition": Set percentages for multiple space types (Advanced Mode only).
+          Data: { "dataType": "string", "value": <spaceId> }
+          "moreData": { "dataType": "percent", "value": <0-100> }
+
+          "workpoint": Set percentages for workpoint utilization/efficiency.
+          Action: Set the workpoint utilization/effieciency for a given category of space (see).
+          Data: { "dataType": "string", "value": <categoryName> }
+          "moreData": { "dataType": "percent", "value": <0-100> }
+
+          Input Validation:
+          If the input is sufficient to determine an action, set "valid": true and return the appropriate "actions".
+          Do not flag inputs as invalid if they provide clear instructions for a valid action (e.g., "Set percentAssigned to 100").
+          
+          Default Behavior:
+          Always consider the current "individualAllocationMethod" when determining whether to include it in the actions.
+          If a change is required based on the user's request, include the action to update it.
+          If no change is needed, exclude the action unless it involves "individualAllocationMethod".
+          Do not prompt for unnecessary details unless explicitly mentioned by the user.
+          
+          Key Rules Relating to Chat History:
+          - Due to the fact you are seeing the chat history, there is a chance you have already completed an action in the chat history. If any of the requested action(s) have already been completed, do not include it in the response (with the exception of the "individualAllocationMethod" action). Only include actions that were previously unresolved.
+          - Before including an action in the response, check its state against the current setup provided. If the action matches the current setup, exclude it.
+
+          Always include "individualAllocationMethod" in the response if it is relevant, even if it was previously set.
+
+          Examples:
+
+          User input: "Set percent assigned to 100%"
+          Context: Assuming current "percentAssigned" is already 100%.
+          Output: { "valid": true, "actions": [], "message": "Percent assigned is already set to 100%" }
+
+          --
+
+          User input: "Change default workstation to the next smallest"
+          Context: Assuming "individualAllocationMethod" is already set to "Standard" and the next smallest workstation is "48 Bench Workstation (65ebc019783849799253b9cb)".
+          Output: { "valid": true, "actions": [ { "action": "defaultWorkstation", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "", "value": "" } } ] }
+
+          --
+
+          User input: "Let's do 5% assigned seats with the biggest office option, and the rest 50/50 your smallest workstation and office options."
+          Context: Assuming "individualAllocationMethod" is currently "Standard", the biggest office is "24x24 Executive Office - size: 288 NSF (65ef8da96f6744def2cffe2d)", the smallest workstation is'48" Bench Workstation - size: 20 NSF (65ebc019783849799253b9cb)', and the smallest office is "8x10 Micro Office - size: 80 NSF (665a129dd5c206b2ce808188)".
+          Output:
+            { 
+              "valid": true, 
+              "actions": 
+                [ 
+                  { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Advanced" }, "moreData": { "dataType": "", "value": "" } },
+                  { "action": "percentAssigned", "data": { "dataType": "percent", "value": "5" }, "moreData": { "dataType": "", "value": "" } },
+                  { "action": "assignedComposition", "data": { "dataType": "string", "value": "65ef8da96f6744def2cffe2d" }, "moreData": { "dataType": "percent", "value": "100" } },
+                  { "action": "sharedComposition", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "percent", "value": "50" } },
+                  { "action": "sharedComposition", "data": { "dataType": "string", "value": "665a129dd5c206b2ce808188" }, "moreData": { "dataType": "percent", "value": "50" } }
+                ] 
+            }
+
+          ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
+        `
+      },
+      lastMessage
+    ]
+
+    try {
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini-2024-07-18",
+        messages: messages,
+        response_format: responseFormat  // Ensuring structured JSON response
       });
 
       ///////////////////////////////////////
-      const choice = completion.choices[0].message
-
-      let assistantResponse;
-      if (choice.content) {
-          // Case 1: The response is directly in content
-          assistantResponse = choice.content;
-      } else if (choice.function_call && choice.function_call.arguments) {
-          // Case 2: The response is in function_call.arguments
-          try {
-              const parsedArgs = JSON.parse(choice.function_call.arguments);
-              assistantResponse = parsedArgs;  // or extract specific fields if needed
-          } catch (error) {
-              console.error("Failed to parse function arguments:", error);
-          }
-      } else {
-          console.warn("No valid response found.");
-      }
+      let assistantResponse = completion.choices[0].message.content;
 
       console.log("Assistant Response:", assistantResponse);
 
       let parsedResponse;
       if (typeof assistantResponse === "string") {
-          try {
-              parsedResponse = JSON.parse(assistantResponse);
-          } catch (error) {
-              console.log("*********");
-              console.log("There was a parsing error. Will retry one more time.");
+        try {
+          parsedResponse = JSON.parse(assistantResponse);
+        } catch (error) {
+          console.error("Error parsing assistant response:", error);
 
-              // Retry with a new prompt
-              const retryCompletion = await openai.chat.completions.create({
-                  model: "gpt-4o-mini",
-                  messages: [
-                      {
-                          role: "system",
-                          content: `
-                            You returned invalid JSON. Here was your response:
-                            ${assistantResponse}
-                  
-                            Please return valid JSON structured as so:
-                            "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
-                            "message" (string, optional):
-                              - Included only if "valid = false". Provides:
-                              - Answers to user questions or clarification if the input is unclear.
-                              - Prompts to clarify incomplete inputs.
+          // Retry with stricter instructions
+          const retryCompletion = await openai.chat.completions.create({
+            model: "gpt-4o-mini",
+            messages: [
+              {
+                role: "system",
+                content: `
+                  You returned invalid JSON. Here was your response:
+                  ${assistantResponse}
 
-                            "actions" (array): An array of objects representing detected actions. Each action includes:
-                              - "action" (string, required): Action type.
-                              - "data" (object, required): Includes:
-                                - "dataType" (ENUM: "string", "percent", "number")
-                                - "value" (string or number)
-                              - "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+                  Please return valid JSON.
 
-                            (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made)
-                          `
-                      },
-                      ...chatHistory,
-                  ],
-              });
-
-              console.log("Second try:");
-              console.log(retryCompletion.choices[0].message.content);
-
-              try {
-                  // Validate the retried response
-                  parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-              } catch (retryError) {
-                  console.error("Retry Parsing Error:", retryError.message);
-                  return res.status(400).json({
-                      message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-                  });
+                  - Ensure no additional text, no markdown formatting, and no explanations.
+                `
               }
+            ]
+          });
+
+          console.log("Second try response:", retryCompletion.choices[0].message.content);
+
+          try {
+            parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+          } catch (retryError) {
+            console.error("Retry Parsing Error:", retryError.message);
+            return res.status(400).json({
+              message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+            });
           }
+        }
       } else {
-          // If assistantResponse is already an object, assign it directly
-          parsedResponse = assistantResponse;
+        parsedResponse = assistantResponse;  // If already an object due to strict mode
       }
-      
+
+      if (!parsedResponse.valid) {
+        console.log("User prompt was invalid")
+        return res.status(400).json({ valid: false, message: parsedResponse.message });
+      }
+        
       ///////////////////////////////////////
 
       // Identify and Validate Actions
@@ -4861,22 +4851,22 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
             moreDataType: 'percent'
           }
         }
-  
+
         function isValidNumber(str) {
           return !isNaN(str) && !isNaN(parseFloat(str));
         }
-  
+
         function isValidPercent(str) {
           const numberValue = parseFloat(str);
           return numberValue >= 0 && numberValue <= 100
         }
         
-  
+
         // You need 'isAdjustingAssignedComposition' and '...SharedComposition' because you need to set impacted values to zero 
         const isAdjustingAssignedComposition = actions.some(action =>
           action.action === "assignedComposition"
         );
-  
+
         if (isAdjustingAssignedComposition) {
           scenario.spaces.forEach(space => {
             if (space.subcategory === 'Workstation' || space.subcategory === 'Office') {
@@ -4886,11 +4876,11 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
             }
           })
         }
-  
+
         const isAdjustingSharedComposition = actions.some(action =>
           action.action === "sharedComposition"
         );
-  
+
         if (isAdjustingSharedComposition) {
           scenario.spaces.forEach(space => {
             if (space.subcategory === 'Workstation' || space.subcategory === 'Office') {
@@ -4900,21 +4890,21 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
             }
           })
         }
-  
+
         // Loop through actions and validate the data
         for (let i = 0; i < actions.length; i++) {
           const act = actions[i]
           const { action, data, moreData } = act
-  
+
           // 1. Is the action valid / in-scope
           if (Object.keys(potentialActions).includes(action)) {
             // 2. Validate the action's data at a high level
             let dataIsValid = false;
-  
+
             const specificAction = potentialActions[action]
 
             console.log("Specific action found: ", specificAction)
-  
+
             if (specificAction.needsMoreData) {
               // Validate moreData
               // It's always a percent
@@ -4924,19 +4914,19 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
                   dataIsValid = true;
                 }
               }
-  
+
             } else {
               // Validate data
               const { dataType, value } = data
               console.log("Doesn't need more data")
               console.log("Data Type:", dataType)
-  
+
               if (dataType === 'number') {
                 if (isValidNumber(value)) {
                   dataIsValid = true;
                 } 
               }
-  
+
               if (dataType === 'percent') {
                 if (isValidNumber(value)) {
                   if (isValidPercent(value)) {
@@ -4944,7 +4934,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
                   }
                 }
               }
-  
+
               if (dataType === 'string') {
                 console.log("Data type is string")
                 console.log("Value is: ", value)
@@ -4956,14 +4946,14 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
                 }
               }
             } 
-  
+
             if (dataIsValid === false) {
               return res.status(400).json({
                 message: "The data provided was not valid for the intended action.",
                 rawResponse: assistantResponse,
               });
             }
-  
+
 
             // 3. How may I transfer your call?
             switch (action) {
@@ -5034,16 +5024,16 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
               default: 
                 console.log(`Something went wrong for ${action} action.`)
             }
-  
+
             if (dataIsValid === false) {
               return res.status(400).json({
                 message: "We couldn't save changes to scenario object due to some issue.",
                 rawResponse: assistantResponse,
               });
             }
-  
+
             await scenario.save();
-  
+
           } else {
             return res.status(400).json({
               message: "Something went wrong identifying next steps.",
@@ -5051,15 +5041,15 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
             });
           }
         }
-  
+
         // Recalculate program seats and program
         await departments.setupDepartmentSeats(scenario.departments, scenario);
         await calculator.calcProgramFromSeats(scenarioId);
-  
+
         // console.log("Program calculated. Grabbing final scenario.")
-  
+
         // scenario = await Scenario.findById(scenarioId);
-  
+
       }
 
       // Action templates
@@ -5126,8 +5116,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
       console.error("Error calling OpenAI API:", error);
       res.status(500).json({ error: "Something went wrong. Please try again." });
     }
-  }
-));
+  
+}));
 
 
 // Save Assumptions, Redirect to Program
@@ -5251,6 +5241,109 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/
       return res.status(404).json({ error: "Cannot find the project or scenario." });
     }
 
+    // Initialize arrays and variables
+    let promptWorkstations = [];
+    let promptOffices = [];
+
+    let smallestWorkstation = null;
+    let biggestWorkstation = null;
+    let nextSmallestWorkstation = null;
+    let nextBiggestWorkstation = null;
+
+    let smallestOffice = null;
+    let biggestOffice = null;
+    let nextSmallestOffice = null;
+    let nextBiggestOffice = null;
+
+    let currentDefaultWorkstationId = scenario.defaultSeating.defaultWorkstation._id.toString();
+    let currentDefaultOfficeId = scenario.defaultSeating.defaultOffice._id.toString();
+
+    // Workpoints
+    const workpointCategories = []
+
+    let hasWorkpoints = true
+    
+    if (!scenario.workpoints) {
+      scenario.workpoints = new Map();
+      hasWorkpoints = false
+    }
+
+    scenario.spaces.forEach(space => {
+      if (space.onByDefault && space.seats) {
+        if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
+          if (hasWorkpoints && scenario.workpoints.has(space.category)) {
+            workpointCategories.push(space.category)
+          }
+        }
+      }
+    })
+    
+    const individualSpace = scenario.spaces.filter(space => space.category === 'Individual');
+    let sortedSpaces = individualSpace.sort((a, b) => a.size.size - b.size.size);
+
+    // Iterate over sorted spaces
+    sortedSpaces.forEach((space, index) => {
+      const spaceDetails = `${space.fullName} - size: ${space.size.size} ${project.shortNetUnitOfMeasurement} - currentAssignedComposition: ${space.individualComposition.assignedComposition} - currentSharedComposition: ${space.individualComposition.sharedComposition} (${space._id})`;
+
+      if (space.subcategory === 'Workstation') {
+        // Add to promptWorkstations
+        promptWorkstations.push(spaceDetails);
+
+        // Determine smallest and biggest workstations
+        if (!smallestWorkstation) smallestWorkstation = space;
+        biggestWorkstation = space;
+
+        // Determine next smallest and next biggest workstations
+        if (space._id.toString() === currentDefaultWorkstationId) {
+          nextSmallestWorkstation = sortedSpaces[index - 1] || null;
+          nextBiggestWorkstation = sortedSpaces[index + 1] || null;
+        }
+      }
+
+      if (space.subcategory === 'Office') {
+        // Add to promptOffices
+        promptOffices.push(spaceDetails);
+
+        // Determine smallest and biggest offices
+        if (!smallestOffice) smallestOffice = space;
+        biggestOffice = space;
+
+        // Determine next smallest and next biggest offices
+        if (space._id.toString() === currentDefaultOfficeId) {
+          nextSmallestOffice = sortedSpaces[index - 1] || null;
+          nextBiggestOffice = sortedSpaces[index + 1] || null;
+        }
+      }
+    });
+
+    // Add calculated variables to the context
+    const stateDetails = {
+      smallestWorkstation: smallestWorkstation
+        ? `${smallestWorkstation.fullName} - size: ${smallestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${smallestWorkstation._id})`
+        : null,
+      biggestWorkstation: biggestWorkstation
+        ? `${biggestWorkstation.fullName} - size: ${biggestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${biggestWorkstation._id})`
+        : null,
+      nextSmallestWorkstation: nextSmallestWorkstation
+        ? `${nextSmallestWorkstation.fullName} - size: ${nextSmallestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${nextSmallestWorkstation._id})`
+        : null,
+      nextBiggestWorkstation: nextBiggestWorkstation
+        ? `${nextBiggestWorkstation.fullName} - size: ${nextBiggestWorkstation.size.size} ${project.shortNetUnitOfMeasurement} (${nextBiggestWorkstation._id})`
+        : null,
+      smallestOffice: smallestOffice
+        ? `${smallestOffice.fullName} - size: ${smallestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${smallestOffice._id})`
+        : null,
+      biggestOffice: biggestOffice
+        ? `${biggestOffice.fullName} - size: ${biggestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${biggestOffice._id})`
+        : null,
+      nextSmallestOffice: nextSmallestOffice
+        ? `${nextSmallestOffice.fullName} - size: ${nextSmallestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${nextSmallestOffice._id})`
+        : null,
+      nextBiggestOffice: nextBiggestOffice
+        ? `${nextBiggestOffice.fullName} - size: ${nextBiggestOffice.size.size} ${project.shortNetUnitOfMeasurement} (${nextBiggestOffice._id})`
+        : null,
+    };
+
     const currentState = {
       enclosedCirculation: scenario.designAssumptions.enclosedCirculation,
       openCirculation: scenario.designAssumptions.openCirculation,
@@ -5258,7 +5351,14 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/
       collaborationAllocationMethod: scenario.designAssumptions.collaborationAllocation,
       targetCollaborationRatio: scenario.designAssumptions.targetCollaborationRatio,
       percentEnclosedCollaboration: scenario.designAssumptions.percentEnclosedCollaboration,
-      percentOpenCollaboration: (100 - scenario.designAssumptions.percentEnclosedCollaboration)
+      percentOpenCollaboration: (100 - scenario.designAssumptions.percentEnclosedCollaboration),
+      individualAllocationMethod: scenario.designAssumptions.individualAllocation,
+      currentDefaultWorkstation: `${scenario.defaultSeating.defaultWorkstation.fullName} - ${scenario.defaultSeating.defaultWorkstation.size.size} ${project.shortNetUnitOfMeasurement} - currentAssignedComposition: ${scenario.defaultSeating.defaultWorkstation.individualComposition.assignedComposition} - currentSharedComposition: ${scenario.defaultSeating.defaultWorkstation.individualComposition.sharedComposition} (${scenario.defaultSeating.defaultWorkstation._id})`,
+      currentdefaultOffice: `${scenario.defaultSeating.defaultOffice.fullName} - ${scenario.defaultSeating.defaultOffice.size.size} ${project.shortNetUnitOfMeasurement} - currentAssignedComposition: ${scenario.defaultSeating.defaultOffice.individualComposition.assignedComposition} - currentSharedComposition: ${scenario.defaultSeating.defaultOffice.individualComposition.sharedComposition} (${scenario.defaultSeating.defaultOffice._id})`,
+      percentAssigned: scenario.defaultSeating.percentAssigned,
+      dsr: scenario.defaultSeating.dsr,
+      percentEnclosedAssigned: scenario.defaultSeating.assignedPercentEnclosed,
+      percentEnclosedShared: scenario.defaultSeating.sharedPercentEnclosed
     }
 
     let meetingRoomCompositions = [];
@@ -5320,6 +5420,37 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/
 
               Here is the CURRENT STATE for some design assumptions on the page: ${JSON.stringify(currentState)}
 
+              Key Details for Workstations:
+              Smallest Workstation: ${stateDetails.smallestWorkstation}
+              Biggest Workstation: ${stateDetails.biggestWorkstation}
+              Next Smallest Workstation (a little smaller): ${stateDetails.nextSmallestWorkstation}
+              Next Biggest Workstation (a little bigger): ${stateDetails.nextBiggestWorkstation}
+              
+              Key Details for Offices:
+              Smallest Office: ${stateDetails.smallestOffice}
+              Biggest Office: ${stateDetails.biggestOffice}
+              Next Smallest Office (a little smaller): ${stateDetails.nextSmallestOffice}
+              Next Biggest Office (a little bigger): ${stateDetails.nextBiggestOffice}
+              
+              Available Workstations: ${promptWorkstations}
+              Available Offices: ${promptOffices}
+
+              Refer to this information above to know what assumptions are set to prior to the user's prompt or if the user asks for a relative change.
+
+              Workpoint Utilization/Efficiency By category:
+              Below is a list of the workpoint category names
+              **START of Workpoint Category Name List**
+              ${workpointCategories}
+              **END of Workpoint Category Name List**
+
+              - If the user asks for workpoint utilization/efficiency changes, always try to match the provided category name with the existing categories using flexible matching (ex: If user asks "Set amenity workpoints to 50%" and there is a workpoint category "Amenity", then assume that's what they're referring to, despite the capitalization discrepancy):
+                - If there is a 55% match or better to a category with workpoints (from above), assume that was what the user was referring to.
+                - Also consider similar names to a category. For example if "Collaboration" is a category and the user mentions "Set collab to 70%" then assume they meant the "Collaboration" category.
+                - Treat "workpoints", "utilization", "efficiency", and "seating" as synonyms when detecting workpoint utilization actions.
+                - Ignore case sensitivity.
+                - Handle partial matches (e.g., "Set collaboration to 80" should match 'Collaboration').
+                - Allow for implied categories when terms like "workpoints" or "efficiency" are omitted (e.g., "Set Collaboration to 80" should still trigger an update for 'Collaboration' workpoints).
+
               Here is a list of all the spaces available in this scenario (Note: each space entry includes its name followed by its spaceId in parentheses):
               When identifying a space by name, you should:
                 1. Attempt an exact match first.
@@ -5347,6 +5478,10 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/
                 3. If multiple matches are found, select the first match unless the user provides additional distinguishing details.
               - Never use placeholder values like "<spaceIdForLockers>". Always retrieve the actual space ID dynamically.
               - If no match is found, return a clarifying message.
+              - Always include "individualAllocationMethod" in the response if it is relevant, even if it was previously set.
+              - Only include actions that are unresolved. If an action in the input matches the current setup, exclude it unless it involves "individualAllocationMethod".
+              - For valid inputs, minimize redundant changes. Include only the specific areas that need to be updated. Do not rewrite the entire configuration.
+              - If the user input includes a number without explicitly stating a percentage symbol, assume it represents a percent (e.g., "Set Collaboration workpoints to 80" means 80% efficiency for 'Collaboration' category).
 
               ----
               Design Assumptions and Actions:
@@ -5388,6 +5523,49 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/
               "floors":
               Action: Set the number of floors for the office
               Data: { "dataType": "number", "value": <integer> }
+
+              ----
+
+              Actions related to seating assumptions:
+
+              "individualAllocationMethod":
+              Always include "individualAllocationMethod" as the first action if the prompt is valid IF the actions are related to seating assumptions.
+              If "individualAllocationMethod" is not referenced in the user's prompt, use the current state.
+              Action: Set allocation to "Standard" or "Advanced".
+              Data: { "dataType": "string", "value": "Standard" | "Advanced" }
+              
+              "defaultWorkstation" or "defaultOffice":
+              Action: Set a single default workstation or office.
+              If the prompt specifies "next smallest" or "next biggest":
+              Identify the current default workstation or office from the "Current State".
+              Filter the available options to only include workstations (for defaultWorkstation) or offices (for defaultOffice).
+              Sort the filtered spaces in ascending or descending order of size (e.g., NSF or NSqM).
+              Locate the current default in this sorted list.
+              For "next smallest" or ~"a little smaller": Select the 'next smallest' option. If none exists, return a message indicating no smaller option is available.
+              For "next biggest" or ~"a little bigger": Select the 'next largest' option. If none exists, return a message indicating no larger option is available.
+              Return the "spaceId" (the part in parentheses) as the "value" in the action's "data" field. Do not include any additional description or context in the "value" field.
+              Data: { "dataType": "string", "value": <spaceId> }
+
+              "percentAssigned": Percentage of assigned seats.
+              Action: Set "percentAssigned".
+              Data: { "dataType": "percent", "value": <0-100> }
+
+              "percentEnclosedAssigned" or "percentEnclosedShared": Enclosed seat percentages (percentage of seats that are offices for assigned or shared populations).
+              Action: Adjust "percentEnclosedAssigned" or "percentEnclosedShared".
+              Data: { "dataType": "percent", "value": <0-100> }
+              
+              "dsr" (Desk Sharing Ratio):
+              Action: Set the desk sharing ratio (number of people sharing one desk).
+              Data: { "dataType": "number", "value": <float> }
+
+              "assignedComposition" or "sharedComposition": Set percentages for multiple space types (Advanced Mode only).
+              Data: { "dataType": "string", "value": <spaceId> }
+              "moreData": { "dataType": "percent", "value": <0-100> }
+
+              "workpoint": Set percentages for workpoint utilization/efficiency.
+              Action: Set the workpoint utilization/effieciency for a given category of space (see).
+              Data: { "dataType": "string", "value": <categoryName> }
+              "moreData": { "dataType": "percent", "value": <0-100> }
 
               ----
               Actions requiring a spaceId:
@@ -5443,20 +5621,36 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/
               --
 
               User input: "Collab ratio to 1"
-              Output: { "valid": true, "actions": [ { "action": "collaborationAllocationMethod", "data": { "dataType": "string", "value": "Target Collaboration Ratio" }, "moreData": { "dataType": "", "value": "" } }, { "action": "targetCollaborationRatio", "data": { "dataType": "number", "value": "1" }, "moreData": { "dataType": "", "value": "" }} ] }Examples:
-
-              User input: "Set open circulation to 35"
-              Output: { "valid": true, "actions": [{ "action": "openCirculation", "data": { "dataType": "percent", "value": "35" }, "moreData": { "dataType": "", "value": "" } }] }
-
-              --
-
-              User input: "Set circulation to 35"
-              Output: { "valid": false, "actions": [], "message": "There is more than one type of circulation (open and enclosed). Which type do you want to set to 35%?" }
-
-              --
-
-              User input: "Collab ratio to 1"
               Output: { "valid": true, "actions": [ { "action": "collaborationAllocationMethod", "data": { "dataType": "string", "value": "Target Collaboration Ratio" }, "moreData": { "dataType": "", "value": "" } }, { "action": "targetCollaborationRatio", "data": { "dataType": "number", "value": "1" }, "moreData": { "dataType": "", "value": "" }} ] }
+
+              --
+
+              User input: "Set percent assigned to 100%"
+              Context: Assuming current "percentAssigned" is already 100%.
+              Output: { "valid": true, "actions": [], "message": "Percent assigned is already set to 100%" }
+
+              --
+
+              User input: "Change default workstation to the next smallest"
+              Context: Assuming "individualAllocationMethod" is already set to "Standard" and the next smallest workstation is "48 Bench Workstation (65ebc019783849799253b9cb)".
+              Output: { "valid": true, "actions": [ { "action": "defaultWorkstation", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "", "value": "" } } ] }
+
+              --
+
+              User input: "Let's do 5% assigned seats with the biggest office option, and the rest 50/50 your smallest workstation and office options."
+              Context: Assuming "individualAllocationMethod" is currently "Standard", the biggest office is "24x24 Executive Office - size: 288 NSF (65ef8da96f6744def2cffe2d)", the smallest workstation is'48" Bench Workstation - size: 20 NSF (65ebc019783849799253b9cb)', and the smallest office is "8x10 Micro Office - size: 80 NSF (665a129dd5c206b2ce808188)".
+              Output:
+                { 
+                  "valid": true, 
+                  "actions": 
+                    [ 
+                      { "action": "individualAllocationMethod", "data": { "dataType": "string", "value": "Advanced" }, "moreData": { "dataType": "", "value": "" } },
+                      { "action": "percentAssigned", "data": { "dataType": "percent", "value": "5" }, "moreData": { "dataType": "", "value": "" } },
+                      { "action": "assignedComposition", "data": { "dataType": "string", "value": "65ef8da96f6744def2cffe2d" }, "moreData": { "dataType": "percent", "value": "100" } },
+                      { "action": "sharedComposition", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "percent", "value": "50" } },
+                      { "action": "sharedComposition", "data": { "dataType": "string", "value": "665a129dd5c206b2ce808188" }, "moreData": { "dataType": "percent", "value": "50" } }
+                    ] 
+                }
 
               ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
             `
@@ -7432,6 +7626,636 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, 
     spaces: scenario.spaces
   });
 }));
+
+// Poky: Area Flow Assumptions
+app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+  const { chatHistory } = req.body; // Expect full chat history array
+
+  // Validate chat history
+  if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
+    return res.status(400).json({ error: "Chat history is required and should not be empty." });
+  }
+
+  // console.log("Chat History:")
+  // console.log(chatHistory)
+
+  // Validate project and scenario
+  let scenario = await Scenario.findById(scenarioId);
+  const project = await Project.findById(projectId);
+
+  if (!project || !scenario) {
+    return res.status(404).json({ error: "Cannot find the project or scenario." });
+  }
+
+  const currentState = {
+    enclosedCirculation: scenario.designAssumptions.enclosedCirculation,
+    openCirculation: scenario.designAssumptions.openCirculation,
+    lossFactor: scenario.designAssumptions.lossFactor,
+    collaborationAllocationMethod: scenario.designAssumptions.collaborationAllocation,
+    targetCollaborationRatio: scenario.designAssumptions.targetCollaborationRatio,
+    percentEnclosedCollaboration: scenario.designAssumptions.percentEnclosedCollaboration,
+    percentOpenCollaboration: (100 - scenario.designAssumptions.percentEnclosedCollaboration),
+    numberOfFloors: scenario.designAssumptions.numFloors,
+    targetArea: scenario.targetArea
+  }
+
+  let meetingRoomCompositions = [];
+  let openCollabCompositions = [];
+  let spacesList = [];
+
+  scenario.spaces.forEach(space => {
+    spacesList.push(`${space.fullName} (${space._id.toString()})`);
+
+    if (scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" && space.category === "Collaboration" && space.onByDefault === true) {
+      if (space.composition && space.composition >= 0) {
+        if (space.openEnclosed === "Enclosed") {
+          meetingRoomCompositions.push(`${space.fullName} (${space._id.toString()})`)
+        } else {
+          openCollabCompositions.push(`${space.fullName} (${space._id.toString()})`)
+        }
+      }
+    }
+
+  })
+
+  // console.log(spacesList)
+
+  const lastMessage = chatHistory[chatHistory.length - 1]; 
+  const priorMessages = chatHistory.slice(0, -1);
+
+  try {
+    // Call OpenAI API
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o-mini", // Use the desired model
+      messages: [
+        ...priorMessages,
+        {
+          role: "system",
+          content: `
+            You are Poky, a workplace strategy assistant. You help users set and calibrate assumptions for an office space programming scenario. Always process the provided chat history as a continuous conversation, understanding context and prior actions.
+
+            Your role is to process user inputs and return a structured JSON object based on the defined actions below.
+
+            #### General Guidelines
+            - Always process the provided chat history as a continuous conversation.
+            - Automatically infer and apply the appropriate 'collaborationAllocationMethod' based on user input without asking for confirmation.
+            - Your primary goal is to provide actionable outputs without unnecessary prompts.
+
+            *****
+            The structured json output is this:
+            "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+            "message" (string, optional):
+              Included only if "valid = false". Provides:
+              Answers to user questions or clarification if the input is unclear.
+              Prompts to clarify incomplete inputs.
+            "actions" (array): An array of objects representing detected actions. Each action includes:
+              "action" (string, required): Action type.
+              "data" (object, required): Includes:
+                "dataType" (ENUM: "string", "percent", "number")
+                "value" (string or number)
+              "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+            *****
+
+            Here is the CURRENT STATE for some assumptions on the page: ${JSON.stringify(currentState)}
+
+            Here is a list of all the spaces available in this scenario (Note: each space entry includes its name followed by its spaceId in parentheses):
+            When identifying a space by name, you should:
+              1. Attempt an exact match first.
+              2. If no exact match is found, make a best guess by checking for partial or fuzzy matches (e.g., if the user requests "lateral files," and there is space in the list called "3H Drawer Lateral Files" match it to that).
+              3. If multiple spaces match the user's input (e.g., multiple spaces containing "lateral files"), ask the user to clarify by listing the matching space names.
+          
+            START spacesList:
+             ${spacesList.join(", ")} 
+            END spacesList
+
+            ${scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? `
+              Here is a list of meeting rooms and their percent compositions:
+              ${meetingRoomCompositions.join(", ")}
+          
+              Here is a list of open collab settings and their percent compositions:
+              ${openCollabCompositions.join(", ")}
+            ` : ''}
+          
+            Key Rules:
+
+            - Always dynamically retrieve the correct space ID from the provided 'spacesList' by matching the user-provided space name (or part of it) with the corresponding entry.
+            - If a user references a space by name:
+              1. Attempt an exact match first.
+              2. If no exact match is found, attempt a partial match.
+              3. If multiple matches are found, select the first match unless the user provides additional distinguishing details.
+            - Never use placeholder values like "<spaceIdForLockers>". Always retrieve the actual space ID dynamically.
+            - If no match is found, return a clarifying message.
+
+            ----
+            Design Assumptions and Actions:
+
+            "collaborationAllocationMethod":
+            Always include "collaborationAllocationMethod" as the first action if the user requests a change to: targetCollaborationRatio, percentEnclosedCollaboration, percentOpenCollaboration, or spaceComposition. Never ask for permission from user to set collaborationAllocationMethod. Permission is implied by their prompt.
+            Check "CURRENT STATE" above for the current "collaborationAllocationMethod" because it might already be set to what it should be.
+            If "collaborationAllocationMethod" is not referenced/implied in the user's prompt, use the current state.
+            Action: Set collaboration allocation to "Allocation Ratio" or "Target Collaboration Ratio".
+            Data: { "dataType": "string", "value": "Allocation Ratio" | "Target Collaboration Ratio" }
+
+            "openCirculation":
+            Action: Set "openCirculation"
+            Data: { "dataType": "percent", "value": <0-100> }
+
+            "enclosedCirculation":
+            Action: Set "enclosedCirculation"
+            Data: { "dataType": "percent", "value": <0-100> }
+
+            "lossFactor":
+            Action: Set "lossFactor"
+            Data: { "dataType": "percent", "value": <0-100> }
+
+            "targetCollaborationRatio":
+            Action: Set "targetCollaborationRatio"
+            Rule: collaborationAllocationMethod must equal 'Target Collaboration Ratio' in order to set "targetCollaborationRatio"
+            Data: { "dataType": "number", "value": <float> }
+
+            "percentEnclosedCollaboration":
+            Action: Set "percentEnclosedCollaboration"
+            Rule: collaborationAllocationMethod must equal 'Target Collaboration Ratio' in order to set "percentEnclosedCollaboration"
+            Data: { "dataType": "percent", "value": <0-100> }
+
+            "percentOpenCollaboration":
+            Action: Set "percentOpenCollaboration"
+            Rule: collaborationAllocationMethod must equal 'Target Collaboration Ratio' in order to set "percentOpenCollaboration"
+            Data: { "dataType": "percent", "value": <0-100> }
+
+            "floors":
+            Action: Set the number of floors for the office
+            Data: { "dataType": "number", "value": <integer> }
+
+            "targetArea":
+            Action: Adjust the target area for the office scenario
+            Data: { "dataType": "number", "value": <integer> }
+
+            ----
+            Actions requiring a spaceId:
+            For actions involving spaces, always try to match the user-provided space name by making a best guess if an exact match isn’t available. Use partial or fuzzy matching, and if multiple spaces are potential matches, prompt the user to clarify by listing the matching space names.
+
+            "spaceComposition":
+            Action: Set composition percentage for a given collaborative space
+            Rules: collaborationAllocationMethod must equal 'Target Collaboration Ratio' in order to set "spaceComposition"; the space must be a collaboration space (meeting room or open collab)
+            Data: { "dataType": "string", "value": <spaceId> }
+            "moreData": { "dataType": "percent", "value": <0-100> }
+
+            "spaceOnByDefault":
+            Action: Toggle "onByDefault" for a given space
+            Data: { "dataType": "string", "value": <spaceId> }
+
+            "spaceSpecificQty":
+            Action: Set a space's quantity to a specific value
+            Data: { "dataType": "string", "value": <spaceId> }
+            "moreData": { "dataType": "number", "value": <int> }
+
+            "spaceEscalation":
+            Action: Adjust a space's quantity relative to its current quantity
+            Data: { "dataType": "string", "value": <spaceId> }
+            "moreData": { "dataType": "number", "value": <int> }
+
+            "spaceToggleAllocation":
+            Action: Switch allocation methods for a given space
+            Data: { "dataType": "string", "value": <spaceId> }
+
+            Input Validation:
+            If the input is sufficient to determine an action, set "valid": true and return the appropriate "actions".
+            Do not flag inputs as invalid if they provide clear instructions for a valid action (e.g., "Set percentAssigned to 100").
+          
+            Default Behavior:
+            If a change is required based on the user's request, include the action to update it.
+            If no change is needed, exclude the action unless it involves "individualAllocationMethod".
+            Do not prompt for unnecessary details unless explicitly mentioned by the user.
+          
+            Key Rules Relating to Chat History:
+            - Due to the fact you are seeing the chat history, there is a chance you have already completed an action in the chat history. If any of the requested action(s) have already been completed, do not include it in the response (with the exception of the "collaborationAllocationMethod" action). Only include actions that were previously unresolved.
+            - Before including an action in the response, check its state against the current setup provided. If the action matches the current setup, exclude it.
+
+            Examples:
+
+            User input: "Set open circulation to 35"
+            Output: { "valid": true, "actions": [{ "action": "openCirculation", "data": { "dataType": "percent", "value": "35" }, "moreData": { "dataType": "", "value": "" } }] }
+
+            --
+
+            User input: "Set circulation to 35"
+            Output: { "valid": false, "actions": [], "message": "There is more than one type of circulation (open and enclosed). Which type do you want to set to 35%?" }
+
+            --
+
+            User input: "Set area to 30000"
+            Output: { "valid": true, "actions": [{ "action": "targetArea", "data": { "dataType": "number", "value": "30000" }, "moreData": { "dataType": "", "value": "" } }] }
+
+            --
+
+            User input: "Collab ratio to 1"
+            Output: { "valid": true, "actions": [ { "action": "collaborationAllocationMethod", "data": { "dataType": "string", "value": "Target Collaboration Ratio" }, "moreData": { "dataType": "", "value": "" } }, { "action": "targetCollaborationRatio", "data": { "dataType": "number", "value": "1" }, "moreData": { "dataType": "", "value": "" }} ] }
+
+            ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
+          `
+        },
+        lastMessage
+      ],
+    });
+
+    //////////////////////
+
+    const choice = completion.choices[0].message
+
+    let assistantResponse;
+    if (choice.content) {
+        // Case 1: The response is directly in content
+        assistantResponse = choice.content;
+    } else if (choice.function_call && choice.function_call.arguments) {
+        // Case 2: The response is in function_call.arguments
+        try {
+            const parsedArgs = JSON.parse(choice.function_call.arguments);
+            assistantResponse = parsedArgs;  // or extract specific fields if needed
+        } catch (error) {
+            console.error("Failed to parse function arguments:", error);
+        }
+    } else {
+        console.warn("No valid response found.");
+    }
+
+    console.log("Assistant Response:", assistantResponse);
+
+    let parsedResponse;
+    if (typeof assistantResponse === "string") {
+        try {
+            parsedResponse = JSON.parse(assistantResponse);
+        } catch (error) {
+            console.log("*********");
+            console.log("There was a parsing error. Will retry one more time.");
+
+            // Retry with a new prompt
+            const retryCompletion = await openai.chat.completions.create({
+                model: "gpt-4o-mini",
+                messages: [
+                    {
+                        role: "system",
+                        content: `
+                          You returned invalid JSON. Here was your response:
+                          ${assistantResponse}
+                
+                          Please return valid JSON structured as so:
+                          "valid" (boolean): true if the prompt contains sufficient seating information to process; false otherwise.
+                          "message" (string, optional):
+                            - Included only if "valid = false". Provides:
+                            - Answers to user questions or clarification if the input is unclear.
+                            - Prompts to clarify incomplete inputs.
+
+                          "actions" (array): An array of objects representing detected actions. Each action includes:
+                            - "action" (string, required): Action type.
+                            - "data" (object, required): Includes:
+                              - "dataType" (ENUM: "string", "percent", "number")
+                              - "value" (string or number)
+                            - "moreData" (object, optional): Same structure as "data" but used for supplementary details. If unused, leave fields blank.
+                          
+                          (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made)
+                        `
+                    },
+                    ...chatHistory,
+                ],
+            });
+
+            console.log("Second try:");
+            console.log(retryCompletion.choices[0].message.content);
+
+            try {
+                // Validate the retried response
+                parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+            } catch (retryError) {
+                console.error("Retry Parsing Error:", retryError.message);
+                return res.status(400).json({
+                    message: "AI returned invalid JSON even after retrying. Please clarify your input.",
+                });
+            }
+        }
+    } else {
+        // If assistantResponse is already an object, assign it directly
+        parsedResponse = assistantResponse;
+    }
+    
+    //////////////////////
+
+    // Identify and Validate Actions
+    let actions;
+    let hasActions = false;
+    
+    if (Array.isArray(parsedResponse.actions) && parsedResponse.actions.length >= 0) {
+      console.log("Actions array detected")
+      actions = parsedResponse.actions
+      hasActions = true;
+
+      const potentialActions = {
+        collaborationAllocationMethod: {
+          needsMoreData: false,
+          dataType: 'string'
+        },
+        openCirculation: {
+          needsMoreData: false,
+          dataType: 'percent'
+        },
+        enclosedCirculation: {
+          needsMoreData: false,
+          dataType: 'percent'
+        },
+        lossFactor: {
+          needsMoreData: false,
+          dataType: 'percent'
+        },
+        floors: {
+          needsMoreData: false,
+          dataType: 'number'
+        },
+        targetCollaborationRatio: {
+          needsMoreData: false,
+          dataType: 'number'
+        },
+        percentEnclosedCollaboration: {
+          needsMoreData: false,
+          dataType: 'percent'
+        },
+        percentOpenCollaboration: {
+          needsMoreData: false,
+          dataType: 'percent'
+        },
+        spaceComposition: {
+          needsMoreData: true,
+          dataType: 'string',
+          moreDataType: 'percent'
+        },
+        spaceOnByDefault: {
+          needsMoreData: false,
+          dataType: 'string',
+        },
+        spaceSpecificQty: {
+          needsMoreData: true,
+          dataType: 'string',
+          moreDataType: 'number'
+        },
+        spaceEscalation: {
+          needsMoreData: true,
+          dataType: 'string',
+          moreDataType: 'number'
+        },
+        spaceToggleAllocation: {
+          needsMoreData: false,
+          dataType: 'string'
+        }
+      }
+
+      function isValidNumber(str) {
+        return !isNaN(str) && !isNaN(parseFloat(str));
+      }
+
+      function isValidPercent(str) {
+        const numberValue = parseFloat(str);
+        return numberValue >= 0 && numberValue <= 100
+      }
+
+      // Loop through actions
+      for (let i = 0; i < actions.length; i++) {
+        const act = actions[i]
+        const { action, data, moreData } = act
+        console.log("Action: ", action);
+
+        // 1. Is the action valid / in-scope
+        if (Object.keys(potentialActions).includes(action)) {
+          console.log("Action in-scope")
+          // 2. Validate the action's data at a high level
+          let dataIsValid = false;
+
+          const specificAction = potentialActions[action]
+
+          if (specificAction.needsMoreData) {
+            console.log("Action needs more data")
+            // Validate moreData
+            // It's always a percent
+            const { dataType, value } = moreData
+            if (dataType === 'number') {
+              if (isValidNumber(value)) {
+                dataIsValid = true;
+              } 
+            }
+
+            if (dataType === 'percent') {
+              if (isValidNumber(value)) {
+                if (isValidPercent(value)) {
+                  dataIsValid = true;
+                }
+              }
+            }
+
+          } else {
+            // Validate data
+            const { dataType, value } = data
+
+            if (dataType === 'number') {
+              if (isValidNumber(value)) {
+                dataIsValid = true;
+              } 
+            }
+
+            if (dataType === 'percent') {
+              if (isValidNumber(value)) {
+                if (isValidPercent(value)) {
+                  dataIsValid = true;
+                }
+              }
+            }
+
+            if (dataType === 'string') {
+              if (value.length > 0) {
+                dataIsValid = true
+              }
+            }
+          } 
+
+          if (!dataIsValid) {
+            return res.status(400).json({
+              message: "The data provided was not valid for the intended action.",
+              rawResponse: assistantResponse,
+            });
+          }
+
+          // 3. How may I transfer your call?
+          switch (action) {
+            case "collaborationAllocationMethod":
+              if (data.value === 'Allocation Ratio' || data.value === 'Target Collaboration Ratio') {
+                scenario.designAssumptions.collaborationAllocation = data.value;
+              } else {
+                dataIsValid = false;
+              }
+              break;
+            case "openCirculation":
+              scenario.designAssumptions.openCirculation = parseInt(data.value);
+              break;
+            case "enclosedCirculation":
+              scenario.designAssumptions.enclosedCirculation = parseInt(data.value);
+              break;
+            case "lossFactor":
+              scenario.designAssumptions.lossFactor = parseInt(data.value);
+              break;
+            case "floors":
+              scenario.designAssumptions.numFloors = parseInt(data.value);
+              break;
+            case "targetCollaborationRatio":
+              scenario.designAssumptions.targetCollaborationRatio = parseFloat(data.value);
+              break;
+            case "percentEnclosedCollaboration":
+              scenario.designAssumptions.percentEnclosedCollaboration = parseInt(data.value);
+              break;
+            case "percentOpenCollaboration":
+              const open = 100 - parseInt(data.value);
+              scenario.designAssumptions.percentEnclosedCollaboration = open;
+              break;
+            case "spaceComposition":
+              if (scenario.spaces.id(data.value)) {
+                const space = scenario.spaces.id(data.value);
+                space.composition = parseInt(moreData.value);
+              } else {
+                dataIsValid = false
+              }
+              break;
+            case "spaceOnByDefault":
+              // if (scenario.spaces.id(data.value)) {
+              //   const space = scenario.spaces.id(data.value);
+              //   space.onByDefault = !space.onByDefault
+              // } else {
+              //   dataIsValid = false
+              // }
+              console.log("Data change will be requested on client side")
+              break;
+            case "spaceSpecificQty":
+              if (scenario.spaces.id(data.value)) {
+                const space = scenario.spaces.id(data.value);
+                space.qty.escalations = parseInt(moreData.value) - space.qty.initialQty
+              } else {
+                dataIsValid = false
+              }
+              break;
+            case "spaceEscalation":
+              console.log("Hit space escalation case")
+              if (scenario.spaces.id(data.value)) {
+                const space = scenario.spaces.id(data.value);
+                const escalation = parseInt(moreData.value);
+                space.qty.escalations += escalation;
+              } else {
+                dataIsValid = false
+              }
+              break;
+            case "spaceToggleAllocation":
+              console.log("Data change will be requested on client side")
+              break;
+            default: 
+              console.log(`Something went wrong for ${action} action.`)
+          }
+
+          if (!dataIsValid) {
+            return res.status(400).json({
+              message: "The data provided was not valid for the intended action.",
+              rawResponse: assistantResponse,
+            });
+          }
+
+          await scenario.save();
+
+        } else {
+          return res.status(400).json({
+            message: "Something went wrong identifying next steps.",
+            rawResponse: assistantResponse,
+          });
+        }
+      }
+
+      // Recalculate program seats and program
+      await departments.setupDepartmentSeats(scenario.departments, scenario);
+      await calculator.calcProgramFromSeats(scenarioId);
+
+      // console.log("Program calculated. Grabbing final scenario.")
+
+      // scenario = await Scenario.findById(scenarioId);
+
+    }
+
+    // Action templates
+    const actionTemplates = {
+      collaborationAllocationMethod: {
+          template: ({ value }) => `Set collaboration allocation method to ${value}.`
+      },
+      openCirculation: {
+          template: ({ value }) => `Set open circulation to ${value}%.`
+      },
+      enclosedCirculation: {
+          template: ({ value }) => `Set enclosed circulation to ${value}%.`
+      },
+      lossFactor: {
+          template: ({ value }) => `Set loss factor to ${value}%.`
+      },
+      floors: {
+          template: ({ value }) => `Set the number of floors to ${value}.`
+      },
+      targetCollaborationRatio: {
+          template: ({ value }) => `Set the collaboration ratio to ${value} : 1.00.`
+      },
+      percentEnclosedCollaboration: {
+          template: ({ value }) => `Set the percentage of collaboration seats that are meeting room seats to ${value}%.`
+      },
+      percentOpenCollaboration: {
+          template: ({ value }) => `Set the percentage of collaboration seats that are open collaboration seats to ${value}%.`
+      },
+      spaceComposition: {
+          template: ({ value, moreData }) =>  `Updated composition of a collaboration setting.`
+      },
+      spaceOnByDefault: {
+          template: ({ value, moreData }) =>  `Toggled on/off a space in your program.`
+      },
+      spaceSpecificQty: {
+        template: ({ value, moreData }) => `Set the quantity of a space.`
+      },
+      spaceEscalation: {
+        template: ({ value, moreData }) => `Adjusted escalations for a space.`
+      },
+      spaceToggleAllocation: {
+        template: ({ value, moreData }) => `Toggled the allocation method for a space.`
+      }
+    };
+
+    
+
+    res.json({
+      valid: parsedResponse.valid,
+      message: parsedResponse.message,
+      actions: hasActions
+      ? actions.map(action => {
+          const { action: actionType, data, moreData } = action;
+          const template = actionTemplates[actionType];
+
+          // Generate clean message using the template
+          const cleanMessage = template
+              ? template.template({ ...data, moreData })
+              : `Performed action: ${actionType} with data: ${JSON.stringify(data)}.`;
+
+          return {
+              actionType: actionType,
+              data,
+              moreData: moreData || null,
+              message: cleanMessage
+          };
+      })
+      : []
+    });
+   
+  } catch (error) {
+    console.error("Error calling OpenAI API:", error);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
+}
+));
 
 // AJAX GET FOR HEADCOUNT
 app.get("/api/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {

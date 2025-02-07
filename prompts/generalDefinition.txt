@@ -61,7 +61,7 @@ KNOWLEDGE:
                         **** Individual Seat Assumptions
                             ***** Allocation Method (Optional)
                                 ****** Ability to define advanced seating assumptions (Radio Button: 'Advanced' or 'Standard')
-                                ****** If you want more than one workstation or office standard, you can set it to 'Advanced' and specify what percentage of 
+                                ****** If you want more than one workstation or office standard, you can set it to 'Advanced' and specify what percentage of seats for the assigned and shared populations use a certain workstation or office standard
                                 ****** If only one workstation or office standard is necessary, 'Standard' is fine and simpler.
                             ***** Standard workstations and offices
                                 ****** Only relevant if allocation method is 'standard'
@@ -127,6 +127,9 @@ KNOWLEDGE:
                             ***** Loss Factor
                                 ****** Factor used to convert usable area to rentable area
                                 ****** App defaults to 16% but is dependent on building and its common areas
+			    ***** Net Area: The area of a space setting in the office, by itself, excluding circulation and loss factor. 						
+		            ***** Usable Area: The area of a space setting in the office, including circulation. This is essentially the "actual" area of your office. 
+			    ***** Rentable Area: The area of a space setting in the office, including circulation and loss factor. It's only used for calculating how much space you're paying for in a lease. 
                 ** Projects 
     > IT Questions:
         -> Does Pokydo work offline?
