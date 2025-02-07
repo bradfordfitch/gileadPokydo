@@ -25,3 +25,4 @@ Assume the user's prompt is page-specific if it pertains to the following (unles
 - Usable Area (aka if in square feet: 'USF', 'Usable Square Feet' | aka if in square meters: 'USqM', 'Usable Square Meters')
 - Rentable Area (aka if in square feet: 'RSF', 'Rentable Square Feet' | aka if in square meters: 'RSqM', 'Rentable Square Meters')
 - Target Area (may be described as 'existing area')
+- Occupancy Planner

@@ -3246,12 +3246,12 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
 
 // AI Testing
 // Create Bootstrap modal instance
-const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
+// const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
 
-// Show modal when the button is clicked
-document.getElementById("pokyButton").addEventListener("click", () => {
-    pokyAssistantModal.show();
-});
+// // Show modal when the button is clicked
+// document.getElementById("pokyButton").addEventListener("click", () => {
+//     pokyAssistantModal.show();
+// });
 
 const sendButton = document.getElementById("sendButton");
 const messageInput = document.getElementById("messageInput");
@@ -3386,7 +3386,7 @@ const actions = async () => {
   console.log("**********")
   console.log("Actions Function:")
   try {      
-    const data = await fetchData(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions/ai-helper`, "POST", { chatHistory });
+    const data = await fetchData(`/user/projects/${projectId}/scenarios/${scenarioId}/area/ai-helper`, "POST", { chatHistory });
 
     console.log("DATA DATA DATA")
     console.log(data)

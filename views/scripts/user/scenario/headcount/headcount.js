@@ -568,6 +568,8 @@ const addDepartmentToTable = (dept) => {
                 followUp = false;
             }
 
+            youMayContinue(1);
+
             // Display created departments
             if (data.departments) {
                 data.departments.forEach((dept) => {

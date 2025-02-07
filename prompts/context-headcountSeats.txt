@@ -10,3 +10,4 @@ Assume the user's prompt is page-specific if it pertains to the following (unles
 - Subpopulation
 - Workpoints
 - Workpoint Utilization
+- Occupancy Planner
