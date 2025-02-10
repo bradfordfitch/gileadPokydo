@@ -1,50 +1,6 @@
 <% layout('layouts/boilerplate') %>
 
-<style>
-  .list-group-item:hover {
-    background-color: lightgray;
-  }
 
-  .menu.nav-link.active {
-    background-color: white !important;
-    color: #838586 !important; /* Ensures this color overrides other color declarations */
-  } 
-
-  .menu.nav-link :hover {
-    font-weight: bold !important;
-    color: white !important; /* Ensures this color overrides other color declarations */
-  } 
-
-  .custom-rounded {
-    border-top-left-radius: 33px;
-    border-top-right-radius: 33px;
-    background-color: aliceblue;
-  }
-
-  .menu.nav-link:hover {
-    background-color: #f8f9fa !important; /* Light gray, example */
-    color: #838586 !important; /* Bootstrap primary color, example */
-    font-weight: bold !important;
-  }
-
-    /* Assuming your .active class has specific styles */
-  .menu.nav-link.active { /* hover-active for visually mimicking active state */
-      background-color: #f8f9fa; /* Active background color */
-      color: #838586; 
-      font-weight: bold;
-  }
-
-  /* Default nav-link style, ensure it matches your non-active state if needed */
-  .menu.nav-link {
-      background-color: transparent; /* Non-active background color */
-      color: white; /* Non-active text color */
-  }
-
-  .menu.nav-link.active.nav-link-inactive {
-    background-color: transparent !important; /* Non-active background color */
-    color: white !important; /* Non-active text color */
-  }
-</style>
 
 <%
 let numWorkstationsOn;
@@ -77,6 +33,8 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   targetCollaborationRatio = "<%= targetCollaborationRatio %>"
   percentEnclosedCollaboration = "<%= percentEnclosedCollaboration %>"
   targetArea = "<%= targetArea %>"
+  dsr = "<%= dsr %>"
+  percentAssigned = "<%= percentAssigned %>"
   >
 </div>
 
@@ -474,7 +432,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               <span class="fw-bold"><%= space.fullName %></span>
                               <div class="col-md-6 col-12">
                                 <span class="input-group">
-                                  <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedAssignedWorkstation-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                                  <input type="number" class="form-control advancedIndividual text-end assignedCompositionInput" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedAssignedWorkstation-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
                                   <span class="input-group-text" id="advancedAssignedWorkstationLabel-<%= space._id %>">%</span>
                                 </span>  
                               </div>
@@ -498,7 +456,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               <span class="fw-bold"><%= space.fullName %></span>
                               <div class="col-md-6 col-12">
                                 <span class="input-group">
-                                  <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedOfficeLabel-<%= space._id %>" id="advancedAssignedOffice-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                                  <input type="number" class="form-control advancedIndividual text-end assignedCompositionInput" space-id="<%= space._id %>" aria-describedby="advancedAssignedOfficeLabel-<%= space._id %>" id="advancedAssignedOffice-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
                                   <span class="input-group-text" id="advancedAssignedOfficeLabel-<%= space._id %>">%</span>
                                 </span>  
                               </div>
@@ -532,7 +490,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               <span class="fw-bold"><%= space.fullName %></span>
                               <div class="col-md-6 col-12">
                                 <span class="input-group">
-                                  <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedSharedWorkstation-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                                  <input type="number" class="form-control advancedIndividual text-end sharedCompositionInput" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedSharedWorkstation-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
                                   <span class="input-group-text" id="advancedSharedWorkstationLabel-<%= space._id %>">%</span>
                                 </span>
                               </div>
@@ -556,7 +514,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               <span class="fw-bold"><%= space.fullName %></span>
                               <div class="col-md-6 col-12">
                                 <span class="input-group">
-                                  <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedSharedOfficeLabel-<%= space._id %>" id="advancedSharedOffice-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                                  <input type="number" class="form-control advancedIndividual text-end sharedCompositionInput" space-id="<%= space._id %>" aria-describedby="advancedSharedOfficeLabel-<%= space._id %>" id="advancedSharedOffice-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
                                   <span class="input-group-text" id="advancedSharedOfficeLabel-<%= space._id %>">%</span>
                                 </span>  
                               </div>
@@ -1390,4 +1348,49 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   overflow: hidden; /* Hide any overflow */
   transition: opacity 0.4s linear, max-height 0.4s ease; /* Transition effect */
 }
+
+.list-group-item:hover {
+    background-color: lightgray;
+  }
+
+  .menu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .menu.nav-link :hover {
+    font-weight: bold !important;
+    color: white !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .custom-rounded {
+    border-top-left-radius: 33px;
+    border-top-right-radius: 33px;
+    background-color: aliceblue;
+  }
+
+  .menu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .menu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .menu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  .menu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
 </style>
+

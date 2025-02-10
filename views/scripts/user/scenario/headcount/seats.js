@@ -249,8 +249,9 @@ function preventBlankInputs () {
     percentAssigned = seatAssignmentInput.value
   }
 
-  if (!levelOfSharingInput.value) {
+  if (!levelOfSharingInput.value || levelOfSharingInput.value < 1) {
     levelOfSharingInput.value = parseFloat(dsr)
+    document.getElementById('sharingRatioText').innerText = `${parseFloat(dsr)} people for every 1 individual seat (workstations + offices)`;
     somethingWasBlank = true;
   } else {
     dsr = levelOfSharingInput.value

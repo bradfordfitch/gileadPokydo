@@ -7,6 +7,8 @@ const populationPlusMinus = document.getElementById("data").getAttribute("data-p
 
 const bottomNavigation = document.getElementById("bottomNavigation");
 
+let navButtonsAlreadyVisible = false;
+
 // Breadcrumb Stuff
 const projectName = document.getElementById("data").getAttribute("projectName");
 const scenarioName = document.getElementById("data").getAttribute("scenarioName");
@@ -50,9 +52,6 @@ document.getElementById("pokyAssistantModal").addEventListener("hidden.bs.modal"
     }
 });
 
-
-
-
 // Prevent Negative Number
 document.addEventListener('DOMContentLoaded', function() {
   const growthRateInput = document.getElementById('growthRate');
@@ -73,8 +72,6 @@ document.addEventListener('DOMContentLoaded', function() {
       }
   });
 });
-
-
 
 // Update Sidebar
 document.addEventListener('DOMContentLoaded', () => {
@@ -146,7 +143,8 @@ $(document).ready(function(){
  });
 
  const youMayContinue = (planningPopulation) => {
-    if (planningPopulation > 0) {
+    console.log("Nav Buttons Already Visible: ", navButtonsAlreadyVisible)
+    if (planningPopulation > 0 && !navButtonsAlreadyVisible) {
         const seatAllocationButton = document.createElement('div');
         seatAllocationButton.className = 'col';
         seatAllocationButton.innerHTML = `
@@ -160,6 +158,8 @@ $(document).ready(function(){
             <a class="btn btn-success d-flex justify-content-center text-center" href="/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program">Skip to View Program</a>
         `
         bottomNavigation.appendChild(skipToProgramButton);
+
+        navButtonsAlreadyVisible = true;
     }
  }
 
@@ -192,7 +192,7 @@ document.addEventListener('DOMContentLoaded', function() {
  
     updateGrowthRateUnit()
 
-    youMayContinue(planningPopulation)
+    youMayContinue(planningPopulation, navButtonsAlreadyVisible)
     
     const growthType = document.getElementById("growthType");
     growthType.addEventListener('change', function() {
@@ -568,7 +568,7 @@ const addDepartmentToTable = (dept) => {
                 followUp = false;
             }
 
-            youMayContinue(1);
+            youMayContinue(1, navButtonsAlreadyVisible);
 
             // Display created departments
             if (data.departments) {

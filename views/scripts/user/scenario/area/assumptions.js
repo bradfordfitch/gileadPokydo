@@ -26,6 +26,8 @@ let lossFactor = document.getElementById("data").getAttribute("lossFactor");
 let targetCollaborationRatio = document.getElementById("data").getAttribute("targetCollaborationRatio");
 let percentEnclosedCollaboration = document.getElementById("data").getAttribute("percentEnclosedCollaboration");
 let targetArea = document.getElementById("data").getAttribute("targetArea");
+let dsr = document.getElementById("data").getAttribute("dsr");
+let percentAssigned = document.getElementById("data").getAttribute("percentAssigned");
 
 function preventBlankInputs () {
   const selectedCollaborationAllocation = document.querySelector('input[name="scenario[designAssumptions][collaborationAllocation]"]:checked').value;
@@ -36,6 +38,8 @@ function preventBlankInputs () {
   const targetCollaborationRatioInput = document.getElementById("targetCollaborationRatio");
   const percentEnclosedCollaborationNumberInput = document.getElementById("percentEnclosedCollaborationNumber");
   const targetAreaInput = document.getElementById("targetArea");
+  const dsrInput = document.getElementById("levelOfSharingInput");
+  const percentAssignedInput = document.getElementById("seatAssignmentInput");
 
   let somethingWasBlank = false;
   
@@ -46,6 +50,22 @@ function preventBlankInputs () {
     somethingWasBlank = true;
   } else {
     targetArea = parseInt(targetAreaInput.value)
+  }
+
+  if (!percentAssignedInput.value) {
+    percentAssignedInput.value = parseInt(percentAssigned)
+    somethingWasBlank = true;
+  } else {
+    percentAssigned = parseInt(percentAssignedInput.value)
+  }
+
+  if (!dsrInput.value || dsrInput.value === '0' || parseFloat(dsrInput.value) < 1) {
+    updateLevelOfSharing(parseFloat(dsr))
+    
+    // dsrInput.value = parseFloat(dsr)
+    somethingWasBlank = true;
+  } else {
+    dsr = parseFloat(dsrInput.value)
   }
 
   if (!floorInput.value || floorInput.value === '0') {
@@ -3401,40 +3421,48 @@ const actions = async () => {
       followUp = false;
     }
 
-    // if (!data.actions) {
-    //     // Display invalid message
-    //     addMessage(data.message || "Invalid input. Please try again.", "ai");
-    //     chatHistory.push({ role: "assistant", content: data.message })
-    //     return;
-    // }
-
-    // If assigned composition is changing, zero them all out
-    // We need to zero out 
-    // const isAdjustingAssignedComposition = data.actions.some(action =>
-    //   action.actionType === "assignedComposition"
-    // );
-
-    // if (isAdjustingAssignedComposition) {
-    //   // Zero out inputs
-    //   document.querySelectorAll('.assignedCompositionInput').forEach(input => {
-    //     input.value = 0;
-    //   })
-    // }
+    
 
     
 
     // Display successful actions
     if (data.actions) {
-      data.actions.forEach((action) => {
-        const { actionType, data, moreData, message } = action
+      // If assigned composition is changing, zero them all out
+      const isAdjustingAssignedComposition = data.actions.some(action =>
+        action.action === "assignedComposition"
+      );
+
+      if (isAdjustingAssignedComposition) {
+        // Zero out inputs
+        document.querySelectorAll('.assignedCompositionInput').forEach(input => {
+          input.value = 0;
+        })
+      }
+
+      // If shared composition is changing, zero them all out
+      const isAdjustingSharedComposition = data.actions.some(action =>
+        action.action === "sharedComposition"
+      );
+
+      if (isAdjustingSharedComposition) {
+        // Zero out inputs
+        document.querySelectorAll('.sharedCompositionInput').forEach(input => {
+          input.value = 0;
+        })
+      }
+
+      data.actions.forEach((a) => {
+        const { action, data, moreData, message } = a
         
         // Feedback Message
-        const actionMessage = `${message} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
-        addMessage(actionMessage, "ai", true);
-        chatHistory.push({ role: "assistant", content: actionMessage })
+        // const actionMessage = `${message} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+        // addMessage(actionMessage, "ai", true);
+        // chatHistory.push({ role: "assistant", content: actionMessage })
+
+        let weUpdatedScenarioSettings = false;
 
         // Update DOM
-        switch (actionType) {
+        switch (action) {
           case "collaborationAllocationMethod":
             if (data.value === 'Allocation Ratio') {
               document.getElementById("btnradio1").checked = true
@@ -3474,6 +3502,8 @@ const actions = async () => {
             const input = document.getElementById("floors")
 
             input.value = parseInt(data.value)
+
+            weUpdatedScenarioSettings = true;
             break;
           }
           case "targetCollaborationRatio": {
@@ -3502,6 +3532,7 @@ const actions = async () => {
             break;
           }
           case "spaceOnByDefault": {
+            console.log("Hit the case for toggle on by default (ai)")
             toggleOnByDefault(data.value)            
             break;
           }
@@ -3534,8 +3565,136 @@ const actions = async () => {
 
             break;
           }
+          case 'individualAllocationMethod':
+            if (data.value === 'Standard') {
+              document.getElementById("individualStandard").checked = true
+              document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
+              document.getElementById("hideIfAdvanced").classList.add("d-none")
+
+              weUpdatedScenarioSettings = true;
+            } else if (data.value === 'Advanced') {
+              document.getElementById("individualAdvanced").checked = true
+              document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
+              document.getElementById("hideIfAdvanced").classList.remove("d-none")
+
+              weUpdatedScenarioSettings = true;
+            } else {
+              console.error("Something went wrong setting individual allocation method.")
+            }
+            break;
+          case 'defaultWorkstation': {
+            document.querySelector(`#defaultWorkstation`).value = data.value;
+            weUpdatedScenarioSettings = true;
+            break;
+          }
+          case 'defaultOffice': {
+            document.querySelector(`#defaultOffice`).value = data.value;
+            weUpdatedScenarioSettings = true;
+            break;
+          }
+          case 'percentAssigned':
+            document.getElementById("seatAssignmentInput").value = data.value  
+            document.getElementById("seatAssignmentSlider").value = data.value  
+            weUpdatedScenarioSettings = true;
+            break;
+          case 'percentEnclosedAssigned':
+            document.getElementById("assignedPopulationInput").value = data.value  
+            document.getElementById("assignedPopulationSlider").value = data.value  
+            weUpdatedScenarioSettings = true;
+            break;
+          case 'percentEnclosedShared':
+            document.getElementById("sharingPopulationInput").value = data.value  
+            document.getElementById("sharingPopulationSlider").value = data.value  
+            break;
+          case 'dsr':
+            document.getElementById("levelOfSharingInput").value = data.value  
+            document.getElementById("levelOfSharingSlider").value = data.value  
+            document.getElementById("sharingRatioText").innerText = `${data.value} people for every 1 individual seat (workstations + offices)`  
+            weUpdatedScenarioSettings = true;
+            break;
+          case 'assignedComposition': {
+            if (document.getElementById(`advancedAssignedWorkstation-${data.value}`)) {
+              document.getElementById(`advancedAssignedWorkstation-${data.value}`).value = moreData.value
+            }
+            if (document.getElementById(`advancedAssignedOffice-${data.value}`)) {
+              document.getElementById(`advancedAssignedOffice-${data.value}`).value = moreData.value
+            }
+            break;
+          }
+          case 'sharedComposition': {
+            if (document.getElementById(`advancedSharedWorkstation-${data.value}`)) {
+              document.getElementById(`advancedAssignedWorkstation-${data.value}`).value = moreData.value
+            }
+            if (document.getElementById(`advancedSharedOffice-${data.value}`)) {
+              document.getElementById(`advancedAssignedOffice-${data.value}`).value = moreData.value
+            }
+            break;
+          }
+          case 'workpoint':
+              // 
+          case 'spaceComposition': {
+            if (document.querySelector(`.collaborationComposition[space-id="${data.value}"]`)) {
+              document.querySelector(`.collaborationComposition[space-id="${data.value}"]`).value = moreData.value
+            }
+            break;
+          }
+          case 'spaceOnByDefault': {
+              const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+              if (space) {
+                  if (space.onByDefault) {
+                      message = `Turned off ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                  } else {
+                      message = `Turned on ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                  }
+              } else {
+                  message = `Couldn't find the space to turn it on/off.`;
+              }
+              break;
+          }
+          case 'spaceSpecificQty': {
+              const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+              if (space) {
+                  space.qty.escalations = action.moreData.value - space.qty.initialQty
+                  message = `Set ${space.fullName} to a quantity of ${action.moreData.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+              } else {
+                  message = `Couldn't find the space to set the quantity.`;
+              }
+              break;
+          }
+          case 'spaceEscalation': {
+              const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+              if (space) {
+                  space.qty.escalations += action.moreData.value
+                  message = `Adjusted quantity of ${space.fullName} by ${action.moreData.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+              } else {
+                  message = `Couldn't find the space to make an escalation.`;
+              }
+              break;
+          }
+          case 'spaceToggleAllocation': {
+              const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+              if (space) {
+                  if (space.usePrimary) {
+                      message = `Switched ${space.fullName} to use the alternative quantity allocation method <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                  } else {
+                      message = `Switched ${space.fullName} to use the primary quantity allocation method <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                  }
+              } else {
+                  message = `Couldn't find the space to adjust quantity allocation method.`;
+              }
+              break;
+          }
+          case 'targetArea': {
+              document.getElementById("targetArea") = data.value
+              weUpdatedScenarioSettings = true;
+              break;
+          }
           default: 
             console.log(`Something went wrong for ${action} action.`)
+        }
+
+        if (weUpdatedScenarioSettings) {
+          updateScenarioSettings()
         }
 
       });
@@ -3544,7 +3703,7 @@ const actions = async () => {
     }
     
     if (data.message) {
-      addMessage(data.message, "ai");  
+      addMessage(data.message, "ai", true);  
       chatHistory.push({ role: "assistant", content: data.message })
     }
         

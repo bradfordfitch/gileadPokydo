@@ -61,6 +61,367 @@ module.exports.validateAndProcessActions = async function (actions, scenarioId) 
     return { valid: true, message: allMessages.join(" | "), departments: departmentList };
 };
 
+module.exports.validateAndProcessActions_areaAssumptions = async function (actions, scenarioId) {
+    let scenario = await Scenario.findById(scenarioId);
+    
+    let allMessages = [];
+    let vettedActions = [];
+
+    const potentialActions = {
+        collaborationAllocationMethod: {
+            needsMoreData: false,
+            dataType: 'string'
+        },
+        openCirculation: {
+            needsMoreData: false,
+            dataType: 'percent'
+        },
+        enclosedCirculation: {
+            needsMoreData: false,
+            dataType: 'percent'
+        },
+        lossFactor: {
+            needsMoreData: false,
+            dataType: 'percent'
+        },
+        targetCollaborationRatio: {
+            needsMoreData: false,
+            dataType: 'number'
+        },
+        percentEnclosedCollaboration: {
+            needsMoreData: false,
+            dataType: 'percent'
+        },
+        percentOpenCollaboration: {
+            needsMoreData: false,
+            dataType: 'percent'
+        },
+        floors: {
+            needsMoreData: false,
+            dataType: 'number'
+        },
+        individualAllocationMethod: {
+            needsMoreData: false,
+            dataType: 'string'
+        },
+        defaultWorkstation: {
+            needsMoreData: false,
+            dataType: 'string'
+        },
+        defaultOffice: {
+            needsMoreData: false,
+            dataType: 'string'
+        },
+        percentAssigned: {
+            needsMoreData: false,
+            dataType: 'percent'
+        },
+        percentEnclosedAssigned: {
+            needsMoreData: false,
+            dataType: 'percent'
+        },
+        percentEnclosedShared: {
+            needsMoreData: false,
+            dataType: 'percent'
+        },
+        dsr: {
+            needsMoreData: false,
+            dataType: 'number'
+        },
+        assignedComposition: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'percent'
+        },
+        sharedComposition: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'percent'
+        },
+        workpoint: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'percent'
+        },
+        spaceComposition: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'percent'
+        },
+        spaceOnByDefault: {
+            needsMoreData: false,
+            dataType: 'string'
+        },
+        spaceSpecificQty: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'number'
+        },
+        spaceEscalation: {
+            needsMoreData: true,
+            dataType: 'string',
+            moreDataType: 'number'
+        },
+        spaceToggleAllocation: {
+            needsMoreData: false,
+            dataType: 'string'
+        },
+        targetArea: {
+            needsMoreData: false,
+            dataType: 'number'
+        }
+    };
+
+    function grabActionMessage(scenario, action) {
+        let message;
+        switch (action.action) {
+            case 'collaborationAllocationMethod':
+                if (action.data.value === "Allocation Ratio" || action.data.value === "Target Collaboration Ratio") {
+                    // scenario.designAssumptions.collaborationAllocation = action.data.value
+                    message = `Set collaboration allocation method to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                } else {
+                    message = `The value provided to update the collaboration allocation method was invalid.`
+                }
+                break;
+            case 'openCirculation':
+                // scenario.designAssumptions.openCirculation = action.data.value
+                message = `Set open circulation factor to ${action.data.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'enclosedCirculation':
+                // scenario.designAssumptions.enclosedCirculation = action.data.value
+                message = `Set enclosed circulation factor to ${action.data.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'lossFactor':
+                // scenario.designAssumptions.lossFactor = action.data.value
+                message = `Set loss factor to ${action.data.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                // Placeholder: scenario.lossFactor = action.data.value;
+                break;
+            case 'targetCollaborationRatio':
+                // scenario.designAssumptions.targetCollaborationRatio = action.data.value
+                message = `Set target collaboration ratio to ${action.data.value} : 1.00 <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'percentEnclosedCollaboration':
+                // scenario.designAssumptions.percentEnclosedCollaboration = action.data.value
+                message = `Set the percentage of collaboration seats that are enclosed to ${action.data.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'percentOpenCollaboration':
+                // scenario.designAssumptions.percentEnclosedCollaboration = (100 - action.data.value)
+                message = `Set the percentage of collaboration seats that are open to ${100 - action.data.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'floors':
+                // scenario.designAssumptions.numFloors = action.data.value
+                message = `Set the number of floors to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'individualAllocationMethod':
+                if (action.data.value === "Standard" || action.data.value === "Advanced") {
+                    // scenario.designAssumptions.individualAllocation = action.data.value
+                    message = `Set individual allocation method to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                } else {
+                    message = `The value provided to update the individual allocation method was invalid.`
+                }
+                break;
+            case 'defaultWorkstation': {
+                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                if (space) {
+                    // scenario.defaultSeating.defaultWorkstation = space
+                    message = `Set the default workstation to ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                } else {
+                    message = `I could not find the workstation you were trying to set as the default.`
+                }
+                break;
+            }
+            case 'defaultOffice': {
+                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                if (space) {
+                    // scenario.defaultSeating.defaultOffice = space
+                    message = `Set the default office to ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                } else {
+                    message = `I could not find the office you were trying to set as the default.`
+                }
+                break;
+            }
+            case 'percentAssigned':
+                // scenario.defaultSeating.percentAssigned = action.data.value
+                message = `Set the percentage of assigned seats to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'percentEnclosedAssigned':
+                // scenario.defaultSeating.assignedPercentEnclosed = action.data.value
+                message = `Set the percentage of assigned seats that are offices to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'percentEnclosedShared':
+                // scenario.defaultSeating.sharedPercentEnclosed = action.data.value
+                message = `Set the percentage of assigned seats that are offices to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'dsr':
+                // scenario.defaultSeating.dsr = action.data.value
+                message = `Set the sharing ratio to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                break;
+            case 'assignedComposition': {
+                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                if (space) {
+                    // space.individualComposition.assignedComposition = action.moreData.value;
+                    message = `Set the assigned composition for ${space.fullName} to ${action.moreData.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                } else {
+                    message = `Couldn't set the assigned compostion due to some issue`;
+                }
+                break;
+            }
+            case 'sharedComposition': {
+                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                if (space) {
+                    // space.individualComposition.sharedComposition = action.moreData.value;
+                    message = `Set the shared composition for ${space.fullName} to ${action.moreData.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                } else {
+                    message = `Couldn't set the shared compostion due to some issue`;
+                }
+                break;
+            }
+            case 'workpoint':
+                if (scenario.workpoints.get(action.data.value)) {
+                    scenario.workpoints.get(data.value).efficiency = action.moreData.value
+                    message = `Set the workpoint efficiency factor for ${action.data.value} to ${action.moreData.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                } else {
+                    message = `Couldn't find the category to set the efficiency factor. Perhaps it currently has no spaces with seats or I didn't grab it correctly?`;
+                }
+                break;
+            case 'spaceComposition': {
+                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                if (space) {
+                    // space.composition = action.moreData.value;
+                    message = `Set the composition for ${space.fullName} to ${action.moreData.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                } else {
+                    message = `Couldn't set the compostion due to some issue.`;
+                }
+                break;
+            }
+            case 'spaceOnByDefault': {
+                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                if (space) {
+                    if (space.onByDefault) {
+                        message = `Turned off ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                    } else {
+                        message = `Turned on ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                    }
+                } else {
+                    message = `Couldn't find the space to turn it on/off.`;
+                }
+                break;
+            }
+            case 'spaceSpecificQty': {
+                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                if (space) {
+                    // space.qty.escalations = action.moreData.value - space.qty.initialQty
+                    message = `Set ${space.fullName} to a quantity of ${action.moreData.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                } else {
+                    message = `Couldn't find the space to set the quantity.`;
+                }
+                break;
+            }
+            case 'spaceEscalation': {
+                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                if (space) {
+                    // space.qty.escalations += action.moreData.value
+                    message = `Adjusted quantity of ${space.fullName} by ${action.moreData.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                } else {
+                    message = `Couldn't find the space to make an escalation.`;
+                }
+                break;
+            }
+            case 'spaceToggleAllocation': {
+                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                if (space) {
+                    if (space.usePrimary) {
+                        message = `Switched ${space.fullName} to use the alternative quantity allocation method <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                    } else {
+                        message = `Switched ${space.fullName} to use the primary quantity allocation method <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                    }
+                } else {
+                    message = `Couldn't find the space to adjust quantity allocation method.`;
+                }
+                break;
+            }
+            case 'targetArea': {
+                // scenario.targetArea = action.data.value;
+                message = `Set target area to ${action.data.value}`;
+                
+                break;
+            }
+            default:
+                // Handle unknown actions if necessary
+                message = `I didn't find a corresponding action for ${action.action}`
+                break;
+        }
+        return message;
+    }
+    
+    if (actions && actions.length > 0) {
+        for (const action of actions) {
+            if (potentialActions[action.action]) {
+                const potentialAction = potentialActions[action.action];
+
+                // Validate primary data
+                if (action.data.dataType === potentialAction.dataType && isValidDataType(action.action, action.data, scenario)) {
+                    // Check for moreData if needed
+                    if (potentialAction.needsMoreData) {
+                        if (action.moreData && action.moreData.dataType === potentialAction.moreDataType && isValidDataType(action.action, action.moreData, scenario)) {
+                            vettedActions.push(action);
+                            
+                            // Placeholder for updating scenario with both data and moreData
+                            const message = grabActionMessage(scenario, action);
+                            allMessages.push(message);
+                        } else {
+                            allMessages.push(`More data for ${action.action} is invalid or missing.`);
+                        }
+                    } else {
+                        vettedActions.push(action);
+
+                        // Placeholder for updating scenario with primary data only
+                        const message = grabActionMessage(scenario, action);
+                        
+                        allMessages.push(message);
+                    }
+                } else {
+                    allMessages.push(`Primary data for ${action.action} is invalid.`);
+                }
+            } else {
+                allMessages.push(`Unknown action: ${action.action}`);
+            }
+        }
+    }
+
+    await scenario.save();
+
+    // This might not be necessary if changing the dom triggers the "old fashioned way"
+
+    // scenario = await Scenario.findById(scenarioId)
+    
+    // const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+    // const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+    // scenario = await Scenario.findById(scenarioId)
+
+    // scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+    // scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+    // scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+    // scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+    // scenario.summaryStats.offices.shared = offices.shared.totalQty;
+    // scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+    // scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+    // scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+    // scenario.summaryStats.openCollabs.settings = openCollab.qty
+    // scenario.summaryStats.openCollabs.seats = openCollab.seats
+    
+    // scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+    // await scenario.save();
+    // Whatever we need to calculate program
+
+    return { valid: true, message: allMessages.join(" | "), actions: vettedActions };
+};
+
 
 
 function isValidDataType(actionType, data, scenario) {
@@ -134,7 +495,7 @@ async function applyActionToDepartment(department, actions, scenario) {
                 if (space) {
                     department.individualWorkSeating.defaultWorkstation = space;
                     department.individualWorkSeating.useDefault = false;
-                    message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} default workstation to ${space.fullName}`;
+                    message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} default workstation to ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
                 }
                 break;
             }
@@ -143,7 +504,7 @@ async function applyActionToDepartment(department, actions, scenario) {
                 if (space) {
                     department.individualWorkSeating.defaultOffice = space;
                     department.individualWorkSeating.useDefault = false;
-                    message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} default office to ${space.fullName}`;
+                    message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} default office to ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
                 }
                 
                 break;
@@ -151,26 +512,26 @@ async function applyActionToDepartment(department, actions, scenario) {
             case "percentAssigned":
                 department.individualWorkSeating.percentAssigned = value;
                 department.individualWorkSeating.useDefault = false;
-                message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} to ${value}% assigned`;
+                message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} to ${value}% assigned <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
                 break;
             case "dsr":
                 department.individualWorkSeating.dsr = value;
                 department.individualWorkSeating.useDefault = false;
-                message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} sharing ratio to ${value}:1`;
+                message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} sharing ratio to ${value}:1 <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
                 break;
             case "assignedPercentEnclosed":
                 department.individualWorkSeating.assignedPercentEnclosed = value;
                 department.individualWorkSeating.useDefault = false;
-                message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} assigned seats to ${value}% offices`;
+                message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} assigned seats to ${value}% offices <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
                 break;
             case "sharedPercentEnclosed":
                 department.individualWorkSeating.sharedPercentEnclosed = value;
                 department.individualWorkSeating.useDefault = false;
-                message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} shared seats to ${value}% offices`;
+                message = `Set ${department.name}${department.role ? ` (${department.role})` : ''} shared seats to ${value}% offices <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
                 break;
             case "useDefault":
                 department.individualWorkSeating.useDefault = value;
-                message = `Reset ${department.name}${department.role ? ` (${department.role})` : ''} back to default settings`;
+                message = `Reset ${department.name}${department.role ? ` (${department.role})` : ''} back to default settings <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
                 break;
             default:
                 console.error(`Unknown action: ${actionType}`);
