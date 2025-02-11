@@ -17,7 +17,14 @@
       <% bugLogs.bugs.forEach(bug => { %>
         <tr>
           <td><%= bug.date.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }) %></td>
-          <td><%= bug.user ? bug.user.username : 'Unknown User' %></td>
+          <td>
+            <%= bug.user && bug.user.username 
+                ? bug.user.username 
+                : bug.ipAddress 
+                  ? bug.ipAddress 
+                  : 'Unknown User' 
+            %>
+          </td>
           <td><%= bug.type ? bug.type : '' %></td>
           <td><%= bug.message %></td>
           <td><%= bug.url ? bug.url : '' %></td>

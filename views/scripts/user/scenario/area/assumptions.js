@@ -3270,12 +3270,12 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
 
 // AI Testing
 // Create Bootstrap modal instance
-// const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
+const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
 
 // // Show modal when the button is clicked
-// document.getElementById("pokyButton").addEventListener("click", () => {
-//     pokyAssistantModal.show();
-// });
+document.getElementById("pokyButton").addEventListener("click", () => {
+    pokyAssistantModal.show();
+});
 
 const sendButton = document.getElementById("sendButton");
 const messageInput = document.getElementById("messageInput");

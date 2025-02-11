@@ -457,7 +457,7 @@ module.exports.validateAndProcessActions_areaAssumptions = async function (actio
     // await scenario.save();
     // Whatever we need to calculate program
 
-    return { valid: true, message: allMessages.join(" | "), actions: vettedActions };
+    return { valid: vettedActions.length > 0, message: allMessages.join(" | "), actions: vettedActions };
 };
 
 

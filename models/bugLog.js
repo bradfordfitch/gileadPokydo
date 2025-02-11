@@ -21,7 +21,11 @@ const bugSchema = new Schema({
         type: String,
         default: "Async Error"
     }, 
-    url: { type: String }
+    url: { type: String },
+    ipAddress: { 
+        type: String, 
+        default: ''
+    }
 })
 
 const bugLogsSchema = new Schema({

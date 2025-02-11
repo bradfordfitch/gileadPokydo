@@ -8040,7 +8040,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLog
 
     if (!parsedResponse.valid) {
       console.log("User prompt was invalid")
-      return res.status(400).json({ valid: false, message: parsedResponse.message });
+      return res.json({ valid: false, message: parsedResponse.message });
     }
     // console.log("Parsed Response:")
     // console.log(JSON.stringify(parsedResponse, null, 2))
@@ -8048,10 +8048,10 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLog
     const response = await poky.validateAndProcessActions_areaAssumptions(parsedResponse.actions, scenarioId);
 
     if (!response.valid) {
-        return res.status(400).json({ valid: false, message: parsedResponse.message });
+        return res.json({ valid: false, message: parsedResponse.message });
     }
 
-    return res.json({ valid: true, message: response.message, actions: response.actions }); // Use AI message
+    return res.json({ valid: parsedResponse.valid, message: response.message, actions: response.actions }); // Use AI message
    
   } catch (error) {
     console.error("Error calling OpenAI API:", error);
@@ -14855,12 +14855,15 @@ app.use(async (err, req, res, next) => {
   const { statusCode = 500 } = err;
   if (!err.message) err.message = 'Sorry, something went wrong.';
 
+  const ipAddress = req.headers['x-forwarded-for'] || req.ip;
+
   // Create a new Bug entry
   const bug = new Bug({
     user: req.user ? req.user._id : null,
     message: err.message,
     detailedMessage: err.stack,
-    url: req.originalUrl
+    url: req.originalUrl,
+    ipAddress: ipAddress
   });
 
   try {
