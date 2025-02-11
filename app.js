@@ -4189,6 +4189,8 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
     if (scenario.flow === "Area") {
       console.log("Hit area flow funnel")
       scenario = await Scenario.findById(scenarioId)
+      console.log("Workpoints")
+      console.log(scenario.workpoints)
       console.log("Made it past regrabbing scenario")
       const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
       console.log("Made it past combo mombo")

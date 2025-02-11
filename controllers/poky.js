@@ -476,7 +476,10 @@ function isValidDataType(actionType, data, scenario) {
       case "string":
         // ✅ Validate that defaultWorkstation and defaultOffice point to an actual space in scenario.spaces
         if (actionType === "defaultWorkstation" || actionType === "defaultOffice" || actionType === "spaceOnByDefault" || actionType === "spaceSpecificQty" || actionType === "spaceEscalation" || actionType === "spaceToggleAllocation") {
-          return scenario.spaces.some(space => space._id.toString() === value);
+            console.log("Space Id: ", value)
+            console.log("Found Space: ", scenario.spaces.some(space => space._id.toString() === value))
+          
+            return scenario.spaces.some(space => space._id.toString() === value);
         }
         return typeof value === "string" && value.length > 0;
   
