@@ -133,7 +133,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
         method="POST"
         action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions?_method=PUT">
         <div class="form-group col-lg-3 col-xl-2 pe-xl-5 me-xl-5">
-          <label for="floors" class="form-label h5">Number of Floor(s)</label>
+          <label for="floors" class="form-label h5"># of Floor(s)</label>
           <input
             min="0"
             type="number"
@@ -147,10 +147,14 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 
         <% const areaPerFloor = unitOfMeasurement === "Square Feet" ? 25000 : 2300 %>
         <% if (Math.ceil(totalRentable / areaPerFloor) > Math.floor(totalRentable / areaPerFloor)) { %>
-          <p class="form-text">Estimated Number of Floors: <%= Math.floor(totalRentable / areaPerFloor) %> - <%= Math.ceil(totalRentable / areaPerFloor) %></p>
+          <% if(Math.floor(totalRentable / areaPerFloor) === 0) { %>
+            <p class="form-text form-text">Estimated Number of Floors: 1 </p>
+          <% } else { %>
+            <p class="form-text form-text">Estimated Number of Floors: <br> <%= Math.floor(totalRentable / areaPerFloor) %> - <%= Math.ceil(totalRentable / areaPerFloor) %></p>
+          <% } %>
         <% } else { %>
-          <p class="form-text">Estimated Number of Floors: <%= Math.floor(totalRentable / areaPerFloor) %> </p>
-        <% } %>
+          <p class="form-text form-text">Estimated Number of Floors: <%= Math.floor(totalRentable / areaPerFloor) %> </p>
+        <% } %>  
 
         
         <!-- <div id="floorHelp" class="form-text">

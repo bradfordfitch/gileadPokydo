@@ -251,8 +251,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Add Event listener 
   const saveWorkpointsButton = document.getElementById("saveWorkpoints");
-  saveWorkpointsButton.addEventListener("click", () => {
-    saveWorkpoints();
+  saveWorkpointsButton.addEventListener("click", async () => {
+    await saveWorkpoints();
   })
 
 })
@@ -300,7 +300,7 @@ const getWorkpointCategories = () => {
   })
 }
 
-const saveWorkpoints = () => {
+const saveWorkpoints = async () => {
   const data = []
   document.querySelectorAll(".workpoint").forEach(category => {
     const name = category.getAttribute("category-name")
@@ -799,7 +799,7 @@ function updateLevelOfSharing(value) {
         if (Math.floor(areaData.dynamicArea / areaPerFloor) === 0) {
           estimatedFloors = "Estimated Number of Floors: 1";
         } else {
-          estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)} - ${Math.ceil(areaData.dynamicArea / areaPerFloor)}`;
+          estimatedFloors = `Estimated Number of Floors: <br> ${Math.floor(areaData.dynamicArea / areaPerFloor)} - ${Math.ceil(areaData.dynamicArea / areaPerFloor)}`;
         }
       } else {
         estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)}`;
@@ -1330,6 +1330,10 @@ function updateLevelOfSharing(value) {
       return;
     }
 
+    // console.log("Hit update escalations")
+    // console.log("SpaceId: ", spaceId)
+    console.log("Delta: ", delta)
+
     if (delta === -1) {
       const decrementButton = document.querySelector(`.decrement[data-space-id="${spaceId}"]`)
   
@@ -1806,8 +1810,8 @@ function updateLevelOfSharing(value) {
     inputs.forEach(input => {
       input.addEventListener('input', (event) => {
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-          updateCollabComposition();
+        debounceTimer = setTimeout(async () => {
+          await updateCollabComposition();
         }, 2000); // Adjust the delay as needed
       });
     });
@@ -1825,7 +1829,7 @@ function updateLevelOfSharing(value) {
   }
 
   // Collaboration Composition Stuff
-  function updateCollabComposition() {
+  async function updateCollabComposition() {
     if (!beginOperation()) {
       // If beginOperation returns false, it means an operation is already in progress.
       return;
@@ -2203,8 +2207,8 @@ function updateLevelOfSharing(value) {
     inputs.forEach(input => {
       input.addEventListener('input', (event) => {
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-          updateCollabComposition();
+        debounceTimer = setTimeout(async () => {
+          await updateCollabComposition();
         }, 2000); // Adjust the delay as needed
       });
     });
@@ -2212,7 +2216,7 @@ function updateLevelOfSharing(value) {
 
   
 
-  function updateScenarioSettings() {
+  async function updateScenarioSettings() {
     if (!beginOperation()) {
       // If beginOperation returns false, it means an operation is already in progress.
       return;
@@ -2920,8 +2924,8 @@ function updateLevelOfSharing(value) {
     scenarioInputs.forEach(input => {
       input.addEventListener('input', (event) => {
         clearTimeout(scenarioDebounceTimer);
-        scenarioDebounceTimer = setTimeout(() => {
-          updateScenarioSettings(); // Ensure this function is asynchronous
+        scenarioDebounceTimer = setTimeout(async () => {
+          await updateScenarioSettings(); // Ensure this function is asynchronous
         }, 1500); // Adjust delay as needed
       });
     });
@@ -2929,8 +2933,8 @@ function updateLevelOfSharing(value) {
     document.querySelectorAll(".advancedIndividual").forEach(input => {
       input.addEventListener('input', () => {
         clearTimeout(scenarioDebounceTimer);
-        scenarioDebounceTimer = setTimeout(() => {
-          saveAdvancedIndividual(scenarioId); // Ensure this function is asynchronous
+        scenarioDebounceTimer = setTimeout(async () => {
+          await saveAdvancedIndividual(scenarioId); // Ensure this function is asynchronous
         }, 1500);
       })
     });
@@ -3266,12 +3270,12 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
 
 // AI Testing
 // Create Bootstrap modal instance
-// const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
+const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
 
 // // Show modal when the button is clicked
-// document.getElementById("pokyButton").addEventListener("click", () => {
-//     pokyAssistantModal.show();
-// });
+document.getElementById("pokyButton").addEventListener("click", () => {
+    pokyAssistantModal.show();
+});
 
 const sendButton = document.getElementById("sendButton");
 const messageInput = document.getElementById("messageInput");
@@ -3421,10 +3425,6 @@ const actions = async () => {
       followUp = false;
     }
 
-    
-
-    
-
     // Display successful actions
     if (data.actions) {
       // If assigned composition is changing, zero them all out
@@ -3451,6 +3451,11 @@ const actions = async () => {
         })
       }
 
+      let weUpdatedScenarioSettings = false;
+      let weUpdatedAdvancedIndividualSeating = false;
+      let weUpdatedWorkpoints = false;
+      let weUpdatedCollabComposition = false;
+
       data.actions.forEach((a) => {
         const { action, data, moreData, message } = a
         
@@ -3459,17 +3464,20 @@ const actions = async () => {
         // addMessage(actionMessage, "ai", true);
         // chatHistory.push({ role: "assistant", content: actionMessage })
 
-        let weUpdatedScenarioSettings = false;
-
         // Update DOM
         switch (action) {
           case "collaborationAllocationMethod":
+            const contentToHide = document.getElementById('contentToHide');  
+          
             if (data.value === 'Allocation Ratio') {
-              document.getElementById("btnradio1").checked = true
-              document.getElementById("contentToHide").classList.add("d-none")
+              document.getElementById("btnradio1").checked = true 
+              contentToHide.style.display = 'none';
+    
+              weUpdatedScenarioSettings = true;
             } else if (data.value === 'Target Collaboration Ratio') {
               document.getElementById("btnradio2").checked = true
-              document.getElementById("contentToHide").classList.remove("d-none")
+              contentToHide.style.display = 'block';
+              weUpdatedScenarioSettings = true;
             } else {
               console.error("Something went wrong setting collab allocation method.")
             }
@@ -3480,6 +3488,7 @@ const actions = async () => {
 
             input.value = parseInt(data.value)
             slider.value = parseInt(data.value)
+            weUpdatedScenarioSettings = true;
             break;
           }
           case "enclosedCirculation": {
@@ -3488,6 +3497,7 @@ const actions = async () => {
 
             input.value = parseInt(data.value)
             slider.value = parseInt(data.value)
+            weUpdatedScenarioSettings = true;
             break;
           }
           case "lossFactor": {
@@ -3496,6 +3506,7 @@ const actions = async () => {
 
             input.value = parseInt(data.value)
             slider.value = parseInt(data.value)
+            weUpdatedScenarioSettings = true;
             break;
           }
           case "floors": {
@@ -3508,20 +3519,22 @@ const actions = async () => {
           }
           case "targetCollaborationRatio": {
             const input = document.getElementById("targetCollaborationRatio")
-
-            input.value = parseInt(data.value)
+            input.value = parseFloat(data.value)
+            weUpdatedScenarioSettings = true;
             break;
           }
           case "percentEnclosedCollaboration": {
             const input = document.getElementById("percentEnclosedCollaborationNumber")
 
             input.value = parseInt(data.value)
+            weUpdatedScenarioSettings = true;
             break;
           }
           case "percentOpenCollaboration": {
             const input = document.getElementById("percentEnclosedCollaborationNumber")
 
             input.value = 100 - parseInt(data.value)
+            weUpdatedScenarioSettings = true;
             break;
           }
           case "spaceComposition": {
@@ -3529,55 +3542,25 @@ const actions = async () => {
             const input = document.querySelector(`.collaborationComposition[space-id="${spaceId}"]`);
 
             input.value = parseInt(moreData.value)
-            break;
-          }
-          case "spaceOnByDefault": {
-            console.log("Hit the case for toggle on by default (ai)")
-            toggleOnByDefault(data.value)            
-            break;
-          }
-          case "spaceSpecificQty": {
-            const spaceId = data.value
-            const qtyBadge = document.querySelector(`#space-${spaceId} .qty-badge`);
-            qtyBadge.innerText = `Qty: ${moreData.value}`
 
-            const decrementButton = document.querySelector(`#space-${spaceId} .decrement`);
-            decrementButton.setAttribute("current-qty", moreData.value)
-
-            break;
-          }
-          case "spaceEscalation": {
-            const spaceId = data.value
-            const qtyBadge = document.querySelector(`#space-${spaceId} .qty-badge`);
-            const qtyNumber = parseInt(qtyBadge.innerText.replace('Qty:', '').trim(), 10);
-            
-            const finalNumber = qtyNumber + parseInt(moreData.value)
-
-            qtyBadge.innerText = `Qty: ${finalNumber}`
-
-            const decrementButton = document.querySelector(`#space-${spaceId} .decrement`);
-            decrementButton.setAttribute("current-qty", finalNumber)
-
-            break;
-          }
-          case "spaceToggleAllocation": {
-            togglePrimaryUse(data.value)
-
+            weUpdatedCollabComposition = true;
             break;
           }
           case 'individualAllocationMethod':
             if (data.value === 'Standard') {
               document.getElementById("individualStandard").checked = true
-              document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
-              document.getElementById("hideIfAdvanced").classList.add("d-none")
+              // document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
+              // document.getElementById("hideIfAdvanced").classList.add("d-none")
 
               weUpdatedScenarioSettings = true;
             } else if (data.value === 'Advanced') {
               document.getElementById("individualAdvanced").checked = true
-              document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
-              document.getElementById("hideIfAdvanced").classList.remove("d-none")
+              // document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
+              // document.getElementById("hideIfAdvanced").classList.remove("d-none")
 
               weUpdatedScenarioSettings = true;
+              weUpdatedAdvancedIndividualSeating = true;
+              
             } else {
               console.error("Something went wrong setting individual allocation method.")
             }
@@ -3605,6 +3588,7 @@ const actions = async () => {
           case 'percentEnclosedShared':
             document.getElementById("sharingPopulationInput").value = data.value  
             document.getElementById("sharingPopulationSlider").value = data.value  
+            weUpdatedScenarioSettings = true;
             break;
           case 'dsr':
             document.getElementById("levelOfSharingInput").value = data.value  
@@ -3615,90 +3599,74 @@ const actions = async () => {
           case 'assignedComposition': {
             if (document.getElementById(`advancedAssignedWorkstation-${data.value}`)) {
               document.getElementById(`advancedAssignedWorkstation-${data.value}`).value = moreData.value
+              weUpdatedAdvancedIndividualSeating = true;
             }
             if (document.getElementById(`advancedAssignedOffice-${data.value}`)) {
               document.getElementById(`advancedAssignedOffice-${data.value}`).value = moreData.value
+              weUpdatedAdvancedIndividualSeating = true;
             }
             break;
           }
           case 'sharedComposition': {
             if (document.getElementById(`advancedSharedWorkstation-${data.value}`)) {
-              document.getElementById(`advancedAssignedWorkstation-${data.value}`).value = moreData.value
+              document.getElementById(`advancedSharedWorkstation-${data.value}`).value = moreData.value
+              weUpdatedAdvancedIndividualSeating = true;
             }
             if (document.getElementById(`advancedSharedOffice-${data.value}`)) {
-              document.getElementById(`advancedAssignedOffice-${data.value}`).value = moreData.value
+              document.getElementById(`advancedSharedOffice-${data.value}`).value = moreData.value
+              weUpdatedAdvancedIndividualSeating = true;
             }
             break;
           }
           case 'workpoint':
-              // 
-          case 'spaceComposition': {
-            if (document.querySelector(`.collaborationComposition[space-id="${data.value}"]`)) {
-              document.querySelector(`.collaborationComposition[space-id="${data.value}"]`).value = moreData.value
-            }
+            // Find the input for 
+            // if (found input) {}
+            // Set field and update boolean
+            weUpdatedWorkpoints = true;
+            break;
+          case 'spaceOnByDefault': {
+            toggleOnByDefault(data.value)  
+            
             break;
           }
-          case 'spaceOnByDefault': {
-              const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
-              if (space) {
-                  if (space.onByDefault) {
-                      message = `Turned off ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
-                  } else {
-                      message = `Turned on ${space.fullName} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
-                  }
-              } else {
-                  message = `Couldn't find the space to turn it on/off.`;
-              }
-              break;
-          }
           case 'spaceSpecificQty': {
-              const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
-              if (space) {
-                  space.qty.escalations = action.moreData.value - space.qty.initialQty
-                  message = `Set ${space.fullName} to a quantity of ${action.moreData.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
-              } else {
-                  message = `Couldn't find the space to set the quantity.`;
-              }
-              break;
+            updateEscalations(projectId, scenarioId, data.value, moreData.value)
+            break;
           }
           case 'spaceEscalation': {
-              const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
-              if (space) {
-                  space.qty.escalations += action.moreData.value
-                  message = `Adjusted quantity of ${space.fullName} by ${action.moreData.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
-              } else {
-                  message = `Couldn't find the space to make an escalation.`;
-              }
-              break;
+            updateEscalations(projectId, scenarioId, data.value, moreData.value)  
+            break;
           }
           case 'spaceToggleAllocation': {
-              const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
-              if (space) {
-                  if (space.usePrimary) {
-                      message = `Switched ${space.fullName} to use the alternative quantity allocation method <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
-                  } else {
-                      message = `Switched ${space.fullName} to use the primary quantity allocation method <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
-                  }
-              } else {
-                  message = `Couldn't find the space to adjust quantity allocation method.`;
-              }
-              break;
+            togglePrimaryUse(data.value)  
+            break;
           }
           case 'targetArea': {
-              document.getElementById("targetArea") = data.value
-              weUpdatedScenarioSettings = true;
-              break;
+            document.getElementById("targetArea") = data.value
+            weUpdatedScenarioSettings = true;
+            break;
           }
           default: 
             console.log(`Something went wrong for ${action} action.`)
         }
-
-        if (weUpdatedScenarioSettings) {
-          updateScenarioSettings()
-        }
-
       });
 
+      if (weUpdatedScenarioSettings) {
+        await updateScenarioSettings()
+      }
+
+      if (weUpdatedAdvancedIndividualSeating) {
+        await saveAdvancedIndividual(scenarioId);
+        updatePopulationTotal();
+      }
+
+      if (weUpdatedWorkpoints) {
+        await saveWorkpoints();
+      }
+
+      if (weUpdatedCollabComposition) {
+        await updateCollabComposition();
+      }
       
     }
     

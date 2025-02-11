@@ -88,7 +88,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                     <% if(Math.floor(dynamicArea / areaPerFloor) === 0) { %>
                       <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: 1 </p>
                     <% } else { %>
-                      <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <%= Math.floor(dynamicArea / areaPerFloor) %> - <%= Math.ceil(dynamicArea / areaPerFloor) %></p>
+                      <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <br> <%= Math.floor(dynamicArea / areaPerFloor) %> - <%= Math.ceil(dynamicArea / areaPerFloor) %></p>
                     <% } %>
                   <% } else { %>
                     <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <%= Math.floor(dynamicArea / areaPerFloor) %> </p>
@@ -337,7 +337,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         <div class="row d-grid">
                           <div class="col-12">
                             <h4 class="mb-0 mt-1">Offices : Workstations</h4>
-                            <p class="lead">What will the mix of workstations and offices be?</p>
+                            <p class="lead">What will the mix of offices and workstations be?</p>
                           </div>
                           <div class="row">
                             <!-- Assigned Population -->
@@ -1287,7 +1287,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
     <div class="modal-content">
       <div class="modal-header" style="background-color: #88d8f5; color: white;">
         <i class="fa-regular fa-comments me-1 pb-1"></i>
-        <h5 class="modal-title ms-2" id="pokyAssistantModalLabel">Poky AI Assistant</h5>
+        <h5 class="modal-title ms-2" id="pokyAssistantModalLabel">Poky AI Assistant <span class="ms-1 badge text-bg-secondary">Beta</span></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body pt-1">

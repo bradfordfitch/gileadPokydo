@@ -242,19 +242,37 @@ module.exports.validateAndProcessActions_areaAssumptions = async function (actio
             }
             case 'percentAssigned':
                 // scenario.defaultSeating.percentAssigned = action.data.value
-                message = `Set the percentage of assigned seats to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                message = `Set the percentage of assigned seats to ${action.data.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`
                 break;
             case 'percentEnclosedAssigned':
                 // scenario.defaultSeating.assignedPercentEnclosed = action.data.value
-                message = `Set the percentage of assigned seats that are offices to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                message = `Set the percentage of assigned seats that are offices to ${action.data.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`
                 break;
             case 'percentEnclosedShared':
                 // scenario.defaultSeating.sharedPercentEnclosed = action.data.value
-                message = `Set the percentage of assigned seats that are offices to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                message = `Set the percentage of shared seats that are offices to ${action.data.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`
                 break;
             case 'dsr':
                 // scenario.defaultSeating.dsr = action.data.value
-                message = `Set the sharing ratio to ${action.data.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`
+                let formattedComplementary;
+
+                if (Number.isInteger(action.data.value)) {
+                // Case: Value is an integer (e.g., 1)
+                formattedComplementary = "1";
+                } else if (action.data.value % 1 !== 0) {
+                const decimalPlaces = action.data.value.toString().split('.')[1].length;
+
+                if (decimalPlaces === 1) {
+                    // Case: One decimal place (e.g., 1.1)
+                    formattedComplementary = "1.0";
+                } else if (decimalPlaces === 2) {
+                    // Case: Two decimal places (e.g., 1.25)
+                    formattedComplementary = "1.00";
+                }
+                }
+
+                message = `Set the sharing ratio to ${action.data.value} : ${formattedComplementary} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                // message = `Set the sharing ratio to ${action.data.value} : 1.00 <i class="bi bi-check-circle-fill checkmark-animate"></i>`
                 break;
             case 'assignedComposition': {
                 const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
@@ -278,7 +296,7 @@ module.exports.validateAndProcessActions_areaAssumptions = async function (actio
             }
             case 'workpoint':
                 if (scenario.workpoints.get(action.data.value)) {
-                    scenario.workpoints.get(data.value).efficiency = action.moreData.value
+                    scenario.workpoints.get(action.data.value).efficiency = action.moreData.value
                     message = `Set the workpoint efficiency factor for ${action.data.value} to ${action.moreData.value}% <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
                 } else {
                     message = `Couldn't find the category to set the efficiency factor. Perhaps it currently has no spaces with seats or I didn't grab it correctly?`;
@@ -310,8 +328,9 @@ module.exports.validateAndProcessActions_areaAssumptions = async function (actio
             case 'spaceSpecificQty': {
                 const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
                 if (space) {
-                    // space.qty.escalations = action.moreData.value - space.qty.initialQty
-                    message = `Set ${space.fullName} to a quantity of ${action.moreData.value} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
+                    // console.log("action more data value: ", action.moreData.value)
+                    const total = space.qty.initialQty + space.qty.escalations + action.moreData.value
+                    message = `Set ${space.fullName} to a quantity of ${total} <i class="bi bi-check-circle-fill checkmark-animate"></i>`;
                 } else {
                     message = `Couldn't find the space to set the quantity.`;
                 }
@@ -364,6 +383,16 @@ module.exports.validateAndProcessActions_areaAssumptions = async function (actio
                     // Check for moreData if needed
                     if (potentialAction.needsMoreData) {
                         if (action.moreData && action.moreData.dataType === potentialAction.moreDataType && isValidDataType(action.action, action.moreData, scenario)) {
+                            if (action.action === 'spaceSpecificQty') {
+                                console.log("Hit space with specific quantity logic")
+                                const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+                                if (space) {
+                                    const changeNeeded = action.moreData.value - space.qty.initialQty - space.qty.escalations
+                                    console.log("Change Needed: ", changeNeeded)
+                                    action.moreData.value = changeNeeded
+                                }
+                            }
+                            
                             vettedActions.push(action);
                             
                             // Placeholder for updating scenario with both data and moreData
@@ -373,6 +402,15 @@ module.exports.validateAndProcessActions_areaAssumptions = async function (actio
                             allMessages.push(`More data for ${action.action} is invalid or missing.`);
                         }
                     } else {
+                        if (action.action === 'defaultWorkstation' || action.action === 'defaultOffice' || action.action === 'spaceOnByDefault' || action.action === 'spaceSpecificQty' || action.action === 'spaceEscalation' || action.action === 'spaceToggleAllocation') {
+                            const space = scenario.spaces.find(space => space._id.toString() === action.data.value);
+
+                            if (space) {
+                                action.fullName = space.fullName
+                            } else {
+                                allMessages.push("Couldn't find one of the spaces you requested.")
+                            }
+                        }
                         vettedActions.push(action);
 
                         // Placeholder for updating scenario with primary data only
@@ -437,7 +475,7 @@ function isValidDataType(actionType, data, scenario) {
     switch (dataType) {
       case "string":
         // ✅ Validate that defaultWorkstation and defaultOffice point to an actual space in scenario.spaces
-        if (actionType === "defaultWorkstation" || actionType === "defaultOffice") {
+        if (actionType === "defaultWorkstation" || actionType === "defaultOffice" || actionType === "spaceOnByDefault" || actionType === "spaceSpecificQty" || actionType === "spaceEscalation" || actionType === "spaceToggleAllocation") {
           return scenario.spaces.some(space => space._id.toString() === value);
         }
         return typeof value === "string" && value.length > 0;

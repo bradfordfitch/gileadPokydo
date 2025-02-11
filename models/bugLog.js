@@ -13,6 +13,10 @@ const bugSchema = new Schema({
         type: String,
         default: ''
     },
+    detailedMessage: {
+        type: String,
+        default: ''
+    },
     type: {
         type: String,
         default: "Async Error"

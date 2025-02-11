@@ -1004,7 +1004,7 @@ app.post('/force-checkout/:projectId/:scenarioId', catchAsync(async (req, res) =
 app.get('/logout', catchAsync(async(req, res) => {
   if (!req.user) {
     req.flash('error', 'There is no user to logout!');
-    res.redirect('/');
+    return res.redirect('/');
   }
   
   const userLog = new UserLog({
@@ -4153,6 +4153,7 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
   let scenario = await Scenario.findById(scenarioId);
 
   if (!scenario) {
+    console.log("Scenario not found")
     res.status(404).json({ status: "error", message: "Scenario not found" });
     return;
   }
@@ -4160,6 +4161,7 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
   // Find the space within the scenario
   const space = scenario.spaces.id(spaceId);
   if (!space) {
+    console.log("Space not found")
     res.status(404).json({ status: "error", message: "Space not found within the scenario" });
     return;
   }
@@ -4185,10 +4187,11 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
 
   if (!isAssumptionPreset) {
     if (scenario.flow === "Area") {
+      console.log("Hit area flow funnel")
       scenario = await Scenario.findById(scenarioId)
-
+      console.log("Made it past regrabbing scenario")
       const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
-
+      console.log("Made it past combo mombo")
       const { workstations, offices, meetingRooms, openCollab } = comboMombo;
 
       scenario = await Scenario.findById(scenarioId)
@@ -7258,12 +7261,12 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", i
 
 // AREA
 app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
-  console.log("*****************")
-  console.log("*****************")
-  console.log("*****************")
-  console.log("*****************")
-  console.log("HIT GET REQUEST - AREA ASSUMPTIONS")
-  console.log("*****************")
+  // console.log("*****************")
+  // console.log("*****************")
+  // console.log("*****************")
+  // console.log("*****************")
+  // console.log("HIT GET REQUEST - AREA ASSUMPTIONS")
+  // console.log("*****************")
   const { projectId, scenarioId } = req.params;
   
   const project = await Project.findById(projectId);
@@ -7332,8 +7335,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
 
   const programHelper = area.organizeSpaces(turnedOnSpaces);
 
-  console.log("Category Order:")
-  console.log(scenario.categoryOrder)
+  // console.log("Category Order:")
+  // console.log(scenario.categoryOrder)
 
   res.render("user/scenario/area/assumptions", {
     projectName: project.name, 
@@ -7733,7 +7736,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLog
         Actions related to seating assumptions:
 
         "individualAllocationMethod":
-        Always include "individualAllocationMethod" as the first action if the prompt is valid IF the actions are related to seating assumptions.
+        Always include "individualAllocationMethod" as the first action if the prompt is valid IF the actions are related to INDIVIDUAL seating assumptions (not collaborative seating assumptions).
         If "individualAllocationMethod" is not referenced in the user's prompt, use the current state.
         Action: Set allocation to "Standard" or "Advanced".
         Data: { "dataType": "string", "value": "Standard" | "Advanced" }
@@ -7814,8 +7817,13 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLog
 
         Examples:
 
+        User input: "Set collaboration allocation to standard"
+        Output: { "valid": true, "actions": [{ "action": "collaborationAllocationMethod", "data": { "dataType": "string", "value": "Allocation Ratio" }, "moreData": { "dataType": "", "value": "" } }] }
+
+        --
+
         User input: "Set open circulation to 35"
-        Output: { "valid": true, "actions": [{ "action": "openCirculation", "data": { "dataType": "percent", "value": "35" }, "moreData": { "dataType": "", "value": "" } }] }
+        Output: { "valid": true, "actions": [{ "action": "openCirculation", "data": { "dataType": "percent", "value": 35 }, "moreData": { "dataType": "", "value": "" } }] }
 
         --
 
@@ -7825,12 +7833,12 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLog
         --
 
         User input: "Set area to 30000"
-        Output: { "valid": true, "actions": [{ "action": "targetArea", "data": { "dataType": "number", "value": "30000" }, "moreData": { "dataType": "", "value": "" } }] }
+        Output: { "valid": true, "actions": [{ "action": "targetArea", "data": { "dataType": "number", "value": 30000 }, "moreData": { "dataType": "", "value": "" } }] }
 
         --
 
         User input: "Collab ratio to 1"
-        Output: { "valid": true, "actions": [ { "action": "collaborationAllocationMethod", "data": { "dataType": "string", "value": "Target Collaboration Ratio" }, "moreData": { "dataType": "", "value": "" } }, { "action": "targetCollaborationRatio", "data": { "dataType": "number", "value": "1" }, "moreData": { "dataType": "", "value": "" }} ] }
+        Output: { "valid": true, "actions": [ { "action": "collaborationAllocationMethod", "data": { "dataType": "string", "value": "Target Collaboration Ratio" }, "moreData": { "dataType": "", "value": "" } }, { "action": "targetCollaborationRatio", "data": { "dataType": "number", "value": 1 }, "moreData": { "dataType": "", "value": "" }} ] }
 
         --
 
@@ -7848,6 +7856,25 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLog
         
         User input: "Turn off focus room"
         Output: { "valid": true, "actions": [ { "action": "spaceOnByDefault", "data": { "dataType": "string", "value": "654adfdf2ec62203928ef05d" }, "moreData": { "dataType": "", "value": "" } } ] }
+
+        --
+        For the sake of exampe, here are some HYPOTHETICAL workstations and offices to demonstrate actions relating to spaceId and assignedComposition/sharedComposition. These are NOT the real spaces to refer to and are meant ONLY FOR DEMONSTRATION PURPOSES.
+        START HYPOTHETICAL WORKSTATIONS AND OFFICES:
+        Available Workstations:
+        48" Bench Workstation - size: 20 NSF - currentAssignedComposition: 0 - currentSharedComposition: 40 (67aa358ab643ef29efdb51d5)
+        72" Bench Workstation - size: 33 NSF - currentAssignedComposition: 0 - currentSharedComposition: 60 (65ebc04e783849799253ba2b)
+        Available Offices:
+        10' x 12' Standard Office - size: 120 NSF - currentAssignedComposition: 90 - currentSharedComposition: 0 (65ebc019783849799253b9cb)
+        12' x 12' Standard Office - size: 144 NSF - currentAssignedComposition: 10 - currentSharedComposition: 0 (65ebc019784999799253b9cb)
+        END HYPOTHETICAL WORKSTATIONS AND OFFICES
+        
+        User Input: "Make the individual population 100% 10x12 offices and the sharing population 50% 48 inch benches and 50% 72 inch benches"
+        Output: { "valid": true, "actions": [ 
+            { "action": "assignedComposition", "data": { "dataType": "string", "value": "65ebc019783849799253b9cb" }, "moreData": { "dataType": "", "value": 100 } } ,
+            { "action": "sharedComposition", "data": { "dataType": "string", "value": "67aa358ab643ef29efdb51d5" }, "moreData": { "dataType": "", "value": 50 } } ,
+            { "action": "sharedComposition", "data": { "dataType": "string", "value": "65ebc04e783849799253ba2b" }, "moreData": { "dataType": "", "value": 50 } } 
+          ] 
+        }
 
         ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
       `
@@ -7956,9 +7983,6 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLog
     }
   };
   
-  
-  
-
   try {
     // Call OpenAI API
     const completion = await openai.chat.completions.create({
@@ -10226,17 +10250,27 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/escalat
 
   // Check if the scenario exists
   if (!scenario) {
-    return res.status(404).send("Scenario not found");
+    console.log("Scenario not found")
+    return res.status(400).send("Scenario not found");
   }
 
   // Find the space within the scenario's spaces array
   const space = scenario.spaces.id(spaceId);
   if (!space) {
-    return res.status(404).send("Space not found");
+    console.log("Space not found")
+    return res.status(400).send("Space not found");
   }
 
-  if (typeof delta !== "number" || (delta !== 1 && delta !== -1)) {
+  if (typeof delta !== "number") {
+    console.log("delta is messed up")
     return res.status(400).send("Invalid delta value");
+  }
+
+  if (delta < 0) {
+    if ((space.qty.initialQty + space.qty.escalations + delta) < 1) {
+      console.log("This makes the final qty less than 1...can't do that. ")
+      return res.status(400).send("Invalid escalation amount");
+    }
   }
 
   // Update the escalations for the space
@@ -10246,6 +10280,8 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/escalat
   scenario.markModified("spaces");
 
   await scenario.save();
+
+  console.log("Made it to the flow funnel")
 
   if (scenario.flow === "Area") {
     scenario = await Scenario.findById(scenarioId)
@@ -10275,6 +10311,8 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/escalat
   } else {
     await calculator.calcProgramFromSeats(scenarioId);
   }
+
+  console.log("Made it to the end of escalations")
   
   // Send back the updated space information
   res.json({
@@ -14819,6 +14857,7 @@ app.use(async (err, req, res, next) => {
   const bug = new Bug({
     user: req.user ? req.user._id : null,
     message: err.message,
+    detailedMessage: err.stack,
     url: req.originalUrl
   });
 
