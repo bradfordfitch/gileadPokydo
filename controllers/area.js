@@ -564,6 +564,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     });
 
     console.log("What is being added to scenario.totalWorkpoints: ", Math.round(individualSeats * individualEfficiency / 100))
+    scenario.totalWorkpoints = 0;
     scenario.totalWorkpoints += Math.round(individualSeats * individualEfficiency / 100);
 
       
