@@ -18,6 +18,8 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     const { percentAssigned, dsr, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating;
     const { designAssumptions } = scenario;
 
+    console.log("Workpoints Map:", scenario.workpoints)
+
     // Added this fairly last minute to make ejs work like the other assumptions page
         // Doing this to display categories with spaces that are all off.
         // Otherwise you could never access the space
@@ -299,6 +301,8 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     // console.log("OUT of While Loop")
     // Reduce Headcount By 2 Person So that you're not over your target because dynamicHeadcount is incremented by 1 even after you go over target.
     dynamicHeadcount -= 2;
+    
+    console.log("Dynamic Headcount: ", dynamicHeadcount)
 
     // Then recalculate everything
     // Reset Space Totals
@@ -551,11 +555,15 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     // Calculate and set 'Individual' workpoints
     const individualEfficiency = scenario.workpoints.get("Individual")?.efficiency || 100;
 
+    console.log("Individual Efficiency: ", individualEfficiency, " type: ", typeof individualEfficiency)
+    console.log("Individual Seats: ", individualSeats)
+
     newWorkpoints.set("Individual", {
       totalSeats: individualSeats,
       efficiency: individualEfficiency
     });
 
+    console.log("What is being added to scenario.totalWorkpoints: ", Math.round(individualSeats * individualEfficiency / 100))
     scenario.totalWorkpoints += Math.round(individualSeats * individualEfficiency / 100);
 
       
@@ -571,6 +579,10 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     totalSeats: collaborationTotalSeats,
     efficiency: collaborationEfficiency
   });
+
+  console.log("Collaboration Total Seats: ", collaborationTotalSeats)
+  console.log("Collaboration Efficiency: ", collaborationEfficiency)
+  console.log("What is being added to scenario.totalWorkpoints: ", Math.round(collaborationTotalSeats * collaborationEfficiency / 100))
 
   scenario.totalWorkpoints += Math.round(collaborationTotalSeats * collaborationEfficiency / 100);
 
@@ -618,6 +630,10 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
         totalSeats: totalSeats,
         efficiency: existingEfficiency
     });
+
+    console.log("Efficiency for ", category, ": ", existingEfficiency)
+    console.log("Total Seats for ", category, ": ", totalSeats)
+    console.log("What's being added to totalworkpoints ", Math.round(totalSeats * existingEfficiency / 100))
 
     scenario.totalWorkpoints += Math.round(totalSeats * existingEfficiency / 100);
   });

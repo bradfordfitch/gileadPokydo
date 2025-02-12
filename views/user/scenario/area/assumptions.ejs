@@ -88,7 +88,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                     <% if(Math.floor(dynamicArea / areaPerFloor) === 0) { %>
                       <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: 1 </p>
                     <% } else { %>
-                      <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <br> <%= Math.floor(dynamicArea / areaPerFloor) %> - <%= Math.ceil(dynamicArea / areaPerFloor) %></p>
+                      <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <%= Math.floor(dynamicArea / areaPerFloor) %> - <%= Math.ceil(dynamicArea / areaPerFloor) %></p>
                     <% } %>
                   <% } else { %>
                     <p id="estNumFloors" class="form-text mb-0 text-center">Estimated Number of Floors: <%= Math.floor(dynamicArea / areaPerFloor) %> </p>

@@ -876,7 +876,7 @@ app.get('/favicon.ico', (req, res) => {
 
 
 // Log In
-app.post('/login', storeReturnTo, async (req, res, next) => {
+app.post('/login', storeReturnTo, catchAsync(async (req, res, next) => {
   passport.authenticate('local', async (err, user, info) => {
     if (err) {
       return next(err);
@@ -916,7 +916,7 @@ app.post('/login', storeReturnTo, async (req, res, next) => {
       res.json({ success: true });
     });
   })(req, res, next);
-});
+}));
 
 app.post('/force-login', catchAsync(async (req, res) => {
   const { userId } = req.body;
@@ -2869,6 +2869,9 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   let originalAssumptions;
   let categoryColors;
   let categoryOrder;
+  let workpoints;
+
+  
 
   if (source === "default") {    
     assumptions = defaultAssumption.designAssumptions;
@@ -2879,6 +2882,17 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     categoryColors = defaultAssumption.categoryColors;
     categoryOrder = defaultAssumption.categoryOrder;
     financials = defaultAssumption.financials;
+
+    if (!defaultAssumption.workpoints) {
+      let newWorkpoints = new Map();
+      newWorkpoints.set("Individual", {
+        totalSeats: 0,
+        efficiency: 100
+      });
+      workpoints = newWorkpoints
+    } else {
+      workpoints = defaultAssumption.workpoints;
+    }
 
     // originalAssumptions = defaultScenario._id
 
@@ -2904,7 +2918,18 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     categoryColors = foundPreset.categoryColors;
     categoryOrder = foundPreset.categoryOrder;
     financials = foundPreset.financials;
-    
+
+    if (!foundPreset.workpoints) {
+      let newWorkpoints = new Map();
+      newWorkpoints.set("Individual", {
+        totalSeats: 0,
+        efficiency: 100
+      });
+      workpoints = newWorkpoints
+    } else {
+      workpoints = foundPreset.workpoints;
+    }    
+
   } else if (source === "scenario") {
     const selectedScenario = project.scenarios.find(s => s._id.toString() === id);
     // console.log("Selected Scenario: ", selectedScenario)
@@ -2930,6 +2955,17 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
     categoryOrder = selectedScenario.categoryOrder;
     financials = selectedScenario.financials;
 
+    if (!selectedScenario.workpoints) {
+      let newWorkpoints = new Map();
+      newWorkpoints.set("Individual", {
+        totalSeats: 0,
+        efficiency: 100
+      });
+      workpoints = newWorkpoints
+    } else {
+      workpoints = selectedScenario.workpoints;
+    }    
+
   } else {
     res.status(500).send("Something went wrong.");
     return; // Add return to prevent further execution
@@ -2944,6 +2980,8 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   newScenario.categoryColors = categoryColors;
   newScenario.categoryOrder = categoryOrder;
   newScenario.financials = financials;
+  newScenario.workpoints = workpoints;
+  newScenario.totalWorkpoints = 0;
 
   if (scenario.flow === "Area") {
     const targetArea = parseInt(scenario.targetArea.area.replace(/,/g, ''), 10);
@@ -8839,6 +8877,9 @@ app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAs
     }
   }
 
+  
+  
+
   await scenario.save();
 
   // Check if the request is an AJAX request
@@ -8993,7 +9034,7 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verif
   // Create Attributes Object
   if (scenario.attributes && scenario.attributes.length > 0) {
     scenario.attributes.forEach(currentAttribute => {
-      console.log("Current Attribute: ", currentAttribute)
+      // console.log("Current Attribute: ", currentAttribute)
       if (! Object.keys(attributes).includes(currentAttribute.category)) {
         attributes[currentAttribute.category] = [];
       } 
@@ -9040,6 +9081,11 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verif
 
   //   await scenario.save();
   // } 
+
+  // if (scenario.workpoints) {
+  //   console.log("Workpoints:")
+  //   console.log(scenario.workpoints)
+  // }
 
   const programHelper = programFunctions.organizeSpaces(spaces);
 
