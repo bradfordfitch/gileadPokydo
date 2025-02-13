@@ -25,6 +25,7 @@ const calculator = require("./controllers/calculator.js");
 const presentation = require("./controllers/presentation.js");
 const chartHelper = require("./controllers/chartHelper.js");
 const poky = require("./controllers/poky.js");
+const uploadAssumptions = require("./controllers/uploadAssumptions.js")
 // const survey = require("./controllers/survey")
 
 const methodOverride = require("method-override");
@@ -34,6 +35,7 @@ const LocalStrategy = require('passport-local');
 const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
 const cookieParser = require('cookie-parser');
+
 // Fancy Math Package
 const jStat = require('jstat');
 
@@ -54,10 +56,6 @@ fs.readdirSync('./prompts').forEach((file) => {
     const key = path.parse(file).name; // Use file name without extension as the key
     prompts[key] = fs.readFileSync(filePath, 'utf8'); // Store file content
 });
-
-
-
-
 
 const {
   Space,
@@ -149,10 +147,11 @@ const session = require('express-session');
 const flash = require('connect-flash');
 const ExpressError = require('./utils/ErrorHandler.js');
 
-// For Image Storage
+// For Image Storage and Local Storage for Excel and CSV
 const multer = require("multer");
 const { storage, cloudinary } = require('./cloudinary');
 const upload = multer({ storage });
+const fileStorage = multer({ dest: 'uploads/' });  // Temporary local storage for Excel/CSV files
 // const jquery = require("jquery")
 
 const app = express();
@@ -312,9 +311,6 @@ app.use((req, res, next) => {
 // app.use('/scripts', express.static('views/scripts'));
 // Server Static Directory: The server needs to serve static files, like scripts, for them to be accessible from the client side. In Express, this is typically done using the express.static middleware
 // app.use(express.static('path_to_static_files_directory'));
-
-
-
 
 /////////////////////////////////////////////////
 // JOI VALIDATION for Initial Creation of Objects
@@ -564,7 +560,7 @@ app.post('/poky/sortingHat', isLoggedIn, catchAsync(async (req, res) => {
 
         // Retry with stricter instructions
         const retryCompletion = await openai.chat.completions.create({
-          model: "gpt-4o-mini",
+          model: "gpt-4o-mini-2024-07-18",
           messages: [
             {
               role: "system",
@@ -680,7 +676,7 @@ app.post('/poky/question/intent', isLoggedIn, catchAsync(async (req, res) => {
 
         // Retry with stricter instructions
         const retryCompletion = await openai.chat.completions.create({
-          model: "gpt-4o-mini",
+          model: "gpt-4o-mini-2024-07-18",
           messages: [
             {
               role: "system",
@@ -770,7 +766,7 @@ app.post("/poky/question/answer", isLoggedIn, catchAsync(async (req, res) => {
 
   try {
     const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4o-mini-2024-07-18",
         messages
     });
 
@@ -5921,6 +5917,11 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
 
   if (!account) {
     return res.json({ status: "error", message: "Account not found" });
+  }
+
+  if (scenario.flow === 'Headcount' && scenario.planningPopulation === 0) {
+    req.flash('error', "You cannot view the space program until you have provided some headcount.");
+    return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
   }
 
   const { spaces } = scenario;
@@ -14842,6 +14843,47 @@ app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req,
 // Error and Port Stuff
 ///////////////////////
 
+app.get("/testing/uploadAssumptions", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  res.render("testing/uploadAssumptions");
+}))
+
+app.post('/poky/spreadsheet/upload', isLoggedIn, isAdmin, fileStorage.single('file'), catchAsync(async (req, res) => {
+  console.log("Hit spreadsheet upload");  
+
+  // **1. Process spreadsheet and get all sheets**
+  const sheetsData = uploadAssumptions.processSpreadsheet(req.file);
+
+  let numberOfValidSheets = 0;
+
+  // let messageBack = ''
+
+  // **2. Call API for each sheet (Placeholder for future API calls)**
+  await Promise.all(sheetsData.map(async (sheet) => {
+      console.log(`Sending API call for tab ${sheet.index} (${sheet.name})...`);
+      console.log(`Contents:\n`, sheet.content);
+      
+      // Here, you will call an async function to process each sheet
+      const response = await uploadAssumptions.analyzeSpreadsheet(sheet);
+      const parsedResponse = JSON.parse(response);
+      
+      if (parsedResponse.valid) {
+        console.log("Response was valid!")
+        numberOfValidSheets += 1;
+        // Verify specific bucket
+        const verifyDataResponse = await uploadAssumptions.verifyAssumptions(sheet, parsedResponse.category)
+      }
+  }));
+
+  res.json({ message: "Excel file successfully uploaded and checked." });
+
+  // **3. Clean Up the File After Processing**
+  fs.unlinkSync(req.file.path);
+}));
+
+
+
+
+
 app.get('/admin/bugLogs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -14907,7 +14949,7 @@ app.use(async (err, req, res, next) => {
   const bug = new Bug({
     user: req.user ? req.user._id : null,
     message: err.message,
-    detailedMessage: err.stack,
+    detailedMessage: req.user ? err.stack : '',
     url: req.originalUrl,
     ipAddress: ipAddress
   });

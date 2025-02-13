@@ -11,6 +11,7 @@
         <th>Type</th>
         <th>Message</th>
         <th>URL</th>
+        <th>IP Address</th>
         <th>Detailed Message</th>
       </tr>
     </thead>
@@ -29,6 +30,7 @@
           <td><%= bug.type ? bug.type : '' %></td>
           <td><%= bug.message %></td>
           <td><%= bug.url ? bug.url : '' %></td>
+          <td><%= bug.ipAddress ? bug.ipAddress : '' %></td>
           <td><%= bug.detailedMessage ? bug.detailedMessage : '' %></td>
         </tr>
       <% }) %>

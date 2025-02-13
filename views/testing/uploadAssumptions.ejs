@@ -1,0 +1,61 @@
+<% layout('layouts/boilerplate') %>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<div class="container">
+    <h1>Upload Assumptions</h1>
+
+    <!-- Chat Messages Container -->
+    <div class="col-12 px-1">
+        <div
+            id="chatMessagesContainer"
+            class="d-flex flex-column py-0"
+            style="max-height: 700px; overflow-y: auto;"
+        >
+            <!-- Messages will appear here dynamically -->
+        </div>
+    </div>
+
+    <!-- Chat Input with Drag-and-Drop -->
+    <div class="chat-input-container">
+        <div class="mx-auto">
+            <div class="chat-input-box" id="dropArea">
+                <input
+                    type="text"
+                    placeholder="Upload Design Assumptions or Drag a CSV/XLSX here"
+                    class="form-control"
+                    aria-label="Chat input"
+                    id="messageInput"
+                />
+                <button>
+                    <i id="sendButton" class="fa-regular fa-paper-plane"></i>
+                    <div class="spinner-grow spinner-grow-sm d-none" id="aiSpinner" role="status">
+                      <span class="visually-hidden">Loading...</span>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- File Preview Thumbnail -->
+        <div id="filePreview" class="mt-2 d-none col-xl-3 col-md-6 col-12">
+            <div class="file-thumbnail p-2 border rounded d-flex align-items-center">
+                <i class="fa-regular fa-file-excel fa-2x text-success me-2"></i>
+                <span id="fileName"></span>
+                <button class="btn-close ms-auto" id="removeFile" aria-label="Remove file"></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/scripts/testing/uploadAssumptions.js"></script>
+
+<style>
+    #dropArea.drag-over {
+        border: 2px dashed #007bff;
+        background-color: #f0f8ff;
+    }
+
+    .file-thumbnail {
+        background-color: #f8f9fa;
+    }
+</style>
