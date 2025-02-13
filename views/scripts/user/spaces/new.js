@@ -433,14 +433,20 @@ document.addEventListener("DOMContentLoaded", () => {
       } else if (this.classList.contains('plus')) {
         currentValue += 1;
       }
+      console.log("Updated Value: ", currentValue)
       input.value = currentValue;
+      
+
+      document.querySelectorAll("#linkedComponents input").forEach(input => {
+        console.log(input.value)
+      })
     });
   });
 });
 
 function initializeComponentLists() {
   // Record the original index of each component in the unlinked list
-  document.querySelectorAll('.col-6:first-child .list-group .attributeListItem').forEach((item, index) => {
+  document.querySelectorAll('#unlinkedComponents .attributeListItem').forEach((item, index) => {
       item.setAttribute('data-original-index', index);
   });
 
@@ -458,12 +464,12 @@ function handleComponentToggle(event) {
   const isLinked = button.classList.contains('text-bg-danger');
 
   if (isLinked) {
-    moveComponentToList(componentListItem, '.col-6:first-child .list-group', componentId); // Move to the original position in the unlinked list
+    moveComponentBackToUnlinkedList(componentListItem, componentId); // Move to the original position in the unlinked list
     updateButtonToLink(button);
     const quantityInput = componentListItem.querySelector(".quantity-controls")
     quantityInput.classList.add("d-none")
   } else {
-    document.querySelector('#associatedSpacesList').appendChild(componentListItem); // Move to the bottom of the linked list
+    document.querySelector('#linkedComponents').appendChild(componentListItem); // Move to the bottom of the linked list
     updateButtonToUnlink(button);
     const quantityInput = componentListItem.querySelector(".quantity-controls")
     quantityInput.classList.remove("d-none")
@@ -473,27 +479,23 @@ function handleComponentToggle(event) {
   endOperation();
 }
 
-function moveComponentToList(componentListItem, targetListSelector, componentId) {
-  const targetList = document.querySelector(targetListSelector);
-  const originalIndex = parseInt(componentListItem.getAttribute('data-original-index'), 10);
+function moveComponentBackToUnlinkedList(componentListItem, componentId) {
+  console.log("hit move component to back to unlinked list")
+  const targetList = document.getElementById("unlinkedComponents")
+  const originalIndex = parseInt(componentListItem.getAttribute('data-original-index'));
 
-  if (targetListSelector.includes('first-child')) {
-      // Moving back to unlinked list, so place it according to its original index
-      const existingItems = Array.from(targetList.querySelectorAll('.attributeListItem'));
-      const correctPosition = existingItems.findIndex(item => parseInt(item.getAttribute('data-original-index'), 10) > originalIndex);
-      
-      if (correctPosition === -1) {
-          // Append to the end if no suitable position is found
-          targetList.appendChild(componentListItem);
-      } else {
-          // Insert before the item that now occupies its original position
-          targetList.insertBefore(componentListItem, existingItems[correctPosition]);
-      }
-  } else {
-      // Moving to the linked list, so just append
+  // Moving back to unlinked list, so place it according to its original index
+  const existingItems = Array.from(targetList.querySelectorAll('.attributeListItem'));
+  const correctPosition = existingItems.findIndex(item => parseInt(item.getAttribute('data-original-index'), 10) > originalIndex);
+  
+  if (correctPosition === -1) {
+      // Append to the end if no suitable position is found
       targetList.appendChild(componentListItem);
+  } else {
+      // Insert before the item that now occupies its original position
+      targetList.insertBefore(componentListItem, existingItems[correctPosition]);
   }
-
+  
   updateHiddenInputs(); // Ensure the hidden inputs reflect current state after moving
 }
 
@@ -510,22 +512,27 @@ function updateButtonToUnlink(button) {
 }
 
 function updateHiddenInputs() {
-  const form = document.querySelector('form');
+  console.log("Hit update hidden inputs")
+  const form = document.querySelector('#newSpaceForm');
   // Remove existing hidden inputs for attributes
   document.querySelectorAll('input[name="attributes[]"]').forEach(input => input.remove());
 
   // Add new hidden inputs for linked components
-  document.querySelectorAll('#associatedSpacesList .attributeListItem').forEach(item => {
-      const input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = 'attributes[]';
-      input.value = item.getAttribute('attributeid');
-      form.appendChild(input);
+  document.querySelectorAll('#linkedComponents .attributeListItem').forEach(item => {
+    const attributeId = item.getAttribute('attributeid');
+    console.log("attribute id: ", attributeId)
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'attributes[]';
+    input.value = item.getAttribute('attributeid');
+    form.appendChild(input);
+
+    console.log(form)
   });
 }
 
 function setupFormSubmission() {
-  const form = document.querySelector('form');
+  const form = document.getElementById("newSpaceForm");
   form.addEventListener('submit', updateHiddenInputs);
 }
 

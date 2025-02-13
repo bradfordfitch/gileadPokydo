@@ -1096,7 +1096,7 @@ function updateButtonToUnlink(button) {
 }
 
 function updateHiddenInputs() {
-  const form = document.querySelector('form');
+  const form = document.getElementById("editSpaceForm");
   // Remove existing hidden inputs for attributes
   document.querySelectorAll('input[name="attributes[]"]').forEach(input => input.remove());
 
@@ -1111,7 +1111,7 @@ function updateHiddenInputs() {
 }
 
 function setupFormSubmission() {
-  const form = document.querySelector('form');
+  const form = document.getElementById("editSpaceForm");
   form.addEventListener('submit', updateHiddenInputs);
 }
 

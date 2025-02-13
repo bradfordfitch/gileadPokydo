@@ -335,7 +335,7 @@
       <!-- Attributes -->
       <p class="d-inline-flex gap-1 mt-2 mb-0">
         <a class="btn btn-outline-secondary" id="collapseAddAttributeButton" data-bs-toggle="collapse" href="#addAttributes" role="button" aria-expanded="false" aria-controls="addAttributes">
-          Optional: Add Space Component
+          Optional: Add Space Components
         </a>
       </p>
       <div class="collapse mt-2" id="addAttributes">
@@ -343,7 +343,7 @@
           <div class="col-6">
             <h5>Unlinked Components <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/components/new" class="badge text-bg-success align-items-end d-none" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Create a new space component" style="text-decoration: none;"><strong>+</strong></a> </h5>
             <div class="card" style="max-height: 500px; overflow-y: auto;">
-              <ul class="list-group list-group-flush">
+              <ul class="list-group list-group-flush" id="unlinkedComponents">
                 <% unlinkedAttributes.forEach(attribute => { %>
                   <li class="list-group-item attributeListItem" attributeid="<%= attribute._id %>">
                     <div>
@@ -366,7 +366,7 @@
           <div class="col-6">
             <h5>Linked Components</h5>
             <div class="card" style="max-height: 500px; overflow-y: auto;">
-              <ul class="list-group list-group-flush" id="associatedSpacesList">
+              <ul class="list-group list-group-flush" id="linkedComponents">
                 
               </ul>
             </div>          
