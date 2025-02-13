@@ -3974,6 +3974,11 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
       return res.redirect(`/user/projects/${projectId}`);
     }
 
+    if (scenario.flow === 'Headcount' && scenario.planningPopulation === 0) {
+      req.flash('error', "You cannot view the space program until you have provided some headcount.");
+      return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
+    }
+
     const project = await Project.findById(projectId);
 
     if(!project) {
@@ -4274,6 +4279,11 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
     if(!scenario) {
       req.flash('error', "Cannot find that scenario");
       return res.redirect(`/user/projects/${projectId}`);
+    }
+
+    if (scenario.flow === 'Headcount' && scenario.planningPopulation === 0) {
+      req.flash('error', "You cannot view the space program until you have provided some headcount.");
+      return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
     }
 
     let hasRogueDepartments = false;
