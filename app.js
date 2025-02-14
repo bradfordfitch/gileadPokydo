@@ -3975,7 +3975,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     }
 
     if (scenario.flow === 'Headcount' && scenario.planningPopulation === 0) {
-      req.flash('error', "You cannot view the space program until you have provided some headcount.");
+      req.flash('error', "You cannot view the design assumptions page until you have provided some headcount.");
       return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
     }
 
@@ -4282,7 +4282,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
     }
 
     if (scenario.flow === 'Headcount' && scenario.planningPopulation === 0) {
-      req.flash('error', "You cannot view the space program until you have provided some headcount.");
+      req.flash('error', "You cannot view the space assumptions page until you have provided some headcount.");
       return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
     }
 
