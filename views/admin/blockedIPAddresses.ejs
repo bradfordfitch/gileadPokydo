@@ -1,0 +1,81 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-5">
+  <h1 class="mb-4">Blocked IP Addresses</h1>
+
+  <!-- Add New IP Form -->
+  <form action="/admin/blockedIPs" method="POST" class="mb-4">
+    <div class="row g-2">
+      <div class="col-md-4">
+        <input type="text" name="ip" class="form-control" placeholder="IP Address" required>
+      </div>
+      <div class="col-md-4">
+        <input type="text" name="reason" class="form-control" placeholder="Reason (optional)">
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-primary">Block IP</button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Blocked IPs Table -->
+  <table class="table table-bordered table-hover table-striped">
+    <thead class="table-dark">
+      <tr>
+        <th>#</th>
+        <th>IP Address</th>
+        <th>Reason</th>
+        <th>Blocked At</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% if (blockedIPs.length > 0) { %>
+        <% blockedIPs.forEach((ip, index) => { %>
+          <tr>
+            <td><%= (currentPage - 1) * 25 + index + 1 %></td>
+            <td><%= ip.ip %></td>
+            <td><%= ip.reason || 'N/A' %></td>
+            <td><%= new Date(ip.blockedAt).toLocaleString() %></td>
+            <td>
+              <!-- Delete Button Form -->
+              <form action="/admin/blockedIPs/<%= ip._id %>?_method=DELETE" method="POST" style="display:inline;">
+                <input type="hidden" name="_method" value="DELETE">
+                <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Are you sure you want to unblock this IP?')">
+                  Unblock
+                </button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      <% } else { %>
+        <tr>
+          <td colspan="5" class="text-center">No blocked IPs found</td>
+        </tr>
+      <% } %>
+    </tbody>
+  </table>
+
+  <!-- Pagination Controls -->
+  <nav>
+    <ul class="pagination justify-content-center">
+      <% if (totalPages > 1) { %>
+        <% if (currentPage > 1) { %>
+          <li class="page-item">
+            <a class="page-link" href="?page=<%= currentPage - 1 %>">Previous</a>
+          </li>
+        <% } %>
+        <% for (let i = 1; i <= totalPages; i++) { %>
+          <li class="page-item <%= currentPage === i ? 'active' : '' %>">
+            <a class="page-link" href="?page=<%= i %>"><%= i %></a>
+          </li>
+        <% } %>
+        <% if (currentPage < totalPages) { %>
+          <li class="page-item">
+            <a class="page-link" href="?page=<%= currentPage + 1 %>">Next</a>
+          </li>
+        <% } %>
+      <% } %>
+    </ul>
+  </nav>
+</div>

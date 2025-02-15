@@ -32,7 +32,14 @@ const bugLogsSchema = new Schema({
     bugs: [bugSchema]
 })
 
+const blockedIPSchema = new Schema({
+    ip: { type: String, required: true, unique: true },
+    reason: { type: String },
+    blockedAt: { type: Date, default: Date.now },
+});
+
 module.exports = {
     Bug: mongoose.model("ErrorLog", bugSchema),
-    BugLogs: mongoose.model("ErrorLogs", bugLogsSchema)
+    BugLogs: mongoose.model("ErrorLogs", bugLogsSchema),
+    BlockedIPAddress: mongoose.model("BlockedIPAddress", blockedIPSchema)
 };

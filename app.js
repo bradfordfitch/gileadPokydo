@@ -73,7 +73,8 @@ const {
 } = require('./models/user');
 const {
   Bug,
-  BugLogs
+  BugLogs,
+  BlockedIPAddress
 } = require('./models/bugLog.js');
 const {
   Message,
@@ -254,6 +255,27 @@ const invalidRouteLimiter = rateLimit({
   max: 10, // Max 10 invalid requests per 15 minutes
   message: 'Too many invalid requests. Please try again later.',
   headers: true, // Send rate limit headers in the response
+
+  handler: async (req, res) => {
+    const clientIP = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+
+    try {
+      // Add IP to blocked list if it exceeds rate limit
+      const existingBlock = await BlockedIPAddress.findOne({ ip: clientIP });
+      if (!existingBlock) {
+        await BlockedIPAddress.create({
+          ip: clientIP,
+          reason: 'Too many invalid requests',
+          blockedAt: new Date()
+        });
+        console.log(`Blocked IP due to invalid requests: ${clientIP}`);
+      }
+    } catch (error) {
+      console.error('Error adding IP to block list:', error);
+    }
+
+    res.status(429).json({ error: 'Too many invalid requests. Your IP has been blocked.' });
+  }
 });
 
 app.use(passport.initialize());
@@ -452,6 +474,26 @@ const checkProjectCap = catchAsync(async (req, res, next) => {
    req.flash('error', `You have hit the maximum number of projects allowed for your subscription, ${user.account.projects.length} projects. If you would like to create a new project, either delete an existing project or contact Pokydo to upgrade your subscription.`);
    return res.redirect('/user/projects'); 
 })
+
+// Block IP Addresses
+const blockIPMiddleware = catchAsync(async (req, res, next) => {
+  const clientIP = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+
+  try {
+    const blocked = await BlockedIPAddress.findOne({ ip: clientIP });
+    if (blocked) {
+      return res.status(403).send('Access Denied: Your IP is blocked.');
+    } else {
+      console.log("IP Address Fine")
+    }
+    next();
+  } catch (error) {
+    console.error('Error checking blocked IP:', error);
+    res.status(500).send('Server error');
+  }
+})
+
+app.use(blockIPMiddleware);
 
 
 /////////////////////////////////////////////////
@@ -14932,6 +14974,82 @@ app.get('/admin/bugLogs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
     res.status(500).send('Error retrieving bug logs.');
   }
 }));
+
+app.get('/admin/blockedIPs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = 25;
+    const skip = (page - 1) * limit;
+
+    // Retrieve and paginate blocked IPs
+    const totalBlockedIPs = await BlockedIPAddress.countDocuments({});
+    const blockedIPs = await BlockedIPAddress.find({})
+      .sort({ blockedAt: -1 }) // Sort by most recent first
+      .skip(skip)
+      .limit(limit);
+
+    const totalPages = Math.ceil(totalBlockedIPs / limit);
+
+    res.render('admin/blockedIPAddresses', {
+      blockedIPs,
+      currentPage: page,
+      totalPages
+    });
+  } catch (err) {
+    console.error('Failed to retrieve blocked IPs:', err);
+    res.status(500).send('Error retrieving blocked IPs.');
+  }
+  
+  res.render('admin/blockedIPAddresses')
+}));
+
+app.post('/admin/blockedIPs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const { ip, reason } = req.body;
+
+  if (!ip) {
+    req.flash('error', 'IP address is required.');
+    return res.redirect('/admin/blockedIPs');
+  }
+
+  try {
+    const existingBlock = await BlockedIPAddress.findOne({ ip });
+    if (existingBlock) {
+      req.flash('info', `IP ${ip} is already blocked.`);
+    } else {
+      await BlockedIPAddress.create({
+        ip,
+        reason: reason || 'Manually added',
+        blockedAt: new Date()
+      });
+      req.flash('success', `Blocked IP ${ip} successfully.`);
+    }
+  } catch (err) {
+    console.error('Error blocking IP:', err);
+    req.flash('error', 'Failed to block IP.');
+  }
+
+  res.redirect('/admin/blockedIPs');
+}));
+
+// Delete a Blocked IP
+app.delete('/admin/blockedIPs/:id', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const deletedIP = await BlockedIPAddress.findByIdAndDelete(id);
+    if (deletedIP) {
+      req.flash('success', `Unblocked IP ${deletedIP.ip} successfully.`);
+    } else {
+      req.flash('error', 'Blocked IP not found.');
+    }
+  } catch (err) {
+    console.error('Error deleting blocked IP:', err);
+    req.flash('error', 'Failed to unblock IP.');
+  }
+
+  res.redirect('/admin/blockedIPs');
+}));
+
 
 
 // app.all('*', (req, res, next) => {
