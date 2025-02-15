@@ -252,15 +252,26 @@ const rateLimit = require('express-rate-limit');
 
 const invalidRouteLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // Max 10 invalid requests per 15 minutes
+  max: 10, // Limit each IP to 10 requests per windowMs
+  headers: true,
   message: 'Too many invalid requests. Please try again later.',
-  headers: true, // Send rate limit headers in the response
+
+  keyGenerator: (req) => {
+    const clientIP = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+    console.log(`Rate Limit Key for IP: ${clientIP}`);
+    return clientIP; // Confirms the key is correct
+  },
+
+  onLimitReached: (req, res, options) => {
+    const clientIP = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+    console.log(`Rate limit reached for IP: ${clientIP}`);
+  },
 
   handler: async (req, res) => {
     const clientIP = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+    console.log(`Hit invalid rate limiter for IP: ${clientIP}`);
 
     try {
-      // Add IP to blocked list if it exceeds rate limit
       const existingBlock = await BlockedIPAddress.findOne({ ip: clientIP });
       if (!existingBlock) {
         await BlockedIPAddress.create({
@@ -277,6 +288,7 @@ const invalidRouteLimiter = rateLimit({
     res.status(429).json({ error: 'Too many invalid requests. Your IP has been blocked.' });
   }
 });
+
 
 app.use(passport.initialize());
 app.use(passport.session()); //Must be AFTER USING SESSION
@@ -1344,7 +1356,7 @@ app.get("/privacyPolicy", (req, res) => {
 //   res.render('admin/index', { users, companies });
 // }));
 
-app.get("/admin", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   const users = await User.find({})
     .populate({
       path: 'account',
@@ -1369,7 +1381,7 @@ app.get("/admin", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   res.render('admin/users', { users, companies, userCountByCompany });
 }));
 
-app.get("/admin/users", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/users", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   const users = await User.find({})
     .populate({
       path: 'account',
@@ -1397,7 +1409,7 @@ app.get("/admin/users", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   res.render('admin/users', { users, companies, userCountByCompany });
 }));
 
-app.get("/admin/accounts", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/accounts", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   const accounts = await Company.find({}).populate('assumptions').populate('projects');
 
   res.render('admin/accounts', { accounts });
@@ -1490,7 +1502,7 @@ app.delete("/user/owner/:userId", isLoggedIn, isOwner, catchAsync(async (req, re
 }));
 
 // New User Page
-app.get("/admin/newAccount", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/newAccount", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
 
  
  res.render('admin/newAccount');
@@ -1539,7 +1551,7 @@ app.post("/admin/newAccount", isLoggedIn, isAdmin, catchAsync(async (req, res) =
   res.redirect('/admin/accounts');
 }));
 
-app.get("/admin/account/:accountId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/account/:accountId", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   const { accountId } = req.params;
   const account = await Company.findById(accountId)
  
@@ -1570,7 +1582,7 @@ app.put("/admin/account/:accountId", isLoggedIn, isAdmin, catchAsync(async (req,
 }))
 
 // New User Page
-app.get("/admin/newUser", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/newUser", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   //  // Fetch all users
   //  const users = await User.find({});
 
@@ -1586,7 +1598,7 @@ app.get("/admin/newUser", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
 }))
 
 // Edit User Page
-app.get("/admin/editUser/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/editUser/:userId", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   const { userId } = req.params;
   const user = await User.findById(userId)
   const accounts = await Company.find({})
@@ -14936,7 +14948,7 @@ app.post('/poky/spreadsheet/upload', isLoggedIn, isAdmin, fileStorage.single('fi
 
 
 
-app.get('/admin/bugLogs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get('/admin/bugLogs', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = 25;
@@ -14975,7 +14987,7 @@ app.get('/admin/bugLogs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   }
 }));
 
-app.get('/admin/blockedIPs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get('/admin/blockedIPs', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = 25;
