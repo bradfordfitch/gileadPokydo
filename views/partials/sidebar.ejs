@@ -181,9 +181,12 @@
             </a>
             <ul class="dropdown-menu dropdown-menu-dark text-small shadow">
                 <% if (currentUser.admin) { %>
-                    <li><a class="dropdown-item" href="/admin">Admin</a></li>      
+                    <li><a class="dropdown-item" href="/admin">Users</a></li>      
+                    <li><a class="dropdown-item" href="/admin/accounts">Accounts</a></li>      
+                    <li><a class="dropdown-item" href="/admin/buglogs">Bug Logs</a></li>      
+                    <li><a class="dropdown-item" href="/admin/blockedIPs">Blocked IP Addresses</a></li>      
                 <% } %>
-                <li><a class="dropdown-item" href="/user/settings">User Settings</a></li>
+                <li><a class="dropdown-item" href="/user/settings">Settings</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="/logout"><strong>Log Out</strong></a></li>
             </ul>

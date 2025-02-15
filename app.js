@@ -495,8 +495,6 @@ const blockIPMiddleware = catchAsync(async (req, res, next) => {
     const blocked = await BlockedIPAddress.findOne({ ip: clientIP });
     if (blocked) {
       return res.status(403).send('Access Denied: Your IP is blocked.');
-    } else {
-      console.log("IP Address Fine")
     }
     next();
   } catch (error) {
@@ -15011,8 +15009,6 @@ app.get('/admin/blockedIPs', checkSession, isLoggedIn, isAdmin, catchAsync(async
     console.error('Failed to retrieve blocked IPs:', err);
     res.status(500).send('Error retrieving blocked IPs.');
   }
-  
-  res.render('admin/blockedIPAddresses')
 }));
 
 app.post('/admin/blockedIPs', isLoggedIn, isAdmin, catchAsync(async (req, res) => {

@@ -4,18 +4,33 @@
     <meta charset="UTF-8" />
     <title>Pokydo PDF Test</title>
     <!-- Bootstrap CDN -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
-    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.8.1/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+      <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+      <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL"></script>
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.8.1/font/bootstrap-icons.css">
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 
-    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chart.js@latest"></script>
-    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@latest"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+      <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chart.js@latest"></script>
+      <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@latest"></script>
+      <link href="https://fonts.googleapis.com/css2?family=Cabin:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
 
     <style>
       tbody {
           font-size: 0.8em; /* Adjust this value to make text smaller or larger */
+      }
+
+      h1 {
+        font-family: 'Cabin', sans-serif;
+        font-weight: 700; /* Bold for h1 */
+      }
+
+      h4 {
+        font-family: 'Cabin', sans-serif;
+        font-weight: 500; /* Medium for h4 */
+      }
+
+      body {
+        font-family: 'Cabin', sans-serif;
+        font-weight: 400; /* Regular for everything else */
       }
     </style>
     </head>
@@ -23,7 +38,7 @@
     <body>
       <main class="mx-5 px-1 mt-2 pt-4">
         <h1><%= projectName %></h1>
-        <div class="row px-2 h6 mb-5">
+        <div class="row h6 mb-5">
           <div class="col"><%= scenarioName %></div>
           <div class="col text-end"><%= Math.round(totalNet).toLocaleString("en") %> <%= shortNetUnitOfMeasurement %> | <%= Math.round(totalUsable).toLocaleString("en") %> <%= shortUsableUnitOfMeasurement %> | <%= Math.round(totalRentable).toLocaleString("en") %> <%= shortRentableUnitOfMeasurement %></div>
         </div>
