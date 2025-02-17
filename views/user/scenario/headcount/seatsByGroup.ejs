@@ -70,7 +70,7 @@
               <th scope="col" colspan="2" class="py-0">
                 <label for="percentAssigned" class="form-label fw-bold">% Assigned</label>
                 <div class="input-group mb-3">
-                  <input type="Number" step="1" min="0" max="100" id="percentAssigned" class="form-control" aria-label="percentAssigned" aria-describedby="percentAssignedUnit">
+                  <input type="Number" step="1" min="0" max="100" id="percentAssigned" min="0" max="100" class="form-control" aria-label="percentAssigned" aria-describedby="percentAssignedUnit">
                   <span class="input-group-text" id="percentAssignedUnit">%</span>
                 </div>
               </th>
@@ -152,13 +152,13 @@
               </th>
               <td class="" style="background-color: #535868bb; color: white; vertical-align: middle;" colspan="2">
                 <div class="input-group py-1 px-2">
-                  <input type="Number" id="percentAssignedOffices" class="form-control" aria-label="Percent Assigned Offices" aria-describedby="percentAssignedOfficesUnit">
+                  <input type="Number" id="percentAssignedOffices" min="0" max="100" class="form-control" aria-label="Percent Assigned Offices" aria-describedby="percentAssignedOfficesUnit">
                   <span class="input-group-text" id="percentAssignedOfficesUnit">%</span>
                 </div>
               </td>
               <td class="" style="background-color: #6c8c80b8; color: white; vertical-align: middle;" colspan="2">
                 <div class="input-group py-1 px-2">
-                  <input type="Number" id="percentUnassignedOffices" class="form-control" aria-label="Percent Unassigned Offices" aria-describedby="percentUnassignedOfficesUnit">
+                  <input type="Number" id="percentUnassignedOffices" min="0" max="100" class="form-control" aria-label="Percent Unassigned Offices" aria-describedby="percentUnassignedOfficesUnit">
                   <span class="input-group-text" id="percentUnassignedOfficesUnit">%</span>
                 </div>
               </td>
@@ -179,14 +179,14 @@
 
               <td class="" style="background-color: #535868bb; color: white;" colspan="2">
                 <div class="input-group py-1 px-2">
-                  <input type="Number" id="percentAssignedWorkstations" class="form-control" aria-label="Assigned Workstations" aria-describedby="percentAssignedWorkstationsUnit">
+                  <input type="Number" id="percentAssignedWorkstations" min="0" max="100" class="form-control" aria-label="Assigned Workstations" aria-describedby="percentAssignedWorkstationsUnit">
                   <span class="input-group-text" id="percentAssignedWorkstationsUnit">%</span>
                 </div>
               </td>
               
               <td class="" style="background-color: #6c8c80b8; color: white;" colspan="2">
                 <div class="input-group py-1 px-2">
-                  <input type="Number" id="percentUnassignedWorkstations" class="form-control" aria-label="Unassigned Workstations" aria-describedby="percentUnassignedWorkstationsUnit">
+                  <input type="Number" id="percentUnassignedWorkstations" min="0" max="100" class="form-control" aria-label="Unassigned Workstations" aria-describedby="percentUnassignedWorkstationsUnit">
                   <span class="input-group-text" id="percentUnassignedWorkstationsUnit">%</span>
                 </div>
               </td>
@@ -466,3 +466,4 @@
 
 <script src="/scripts/user/scenario/headcount/seatsByGroup.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/js/preventNegativeNumber.js"></script>

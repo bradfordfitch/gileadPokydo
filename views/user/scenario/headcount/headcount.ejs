@@ -92,6 +92,7 @@
             placeholder="Department, Team, etc."
             list="departmentNameList"
             type="text" 
+            maxlength="50"
             required />
           <datalist id="departmentNameList">
             <% departmentNames.forEach(function(name) { %>
@@ -107,6 +108,7 @@
             name="department[role]"
             placeholder="IC, Manager, etc."
             list="titleRoleList"
+            maxlength="50"
             type="text" />
           <datalist id="titleRoleList">
             <% departmentRoles.forEach(function(role) { %>

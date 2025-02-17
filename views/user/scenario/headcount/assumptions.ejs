@@ -1,50 +1,6 @@
 <% layout('/layouts/boilerplate') %>
 
-<style>
-  .list-group-item:hover {
-    background-color: lightgray;
-  }
 
-  .menu.nav-link.active {
-    background-color: white !important;
-    color: #838586 !important; /* Ensures this color overrides other color declarations */
-  } 
-
-  .menu.nav-link :hover {
-    font-weight: bold !important;
-    color: white !important; /* Ensures this color overrides other color declarations */
-  } 
-
-  .custom-rounded {
-    border-top-left-radius: 33px;
-    border-top-right-radius: 33px;
-    background-color: aliceblue;
-  }
-
-  .menu.nav-link:hover {
-    background-color: #f8f9fa !important; /* Light gray, example */
-    color: #838586 !important; /* Bootstrap primary color, example */
-    font-weight: bold !important;
-  }
-
-    /* Assuming your .active class has specific styles */
-  .menu.nav-link.active { /* hover-active for visually mimicking active state */
-      background-color: #f8f9fa; /* Active background color */
-      color: #838586; 
-      font-weight: bold;
-  }
-
-  /* Default nav-link style, ensure it matches your non-active state if needed */
-  .menu.nav-link {
-      background-color: transparent; /* Non-active background color */
-      color: white; /* Non-active text color */
-  }
-
-  .menu.nav-link.active.nav-link-inactive {
-    background-color: transparent !important; /* Non-active background color */
-    color: white !important; /* Non-active text color */
-  }
-</style>
 
 <%
 let numWorkstationsOn;
@@ -135,7 +91,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
         <div class="form-group col-lg-3 col-xl-2 pe-xl-5 me-xl-5">
           <label for="floors" class="form-label h5"># of Floor(s)</label>
           <input
-            min="0"
+            min="1"
             type="number"
             class="form-control scenario-setting text-center"
             id="floors"
@@ -996,10 +952,54 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 <!-- <script src="/scripts/searchLogic.js"></script> -->
 <script src="/scripts/user/scenario/headcount/assumptions.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
-
+<script src="/js/preventNegativeNumber.js"></script>
 
 <style>
-  #smallAccordion {
+ #smallAccordion {
     font-size: 1.25rem;
+  }
+
+  .list-group-item:hover {
+    background-color: lightgray;
+  }
+
+  .menu.nav-link.active {
+    background-color: white !important;
+    color: #838586 !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .menu.nav-link :hover {
+    font-weight: bold !important;
+    color: white !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .custom-rounded {
+    border-top-left-radius: 33px;
+    border-top-right-radius: 33px;
+    background-color: aliceblue;
+  }
+
+  .menu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .menu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .menu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  .menu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
   }
 </style>

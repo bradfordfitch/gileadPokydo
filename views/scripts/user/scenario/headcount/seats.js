@@ -147,6 +147,7 @@ async function saveAdvancedIndividual(scenarioId) {
     return;
   }
   lockInputs('advancedIndividual');
+  lockInputs('scenario-setting');
   showAlert('Updating advanced seating assumptions...', 'primary', true);
   console.log("Hit Saved Advanced Individual Assumptions");
 
@@ -196,6 +197,7 @@ async function saveAdvancedIndividual(scenarioId) {
   })
   .finally(() => {
       unlockInputs('advancedIndividual')
+      unlockInputs('scenario-setting');
       endOperation();
   });
 }
@@ -293,6 +295,7 @@ function handleFormChange(event) {
   }
 
   lockInputs('scenario-setting');
+  lockInputs('advancedIndividual');
   const assignedPopulationInput = document.getElementById("assignedPopulationInput");
   const sharingPopulationInput = document.getElementById("sharingPopulationInput");
   const levelOfSharingInput = document.getElementById("levelOfSharingInput");
@@ -335,15 +338,17 @@ function handleFormChange(event) {
       },
       body: JSON.stringify({ defaultSeating: formData, defaultWorkstation: defaultWorkstation.value, defaultOffice: defaultOffice.value, individualAllocation })
   })
-  .then(response => {
-      if (!response.ok) {
-          throw new Error('Network response was not ok');
-      }
-      return response.json();
-  })
+  .then(response => response.json())
   .then(data => {
-      // On successful PUT, perform the GET request
-      return fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/getSeatInfo`);
+    console.log("Data:")
+    console.log(data)
+    if (!data.success) {
+      showAlert(data.message || "Error updating seating assumptions", 'danger');
+      throw new Error(data.message || "Update failed");
+    }
+    showAlert('Seating assumptions updated successfully', 'success');
+    
+    return fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/getSeatInfo`);
   })
   .then(response => {
       if (!response.ok) {
@@ -367,10 +372,12 @@ function handleFormChange(event) {
       showAlert('Seating assumptions updated successfully', 'success');
   })
   .catch(error => {
-      showAlert('Error updating seating assumptions', 'danger');
+    showAlert(error.message || 'Error updating seating assumptions', 'danger');
+    console.error("Seating Update Error:", error);
   })
   .finally(() => {
     unlockInputs('scenario-setting');
+    unlockInputs('advancedIndividual');
     endOperation();
   });
 }
@@ -711,7 +718,7 @@ const lockInputs = (specificClass) => {
   console.log("Locking inputs");
   document.querySelectorAll(`.${specificClass}`).forEach(input => {
     input.disabled = true; // Disable the input
-    console.log("Input disabled: ", input);
+    // console.log("Input disabled: ", input);
   });
 }
 
@@ -719,7 +726,7 @@ const unlockInputs = (specificClass) => {
   console.log("Unlocking inputs");
   document.querySelectorAll(`.${specificClass}`).forEach(input => {
     input.disabled = false; // Enable the input
-    console.log("Input enabled: ", input);
+    // console.log("Input enabled: ", input);
   });
 }
 
@@ -1132,4 +1139,30 @@ messageInput.addEventListener("keydown", (event) => {
         event.preventDefault();
         sendButton.click();
     }
+});
+
+// Prevent Over 100 on Percent Inputs
+document.addEventListener('DOMContentLoaded', () => {
+  const numberInputs = document.querySelectorAll('input[type="number"][max="100"]');
+  
+  numberInputs.forEach(input => {
+    input.addEventListener('input', () => {
+      if (Number(input.value) > 100) {
+        showAlert("Percent inputs can't be over 100%", "warning")
+        input.value = 100;
+      }
+    });
+  });
+
+  // For Advanced Individual
+  document.querySelectorAll("#advancedSeatingAllocationSection .advancedIndividual[max='100']").forEach(input => {
+    input.addEventListener('input', () => {
+      // Limit the value to 100
+      if (Number(input.value) > 100) {
+        input.value = 100;
+      }
+      // Call your existing update function
+      updatePopulationTotal();
+    });
+  });
 });

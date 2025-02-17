@@ -2033,6 +2033,22 @@ app.get("/user/projects/new", checkSession, isLoggedIn, isActive, catchAsync(asy
 app.post("/user/projects", checkSession, isLoggedIn, isActive, checkProjectCap, validateProject, catchAsync(async (req, res) => {
   if(!req.body.project) throw new ExpressError('Invalid project', 400);
 
+  // Check if datePlanning is in the past
+  const today = new Date();
+  const oneYearFromToday = new Date();
+  oneYearFromToday.setFullYear(today.getFullYear() + 1);
+
+  if (req.body.project.datePlanning) {
+    const planningDate = new Date(req.body.project.datePlanning);
+    if (planningDate < today) {
+      req.body.project.datePlanning = oneYearFromToday.toISOString().split('T')[0];
+      req.flash('error', 'The planning date was in the past, so it was set to one year from today.');
+    }
+  } else {
+    // If no date provided, set to one year from today
+    req.body.project.datePlanning = oneYearFromToday.toISOString().split('T')[0];
+  }
+
   // Find User
   const userId = res.locals.currentUser._id;
   const user = await User.findById(userId).populate("account");
@@ -4414,6 +4430,45 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", 
     scenario.designAssumptions.individualAllocation = req.body.individualAllocation;
   } 
 
+  await scenario.save();
+
+  if (scenario.designAssumptions.individualAllocation === 'Advanced') {
+    const assignedCompositionSpaces = scenario.spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && (s.individualComposition.assignedComposition > 0));
+    let assignedComposition = 0;
+
+    if (assignedCompositionSpaces.length > 0) {
+      assignedCompositionSpaces.forEach(space => {
+        // console.log("space: ", space.fullName)
+        // console.log("Composition: ", space.individualComposition.assignedComposition)
+        assignedComposition += Number(space.individualComposition.assignedComposition)
+      })
+    }
+
+    const sharedCompositionSpaces = scenario.spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && (s.individualComposition.sharedComposition > 0));
+    let sharedComposition = 0;
+    
+    if (sharedCompositionSpaces.length > 0) {
+      sharedCompositionSpaces.forEach(space => {
+        // console.log("space: ", space.fullName)
+        // console.log("Composition: ", space.individualComposition.assignedComposition)
+        sharedComposition += Number(space.individualComposition.sharedComposition)
+      })
+    }
+
+    if (scenario.defaultSeating.percentAssigned < 100) {
+      if (assignedComposition !== 100) {
+        return res.status(400).json({ success: false, message: 'Your seating assumptions are not valid, specifically your <strong>assigned composition</strong>. Please update in order to view the program.' });
+      }
+    
+      if (sharedComposition !== 100) {
+        return res.status(400).json({ success: false, message: 'Your seating assumptions are not valid, specifically your <strong>unassigned composition</strong>. Please update in order to view the program.' });
+      }
+    } else {
+      if (assignedComposition !== 100) {
+        return res.status(400).json({ success: false, message: 'Your seating assumptions are not valid, specifically your <strong>assigned composition</strong>. Please update in order to view the program.' });
+      }
+    }
+  }
   
 
   await departments.setupDepartmentSeats(scenario.departments, scenario)
@@ -5239,6 +5294,12 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     req.body.scenario.designAssumptions.numFloors = 1;
   }
 
+  console.log("Body Design Assumptions: ", req.body.scenario.designAssumptions)
+
+  if (!req.body.scenario.designAssumptions.individualAllocation) {
+    req.body.scenario.designAssumptions.individualAllocation = scenario.designAssumptions.individualAllocation
+  }
+
   scenario.designAssumptions = req.body.scenario.designAssumptions;
 
   // if (scenario.flow === "Headcount") {
@@ -5248,7 +5309,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
 
   await scenario.save();
 
-  if (scenario.flow === "Area") {
+  if (scenario.flow === 'Area') {
     scenario = await Scenario.findById(scenarioId)
 
     let workstation = scenario.spaces.id(req.body.defaultWorkstation)
@@ -5266,6 +5327,52 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
 
     await scenario.save();
 
+    console.log("******************")
+    console.log("New Settings saved")
+    console.log("******************")
+
+    if (scenario.designAssumptions.individualAllocation === 'Advanced') {
+      const assignedCompositionSpaces = scenario.spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && (s.individualComposition.assignedComposition > 0));
+      let assignedComposition = 0;
+  
+      if (assignedCompositionSpaces.length > 0) {
+        assignedCompositionSpaces.forEach(space => {
+          // console.log("space: ", space.fullName)
+          // console.log("Composition: ", space.individualComposition.assignedComposition)
+          assignedComposition += Number(space.individualComposition.assignedComposition)
+        })
+      }
+  
+      const sharedCompositionSpaces = scenario.spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && (s.individualComposition.sharedComposition > 0));
+      let sharedComposition = 0;
+      
+      if (sharedCompositionSpaces.length > 0) {
+        sharedCompositionSpaces.forEach(space => {
+          // console.log("space: ", space.fullName)
+          // console.log("Composition: ", space.individualComposition.assignedComposition)
+          sharedComposition += Number(space.individualComposition.sharedComposition)
+        })
+      }
+  
+      if (scenario.defaultSeating.percentAssigned < 100) {
+        if (assignedComposition !== 100) {
+          return res.status(400).json({ success: false, message: 'Your seating assumptions are not valid, specifically your <strong>assigned composition</strong>. Please update in order to view the program.' });
+        }
+      
+        if (sharedComposition !== 100) {
+          return res.status(400).json({ success: false, message: 'Your seating assumptions are not valid, specifically your <strong>unassigned composition</strong>. Please update in order to view the program.' });
+        }
+      } else {
+        if (assignedComposition !== 100) {
+          return res.status(400).json({ success: false, message: 'Your seating assumptions are not valid, specifically your <strong>assigned composition</strong>. Please update in order to view the program.' });
+        }
+      }
+    }
+  }
+
+  
+
+  if (scenario.flow === "Area") {
     scenario = await Scenario.findById(scenarioId)
 
     const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
@@ -5986,6 +6093,60 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
   }
 
+  // If Advanced Individual Seating and Incomplete Info, Redirect
+  if (scenario.designAssumptions.individualAllocation === 'Advanced') {
+    const assignedCompositionSpaces = scenario.spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && (s.individualComposition.assignedComposition > 0));
+    let assignedComposition = 0;
+
+    if (assignedCompositionSpaces.length > 0) {
+      assignedCompositionSpaces.forEach(space => {
+        console.log("space: ", space.fullName)
+        console.log("Composition: ", space.individualComposition.assignedComposition)
+        assignedComposition += Number(space.individualComposition.assignedComposition)
+      })
+    } else {
+      console.log("No assigned composition spaces.")
+    }
+
+    const sharedCompositionSpaces = scenario.spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && (s.individualComposition.sharedComposition > 0));
+    let sharedComposition = 0;
+    
+    if (sharedCompositionSpaces.length > 0) {
+      sharedCompositionSpaces.forEach(space => {
+        console.log("space: ", space.fullName)
+        console.log("Composition: ", space.individualComposition.assignedComposition)
+        sharedComposition += Number(space.individualComposition.sharedComposition)
+      })
+    } else {
+      console.log("No shared composition spaces")
+    }
+
+    console.log("Assigned Composition: ", assignedComposition)
+    console.log("Shared Composition: ", sharedComposition)
+
+    if (scenario.defaultSeating.percentAssigned < 100) {
+      console.log("Not 100% assigned")
+      if (scenario.defaultSeating.percentAssigned > 0) {
+        console.log("Not 100% shared either")
+        if (assignedComposition !== 100) {
+          req.flash('error', "Your seating assumptions are not valid, specifically your assigned composition. Please update in order to view the program.");
+          return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`);
+        }
+      }
+
+      if (sharedComposition !== 100) {
+        req.flash('error', "Your seating assumptions are not valid, specifically your unassigned composition. Please update in order to view the program.");
+        return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`);
+      }
+    } else {
+      console.log("100% assigned")
+      if (assignedComposition !== 100) {
+        req.flash('error', "Your seating assumptions are not valid, specifically your assigned composition. Please update in order to view the program.");
+        return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`);
+      }
+    }
+  }
+
   const { spaces } = scenario;
 
   const spacesWithQty = spaces.filter((space) => {
@@ -6396,6 +6557,55 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
   if(!scenario) {
     req.flash('error', "Cannot find that scenario");
     return res.redirect(`/user/projects/${projectId}`);
+  }
+
+  if (scenario.designAssumptions.individualAllocation === 'Advanced') {
+    const assignedCompositionSpaces = scenario.spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && (s.individualComposition.assignedComposition > 0));
+    let assignedComposition = 0;
+
+    if (assignedCompositionSpaces.length > 0) {
+      assignedCompositionSpaces.forEach(space => {
+        console.log("space: ", space.fullName)
+        console.log("Composition: ", space.individualComposition.assignedComposition)
+        assignedComposition += Number(space.individualComposition.assignedComposition)
+      })
+    }
+
+    const sharedCompositionSpaces = scenario.spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && (s.individualComposition.sharedComposition > 0));
+    let sharedComposition = 0;
+    
+    if (sharedCompositionSpaces.length > 0) {
+      sharedCompositionSpaces.forEach(space => {
+        console.log("space: ", space.fullName)
+        console.log("Composition: ", space.individualComposition.assignedComposition)
+        sharedComposition += Number(space.individualComposition.sharedComposition)
+      })
+    }
+
+    // console.log("Assigned Composition: ", assignedComposition)
+    // console.log("Shared Composition: ", sharedComposition)
+
+    if (scenario.defaultSeating.percentAssigned < 100) {
+      console.log("Not 100% assigned")
+      if (scenario.defaultSeating.percentAssigned > 0) {
+        console.log("Not 100% shared either")
+        if (assignedComposition !== 100) {
+          req.flash('error', "Your seating assumptions are not valid, specifically your assigned composition. Please update in order to view the program.");
+          return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/area`);
+        }
+      }
+
+      if (sharedComposition !== 100) {
+        req.flash('error', "Your seating assumptions are not valid, specifically your unassigned composition. Please update in order to view the program.");
+        return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/area`);
+      }
+    } else {
+      console.log("100% assigned")
+      if (assignedComposition !== 100) {
+        req.flash('error', "Your seating assumptions are not valid, specifically your assigned composition. Please update in order to view the program.");
+        return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/area`);
+      }
+    }
   }
 
   const user = await User.findById(req.user._id).populate("account")
@@ -8597,7 +8807,14 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
     attributes,
     categoryColors: masterScenario.categoryColors,
     categoryOrder: masterScenario.categoryOrder,
-    isDefault: true
+    isDefault: true,
+    openCirculation: masterScenario.designAssumptions.openCirculation, 
+    enclosedCirculation: masterScenario.designAssumptions.enclosedCirculation, 
+    lossFactor: masterScenario.designAssumptions.lossFactor,
+    dsr: masterScenario.defaultSeating.dsr,
+    percentAssigned: masterScenario.defaultSeating.percentAssigned,
+    targetCollaborationRatio: masterScenario.designAssumptions.targetCollaborationRatio,
+    percentEnclosedCollaboration: masterScenario.designAssumptions.percentEnclosedCollaboration,
   });
 }));
 
@@ -9177,7 +9394,12 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verif
     categoryOrder: scenario.categoryOrder,
     isDefault,
     presets,
-    unitOfMeasurement
+    unitOfMeasurement, 
+    openCirculation: scenario.designAssumptions.openCirculation, 
+    enclosedCirculation: scenario.designAssumptions.enclosedCirculation, 
+    lossFactor: scenario.designAssumptions.lossFactor,
+    dsr: scenario.defaultSeating.dsr,
+    percentAssigned: scenario.defaultSeating.percentAssigned
   });
 
 }));

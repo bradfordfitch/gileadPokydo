@@ -77,7 +77,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   <label for="floors" class="form-label h4 text-center"># of Floor(s)</label>
                   <input
                   type="number"
-                  min="0"
+                  min="1"
                   class="form-control scenario-setting m-0 py-1 text-center"
                   id="floors"
                   name="scenario[designAssumptions][numFloors]"
@@ -1330,6 +1330,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 
 <script src="/scripts/user/scenario/area/assumptions.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/js/preventNegativeNumber.js"></script>
 
 
 

@@ -1,64 +1,6 @@
 <% layout('layouts/boilerplate') %>
 
-<style>
-  li:hover {
-    background-color: lightgray;
-  }
 
-  .list-group-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-  }
-  
-  .left-content {
-      display: flex;
-      align-items: center;
-  }
-
-
-  .quantity-controls {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .change-qty {
-    cursor: pointer;
-    width: 20px;
-    height: 20px;
-    background: #f2f2f2;
-    border-radius: 4px;
-    padding: 8px;
-    border: 1px solid #ddd;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    user-select: none; /* prevent text selection */
-  }
-
-  .qty-input {
-    width: 35px; /* Adjust the width to your preference */
-    height: 20px;
-    font-size: 12px; /* Adjust the font size to your preference */
-    align-items: center;
-  }
-
-  .change-qty {
-    min-width: 20px; /* Adjust the min-width to keep the buttons small */
-  }
-
-  input::-webkit-outer-spin-button,
-  input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-
-  /* Firefox */
-  input[type=number] {
-    -moz-appearance: textfield;
-  }
-</style>
 
 <div id="videoContainer" style="display:none;">
   <i id="closeButton" class="bi bi-x-circle" style="position:absolute; top:0; right:10px; cursor:pointer;"></i>
@@ -113,13 +55,14 @@
             class="form-control noSpecialCharacter"
             id="name"
             name="space[name]"
+            maxlength="60"
             required
             />
           <div class="invalid-feedback">Space must have a name</div>
         </div>
         <div class="col-md-6 col-xl-3 mb-3">
           <label for="category" class="form-label">Category <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
-          <input type="text" class="form-control noSpecialCharacter" id="category" name="space[category]" list="categoryList" required/>
+          <input type="text" maxlength="40" class="form-control noSpecialCharacter" id="category" name="space[category]" list="categoryList" required/>
           <datalist id="categoryList">
             <% for (const category in categoryMap) { %>
               <option value="<%= category %>">
@@ -129,7 +72,7 @@
         </div>
         <div class="col-md-6 col-xl-3">
           <label for="subcategory" class="form-label">Subcategory <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
-          <input type="text" class="form-control noSpecialCharacter" id="subcategory" name="space[subcategory]" list="subcategoryList" />
+          <input type="text" maxlength="40" class="form-control noSpecialCharacter" id="subcategory" name="space[subcategory]" list="subcategoryList" />
           <datalist id="subcategoryList">
             
           </datalist>
@@ -141,6 +84,7 @@
             class="form-control noSpecialCharacter"
             id="style"
             name="space[style]"
+            maxlength="60"
             />
         </div>
       </div>
@@ -148,7 +92,7 @@
       <div class="row">
         <div class="col-12">
           <label for="description" class="form-label mt-3">Description</label>
-          <textarea class="form-control" id="description" name="space[description]" rows="3"></textarea>
+          <textarea class="form-control" maxlength="800" id="description" name="space[description]" rows="3"></textarea>
         </div>
       </div>
 
@@ -588,12 +532,70 @@
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/scripts/preventDoubleFormSubmit.js"></script>
+<script src="/js/preventNegativeNumber.js"></script>
 
 <style>
-  .card-header {
+.card-header {
   display: flex; /* This makes it a flex container */
   justify-content: space-between; /* This separates the title and the button */
   align-items: center; /* This vertically centers the items in the container */
 }
 
+  li:hover {
+    background-color: lightgray;
+  }
+
+  .list-group-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+  }
+  
+  .left-content {
+      display: flex;
+      align-items: center;
+  }
+
+
+  .quantity-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .change-qty {
+    cursor: pointer;
+    width: 20px;
+    height: 20px;
+    background: #f2f2f2;
+    border-radius: 4px;
+    padding: 8px;
+    border: 1px solid #ddd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none; /* prevent text selection */
+  }
+
+  .qty-input {
+    width: 35px; /* Adjust the width to your preference */
+    height: 20px;
+    font-size: 12px; /* Adjust the font size to your preference */
+    align-items: center;
+  }
+
+  .change-qty {
+    min-width: 20px; /* Adjust the min-width to keep the buttons small */
+  }
+
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* Firefox */
+  input[type=number] {
+    -moz-appearance: textfield;
+  }
 </style>

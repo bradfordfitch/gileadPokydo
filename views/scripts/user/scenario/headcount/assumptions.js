@@ -69,7 +69,7 @@ function preventBlankInputs () {
     enclosedCirculation = enclosedCircInput.value
   }
 
-  if (!lossFactorInput.value || lossFactorInput.value === '0') {
+  if (!lossFactorInput.value) {
     lossFactorInput.value = parseFloat(lossFactor)
     somethingWasBlank = true;
   } else {
@@ -3106,4 +3106,18 @@ messageInput.addEventListener("keydown", (event) => {
         event.preventDefault();
         sendButton.click();
     }
+});
+
+// Prevent Over 100 on Percent Inputs
+document.addEventListener('DOMContentLoaded', () => {
+  const numberInputs = document.querySelectorAll('input[type="number"][max="60"]');
+  
+  numberInputs.forEach(input => {
+    input.addEventListener('input', () => {
+      if (Number(input.value) > 60) {
+        showAlert("These inputs can't be over 60%", "warning")
+        input.value = 60;
+      }
+    });
+  });
 });

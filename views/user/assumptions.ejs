@@ -1,87 +1,6 @@
 <% layout('/layouts/boilerplate') %>
 
-<style>
-  .list-group-item:hover {
-    background-color: lightgray;
-  }
 
-  .menu.nav-link :hover {
-    font-weight: bold !important;
-    color: white !important; /* Ensures this color overrides other color declarations */
-  } 
-
-  .custom-rounded {
-    border-top-left-radius: 33px;
-    border-top-right-radius: 33px;
-    background-color: aliceblue;
-  }
-
-  .menu.nav-link:hover {
-    background-color: #f8f9fa !important; /* Light gray, example */
-    color: #838586 !important; /* Bootstrap primary color, example */
-    font-weight: bold !important;
-  }
-
-    /* Assuming your .active class has specific styles */
-  .menu.nav-link.active { /* hover-active for visually mimicking active state */
-      background-color: #f8f9fa; /* Active background color */
-      color: #838586; 
-      font-weight: bold;
-  }
-
-  /* Default nav-link style, ensure it matches your non-active state if needed */
-  .menu.nav-link {
-      background-color: transparent; /* Non-active background color */
-      color: white; /* Non-active text color */
-  }
-
-  .menu.nav-link.active.nav-link-inactive {
-    background-color: transparent !important; /* Non-active background color */
-    color: white !important; /* Non-active text color */
-  }
-
-  .accordion-item.dragging {
-    opacity: .5;
-    background-color: #e9ecef;
-  }
-
-  .scrollspy-example {
-    position: relative;
-    max-height: calc(60vh - 70px); /* Adjust if necessary for your header/footer */
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
-        
-  .card-img-top {
-    height: 200px;
-    width: 100%;
-    object-fit: cover; /* This will ensure the image covers the entire area while maintaining its aspect ratio */
-    border-radius: 1%;
-  }
-
-  .card-placeholder {
-    height: 200px;
-    width: 100%;
-    background-color: #6c757d; /* Secondary color for the placeholder */
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 1%;
-  }
-
-  .component-details-img {
-    height: 300px;
-    width: 100%;
-    object-fit: cover; /* This will ensure the image covers the entire area while maintaining its aspect ratio */
-  }
-
-  .linked-spaces {
-    max-height: 200px;
-    overflow-y: auto;
-  } 
-
-</style>
 
 <div 
   id="data" 
@@ -95,6 +14,13 @@
   data-numOfficesOn="<%= numOfficesOn %>"
   categoryColors="<%= JSON.stringify(categoryColors) %>"
   scenarioId="<% scenarioId %>"
+  openCirculation="<%= openCirculation %>"
+  enclosedCirculation="<%= enclosedCirculation %>"
+  lossFactor="<%= lossFactor %>"
+  targetCollaborationRatio="<%= targetCollaborationRatio %>"
+  percentEnclosedCollaboration="<%= percentEnclosedCollaboration %>"
+  dsr="<%= dsr %>"
+  percentAssigned="<%=  %>"
   >
 </div>
 
@@ -861,7 +787,7 @@
                                                     <% if (meetingRooms[i].composition && meetingRooms[i].composition > 0) { %>
                                                       <td class="table-active pb-1 leftRightBottomBorder">
                                                       <div class="input-group">
-                                                          <input space-id="<%= meetingRooms[i]._id %>" id="meetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= Math.round(meetingRooms[i].composition) %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                                          <input space-id="<%= meetingRooms[i]._id %>" id="meetingRoomComp<%= i %>" type="number" min="0" max="100" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= Math.round(meetingRooms[i].composition) %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
                                                           <span class="input-group-text" id="basic-addon2">%</span>
                                                       </div>  
                                                       <p id="meetingRoomExplainer<%= i %>" class="halfP my-0 text-center"><%= Math.round(meetingRooms[i].composition) %>% of <u>meeting room seats</u> will be a <%= meetingRooms[i].fullName %></p>
@@ -869,7 +795,7 @@
                                                       <% } else {%>
                                                         <td class="table-active pb-1 leftRightBottomBorder">
                                                         <div class="input-group">
-                                                            <input space-id="<%= meetingRooms[i]._id %>" id="missingMeetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= meetingRooms.length > 0 ? Math.round(100 / meetingRooms.length) : 0 %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                                            <input space-id="<%= meetingRooms[i]._id %>" id="missingMeetingRoomComp<%= i %>" min="0" max="100" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= meetingRooms.length > 0 ? Math.round(100 / meetingRooms.length) : 0 %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
                                                             <span class="input-group-text" id="basic-addon2">%</span>
                                                         </div>
                                                         <p id="meetingRoomExplainer<%= i %>" class="my-0 text-center halfP">Missing composition. Currently using a placeholder.</p>
@@ -923,7 +849,7 @@
                                                   <% if (openCollab[i].composition && openCollab[i].composition > 0) { %>
                                                     <td class="table-active pb-1 leftRightBottomBorder">
                                                         <div class="input-group">
-                                                        <input space-id="<%= openCollab[i]._id %>" type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= Math.round(openCollab[i].composition)  %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                                                        <input space-id="<%= openCollab[i]._id %>" type="number" min="0" max="100" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= Math.round(openCollab[i].composition)  %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                                                         <span class="input-group-text" id="basic-addon2">%</span>
                                                         </div>
                                                         <p id="openCollabExplainer<%= i %>" class="my-0 halfP text-center"><%= Math.round(openCollab[i].composition) %>% of <u>open collaboration seats</u> will be a <%= openCollab[i].fullName %></p>
@@ -931,7 +857,7 @@
                                                   <% } else { %>
                                                       <td class="table-active pb-1 leftRightBottomBorder">
                                                           <div class="input-group">
-                                                          <input space-id="<%= openCollab[i]._id %>" type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= openCollab.length > 0 ? Math.round(100 / openCollab.length) : 0 %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition  collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                                                          <input space-id="<%= openCollab[i]._id %>" type="number" min="0" max="100" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= openCollab.length > 0 ? Math.round(100 / openCollab.length) : 0 %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition  collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                                                           <span class="input-group-text" id="basic-addon2">%</span>
                                                           </div>  
                                                           <p id="openCollabExplainer<%= i %>" class="my-0 halfP text-center">Missing composition. Currently using a placeholder.</p>
@@ -1548,7 +1474,7 @@
         <h2 class="modal-title">Rename Assumptions</h2>
       </div>
       <div class="modal-body">
-          <input type="text" class="form-control noSpecialCharacter" id="newName" placeholder="Enter new name">
+          <input type="text" class="form-control noSpecialCharacter" maxlength="60" id="newName" placeholder="Enter new name">
           <div id="error-message" style="color: red; display: none;">Please enter a name.</div>
       </div>
       <div class="modal-footer">
@@ -1620,3 +1546,87 @@
 <script src="/scripts/searchLogic.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/noSpecialCharacter.js"></script>
+<script src="/js/preventNegativeNumber.js"></script>
+
+<style>
+  .list-group-item:hover {
+    background-color: lightgray;
+  }
+
+  .menu.nav-link :hover {
+    font-weight: bold !important;
+    color: white !important; /* Ensures this color overrides other color declarations */
+  } 
+
+  .custom-rounded {
+    border-top-left-radius: 33px;
+    border-top-right-radius: 33px;
+    background-color: aliceblue;
+  }
+
+  .menu.nav-link:hover {
+    background-color: #f8f9fa !important; /* Light gray, example */
+    color: #838586 !important; /* Bootstrap primary color, example */
+    font-weight: bold !important;
+  }
+
+    /* Assuming your .active class has specific styles */
+  .menu.nav-link.active { /* hover-active for visually mimicking active state */
+      background-color: #f8f9fa; /* Active background color */
+      color: #838586; 
+      font-weight: bold;
+  }
+
+  /* Default nav-link style, ensure it matches your non-active state if needed */
+  .menu.nav-link {
+      background-color: transparent; /* Non-active background color */
+      color: white; /* Non-active text color */
+  }
+
+  .menu.nav-link.active.nav-link-inactive {
+    background-color: transparent !important; /* Non-active background color */
+    color: white !important; /* Non-active text color */
+  }
+
+  .accordion-item.dragging {
+    opacity: .5;
+    background-color: #e9ecef;
+  }
+
+  .scrollspy-example {
+    position: relative;
+    max-height: calc(60vh - 70px); /* Adjust if necessary for your header/footer */
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+        
+  .card-img-top {
+    height: 200px;
+    width: 100%;
+    object-fit: cover; /* This will ensure the image covers the entire area while maintaining its aspect ratio */
+    border-radius: 1%;
+  }
+
+  .card-placeholder {
+    height: 200px;
+    width: 100%;
+    background-color: #6c757d; /* Secondary color for the placeholder */
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 1%;
+  }
+
+  .component-details-img {
+    height: 300px;
+    width: 100%;
+    object-fit: cover; /* This will ensure the image covers the entire area while maintaining its aspect ratio */
+  }
+
+  .linked-spaces {
+    max-height: 200px;
+    overflow-y: auto;
+  } 
+
+</style>

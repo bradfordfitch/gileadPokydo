@@ -81,23 +81,35 @@ document.addEventListener("DOMContentLoaded", () => {
     })
 
     percentAssignedOffices.addEventListener("input", () => {
-        const percentAssignedOffices = document.getElementById("percentAssignedOffices");
-        balanceAssignedCompositionOfficeToWorkstation(percentAssignedOffices.value);
+      const percentAssignedOffices = document.getElementById("percentAssignedOffices");
+      if (Number(percentAssignedOffices.value) > 100) {
+          percentAssignedOffices.value = 100;
+      }
+      balanceAssignedCompositionOfficeToWorkstation(percentAssignedOffices.value);  
     })
 
     percentAssignedWorkstations.addEventListener("input", () => {
-        const percentAssignedWorkstations = document.getElementById("percentAssignedWorkstations");
-        balanceAssignedCompositionWorkstationToOffice(percentAssignedWorkstations.value);
+      const percentAssignedWorkstations = document.getElementById("percentAssignedWorkstations");
+      if (Number(percentAssignedWorkstations.value) > 100) {
+          percentAssignedWorkstations.value = 100;
+      }
+      balanceAssignedCompositionWorkstationToOffice(percentAssignedWorkstations.value);
     })
 
     percentUnassignedOffices.addEventListener("input", () => {
-        const percentUnassignedOffices = document.getElementById("percentUnassignedOffices");
-        balanceUnassignedCompositionOfficeToWorkstation(percentUnassignedOffices.value);
+      const percentUnassignedOffices = document.getElementById("percentUnassignedOffices");
+      if (Number(percentUnassignedOffices.value) > 100) {
+          percentUnassignedOffices.value = 100;
+      }
+      balanceUnassignedCompositionOfficeToWorkstation(percentUnassignedOffices.value);
     })
 
     percentUnassignedWorkstations.addEventListener("input", () => {
-        const percentUnassignedWorkstations = document.getElementById("percentUnassignedWorkstations");
-        balanceUnassignedCompositionWorkstationToOffice(percentUnassignedWorkstations.value);
+      const percentUnassignedWorkstations = document.getElementById("percentUnassignedWorkstations");
+      if (Number(percentUnassignedWorkstations.value) > 100) {
+          percentUnassignedWorkstations.value = 100;
+      }
+      balanceUnassignedCompositionWorkstationToOffice(percentUnassignedWorkstations.value);
     })
 
     planningHeadcount.addEventListener("input", () => {
@@ -105,7 +117,10 @@ document.addEventListener("DOMContentLoaded", () => {
     })
 
     percentAssigned.addEventListener("input", () => {
-        headcountOrAssignmentChange();
+      if (Number(percentAssigned.value) > 100) {
+          percentAssigned.value = 100;
+      }
+      headcountOrAssignmentChange();
     })
 
     document.querySelectorAll(".counts").forEach(c => {
@@ -1198,3 +1213,18 @@ const createPutObjectsFromDepartment = (department) => {
       }
   };
 };
+
+
+// Prevent Over 100 on Percent Inputs
+document.addEventListener('DOMContentLoaded', () => {
+  const numberInputs = document.querySelectorAll('input[type="number"][max="100"]');
+  
+  numberInputs.forEach(input => {
+    input.addEventListener('input', () => {
+      if (Number(input.value) > 100) {
+        showAlert("Percent inputs can't be over 100%", "warning")
+        input.value = 100;
+      }
+    });
+  });
+});

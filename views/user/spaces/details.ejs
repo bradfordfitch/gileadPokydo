@@ -1,66 +1,6 @@
 <% layout('layouts/boilerplate') %>
 
-<style>
-  li:hover {
-    background-color: lightgray;
-  }
 
-  .list-group-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-  }
-  
-  .left-content {
-      display: flex;
-      align-items: center;
-  }
-
-
-  .quantity-controls {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .change-qty {
-    cursor: pointer;
-    width: 20px;
-    height: 20px;
-    background: #f2f2f2;
-    border-radius: 4px;
-    padding: 8px;
-    border: 1px solid #ddd;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    user-select: none; /* prevent text selection */
-  }
-
-  .qty-input {
-    width: 35px; /* Adjust the width to your preference */
-    height: 20px;
-    font-size: 12px; /* Adjust the font size to your preference */
-    align-items: center;
-  }
-
-  .change-qty {
-    min-width: 20px; /* Adjust the min-width to keep the buttons small */
-  }
-
-  input::-webkit-outer-spin-button,
-  input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-
-  /* Firefox */
-  input[type=number] {
-    -moz-appearance: textfield;
-  }
-
-
-</style>
 
 <div id="videoContainer" style="display:none;">
   <i id="closeButton" class="bi bi-x-circle" style="position:absolute; top:0; right:10px; cursor:pointer;"></i>
@@ -158,6 +98,7 @@
             id="name"
             name="space[name]"
             value="<%= space.name %>" 
+            maxlength="60"
             required />
           <div class="invalid-feedback">
             A space must have a name.
@@ -173,6 +114,7 @@
             name="space[category]"
             value="<%= space.category %>" 
             list="categoryList"
+            maxlength="40"
             required/>
             <datalist id="categoryList">
               <% for (const category in categoryMap) { %>
@@ -192,6 +134,7 @@
             id="subcategory"
             name="space[subcategory]"
             list="subcategoryList"
+            maxlength="40"
             value="<%= space.subcategory %>"
              />
              <datalist id="subcategoryList">
@@ -206,13 +149,14 @@
             class="form-control noSpecialCharacter"
             id="style"
             name="space[style]"
+            maxlength="60"
             value="<%= space.style %>" />
         </div>
       </div>
 
       <div class="col-12">
         <label for="description" class="form-label mt-3">Description</label>
-        <textarea class="form-control" id="description" name="space[description]" rows="3"><%= space.description ? space.description : '' %></textarea>
+        <textarea class="form-control" maxlength="800" id="description" name="space[description]" rows="3"><%= space.description ? space.description : '' %></textarea>
       </div>
 
       <hr class="my-4">
@@ -698,6 +642,68 @@
       </div>
     </div>
 
+    <style>
+      li:hover {
+        background-color: lightgray;
+      }
+    
+      .list-group-item {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+      }
+      
+      .left-content {
+          display: flex;
+          align-items: center;
+      }
+    
+    
+      .quantity-controls {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+    
+      .change-qty {
+        cursor: pointer;
+        width: 20px;
+        height: 20px;
+        background: #f2f2f2;
+        border-radius: 4px;
+        padding: 8px;
+        border: 1px solid #ddd;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        user-select: none; /* prevent text selection */
+      }
+    
+      .qty-input {
+        width: 35px; /* Adjust the width to your preference */
+        height: 20px;
+        font-size: 12px; /* Adjust the font size to your preference */
+        align-items: center;
+      }
+    
+      .change-qty {
+        min-width: 20px; /* Adjust the min-width to keep the buttons small */
+      }
+    
+      input::-webkit-outer-spin-button,
+      input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+    
+      /* Firefox */
+      input[type=number] {
+        -moz-appearance: textfield;
+      }
+    
+    
+    </style>
+
 
 <div id="data-container" 
      data-unitOfMeasurement="<%= space.size?.unitOfMeasurement ?? '' %>"
@@ -716,3 +722,4 @@
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/scripts/preventDoubleFormSubmit.js"></script>
+<script src="/js/preventNegativeNumber.js"></script>

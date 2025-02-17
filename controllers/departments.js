@@ -75,16 +75,16 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
         const workstationsWithComposition = scenario.spaces.filter(s => s.subcategory === 'Workstation' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0));
         const officesWithComposition = scenario.spaces.filter(s => s.subcategory === 'Office' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0));
     
-        const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-        const assignedPopulation = department.planningHeadcount - sharingPopulation;
+        const assignedPopulation = Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+        const sharingPopulation = department.planningHeadcount - assignedPopulation;
     
-        console.log("Sharing Population: ", sharingPopulation)
-        console.log("Assigned Population: ", assignedPopulation)
+        // console.log("Sharing Population: ", sharingPopulation)
+        // console.log("Assigned Population: ", assignedPopulation)
     
         const assignedSeats = assignedPopulation;
         const sharedSeats = Math.floor(sharingPopulation / dsr);
     
-        console.log("Shared Seats: ", sharedSeats)
+        // console.log("Shared Seats: ", sharedSeats)
     
         department.seats.offices.assigned = 0;
         department.seats.workstations.assigned = 0;
@@ -109,8 +109,8 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
             const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100);
             const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100);
     
-            // console.log("Assigned Qty: ", assignedQty)
-            // console.log("Shared Qty: ", sharedQty)
+            console.log("Assigned Qty: ", assignedQty)
+            console.log("Shared Qty: ", sharedQty)
             
             department.seats.workstations.assigned += assignedQty;
             department.seats.workstations.shared += sharedQty;
@@ -125,7 +125,7 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
             department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
         });
 
-        console.log("Highest workstation: ",highestWorkstationComposition)
+        // console.log("Highest workstation: ",highestWorkstationComposition)
     
         officesWithComposition.forEach(space => {
             const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100);

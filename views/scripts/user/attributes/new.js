@@ -102,7 +102,8 @@ function handleSpaceToggle(event) {
 }
 
 function updateHiddenInputs() {
-    const form = document.querySelector('form');
+    const form = document.getElementById("newAttributeForm");
+    // const form = document.querySelector('form');
     // Remove existing hidden inputs for attributes
     document.querySelectorAll('input[name="associatedSpaces[]"]').forEach(input => input.remove());
   
@@ -117,7 +118,7 @@ function updateHiddenInputs() {
 }
 
 function setupFormSubmission() {
-    const form = document.querySelector('form');
+    const form = document.getElementById("newAttributeForm");
     form.addEventListener('submit', updateHiddenInputs);
 }
 
@@ -177,7 +178,7 @@ function updateTooltip(element, message) {
 // }
 
 function addHiddenInputForSpace(spaceId) {
-    const form = document.querySelector('form');
+    const form = document.getElementById("newAttributeForm");
     let input = document.querySelector(`input[type="hidden"][value="${spaceId}"]`);
     if (!input) {
         input = document.createElement('input');
@@ -196,7 +197,7 @@ function removeHiddenInputForSpace(spaceId) {
 }
 
 function setupFormSubmission() {
-    const form = document.querySelector('form');
+    const form = document.getElementById("newAttributeForm");
     form.addEventListener('submit', (event) => {
         // Remove existing dummy input if any
         const existingDummyInput = document.querySelector('input[name="associatedSpaces[]"][value="none"]');
@@ -251,7 +252,7 @@ const showAlert = (message, type, isLoading = false) => {
 
 // Remove Query String
 document.addEventListener("DOMContentLoaded", () => {
-    const form = document.querySelector('form'); // Select the form
+    const form = document.getElementById("newAttributeForm"); // Select the form
 
     form.addEventListener('submit', (event) => {
         const linkInput = document.getElementById('attributeLink');

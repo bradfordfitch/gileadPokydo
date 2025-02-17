@@ -18,6 +18,28 @@ const areaPerFloor = document.getElementById("data").getAttribute("areaPerFloor"
 let assignedTotal = 0;
 let sharedTotal = 0;
 
+// Protect Target Area Field
+document.addEventListener('DOMContentLoaded', () => {
+  const input = document.getElementById('targetArea');
+
+  // On keydown: Only allow numbers (0-9), Backspace, Delete, Arrow keys
+  input.addEventListener('keydown', (e) => {
+    const allowedKeys = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'];
+    
+    if (
+      !allowedKeys.includes(e.key) && // Allow basic keys
+      !/^[0-9]$/.test(e.key) // Allow only digits
+    ) {
+      e.preventDefault();
+    }
+  });
+
+  // On input: Remove any invalid pasted content
+  input.addEventListener('input', () => {
+    input.value = input.value.replace(/[^0-9]/g, ''); // Strip non-numeric characters
+  });
+});
+
 // Current State of Certain Inputs (used for preventing blanks)
 let numFloors = document.getElementById("data").getAttribute("numFloors");
 let openCirculation = document.getElementById("data").getAttribute("openCirculation");
@@ -89,7 +111,7 @@ function preventBlankInputs () {
     enclosedCirculation = enclosedCircInput.value
   }
 
-  if (!lossFactorInput.value || lossFactorInput.value === '0') {
+  if (!lossFactorInput.value) {
     lossFactorInput.value = parseFloat(lossFactor)
     somethingWasBlank = true;
   } else {
@@ -2313,23 +2335,33 @@ function updateLevelOfSharing(value) {
         body: JSON.stringify(scenarioData),
     })
     .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        console.log("ASSUMPTIONS UPDATED");
-        return response.json(); // Process the response from the PUT request
+      return response.json().then(data => ({
+          status: response.status,
+          ok: response.ok,
+          body: data
+      }));
     })
-    .then(data => {
-        showAlert('Scenario assumption updated successfully', 'success');
-        
-        // Initial fetch to potentially allow backend processes to complete
-        const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/area`;
-        return fetch(urlGet, {
-            method: 'GET',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
-            }
-        });
+    .then(({ status, ok, body }) => {
+      console.log("data:", body);
+  
+      // Check for backend success message
+      if (!ok || !body.success) {
+          showAlert(body.message || 'Error updating scenario settings', 'danger');
+          unlockInputs('scenario-setting');
+          endOperation();
+          throw new Error(body.message || `HTTP Error ${status}`);
+      }
+
+      showAlert('Scenario assumption updated successfully', 'success');
+      
+      // Initial fetch to potentially allow backend processes to complete
+      const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/area`;
+      return fetch(urlGet, {
+          method: 'GET',
+          headers: {
+              'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
+          }
+      });
     })
     .then(response => response.json()) // Assuming this fetch is successful but might not get the latest
     .then(data => {
@@ -2677,8 +2709,10 @@ function updateLevelOfSharing(value) {
       showAlert('Scenario settings updated', 'success');
     })
     .catch(error => {
-        showAlert('Error updating scenario settings', 'danger');
-        console.error("Error:", error);
+      // Check if the error was thrown with a custom message
+      const errorMessage = error.message || 'Error updating scenario settings';
+      showAlert(errorMessage, 'danger');
+      console.error("Error:", error);
     })
     .finally(() => {
       unlockInputs('scenario-setting')
@@ -3749,4 +3783,40 @@ messageInput.addEventListener("keydown", (event) => {
         event.preventDefault();
         sendButton.click();
     }
+});
+
+// Prevent Over 100 on Percent Inputs
+document.addEventListener('DOMContentLoaded', () => {
+  const numberInputs = document.querySelectorAll('input[type="number"][max="100"]');
+  
+  numberInputs.forEach(input => {
+    input.addEventListener('input', () => {
+      if (Number(input.value) > 100) {
+        showAlert("Percent inputs can't be over 100%", "warning")
+        input.value = 100;
+      }
+    });
+  });
+
+  const factors = document.querySelectorAll('input[type="number"][max="60"]');
+  factors.forEach(input => {
+    input.addEventListener('input', () => {
+      if (Number(input.value) > 60) {
+        showAlert("These inputs can't be over 60%", "warning")
+        input.value = 60;
+      }
+    });
+  });
+
+  // For Advanced Individual
+  document.querySelectorAll("#advancedSeatingAllocationSection .advancedIndividual[max='100']").forEach(input => {
+    input.addEventListener('input', () => {
+      // Limit the value to 100
+      if (Number(input.value) > 100) {
+        input.value = 100;
+      }
+      // Call your existing update function
+      updatePopulationTotal();
+    });
+  });
 });

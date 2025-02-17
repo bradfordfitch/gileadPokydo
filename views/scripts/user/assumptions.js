@@ -276,8 +276,6 @@ const updateCategoryColor = async () => {
   
 }
 
-
-
 const setFilterListeners = () => {
   document.querySelectorAll(".filterSubcategory").forEach(subcategoryFilter => {
     subcategoryFilter.addEventListener("click", () => filterSubcategory(subcategoryFilter));
@@ -496,6 +494,20 @@ async function saveChangesAndRedirect(scenarioId) {
 
   lockInputs("scenario-setting");
   showAlert('Updating assumptions...', 'primary', true);
+
+  const somethingWasBlank = preventBlankInputs();
+
+  if (somethingWasBlank) {
+    showAlert("Please don't leave assumptions blank.", 'warning');
+    unlockInputs('scenario-setting');
+    endOperation();
+    return
+  } else {
+    console.log("Nothing was blank")
+  }
+
+
+
   console.log("HIT SAVE CHANGES AND REDIRECT")
     // Prevent the default form submission
     // event.preventDefault();
@@ -1431,7 +1443,7 @@ function updateMeetingRoomsTable(meetingRooms, target) {
       const compositionInputId = isMissingComposition ? `missingMeetingRoomComp${i}` : `meetingRoomComp${i}`;
       compositionTd.innerHTML = `
           <div class="input-group">
-              <input space-id="${room._id}" id="${compositionInputId}" type="number" name="spaces[${room._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : room.composition)}" data-space-id="${room._id}" class="form-control text-end collabComposition collaborationComposition" aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+              <input space-id="${room._id}" id="${compositionInputId}" type="number" min="0" max="100" name="spaces[${room._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : room.composition)}" data-space-id="${room._id}" class="form-control text-end collabComposition collaborationComposition" aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
               <span class="input-group-text">%</span>
           </div>
           <p id="meetingRoomExplainer${i}" class="halfP my-0 text-center">${Math.round(isMissingComposition ? backupComposition : room.composition)}% of <u>meeting room seats</u> will be a ${room.fullName}</p>
@@ -1500,7 +1512,7 @@ function updateOpenCollabTable(openCollab, target) {
         const compositionInputId = isMissingComposition ? `missingOpenCollabComp${i}` : `openCollabComp${i}`;
         compositionTd.innerHTML = `
             <div class="input-group">
-                <input space-id="${setting._id}" id="${compositionInputId}" type="number" name="spaces[${setting._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : setting.composition)}" data-space-id="${setting._id}" class="form-control text-end collabComposition collaborationComposition" aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                <input space-id="${setting._id}" id="${compositionInputId}" type="number" min="0" max="100" name="spaces[${setting._id}][composition]" value="${Math.round(isMissingComposition ? backupComposition : setting.composition)}" data-space-id="${setting._id}" class="form-control text-end collabComposition collaborationComposition" aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                 <span class="input-group-text">%</span>
             </div>
             <p id="openCollabExplainer${i}" class="halfP my-0 text-center">${Math.round(isMissingComposition ? backupComposition : setting.composition)}% of <u>open collaboration seats</u> will be a ${setting.fullName}</p>
@@ -1872,7 +1884,10 @@ const showAlert = (message, type, isLoading = false) => {
 // Prevent people from ever entering a negative number
 document.addEventListener("DOMContentLoaded", function() {
   // Find all input elements of type number
-  const inputs = document.querySelectorAll('input[type="number"]');
+  // const inputs = document.querySelectorAll('input[type="number"]');
+  const inputs = document.querySelectorAll('input[type="number"]:not(#openCircNumber):not(#enclosedCircNumber):not(#lossFactorNumber)');
+
+
 
   // Add event listeners to each input
   inputs.forEach(input => {
@@ -2162,3 +2177,106 @@ const unlockInputs = (specificClass) => {
     // console.log("Input enabled: ", input);
   });
 }
+
+
+// Current State of Certain Inputs (used for preventing blanks)
+let openCirculation = document.getElementById("data").getAttribute("openCirculation");
+let enclosedCirculation = document.getElementById("data").getAttribute("enclosedCirculation");
+let lossFactor = document.getElementById("data").getAttribute("lossFactor");
+let targetCollaborationRatio = document.getElementById("data").getAttribute("targetCollaborationRatio");
+let percentEnclosedCollaboration = document.getElementById("data").getAttribute("percentEnclosedCollaboration");
+let dsr = document.getElementById("data").getAttribute("dsr");
+let percentAssigned = document.getElementById("data").getAttribute("percentAssigned");
+
+function preventBlankInputs () {
+  const selectedCollaborationAllocation = document.querySelector('input[name="scenario[designAssumptions][collaborationAllocation]"]:checked').value;
+  const openCircInput = document.getElementById("openCircNumber");
+  const enclosedCircInput = document.getElementById("enclosedCircNumber");
+  const lossFactorInput = document.getElementById("lossFactorNumber");
+  const targetCollaborationRatioInput = document.getElementById("targetCollaborationRatio");
+  const percentEnclosedCollaborationNumberInput = document.getElementById("percentEnclosedCollaborationNumber");
+  const dsrInput = document.getElementById("levelOfSharingInput");
+  const percentAssignedInput = document.getElementById("seatAssignmentInput");
+
+  let somethingWasBlank = false;
+
+  if (!percentAssignedInput.value) {
+    percentAssignedInput.value = parseInt(percentAssigned)
+    somethingWasBlank = true;
+  } else {
+    percentAssigned = parseInt(percentAssignedInput.value)
+  }
+
+  if (!dsrInput.value || dsrInput.value === '0' || parseFloat(dsrInput.value) < 1) {
+    dsrInput.value = parseFloat(dsr)
+    document.getElementById('sharingRatioText').innerText = `${parseFloat(dsr)} people for every 1 individual seat (workstations + offices)`;
+    somethingWasBlank = true;
+  } else {
+    dsr = parseFloat(dsrInput.value)
+  }
+
+  if (!openCircInput.value || openCircInput.value === '0') {
+    openCircInput.value = parseFloat(openCirculation)
+    somethingWasBlank = true;
+  } else {
+    openCirculation = openCircInput.value
+  }
+
+  if (!enclosedCircInput.value || enclosedCircInput.value === '0') {
+    enclosedCircInput.value = parseFloat(enclosedCirculation)
+    somethingWasBlank = true;
+  } else {
+    enclosedCirculation = enclosedCircInput.value
+  }
+
+  if (!lossFactorInput.value) {
+    lossFactorInput.value = parseFloat(lossFactor)
+    somethingWasBlank = true;
+  } else {
+    lossFactor = lossFactorInput.value
+  }
+
+  if (selectedCollaborationAllocation === "Target Collaboration Ratio") {
+    if (!targetCollaborationRatioInput.value || targetCollaborationRatioInput.value === '0') {
+      targetCollaborationRatioInput.value = parseInt(targetCollaborationRatio)
+      somethingWasBlank = true;
+    } else {
+      targetCollaborationRatio = targetCollaborationRatioInput.value
+    }
+
+    if (!percentEnclosedCollaborationNumberInput.value || percentEnclosedCollaborationNumberInput.value === '0') {
+      percentEnclosedCollaborationNumberInput.value = parseInt(percentEnclosedCollaboration)
+      somethingWasBlank = true;
+    } else {
+      percentEnclosedCollaboration = percentEnclosedCollaborationNumberInput.value
+    }
+  } 
+
+  return somethingWasBlank
+}
+
+
+
+// Prevent Over 100 on Percent Inputs
+document.addEventListener('DOMContentLoaded', () => {
+  const numberInputs = document.querySelectorAll('input[type="number"][max="100"]');
+  
+  numberInputs.forEach(input => {
+    input.addEventListener('input', () => {
+      if (Number(input.value) > 100) {
+        showAlert("Percent inputs can't be over 100%", "warning")
+        input.value = 100;
+      }
+    });
+  });
+
+  const factors = document.querySelectorAll('input[type="number"][max="60"]');
+  factors.forEach(input => {
+    input.addEventListener('input', () => {
+      if (Number(input.value) > 60) {
+        showAlert("These inputs can't be over 60%", "warning")
+        input.value = 60;
+      }
+    });
+  });
+});

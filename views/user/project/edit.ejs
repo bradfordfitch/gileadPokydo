@@ -18,6 +18,7 @@
             id="projectName"
             placeholder="Enter project name"
             value="<%= project.name %>"
+            maxlength="50"
             required />
           <div class="invalid-feedback">Please provide a project name.</div>
         </div>
@@ -83,6 +84,7 @@
               name="project[currency]"
               id="projectCurrency"
               list="currencyList"
+              maxlength="3"
               value="<%= project.currency ? project.currency : '' %>"
               />
               <datalist id="currencyList">
@@ -113,6 +115,7 @@
             id="projectDescription"
             rows="3"
             placeholder="Enter project description"
+            maxlength="500"
             ><%= project.description %></textarea>
           <div class="invalid-feedback">Please provide a project description.</div>
         </div>
@@ -128,6 +131,7 @@
             name="project[location][addressLine1]"
             id="addressLine1"
             placeholder="1234 Main St"
+            maxlength="60"
             value="<%= project.location.addressLine1 %>"
              />
           <div class="invalid-feedback">Please provide an address.</div>
@@ -141,6 +145,7 @@
             class="form-control noSpecialCharacter"
             name="project[location][addressLine2]"
             id="addressLine2"
+            maxlength="60"
             value="<%= project.location.addressLine2 %>"
             placeholder="Suite, floor, etc." />
         </div>
@@ -153,6 +158,7 @@
             class="form-control noSpecialCharacter"
             name="project[location][city]"
             id="city"
+            maxlength="60"
             value="<%= project.location.city %>"
              />
           <div class="invalid-feedback">Please provide a valid city.</div>
@@ -161,7 +167,7 @@
         <!-- State Dropdown -->
         <div class="col-md-4 mt-4">
           <label for="state" class="form-label">State/Province</label>
-          <input type="text" class="form-control noSpecialCharacter" id="state" name="project[location][state]" value="<%= project.location.state && project.location.state.length > 0 ? project.location.state : '' %>" list="stateList" />
+          <input type="text" maxlength="60" class="form-control noSpecialCharacter" id="state" name="project[location][state]" value="<%= project.location.state && project.location.state.length > 0 ? project.location.state : '' %>" list="stateList" />
           <datalist id="stateList">
               <option value="Alabama">
               <option value="Alabama">
@@ -225,6 +231,7 @@
             class="form-control noSpecialCharacter"
             name="project[location][zip]"
             id="zip"
+            maxlength="10"
             value="<%= project.location.zip %>"
              />
           <div class="invalid-feedback">Please provide a valid zip.</div>
@@ -238,6 +245,7 @@
             class="form-control noSpecialCharacter"
             name="project[location][country]"
             id="country"
+            maxlength="60"
             value="<%= project.location.country %>"
              />
           <div class="invalid-feedback">Please provide a valid country.</div>
@@ -300,7 +308,7 @@
                   id="currentNumFloors"
                   name="project[currentNumFloors]" 
                   aria-describedby="spanCurrentNumFloors" 
-                  min="0"
+                  min="1"
                   value="<%= project.currentNumFloors ? project.currentNumFloors : '' %>"
                   />
                   <span class="input-group-text" id="spanCurrentNumFloors">floors</span>
@@ -326,3 +334,4 @@
 <script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/scripts/user/project/edit.js"></script>
 <script src="/scripts/preventDoubleFormSubmit.js"></script>
+<script src="/js/preventNegativeNumber.js"></script>

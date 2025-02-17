@@ -443,20 +443,22 @@
                   </thead>
                   <tbody class="table-group-divider programTables">
                     <% combinedWorkstations.forEach(workstation => { %>
-                      <tr>
-                        <td>
-                          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= workstation.object._id %>?program=area" style="display: block; color: inherit; text-decoration: none;">
-                            <%= workstation.object.fullName %> - <%= workstation.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %>
-                          </a>
-                        </td>
-                        <td class="text-center"><%= workstation.totalQty.toLocaleString("en-US") %></td>
-                        <% const nsf = Math.round(workstation.object.size.size * workstation.totalQty) %>
-                        <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
-                        <% const usf = Math.round(nsf / (1 - openCirculation / 100)) %>
-                        <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
-                        <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
-                        <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
-                      </tr>
+                      <% if (workstation.totalQty > 0) { %>
+                        <tr>
+                          <td>
+                            <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= workstation.object._id %>?program=area" style="display: block; color: inherit; text-decoration: none;">
+                              <%= workstation.object.fullName %> - <%= workstation.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %>
+                            </a>
+                          </td>
+                          <td class="text-center"><%= workstation.totalQty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(workstation.object.size.size * workstation.totalQty) %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - openCirculation / 100)) %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% } %>
                     <% }) %>
                   </tbody>
               
@@ -477,20 +479,22 @@
                   </thead>
                   <tbody class="table-group-divider programTables">
                     <% combinedOffices.forEach(office => { %>
-                      <tr>
-                        <td>
-                          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= office.object._id %>?program=area" style="display: block; color: inherit; text-decoration: none;">
-                            <%= office.object.fullName %> - <%= office.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %>
-                          </a>
-                        </td>
-                        <td class="text-center"><%= office.totalQty.toLocaleString("en-US") %></td>
-                        <% const nsf = Math.round(office.object.size.size * office.totalQty) %>
-                        <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
-                        <% const usf = Math.round(nsf / (1 - enclosedCirculation / 100)) %>
-                        <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
-                        <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
-                        <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
-                      </tr>
+                      <% if (office.totalQty > 0) { %>
+                        <tr>
+                          <td>
+                            <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= office.object._id %>?program=area" style="display: block; color: inherit; text-decoration: none;">
+                              <%= office.object.fullName %> - <%= office.object.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %>
+                            </a>
+                          </td>
+                          <td class="text-center"><%= office.totalQty.toLocaleString("en-US") %></td>
+                          <% const nsf = Math.round(office.object.size.size * office.totalQty) %>
+                          <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
+                          <% const usf = Math.round(nsf / (1 - enclosedCirculation / 100)) %>
+                          <td class="text-center"><%= usf.toLocaleString("en-US") %></td>
+                          <% const rsf = Math.round(usf * (1 + lossFactor / 100)) %>
+                          <td class="text-center"><%= rsf.toLocaleString("en-US") %></td>
+                        </tr>
+                      <% } %>
                     <% }) %>
                   </tbody>
                   

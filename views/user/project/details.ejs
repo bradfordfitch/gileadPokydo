@@ -491,6 +491,7 @@
               id="newScenarioName"
               name="scenario[name]"
               placeholder="Enter scenario name"
+              maxlength="60"
               required />
               <div class="invalid-feedback">
                 Scenario must have a name
@@ -572,7 +573,7 @@
 
             <!-- Headcount Ratio -->
             <div class="col-12" id="headcountInputMethod">
-              <label class="mb-2" for="headcountInputMethodRadio">Define Headcount by:</label>
+              <label class="mb-2" for="headcountInputMethodRadio">Define Headcount by</label>
               <div
                 class="btn-group d-flex mb-3"
                 role="group"
@@ -683,7 +684,7 @@
         <h2 class="modal-title">Rename Scenario</h2>
       </div>
       <div class="modal-body">
-          <input type="text" class="form-control noSpecialCharacter" id="newName" placeholder="Enter new name">
+          <input type="text" class="form-control noSpecialCharacter" maxlength="60" id="newName" placeholder="Enter new name">
           <div id="error-message" style="color: red; display: none;">Please enter a name.</div>
       </div>
       <div class="modal-footer">
