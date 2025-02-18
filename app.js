@@ -15207,6 +15207,32 @@ app.get('/admin/bugLogs', checkSession, isLoggedIn, isAdmin, catchAsync(async (r
   }
 }));
 
+app.delete('/admin/bugLogs/cleanup', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  try {
+    const oneMonthAgo = new Date();
+    oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+
+    // Update the BugLogs document by removing bugs older than one month
+    const result = await BugLogs.updateOne(
+      {},
+      { $pull: { bugs: { date: { $lt: oneMonthAgo } } } }
+    );
+
+    if (result.modifiedCount > 0) {
+      req.flash('success', `Deleted ${result.modifiedCount} old bug logs.`);
+    } else {
+      req.flash('info', 'No old bug logs to delete.');
+    }
+
+    res.redirect('/admin/bugLogs');
+  } catch (err) {
+    console.error('Failed to delete old bug logs:', err);
+    req.flash('error', 'Error deleting old bug logs.');
+    res.redirect('/admin/bugLogs');
+  }
+}));
+
+
 app.get('/admin/blockedIPs', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;

@@ -838,7 +838,7 @@
         <div class="tab-pane fade" id="financials">
           <div class="col-xl-1 col-md-2 col-3 mb-3">
             <label for="currency" class="form-label h6">Currency</label>
-            <input type="text" class="form-control" id="currency" value="<%= currency ? currency : '' %>" list="currencyList"/>
+            <input type="text" class="form-control" id="currency" maxlength="3" value="<%= currency ? currency : '' %>" list="currencyList"/>
             <datalist id="currencyList">
                 <option value="$" <%= currency === "$" ? 'selected' : '' %>>USD</option>
                 <option value="€" <%= currency === "€" ? 'selected' : '' %>>EUR</option>

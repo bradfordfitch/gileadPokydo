@@ -2244,6 +2244,7 @@ function updateLevelOfSharing(value) {
       return;
     }
     lockInputs('scenario-setting')
+    lockInputs('advancedIndividual')
     showAlert('Updating scenario settings...', 'primary', true);
 
     const somethingWasBlank = preventBlankInputs();
@@ -2716,6 +2717,7 @@ function updateLevelOfSharing(value) {
     })
     .finally(() => {
       unlockInputs('scenario-setting')
+      unlockInputs('advancedIndividual')
       endOperation();
     });
   }
@@ -2728,6 +2730,7 @@ function updateLevelOfSharing(value) {
       // If beginOperation returns false, it means an operation is already in progress.
       return;
     }
+    lockInputs('scenario-setting')
     lockInputs('advancedIndividual')
     showAlert('Updating assumptions...', 'primary', true);
     console.log("Hit Saved Advanced Individual Assumptions");
@@ -2871,8 +2874,9 @@ function updateLevelOfSharing(value) {
       console.log("Error: ", error);
     })
     .finally(() => {
-        unlockInputs('advancedIndividual')
-        endOperation();
+      unlockInputs('scenario-setting')
+      unlockInputs('advancedIndividual')
+      endOperation();
     });
   }
 

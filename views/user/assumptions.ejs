@@ -889,6 +889,7 @@
         value="<%= scenario.financials.currencySymbol ? scenario.financials.currencySymbol : '' %>" 
         name="scenario[financials][currencySymbol]"
         list="currencyList"
+        maxlength="3"
         />
         <datalist id="currencyList">
             <option value="$" <%= scenario.financials.currencySymbol === "$" ? 'selected' : '' %>>USD</option>
