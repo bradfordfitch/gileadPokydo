@@ -36,7 +36,7 @@
             <td><%= (currentPage - 1) * 25 + index + 1 %></td>
             <td><%= ip.ip %></td>
             <td><%= ip.reason || 'N/A' %></td>
-            <td><%= new Date(ip.blockedAt).toLocaleString() %></td>
+            <td><%= new Date(ip.blockedAt).toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }) %></td>
             <td>
               <!-- Delete Button Form -->
               <form action="/admin/blockedIPs/<%= ip._id %>?_method=DELETE" method="POST" style="display:inline;">

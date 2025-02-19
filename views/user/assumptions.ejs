@@ -972,9 +972,9 @@
                   class="form-control scenario-setting"
                   aria-describedby="openCircLabel"
                   name="scenario[designAssumptions][openCirculation]"
-                  min="0"
+                  min="1"
                   max="60"
-                  step="5"
+                  step="1"
                   value="<%= scenario.designAssumptions.openCirculation %>"
                 />
                 <span class="input-group-text" id="openCircLabel">%</span>
@@ -985,7 +985,7 @@
               type="range"
               id="openCircSlider"
               class="form-range scenario-setting"
-              min="0"
+              min="1"
               max="60"
               step="5"
               value="<%= scenario.designAssumptions.openCirculation %>"
@@ -1006,9 +1006,9 @@
                     class="form-control scenario-setting"
                     aria-describedby="encCircHelp"
                     name="scenario[designAssumptions][enclosedCirculation]"
-                    min="0"
+                    min="1"
                     max="60"
-                    step="5"
+                    step="1"
                     value="<%= scenario.designAssumptions.enclosedCirculation %>"
                     />
                   <span class="input-group-text" id="encCircHelp">%</span>
@@ -1019,7 +1019,7 @@
               type="range"
               id="enclosedCircSlider"
               class="form-range scenario-setting"
-              min="0"
+              min="1"
               max="60"
               step="5"
               value="<%= scenario.designAssumptions.enclosedCirculation %>"
@@ -1040,9 +1040,9 @@
                   class="form-control scenario-setting"
                   aria-describedby="lossFactorHelp"
                   name="scenario[designAssumptions][lossFactor]"
-                  min="0"
+                  min="1"
                   max="60"
-                  step="5"
+                  step="1"
                   value="<%= scenario.designAssumptions.lossFactor %>"
                   />
                 <span class="input-group-text" id="lossFactorHelp">%</span>
@@ -1053,7 +1053,7 @@
               type="range"
               id="lossFactorSlider"
               class="form-range scenario-setting"
-              min="0"
+              min="1"
               max="60"
               step="5"
               value="<%= scenario.designAssumptions.lossFactor %>"

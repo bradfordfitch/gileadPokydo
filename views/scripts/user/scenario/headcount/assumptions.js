@@ -559,9 +559,9 @@ document.addEventListener('DOMContentLoaded', () => {
   scenarioInputs.forEach(input => {
     input.addEventListener('input', (event) => {
       clearTimeout(scenarioDebounceTimer);
-      scenarioDebounceTimer = setTimeout(() => {
+      scenarioDebounceTimer = setTimeout(async () => {
         showAlert('Updating scenario settings...', 'primary', true);
-        updateScenarioSettings();
+        await updateScenarioSettings();
         if (input.id === "floors") {
           // updateFloorStuff();
         }
@@ -570,12 +570,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-function updateScenarioSettings() {
+async function updateScenarioSettings() {
   if (!beginOperation()) {
     // If beginOperation returns false, it means an operation is already in progress.
     return;
   }
   lockInputs('scenario-setting')
+  lockInputs('collaborationComposition')
 
   const somethingWasBlank = preventBlankInputs();
 
@@ -630,18 +631,18 @@ function updateScenarioSettings() {
     console.log("ASSUMPTIONS UPDATED")
     return response.json();
   })
+  // .then(data => {
+  //   console.log("Hit headcount get")
+  //   const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
+  //   return fetch(urlGet, {
+  //       method: 'GET',
+  //       headers: {
+  //           'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
+  //       }
+  //   }); 
+  // })
   .then(data => {
-    console.log("Hit headcount get")
-    const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
-    return fetch(urlGet, {
-        method: 'GET',
-        headers: {
-            'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
-        }
-    }); 
-  })
-  .then(data => {
-    console.log("Getting Space Info")
+    // console.log("Getting Collab Space Info")
     
     return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/retrieveCollab`, {
         method: 'GET',
@@ -813,15 +814,44 @@ function updateScenarioSettings() {
             });
         }
       })
-    });      
+    });    
   })
   .then(data => {
+    // console.log("Getting Collab Space Info")
+    
+    return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    });
+  })
+  .then(response => {
+      if (!response.ok) {
+          throw new Error('Network response was not ok');
+      }
+      return response.json(); // This fetch should have the latest data
+  })
+  .then(data => {
+    if (document.getElementById("btnradio2").checked) {
+      console.log("Update collab tables")
+      collaborationAllocation = data.collaborationAllocation;
+
+      if (collaborationAllocation === "Target Collaboration Ratio") {
+
+        // Recreate Tables
+        updateMeetingRoomsTable(data.meetingRooms, data.meetingRoomTarget)
+        updateOpenCollabTable(data.openCollab, data.openCollabTarget)
+
+        // Update Target Seat Counts
+        updateCollabSeatTargets(data.meetingRoomSeatsTarget, data.openCollabSeatsTarget)
+
+        // Add the event listeners back to new table
+        updateInputEventListeners();
+      }
+    }
+
     showAlert('Scenario assumption updated successfully', 'success');
-    // const urlParams = new URLSearchParams(window.location.search);
-    // urlParams.delete('highlight'); // Remove the highlight parameter
-    // window.history.pushState({}, '', `${window.location.pathname}?${urlParams}`);
-    // Refresh the page
-    // window.location.reload();
   })
   .catch(error => {
     showAlert('Error updating scenario', 'danger');
@@ -830,10 +860,59 @@ function updateScenarioSettings() {
   .finally(() => {
     endOperation();
     unlockInputs('scenario-setting');
+    unlockInputs('collaborationComposition')
   });
 }
 
+// async function recalculateCollabTables() {
+//   if (!beginOperation()) {
+//     // If beginOperation returns false, it means an operation is already in progress.
+//     return;
+//   }
+//   lockInputs('collaborationComposition')
+//   showAlert('Recalculating collaboration...', 'primary', true);
+//   // console.log("Recalculating Meeting Rooms")
+//   const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
+//   fetch(urlGet, {
+//     method: 'GET',
+//     headers: {
+//         'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
+//     }
+//   })
+//   .then(response => {
+//     if (!response.ok) {
+//         throw new Error('Network response was not ok');
+//     }
+//     return response.json(); // This fetch should have the latest data
+//   })
+//   .then(data => {
+//     // console.log("Collab data received", data);
+//     collaborationAllocation = data.collaborationAllocation;
 
+//     if (collaborationAllocation === "Target Collaboration Ratio") {
+
+//       // Recreate Tables
+//       updateMeetingRoomsTable(data.meetingRooms, data.meetingRoomTarget)
+//       updateOpenCollabTable(data.openCollab, data.openCollabTarget)
+
+//       // Update Target Seat Counts
+//       updateCollabSeatTargets(data.meetingRoomSeatsTarget, data.openCollabSeatsTarget)
+
+//       // Add the event listeners back to new table
+//       updateInputEventListeners();
+//     }
+//   })
+//   .catch(error => {
+//     showAlert('Error recalculating collaboration space', 'danger');
+//     console.log(error);
+//   })
+//   .finally(() => {
+//     showAlert('Collaboration space recalculated', 'success')
+//     endOperation();
+//     unlockInputs('collaborationComposition');
+//   });
+
+// }
   
 // UPDATE THE COLLABORATION COMPOSITION ASSUMPTIONS AJAX
 let debounceTimer;
@@ -844,8 +923,8 @@ document.addEventListener('DOMContentLoaded', () => {
   inputs.forEach(input => {
     input.addEventListener('input', (event) => {
       clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
-        updateCollabComposition();
+      debounceTimer = setTimeout(async () => {
+        await updateCollabComposition();
       }, 2500); // Adjust the delay as needed
     });
   });
@@ -867,7 +946,7 @@ const packageCollaborationCompositionData = () => {
 //////////////////////////////////////////
 
 // Collaboration Composition Stuff
-function updateCollabComposition() {
+async function updateCollabComposition() {
   if (!beginOperation()) {
     // If beginOperation returns false, it means an operation is already in progress.
     return;
@@ -994,6 +1073,9 @@ function updateCollabComposition() {
       warningOpenCollabComps.classList.add('d-none');
       warningOpenCollabComps.classList.remove('d-block');
     }
+
+    console.log("Meeting Room Comp Total: ", meetingRoomCompTotal)
+    console.log("Open Collab Comp Total: ", openCollabCompTotal)
 
     if (allOpenHasComposition === true && allMeetingHasComposition === true ) {
       const missingInfobadge = document.querySelector('.missingCollabInfo')
@@ -1205,6 +1287,12 @@ function updateOpenCollabTable(openCollab, target) {
 
     tbody.appendChild(compositionRow);
     tbody.appendChild(qtyRow);
+}
+
+// Update Collab Seat Targets
+function updateCollabSeatTargets(meetingRoomSeatsTarget, openCollabSeatsTarget) {
+  document.getElementById("meetingRoomSeatTarget").innerText = `Targeting ${meetingRoomSeatsTarget} seats`
+  document.getElementById("openCollabSeatsTarget").innerText = `Targeting ${openCollabSeatsTarget} seats`
 }
 
 
@@ -1438,8 +1526,8 @@ function updateInputEventListeners() {
   inputs.forEach(input => {
     input.addEventListener('input', (event) => {
       clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
-        updateCollabComposition();
+      debounceTimer = setTimeout(async () => {
+        await updateCollabComposition();
       }, 2500); // Adjust the delay as needed
     });
   });
@@ -1500,6 +1588,9 @@ function toggleOnByDefault(spaceId) {
       // Recreate Tables
       updateMeetingRoomsTable(data.meetingRooms, data.meetingRoomTarget)
       updateOpenCollabTable(data.openCollab, data.openCollabTarget)
+
+      // Update Target Seat Counts
+      updateCollabSeatTargets(data.meetingRoomSeatsTarget, data.openCollabSeatsTarget)
 
       // Add the event listeners back to new table
       updateInputEventListeners();

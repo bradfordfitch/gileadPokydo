@@ -1,13 +1,14 @@
 <% layout('layouts/boilerplate') %>
 
-<h2>Error Logs</h2>
+<div style="display: flex; align-items: center; justify-content: space-between;">
+  <h2>Error Logs</h2>
 
-<form action="/admin/bugLogs/cleanup?_method=DELETE" method="POST">
-  <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to delete all bug logs older than 1 month? This action cannot be undone.');">
-    Delete Bug Logs Older Than 1 Month
-  </button>
-</form>
-
+  <form action="/admin/bugLogs/cleanup?_method=DELETE" method="POST">
+    <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to delete all bug logs older than 1 month? This action cannot be undone.');">
+      Delete Bug Logs Older Than 1 Month
+    </button>
+  </form>
+</div>
 
 <% if (bugLogs && bugLogs.bugs.length > 0) { %>
   <table class="table">

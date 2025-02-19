@@ -258,6 +258,11 @@ const toggleSpaceAllocationVisibility = () => {
   allocationRow.forEach(element => {
     element.style.display = isIndividual ? 'none' : '';
   })
+
+  // if (!isIndividual) {
+  //   document.getElementById("x").setAttribute('required', 'required');
+  //   document.getElementById("y").setAttribute('required', 'required');
+  // }
   
 };
     
@@ -372,13 +377,23 @@ document.addEventListener("DOMContentLoaded", (event) => {
     category.addEventListener('input', function(e) {
       const categoryValue = e.target.value.toLowerCase();
       const isIndividualOrCollaboration = categoryValue === 'individual' || categoryValue === 'collaboration';
+      const isIndividual = categoryValue === 'individual'
       toggleSeatsRequirement(isIndividualOrCollaboration);
       if (isIndividualOrCollaboration) {
         sizeTypeContainer.classList.add('d-none')
-        toggleRequired(primaryXInput, false)  
-        toggleRequired(primaryYInput, false)
-        toggleRequired(primaryUnitInput, false)
+        toggleRequired(subcategory, true)
+        if (isIndividual) {
+          toggleRequired(primaryXInput, false)  
+          toggleRequired(primaryYInput, false)
+          toggleRequired(primaryUnitInput, false)
+        } else {
+          toggleRequired(primaryXInput, true)  
+          toggleRequired(primaryYInput, true)
+          toggleRequired(primaryUnitInput, true)
+        }
+        
       } else {
+        toggleRequired(subcategory, false)
         sizeTypeContainer.classList.remove('d-none')
         toggleRequired(primaryXInput, true)  
         toggleRequired(primaryYInput, true)

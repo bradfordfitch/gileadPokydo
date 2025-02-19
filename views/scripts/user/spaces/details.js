@@ -814,6 +814,12 @@ const toggleSpaceAllocationVisibility = () => {
     element.style.display = isIndividual ? 'none' : '';
   })
   
+  if (!isIndividual) {
+    console.log("Not Individual")
+    document.getElementById("x").setAttribute('required', 'required');
+    document.getElementById("y").setAttribute('required', 'required');
+  }
+
 };
     
 const compositionCard = document.getElementById("compositionCard"); // Corrected method call

@@ -298,7 +298,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             <p class="lead d-flex align-items-center">
                               Specify a Desk Sharing Ratio (DSR)
                             </p>
-                              <div class="col-xxl-3 col-xl-4 col-lg-6 col-sm-3 col-12">
+                              <div class="col-xxl-4 col-xl-4 col-lg-6 col-sm-3 col-12">
                                 <div class="input-group">
                                   <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= dsr %>" step="0.01" min="1" aria-label="Level of sharing">
                                   <span class="input-group-text">: 1.00</span>
@@ -1116,7 +1116,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   <div class="col-lg-4">
                     <div class="card p-2">
                       <label class="h5" for="openCirc">Open Circulation</label>
-                      <div class="col-xl-4 col-xxl-3 col-6">
+                      <div class="col-xl-4 col-6">
                         <div class="input-group">
                           <input
                             type="number"
@@ -1124,9 +1124,9 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             class="form-control scenario-setting text-center"
                             aria-describedby="openCircHelp"
                             name="scenario[designAssumptions][openCirculation]"
-                            min="0"
+                            min="1"
                             max="60"
-                            step="5"
+                            step="1"
                             value="<%= openCirculation %>" />
                           <span class="input-group-text" id="openCircHelp">%</span>
                         </div>  
@@ -1136,7 +1136,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         type="range"
                         id="openCircSlider"
                         class="form-range scenario-setting"
-                        min="0"
+                        min="1"
                         max="60"
                         step="5"
                         value="<%= openCirculation %>" />
@@ -1148,7 +1148,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   <div class="col-lg-4">
                     <div class="card p-2">
                       <label class="h5" for="enclosedCirc">Enclosed Circulation</label>
-                      <div class="col-xl-4 col-xxl-3 col-6">
+                      <div class="col-xl-4 col-6">
                         <div class="input-group">
                           <input
                               type="number"
@@ -1156,9 +1156,9 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               class="form-control scenario-setting text-center"
                               aria-describedby="encCircHelp"
                               name="scenario[designAssumptions][enclosedCirculation]"
-                              min="0"
+                              min="1"
                               max="60"
-                              step="5"
+                              step="1"
                               value="<%= enclosedCirculation %>" />
                           <span class="input-group-text" id="encCircHelp">%</span>
                         </div>  
@@ -1169,7 +1169,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         type="range"
                         id="enclosedCircSlider"
                         class="form-range scenario-setting"
-                        min="0"
+                        min="1"
                         max="60"
                         step="5"
                         value="<%= enclosedCirculation %>" />
@@ -1181,7 +1181,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   <div class="col-lg-4">
                     <div class="card p-2">
                       <label class="h5" for="lossFactor">Loss Factor</label>
-                      <div class="col-xl-4 col-xxl-3 col-6">
+                      <div class="col-xl-4 col-6">
                         <div class="input-group">
                           <input
                               type="number"
@@ -1191,7 +1191,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               name="scenario[designAssumptions][lossFactor]"
                               min="0"
                               max="60"
-                              step="5"
+                              step="1"
                               value="<%= lossFactor %>" />
                           <span class="input-group-text" id="lossFactorHelp">%</span>
                         </div>

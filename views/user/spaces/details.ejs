@@ -136,6 +136,7 @@
             list="subcategoryList"
             maxlength="40"
             value="<%= space.subcategory %>"
+            <%= space.category === "Individual" || space.category === 'Collaboration' ? 'required' : '' %>
              />
              <datalist id="subcategoryList">
               
@@ -426,6 +427,7 @@
                 name="space[primaryAllocation][x]"
                 min="1"
                 value="<%= space.primaryAllocation.x %>"
+                <%= space.category !== "Individual" ? 'required' : '' %>
                 />
               <label for="x" class="form-label">
                 X
@@ -439,6 +441,7 @@
                 name="space[primaryAllocation][y]"
                 min="1"
                 value="<%= space.primaryAllocation.y %>"
+                <%= space.category !== "Individual" ? 'required' : '' %>
                   />
               <label for="y" class="form-label">Y</label>
             </div>

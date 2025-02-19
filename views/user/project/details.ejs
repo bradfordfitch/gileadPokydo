@@ -212,6 +212,10 @@
             </div>
           </h6>
 
+          <% if (scenario.flow === "Headcount" && scenario.planningPopulation === 0) { %>
+            <div class="btn btn-sm btn-danger mb-2">Missing Headcount Info</div>
+          <% } %>
+
           <hr class="mb-2 mt-0" />
 
           <h5>Individual Seating</h5>

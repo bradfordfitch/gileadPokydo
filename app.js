@@ -6150,7 +6150,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
   const { spaces } = scenario;
 
   const spacesWithQty = spaces.filter((space) => {
-    return space.finalQty > 0 ;
+    return space.finalQty > 0 && space.onByDefault === true ;
   });
 
   const turnedOnSpaces = spaces.filter(space => {
@@ -8421,7 +8421,9 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/headcount", isLogge
     meetingRoomTarget: scenario.collaborationInfo.meetingRooms.targeting,
     openCollab: openCollab,
     openCollabTarget: scenario.collaborationInfo.openCollaboration.targeting,
-    categoryTotals: scenario.categoryTotals
+    categoryTotals: scenario.categoryTotals,
+    meetingRoomSeatsTarget: scenario.collaborationInfo.meetingRooms.targeting,
+    openCollabSeatsTarget: scenario.collaborationInfo.openCollaboration.targeting
     // spaces: scenario.spaces
   });
 }));
@@ -8469,7 +8471,9 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/retrieveCollab", is
     collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
     numMeetingRoomsOn: numMeetingRoomsOn,
     numOpenCollabsOn: numOpenCollabsOn,
-    categoryTotal: categoryTotal
+    categoryTotal: categoryTotal,
+    meetingRoomSeatsTarget: scenario.collaborationInfo.meetingRooms.targeting,
+    openCollabSeatsTarget: scenario.collaborationInfo.openCollaboration.targeting
   })
   
 }));
@@ -9629,6 +9633,11 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, v
 
     if(!req.body.space) throw new ExpressError('Invalid space', 400);   
 
+    if (req.body.space.category === "Collaboration" && !req.body.space.composition) {
+      console.log("No composition provided")
+      req.body.space.composition = 20
+    }
+
     if(req.body.attribute && req.body.attribute[0].name.length>0) {
       const {attribute} = req.body
       req.body.space.attributes = [];
@@ -9660,7 +9669,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, v
     
         // Check if quantity for this attribute is provided
         let quantity = req.body.attributeQuantities[attributeId] || 1;
-        console.log("Qty: ", quantity)
+        // console.log("Qty: ", quantity)
     
         // If attribute is found and quantity is provided, set the quantity and push to space.attributes
         if (attribute && quantity) {
@@ -10418,6 +10427,12 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLog
   console.log(req.body)
   
   if(!req.body.space) throw new ExpressError('Invalid space', 400);
+
+  if (req.body.space.category === "Collaboration" && !req.body.space.composition) {
+    console.log("No composition provided")
+    req.body.space.composition = 20
+  }
+
   const { projectId, scenarioId, spaceId } = req.params;
 
   let program;
