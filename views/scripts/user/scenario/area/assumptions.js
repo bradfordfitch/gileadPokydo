@@ -203,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function() {
   targetArea.addEventListener('input', debounce(function() {
       const value = parseInt(targetArea.value.replace(/,/g, ''))
       bigEnough(value);
-  }, 1500));
+  }, 2500));
 
 });
 
@@ -2962,7 +2962,7 @@ function updateLevelOfSharing(value) {
         clearTimeout(scenarioDebounceTimer);
         scenarioDebounceTimer = setTimeout(async () => {
           await updateScenarioSettings(); // Ensure this function is asynchronous
-        }, 1500); // Adjust delay as needed
+        }, 2000);
       });
     });
 
@@ -2971,7 +2971,7 @@ function updateLevelOfSharing(value) {
         clearTimeout(scenarioDebounceTimer);
         scenarioDebounceTimer = setTimeout(async () => {
           await saveAdvancedIndividual(scenarioId); // Ensure this function is asynchronous
-        }, 1500);
+        }, 2500);
       })
     });
   });

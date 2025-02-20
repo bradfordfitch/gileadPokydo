@@ -141,7 +141,7 @@
                   </div>
                   <div class="col-4 d-flex flex-column">
                     <div class="card card-body d-flex align-items-center pb-2 <% (dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty) ? 'h-100' : '' %>">
-                      <h2 class="mb-1"><%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? 1 : ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)).toFixed(2) %> : 1<%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? '' : '.00' %></h2>
+                      <h2 class="mb-1"><%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? 1 : ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)).toFixed(3) %> : 1<%= ((dynamicHeadcount) / (workstations.assigned.totalQty + offices.assigned.totalQty + workstations.shared.totalQty + offices.shared.totalQty)) === 1 ? '' : '.000' %></h2>
                       <h5 class="text-center mb-0">Sharing Ratio</h5>
                       <p id="halfP" class="mb-0">Entire Population</p>
                     </div>
@@ -163,7 +163,7 @@
                   <div class="col-4 d-flex flex-column">
                     <% if ((dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty)) {%>
                       <div class="card card-body d-flex align-items-center h-100">
-                        <h2 class="mb-1"><%= ((dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty)).toFixed(2) %> : 1.00</h2>
+                        <h2 class="mb-1"><%= ((dynamicHeadcount - workstations.assigned.totalQty - offices.assigned.totalQty) / (workstations.shared.totalQty + offices.shared.totalQty)).toFixed(3) %> : 1.000</h2>
                         <h5 class="text-center mb-0">Sharing Ratio</h5>
                         <p id="halfP" class="mb-0">Sharing Population Only</p>
                       </div>

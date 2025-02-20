@@ -18,7 +18,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     const { percentAssigned, dsr, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating;
     const { designAssumptions } = scenario;
 
-    console.log("Workpoints Map:", scenario.workpoints)
+    // console.log("Workpoints Map:", scenario.workpoints)
 
     // Added this fairly last minute to make ejs work like the other assumptions page
         // Doing this to display categories with spaces that are all off.
@@ -116,156 +116,181 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           allocationUnits['individual seats'] = individualSeats;
           allocationUnits['sharing population'] = dynamicHeadcount - assignedWorkstations - assignedOffices;
         } else {
+          // =======================================
           // Advanced Allocation
+          // =======================================
           let assignedSeats;
           let sharedSeats;
 
-          // let assignedWorkstations = 0
-          // let sharedWorkstations = 0
-          // let assignedOffices = 0
-          // let sharedOffices = 0
-
-          const workstationsWithAssignedComposition = spaces.filter(s => s.subcategory === 'Workstation' && s.individualComposition.assignedComposition > 0)
-          const workstationsWithSharedComposition = spaces.filter(s => s.subcategory === 'Workstation' && s.individualComposition.sharedComposition > 0)
-          const officesWithAssignedComposition = spaces.filter(s => s.subcategory === 'Office' && s.individualComposition.assignedComposition > 0)
-          const officesWithSharedComposition = spaces.filter(s => s.subcategory === 'Office' && s.individualComposition.sharedComposition > 0)
+          const workstationsWithAssignedComposition = spaces.filter(
+            s => s.subcategory === 'Workstation' && s.individualComposition.assignedComposition > 0
+          );
+          const workstationsWithSharedComposition = spaces.filter(
+            s => s.subcategory === 'Workstation' && s.individualComposition.sharedComposition > 0
+          );
+          const officesWithAssignedComposition = spaces.filter(
+            s => s.subcategory === 'Office' && s.individualComposition.assignedComposition > 0
+          );
+          const officesWithSharedComposition = spaces.filter(
+            s => s.subcategory === 'Office' && s.individualComposition.sharedComposition > 0
+          );
 
           if (percentAssigned === 100) {
-            assignedPopulation = dynamicHeadcount
+            // ------------------------------------------------
+            // If 100% assigned, all seats are assigned. 
+            // No sharing seats. (Kept mostly as-is.)
+            // ------------------------------------------------
+            assignedPopulation = dynamicHeadcount;
             assignedSeats = dynamicHeadcount;
-            sharingPopulation = 0
+            sharingPopulation = 0;
             sharedSeats = 0;
 
+            // Workstations (assigned)
             workstationsWithAssignedComposition.forEach(space => {
-              // console.log("Space: ", space.fullName)
-              const composition = space.individualComposition.assignedComposition
-              const qty = Math.round(composition / 100 * assignedSeats)
-              //console.log("Composition: ", composition)
-              //console.log("Qty: ", qty)
-
-              individualSeats += qty
-              assignedWorkstationsObject.totalQty += qty
-              assignedWorkstationsObject.spaces.push({ object: space, qty: qty })
-
-              individualSpace += space.size.size * qty / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-            })
-
-            officesWithAssignedComposition.forEach(space => {
-              //console.log("Space: ", space.fullName)
+              const composition = space.individualComposition.assignedComposition / 100;
+              const qty = Math.floor(composition * assignedSeats);
               
-              const composition = space.individualComposition.assignedComposition
-              const qty = Math.round(composition / 100 * assignedSeats)
+              individualSeats += qty;
+              assignedWorkstationsObject.totalQty += qty;
+              assignedWorkstationsObject.spaces.push({ object: space, qty });
 
-              //console.log("Composition: ", composition)
-              //console.log("Qty: ", qty)
-              individualSeats += qty
-              assignedOfficesObject.totalQty += qty
-              assignedOfficesObject.spaces.push({ object: space, qty: qty })
+              // Area calc (workstations => open circulation)
+              individualSpace += space.size.size * qty 
+                / (1 - designAssumptions.openCirculation / 100) 
+                * (1 + designAssumptions.lossFactor / 100);
+            });
 
-              individualSpace += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-            })
+            // Offices (assigned)
+            officesWithAssignedComposition.forEach(space => {
+              const composition = space.individualComposition.assignedComposition / 100;
+              const qty = Math.ceil(composition * assignedSeats);
 
-            // console.log("Individual Seats: ", individualSeats)
+              individualSeats += qty;
+              assignedOfficesObject.totalQty += qty;
+              assignedOfficesObject.spaces.push({ object: space, qty });
+
+              // Area calc (offices => enclosed circulation)
+              individualSpace += space.size.size * qty 
+                / (1 - designAssumptions.enclosedCirculation / 100) 
+                * (1 + designAssumptions.lossFactor / 100);
+            });
           } else {
+            // ------------------------------------------------
+            // Otherwise, partial assigned seats + partial shared seats
+            // ------------------------------------------------
+
+            // 1) Calculate population + seats
             assignedPopulation = Math.ceil(dynamicHeadcount * percentAssigned / 100);
-            //console.log("assigned population: ", assignedPopulation)
             sharingPopulation = dynamicHeadcount - assignedPopulation;
-            //console.log("sharing population: ", sharingPopulation)
 
             assignedSeats = assignedPopulation;
-            //console.log("assignedPopulation: ", assignedSeats)
-            sharedSeats = Math.floor(sharingPopulation / dsr);
-            //console.log("shared seats: ", sharedSeats)
+            sharedSeats = Math.round(sharingPopulation / dsr);
 
-            //console.log("assignedPopulation", assignedPopulation)
-            //console.log("sharingPopulation", sharingPopulation)
-            //console.log("assignedSeats", assignedSeats)
-            //console.log("sharedSeats", sharedSeats)
-
+            // 2) Build arrays for assigned seat distribution
+            const assignedSpacesArray = [];
+            
             workstationsWithAssignedComposition.forEach(space => {
-              //console.log("Workstation: ", space.name)
-              
-              // console.log(space.name)
-              const composition = space.individualComposition.assignedComposition / 100
-              const qty = Math.round(composition * assignedSeats)
-              // console.log("Qty:", qty)
-              
-
-              //console.log("composition", composition)
-              //console.log("qty", qty)
-              //console.log("*****")
-
-              individualSeats += qty
-              assignedWorkstationsObject.totalQty += qty
-              assignedWorkstationsObject.spaces.push({ object: space, qty: qty })
-
-              individualSpace += space.size.size * qty / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-            })
+              assignedSpacesArray.push({
+                space: space,
+                composition: space.individualComposition.assignedComposition / 100,
+                subcategory: space.subcategory // 'Workstation'
+              });
+            });
 
             officesWithAssignedComposition.forEach(space => {
-              //console.log("Office: ", space.name)
-              // console.log(space.name)
-              const composition = space.individualComposition.assignedComposition / 100
-              const qty = Math.round(composition * assignedSeats)
-              // console.log("Qty:", qty)
-              
-              
-              //console.log("composition: ", composition)
-              //console.log("qty: ", qty)
+              assignedSpacesArray.push({
+                space: space,
+                composition: space.individualComposition.assignedComposition / 100,
+                subcategory: space.subcategory // 'Office'
+              });
+            });
 
-              //console.log("*****")
+            // 3) Distribute assigned seats EXACTLY with largest remainder
+            distributeSeats(assignedSpacesArray, assignedSeats);
 
-              individualSeats += qty
-              assignedOfficesObject.totalQty += qty
-              assignedOfficesObject.spaces.push({ object: space, qty: qty })
-
-              individualSpace += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-            })
+            // 4) Build arrays for shared seat distribution
+            const sharedSpacesArray = [];
 
             workstationsWithSharedComposition.forEach(space => {
-              //console.log("Workstation: ", space.name)
-              // console.log(space.name)
-              const composition = space.individualComposition.sharedComposition / 100
-              const qty = Math.round(composition * sharedSeats)
-
-              //console.log("composition: ", composition)
-              //console.log("qty: ", qty)
-
-              individualSeats += qty
-              sharedWorkstationsObject.totalQty += qty
-              sharedWorkstationsObject.spaces.push({ object: space, qty: qty })
-
-              individualSpace += space.size.size * qty / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-            })
+              sharedSpacesArray.push({
+                space: space,
+                composition: space.individualComposition.sharedComposition / 100,
+                subcategory: space.subcategory // 'Workstation'
+              });
+            });
 
             officesWithSharedComposition.forEach(space => {
-              //console.log("Office: ", space.name)
-              // console.log(space.name)
-              const composition = space.individualComposition.sharedComposition / 100
-              const qty = Math.round(composition * sharedSeats)
-              
-              // console.log("Qty:", qty)
-              
-              //console.log("composition", composition)
-              //console.log("qty", qty)
-              //console.log("*****")
+              sharedSpacesArray.push({
+                space: space,
+                composition: space.individualComposition.sharedComposition / 100,
+                subcategory: space.subcategory // 'Office'
+              });
+            });
 
-              individualSeats += qty
-              sharedOfficesObject.totalQty += qty
-              sharedOfficesObject.spaces.push({ object: space, qty: qty })
+            // 5) Distribute shared seats EXACTLY with largest remainder
+            distributeSeats(sharedSpacesArray, sharedSeats);
 
-              individualSpace += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-            })
+            // 6) Final pass: accumulate seat counts + calculate area
+            //    for all assigned spaces
+            assignedSpacesArray.forEach(item => {
+              const { space, finalSeats, subcategory } = item;
+              
+              individualSeats += finalSeats;
+
+              if (subcategory === 'Workstation') {
+                assignedWorkstationsObject.totalQty += finalSeats;
+                assignedWorkstationsObject.spaces.push({ object: space, qty: finalSeats });
+
+                // Workstation area => open circulation
+                individualSpace += space.size.size * finalSeats
+                  / (1 - designAssumptions.openCirculation / 100)
+                  * (1 + designAssumptions.lossFactor / 100);
+
+              } else {
+                // It's an Office
+                assignedOfficesObject.totalQty += finalSeats;
+                assignedOfficesObject.spaces.push({ object: space, qty: finalSeats });
+
+                // Office area => enclosed circulation
+                individualSpace += space.size.size * finalSeats
+                  / (1 - designAssumptions.enclosedCirculation / 100)
+                  * (1 + designAssumptions.lossFactor / 100);
+              }
+            });
+
+            //    for all shared spaces
+            sharedSpacesArray.forEach(item => {
+              const { space, finalSeats, subcategory } = item;
+              
+              individualSeats += finalSeats;
+
+              if (subcategory === 'Workstation') {
+                sharedWorkstationsObject.totalQty += finalSeats;
+                sharedWorkstationsObject.spaces.push({ object: space, qty: finalSeats });
+
+                // Workstation area => open circulation
+                individualSpace += space.size.size * finalSeats
+                  / (1 - designAssumptions.openCirculation / 100)
+                  * (1 + designAssumptions.lossFactor / 100);
+
+              } else {
+                // It's an Office
+                sharedOfficesObject.totalQty += finalSeats;
+                sharedOfficesObject.spaces.push({ object: space, qty: finalSeats });
+
+                // Office area => enclosed circulation
+                individualSpace += space.size.size * finalSeats
+                  / (1 - designAssumptions.enclosedCirculation / 100)
+                  * (1 + designAssumptions.lossFactor / 100);
+              }
+            });
           }
 
-          // Add individual space to running/dynamic area total
+          // 7) Store the final area + seat info
           dynamicArea = individualSpace;
-
-          // console.log("Individual Seats: ", individualSeats)
-          // console.log("Individual Space: ", individualSpace)
-
           allocationUnits['individual seats'] = individualSeats;
           allocationUnits['sharing population'] = sharingPopulation;
+
         }
         
         // Then Solve For Collaboration Space
@@ -302,7 +327,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     // Reduce Headcount By 2 Person So that you're not over your target because dynamicHeadcount is incremented by 1 even after you go over target.
     dynamicHeadcount -= 2;
     
-    console.log("Dynamic Headcount: ", dynamicHeadcount)
+    // console.log("Dynamic Headcount: ", dynamicHeadcount)
 
     // Then recalculate everything
     // Reset Space Totals
@@ -383,168 +408,182 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       allocationUnits['individual seats'] = individualSeats;
       allocationUnits['sharing population'] = dynamicHeadcount - assignedWorkstations - assignedOffices;
     } else {
+      // =======================================
       // Advanced Allocation
+      // =======================================
       let assignedSeats;
       let sharedSeats;
 
-      // let assignedWorkstations = 0
-      // let sharedWorkstations = 0
-      // let assignedOffices = 0
-      // let sharedOffices = 0
-
-      const workstationsWithAssignedComposition = spaces.filter(s => s.subcategory === 'Workstation' && s.individualComposition.assignedComposition > 0)
-      const workstationsWithSharedComposition = spaces.filter(s => s.subcategory === 'Workstation' && s.individualComposition.sharedComposition > 0)
-      const officesWithAssignedComposition = spaces.filter(s => s.subcategory === 'Office' && s.individualComposition.assignedComposition > 0)
-      const officesWithSharedComposition = spaces.filter(s => s.subcategory === 'Office' && s.individualComposition.sharedComposition > 0)
+      const workstationsWithAssignedComposition = spaces.filter(
+        s => s.subcategory === 'Workstation' && s.individualComposition.assignedComposition > 0
+      );
+      const workstationsWithSharedComposition = spaces.filter(
+        s => s.subcategory === 'Workstation' && s.individualComposition.sharedComposition > 0
+      );
+      const officesWithAssignedComposition = spaces.filter(
+        s => s.subcategory === 'Office' && s.individualComposition.assignedComposition > 0
+      );
+      const officesWithSharedComposition = spaces.filter(
+        s => s.subcategory === 'Office' && s.individualComposition.sharedComposition > 0
+      );
 
       if (percentAssigned === 100) {
-        assignedPopulation = dynamicHeadcount
+        // ------------------------------------------------
+        // If 100% assigned, all seats are assigned. 
+        // No sharing seats. (Kept mostly as-is.)
+        // ------------------------------------------------
+        assignedPopulation = dynamicHeadcount;
         assignedSeats = dynamicHeadcount;
-        sharingPopulation = 0
+        sharingPopulation = 0;
         sharedSeats = 0;
 
+        // Workstations (assigned)
         workstationsWithAssignedComposition.forEach(space => {
-          const composition = space.individualComposition.assignedComposition
-          const qty = Math.round(composition / 100 * assignedSeats)
-          individualSeats += qty
-          scenario.summaryStats.workstations.assigned += qty
-          assignedWorkstationsObject.totalQty += qty
-          assignedWorkstationsObject.spaces.push({ object: space, qty: qty })
-
-          individualNet += space.size.size * qty;
-          totalNet += space.size.size * qty;
+          const composition = space.individualComposition.assignedComposition / 100;
+          const qty = Math.floor(composition * assignedSeats);
           
-          individualUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
-          totalUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
-          
-          individualSpace += space.size.size * qty / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-        })
+          individualSeats += qty;
+          assignedWorkstationsObject.totalQty += qty;
+          assignedWorkstationsObject.spaces.push({ object: space, qty });
 
+          // Area calc (workstations => open circulation)
+          individualSpace += space.size.size * qty 
+            / (1 - designAssumptions.openCirculation / 100) 
+            * (1 + designAssumptions.lossFactor / 100);
+        });
+
+        // Offices (assigned)
         officesWithAssignedComposition.forEach(space => {
-          const composition = space.individualComposition.assignedComposition
-          const qty = Math.round(composition / 100 * assignedSeats)
-          individualSeats += qty
-          scenario.summaryStats.offices.assigned += qty
-          assignedOfficesObject.totalQty += qty
-          assignedOfficesObject.spaces.push({ object: space, qty: qty })
+          const composition = space.individualComposition.assignedComposition / 100;
+          const qty = Math.ceil(composition * assignedSeats);
 
-          individualNet += space.size.size * qty;
-          totalNet += space.size.size * qty;
+          individualSeats += qty;
+          assignedOfficesObject.totalQty += qty;
+          assignedOfficesObject.spaces.push({ object: space, qty });
 
-          individualUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
-          totalUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
-
-          individualSpace += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-        })
+          // Area calc (offices => enclosed circulation)
+          individualSpace += space.size.size * qty 
+            / (1 - designAssumptions.enclosedCirculation / 100) 
+            * (1 + designAssumptions.lossFactor / 100);
+        });
       } else {
+        // ------------------------------------------------
+        // Otherwise, partial assigned seats + partial shared seats
+        // ------------------------------------------------
+
+        // 1) Calculate population + seats
         assignedPopulation = Math.ceil(dynamicHeadcount * percentAssigned / 100);
         sharingPopulation = dynamicHeadcount - assignedPopulation;
 
         assignedSeats = assignedPopulation;
-        sharedSeats = Math.floor(sharingPopulation / dsr);
+        sharedSeats = Math.round(sharingPopulation / dsr);
+        console.log("Targeting ", sharedSeats, " shared seats")
 
-        // console.log("assignedPopulation", assignedPopulation)
-        // console.log("sharingPopulation", sharingPopulation)
-        // console.log("assignedSeats", assignedSeats)
-        // console.log("sharedSeats", sharedSeats)
-
+        // 2) Build arrays for assigned seat distribution
+        const assignedSpacesArray = [];
+        
         workstationsWithAssignedComposition.forEach(space => {
-          // console.log(space.name)
-          const composition = space.individualComposition.assignedComposition / 100
-          const qty = Math.round(composition * assignedSeats)
-
-          // console.log("composition", composition)
-          // console.log("qty", qty)
-
-          individualSeats += qty
-          scenario.summaryStats.workstations.assigned += qty
-          assignedWorkstationsObject.totalQty += qty
-          assignedWorkstationsObject.spaces.push({ object: space, qty: qty })
-
-          individualNet += space.size.size * qty;
-          totalNet += space.size.size * qty;
-
-          individualUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
-          totalUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
-          
-          individualSpace += space.size.size * qty / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-        })
+          assignedSpacesArray.push({
+            space: space,
+            composition: space.individualComposition.assignedComposition / 100,
+            subcategory: space.subcategory // 'Workstation'
+          });
+        });
 
         officesWithAssignedComposition.forEach(space => {
-          // console.log(space.name)
-          const composition = space.individualComposition.assignedComposition / 100
-          const qty = Math.round(composition * assignedSeats)
-          
-          // console.log("composition", composition)
-          // console.log("qty", qty)
+          assignedSpacesArray.push({
+            space: space,
+            composition: space.individualComposition.assignedComposition / 100,
+            subcategory: space.subcategory // 'Office'
+          });
+        });
 
-          individualSeats += qty
-          scenario.summaryStats.offices.assigned += qty
-          assignedOfficesObject.totalQty += qty
-          assignedOfficesObject.spaces.push({ object: space, qty: qty })
+        // 3) Distribute assigned seats EXACTLY with largest remainder
+        distributeSeats(assignedSpacesArray, assignedSeats);
 
-          individualNet += space.size.size * qty;
-          totalNet += space.size.size * qty;
-          
-          individualUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
-          totalUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
-          
-          individualSpace += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-        })
+        // 4) Build arrays for shared seat distribution
+        const sharedSpacesArray = [];
 
         workstationsWithSharedComposition.forEach(space => {
-          // console.log(space.name)
-          const composition = space.individualComposition.sharedComposition / 100
-          const qty = Math.round(composition * sharedSeats)
-
-          // console.log("composition", composition)
-          // console.log("qty", qty)
-
-          individualSeats += qty
-          scenario.summaryStats.workstations.shared += qty
-          sharedWorkstationsObject.totalQty += qty
-          sharedWorkstationsObject.spaces.push({ object: space, qty: qty })
-
-          individualNet += space.size.size * qty;
-          totalNet += space.size.size * qty;
-          
-          individualUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
-          totalUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100)
-          
-          individualSpace += space.size.size * qty / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-        })
+          sharedSpacesArray.push({
+            space: space,
+            composition: space.individualComposition.sharedComposition / 100,
+            subcategory: space.subcategory // 'Workstation'
+          });
+        });
 
         officesWithSharedComposition.forEach(space => {
-          // console.log(space.name)
-          const composition = space.individualComposition.sharedComposition / 100
-          const qty = Math.round(composition * sharedSeats)
+          sharedSpacesArray.push({
+            space: space,
+            composition: space.individualComposition.sharedComposition / 100,
+            subcategory: space.subcategory // 'Office'
+          });
+        });
+
+        // 5) Distribute shared seats EXACTLY with largest remainder
+        distributeSeats(sharedSpacesArray, sharedSeats);
+
+        // 6) Final pass: accumulate seat counts + calculate area
+        //    for all assigned spaces
+        assignedSpacesArray.forEach(item => {
+          const { space, finalSeats, subcategory } = item;
           
-          // console.log("composition", composition)
-          // console.log("qty", qty)
+          individualSeats += finalSeats;
 
-          individualSeats += qty
-          scenario.summaryStats.offices.shared += qty
-          sharedOfficesObject.totalQty += qty
-          sharedOfficesObject.spaces.push({ object: space, qty: qty })
+          if (subcategory === 'Workstation') {
+            assignedWorkstationsObject.totalQty += finalSeats;
+            assignedWorkstationsObject.spaces.push({ object: space, qty: finalSeats });
 
-          individualNet += space.size.size * qty;
-          totalNet += space.size.size * qty;
+            // Workstation area => open circulation
+            individualSpace += space.size.size * finalSeats
+              / (1 - designAssumptions.openCirculation / 100)
+              * (1 + designAssumptions.lossFactor / 100);
 
-          individualUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
-          totalUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100)
+          } else {
+            // It's an Office
+            assignedOfficesObject.totalQty += finalSeats;
+            assignedOfficesObject.spaces.push({ object: space, qty: finalSeats });
+
+            // Office area => enclosed circulation
+            individualSpace += space.size.size * finalSeats
+              / (1 - designAssumptions.enclosedCirculation / 100)
+              * (1 + designAssumptions.lossFactor / 100);
+          }
+        });
+
+        //    for all shared spaces
+        sharedSpacesArray.forEach(item => {
+          const { space, finalSeats, subcategory } = item;
           
-          individualSpace += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100) * (1 + designAssumptions.lossFactor / 100)
-        })
+          individualSeats += finalSeats;
+
+          if (subcategory === 'Workstation') {
+            sharedWorkstationsObject.totalQty += finalSeats;
+            sharedWorkstationsObject.spaces.push({ object: space, qty: finalSeats });
+
+            // Workstation area => open circulation
+            individualSpace += space.size.size * finalSeats
+              / (1 - designAssumptions.openCirculation / 100)
+              * (1 + designAssumptions.lossFactor / 100);
+
+          } else {
+            // It's an Office
+            sharedOfficesObject.totalQty += finalSeats;
+            sharedOfficesObject.spaces.push({ object: space, qty: finalSeats });
+
+            // Office area => enclosed circulation
+            individualSpace += space.size.size * finalSeats
+              / (1 - designAssumptions.enclosedCirculation / 100)
+              * (1 + designAssumptions.lossFactor / 100);
+          }
+        });
       }
 
-      // Add individual space to running/dynamic area total
+      // 7) Store the final area + seat info
       dynamicArea = individualSpace;
-
-      // console.log("Individual Seats: ", individualSeats)
-      // console.log("Individual Space: ", individualSpace)
-
       allocationUnits['individual seats'] = individualSeats;
       allocationUnits['sharing population'] = sharingPopulation;
+
     }
 
     //console.log("Individual Net: ", individualNet)
@@ -555,15 +594,15 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     // Calculate and set 'Individual' workpoints
     const individualEfficiency = scenario.workpoints.get("Individual")?.efficiency || 100;
 
-    console.log("Individual Efficiency: ", individualEfficiency, " type: ", typeof individualEfficiency)
-    console.log("Individual Seats: ", individualSeats)
+    // console.log("Individual Efficiency: ", individualEfficiency, " type: ", typeof individualEfficiency)
+    // console.log("Individual Seats: ", individualSeats)
 
     newWorkpoints.set("Individual", {
       totalSeats: individualSeats,
       efficiency: individualEfficiency
     });
 
-    console.log("What is being added to scenario.totalWorkpoints: ", Math.round(individualSeats * individualEfficiency / 100))
+    // console.log("What is being added to scenario.totalWorkpoints: ", Math.round(individualSeats * individualEfficiency / 100))
     scenario.totalWorkpoints = 0;
     scenario.totalWorkpoints += Math.round(individualSeats * individualEfficiency / 100);
 
@@ -581,9 +620,9 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
     efficiency: collaborationEfficiency
   });
 
-  console.log("Collaboration Total Seats: ", collaborationTotalSeats)
-  console.log("Collaboration Efficiency: ", collaborationEfficiency)
-  console.log("What is being added to scenario.totalWorkpoints: ", Math.round(collaborationTotalSeats * collaborationEfficiency / 100))
+  // console.log("Collaboration Total Seats: ", collaborationTotalSeats)
+  // console.log("Collaboration Efficiency: ", collaborationEfficiency)
+  // console.log("What is being added to scenario.totalWorkpoints: ", Math.round(collaborationTotalSeats * collaborationEfficiency / 100))
 
   scenario.totalWorkpoints += Math.round(collaborationTotalSeats * collaborationEfficiency / 100);
 
@@ -593,7 +632,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
   totalUsable += collabObject.usable;
   dynamicArea += collaborationSpace;
 
-  console.log("Got to the new workpoint logic...")
+  // console.log("Got to the new workpoint logic...")
 
   // Step 1: Declare a Map to track totalSeats for each category
   const categorySeatTotals = new Map();
@@ -632,9 +671,9 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
         efficiency: existingEfficiency
     });
 
-    console.log("Efficiency for ", category, ": ", existingEfficiency)
-    console.log("Total Seats for ", category, ": ", totalSeats)
-    console.log("What's being added to totalworkpoints ", Math.round(totalSeats * existingEfficiency / 100))
+    // console.log("Efficiency for ", category, ": ", existingEfficiency)
+    // console.log("Total Seats for ", category, ": ", totalSeats)
+    // console.log("What's being added to totalworkpoints ", Math.round(totalSeats * existingEfficiency / 100))
 
     scenario.totalWorkpoints += Math.round(totalSeats * existingEfficiency / 100);
   });
@@ -751,6 +790,64 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       "categoriesWithAllOff": categoriesWithAllOff
   }
 } 
+
+function distributeSeats(spaces, totalSeats) {
+  // Safety check
+  if (totalSeats <= 0) {
+    // If no seats or negative, just set finalSeats = 0
+    spaces.forEach(item => item.finalSeats = 0);
+    return;
+  }
+
+  // 1) Calculate fractional seats, floor, remainder
+  spaces.forEach(item => {
+    const raw = item.composition * totalSeats;
+    item.floorSeats = Math.floor(raw);
+    item.remainder = raw - item.floorSeats;  // fractional part
+  });
+
+  // 2) Sum floors
+  const sumFloors = spaces.reduce((acc, item) => acc + item.floorSeats, 0);
+
+  // 3) Determine how many seats are still needed to reach totalSeats
+  let needed = totalSeats - sumFloors;
+
+  // 4) Distribute the leftover seats
+  if (needed > 0) {
+    // We need more seats. Sort descending by remainder.
+    spaces.sort((a, b) => b.remainder - a.remainder);
+
+    // Give +1 seat to the top "needed" remainders
+    for (let i = 0; i < spaces.length; i++) {
+      if (i < needed) {
+        spaces[i].finalSeats = spaces[i].floorSeats + 1;
+      } else {
+        spaces[i].finalSeats = spaces[i].floorSeats;
+      }
+    }
+  } else if (needed < 0) {
+    // We allocated too many (negative needed). Sort ascending by remainder.
+    spaces.sort((a, b) => a.remainder - b.remainder);
+
+    // Convert needed to positive for convenience
+    needed = Math.abs(needed);
+
+    // Take -1 seat away from the first "needed" in ascending order
+    for (let i = 0; i < spaces.length; i++) {
+      if (i < needed) {
+        spaces[i].finalSeats = spaces[i].floorSeats - 1;
+      } else {
+        spaces[i].finalSeats = spaces[i].floorSeats;
+      }
+    }
+  } else {
+    // needed === 0, floors already match total
+    spaces.forEach(item => {
+      item.finalSeats = item.floorSeats;
+    });
+  }
+}
+
 
 const organizeSpaces = (spacesArray) => {
     const categoryMap = new Map();
