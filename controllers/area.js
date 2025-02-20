@@ -443,8 +443,15 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           const qty = Math.floor(composition * assignedSeats);
           
           individualSeats += qty;
+          scenario.summaryStats.workstations.assigned += qty
           assignedWorkstationsObject.totalQty += qty;
           assignedWorkstationsObject.spaces.push({ object: space, qty });
+
+          individualNet += space.size.size * qty;
+          totalNet += space.size.size * qty;
+
+          individualUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100);
+          totalUsable += space.size.size * qty / (1 - designAssumptions.openCirculation / 100);
 
           // Area calc (workstations => open circulation)
           individualSpace += space.size.size * qty 
@@ -457,9 +464,16 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           const composition = space.individualComposition.assignedComposition / 100;
           const qty = Math.ceil(composition * assignedSeats);
 
-          individualSeats += qty;
-          assignedOfficesObject.totalQty += qty;
-          assignedOfficesObject.spaces.push({ object: space, qty });
+          individualSeats += qty
+          scenario.summaryStats.offices.assigned += qty
+          assignedOfficesObject.totalQty += qty
+          assignedOfficesObject.spaces.push({ object: space, qty: qty })
+
+          individualNet += space.size.size * qty;
+          totalNet += space.size.size * qty;
+          
+          individualUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100);
+          totalUsable += space.size.size * qty / (1 - designAssumptions.enclosedCirculation / 100);
 
           // Area calc (offices => enclosed circulation)
           individualSpace += space.size.size * qty 
@@ -534,6 +548,17 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
             assignedWorkstationsObject.totalQty += finalSeats;
             assignedWorkstationsObject.spaces.push({ object: space, qty: finalSeats });
 
+            individualSeats += finalSeats
+            scenario.summaryStats.offices.assigned += finalSeats
+            assignedOfficesObject.totalQty += finalSeats
+            assignedOfficesObject.spaces.push({ object: space, qty: finalSeats })
+  
+            individualNet += space.size.size * finalSeats;
+            totalNet += space.size.size * finalSeats;
+            
+            individualUsable += space.size.size * finalSeats / (1 - designAssumptions.openCirculation / 100);
+            totalUsable += space.size.size * finalSeats / (1 - designAssumptions.openCirculation / 100);
+
             // Workstation area => open circulation
             individualSpace += space.size.size * finalSeats
               / (1 - designAssumptions.openCirculation / 100)
@@ -543,6 +568,17 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
             // It's an Office
             assignedOfficesObject.totalQty += finalSeats;
             assignedOfficesObject.spaces.push({ object: space, qty: finalSeats });
+
+            individualSeats += finalSeats
+            scenario.summaryStats.offices.assigned += finalSeats
+            assignedOfficesObject.totalQty += finalSeats
+            assignedOfficesObject.spaces.push({ object: space, qty: finalSeats })
+  
+            individualNet += space.size.size * finalSeats;
+            totalNet += space.size.size * finalSeats;
+            
+            individualUsable += space.size.size * finalSeats / (1 - designAssumptions.enclosedCirculation / 100);
+            totalUsable += space.size.size * finalSeats / (1 - designAssumptions.enclosedCirculation / 100);
 
             // Office area => enclosed circulation
             individualSpace += space.size.size * finalSeats
@@ -561,6 +597,17 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
             sharedWorkstationsObject.totalQty += finalSeats;
             sharedWorkstationsObject.spaces.push({ object: space, qty: finalSeats });
 
+            individualSeats += finalSeats
+            scenario.summaryStats.offices.shared += finalSeats
+            assignedOfficesObject.totalQty += finalSeats
+            assignedOfficesObject.spaces.push({ object: space, qty: finalSeats })
+  
+            individualNet += space.size.size * finalSeats;
+            totalNet += space.size.size * finalSeats;
+            
+            individualUsable += space.size.size * finalSeats / (1 - designAssumptions.openCirculation / 100);
+            totalUsable += space.size.size * finalSeats / (1 - designAssumptions.openCirculation / 100);
+
             // Workstation area => open circulation
             individualSpace += space.size.size * finalSeats
               / (1 - designAssumptions.openCirculation / 100)
@@ -570,6 +617,17 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
             // It's an Office
             sharedOfficesObject.totalQty += finalSeats;
             sharedOfficesObject.spaces.push({ object: space, qty: finalSeats });
+
+            individualSeats += finalSeats
+            scenario.summaryStats.offices.shared += finalSeats
+            assignedOfficesObject.totalQty += finalSeats
+            assignedOfficesObject.spaces.push({ object: space, qty: finalSeats })
+  
+            individualNet += space.size.size * finalSeats;
+            totalNet += space.size.size * finalSeats;
+            
+            individualUsable += space.size.size * finalSeats / (1 - designAssumptions.enclosedCirculation / 100);
+            totalUsable += space.size.size * finalSeats / (1 - designAssumptions.enclosedCirculation / 100);
 
             // Office area => enclosed circulation
             individualSpace += space.size.size * finalSeats
