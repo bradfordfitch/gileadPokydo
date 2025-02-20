@@ -7,7 +7,7 @@ let categoryColors = JSON.parse(categoryColorsString);
 
 const usingSpecialtyAllocation = document.getElementById("data").getAttribute("usingSpecialtyAllocation");
 const specialtyAllocationSpacesString = document.getElementById("data").getAttribute("specialtyAllocationSpaces");
-const specialtyAllocationSpaces = JSON.parse(specialtyAllocationSpacesString);
+let specialtyAllocationSpaces = JSON.parse(specialtyAllocationSpacesString);
 
 const categoryRow = document.getElementById("categoryRow");
 const turnedOffCategories = document.getElementById("turnedOffCategoriesColumn");
@@ -155,6 +155,12 @@ function endOperation() {
   operationInProgress = false;
 }
 
+// Function to format number
+function formatNumber(value) {
+  return new Intl.NumberFormat('en-US').format(value);
+}
+
+// Checking to see if target area is too small for the calculator to be useful
 document.addEventListener('DOMContentLoaded', function() {
   const targetArea = document.getElementById('targetArea');
   const originalValue = targetArea.value
@@ -170,28 +176,6 @@ document.addEventListener('DOMContentLoaded', function() {
       };
   }
 
-  // Adjusted event listener using debounce
-  const debouncedBigEnough = debounce(bigEnough, 1500);
-  targetArea.addEventListener('input', function() {
-      let value = Number(this.value);
-      debouncedBigEnough.call(this, value);
-  });
-
-  function bigEnough(value) {
-    const unitOfMeasurement = "Square Feet"; // Assuming this is set somewhere or passed correctly
-    if (unitOfMeasurement === "Square Feet") {
-        if (value < 10000) {
-            this.value = originalValue;
-            flashTooSmallButton(); // Updated to use the new function
-        }
-    } else {
-        if (value < 900) {
-            this.value = originalValue;
-            flashTooSmallButton(); // Updated to use the new function
-        }
-    } 
-  }
-  
   function flashTooSmallButton() {
     const tooSmallArea = document.getElementById("tooSmallArea");
   
@@ -200,6 +184,27 @@ document.addEventListener('DOMContentLoaded', function() {
         tooSmallArea.classList.add("d-none");
     }, 5000);
   }
+
+  function bigEnough(value) {
+    const unitOfMeasurement = "Square Feet"; // Assuming this is set somewhere or passed correctly
+    if (unitOfMeasurement === "Square Feet") {
+        if (value < 10000) {
+            targetArea.value = formatNumber(originalValue);
+            flashTooSmallButton(); // Updated to use the new function
+        }
+    } else {
+        if (value < 900) {
+            targetArea.value = formatNumber(originalValue);
+            flashTooSmallButton(); // Updated to use the new function
+        }
+    } 
+  }
+
+  targetArea.addEventListener('input', debounce(function() {
+      const value = parseInt(targetArea.value.replace(/,/g, ''))
+      bigEnough(value);
+  }, 1500));
+
 });
 
 
@@ -215,18 +220,18 @@ const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/area/pro
 
 // Update Sidebar
 document.addEventListener('DOMContentLoaded', () => {
-  console.log("Project Name: ", projectName)
-  console.log("Scenario Name: ", scenarioName)
+  // console.log("Project Name: ", projectName)
+  // console.log("Scenario Name: ", scenarioName)
   let projectNameSpan = document.getElementById("areaProjectName");
-  let scemarioNameSpan = document.getElementById("areaScenarioName");
+  let scenarioNameSpan = document.getElementById("areaScenarioName");
   
   projectNameSpan.innerText = projectName.slice(0,12)
   if (projectName.length > 12) {
     projectNameSpan.innerHTML += '...'
   }
-  scemarioNameSpan.innerText = scenarioName.slice(0,10);
+  scenarioNameSpan.innerText = scenarioName.slice(0,10);
   if (scenarioName.length > 10) {
-    scemarioNameSpan.innerHTML += '...'
+    scenarioNameSpan.innerHTML += '...'
   }
 
   document.getElementById("areaCrumbProjectName").href = projectUrl
@@ -241,34 +246,24 @@ document.addEventListener('DOMContentLoaded', () => {
 })
 
 
-
-
-// document.addEventListener('DOMContentLoaded', () => {
-//   document.querySelectorAll(".breadcrumb").forEach(crumb => {
-//     crumb.classList.remove('d-none')
-//   })
-// })
-
 // MODALS
 // SPECIALTY SPACE MODAL
-const specialtySpaceModal = document.getElementById('specialtySpaceModal');
-const myModal = new bootstrap.Modal(specialtySpaceModal);
+const specialtySpaceModal = new bootstrap.Modal(document.getElementById('specialtySpaceModal'));
 // CUSTOMIZE COLOR MODAL
-const customizeColorModal = document.getElementById('customizeColorModal');
-const myCustomizeColorModal = new bootstrap.Modal(customizeColorModal);
+const myCustomizeColorModal = new bootstrap.Modal(document.getElementById('customizeColorModal'));
 // WORKPOINT MODAL
-const workpointModal = document.getElementById('workpointModal');
-const myWorkpointModal = new bootstrap.Modal(workpointModal);
+const myWorkpointModal = new bootstrap.Modal(document.getElementById('workpointModal'));
+// AI Modal
+const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
+
+
+// Workpoint Utilization/Efficiency Stuff:
 
 document.addEventListener('DOMContentLoaded', () => {
   const triggerWorkpointModalButton = document.getElementById("triggerWorkpointModal");
 
-  triggerWorkpointModalButton.addEventListener("click", () => {
-    // Grab all categories of spaces where there are any spaces with seats
-    // => INSERT FUNCTION
-
-    // Iterate through categories and create an input
-    getWorkpointCategories();
+  triggerWorkpointModalButton.addEventListener("click", async () => {
+    await getWorkpointCategories();
   })
 
   // Add Event listener 
@@ -302,56 +297,59 @@ const populateWorkpointInputs = (categories) => {
   }
 }
 
-const getWorkpointCategories = () => {
-  fetch(`/users/scenarios/${scenarioId}/grabWorkpointCategories`, {
-    method: 'GET'
-  })
-  .then(response => {
+const getWorkpointCategories = async () => {
+  try {
+    const response = await fetch(`/users/scenarios/${scenarioId}/grabWorkpointCategories`, {
+      method: 'GET'
+    });
+
     if (!response.ok) {
       throw new Error('Network response was not ok');
     }
-    return response.json();
-  })
-  .then(data => {
+
+    const data = await response.json();
     populateWorkpointInputs(data.categories);
-  })
-  .catch(error => {
+
+  } catch (error) {
     console.error('Error:', error);
     showAlert('Error grabbing categories', 'danger');
-    // Handle errors
-  })
-}
+  }
+};
 
 const saveWorkpoints = async () => {
+  console.log("New approach")
+  myWorkpointModal.hide();
+  
   const data = []
   document.querySelectorAll(".workpoint").forEach(category => {
     const name = category.getAttribute("category-name")
     data.push({ name, efficiency: category.value ? category.value : 0 })
   })
 
-  myWorkpointModal.hide();
-
   showAlert("Saving workpoint data...", "primary", true);
 
-  fetch(`/users/scenarios/${scenarioId}/saveWorkpointEfficiencies`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({data})
-  })
-  .then(response => {
+  try {
+    const response = await fetch(`/users/scenarios/${scenarioId}/saveWorkpointEfficiencies`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ data })
+    });
+
     if (!response.ok) {
       throw new Error('Network response was not ok');
     }
-    showAlert("Saved", 'success') 
-  })
-  .catch(error => {
+
+    showAlert("Saved", 'success');
+
+  } catch (error) {
     console.error('Error:', error);
     showAlert('Error saving workpoint efficiencies', 'danger');
-  })
+  }
 }
 
+// Code to make the bootstrap navs look good. Otherwise, the nav doesn't move to where you're hovering before click
 document.addEventListener('DOMContentLoaded', function () {
   const navLinks = document.querySelectorAll('.menu.nav-link');
   let originalActiveLink = document.querySelector('.menu.nav-link.active');
@@ -388,109 +386,42 @@ document.addEventListener('DOMContentLoaded', function () {
   document.querySelector('.nav').addEventListener('shown.bs.tab', updateOriginalActiveLink);
 });
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (usingSpecialtyAllocation === 'true') {
-    prepareModal()
-    myModal.show()
-  }
-})
-
-document.addEventListener('DOMContentLoaded', () => {
-  // Your existing code for other modal functionality
-
-  document.querySelectorAll('.customizeColor').forEach(category => {
-    category.addEventListener("click", () => {
-      const categoryName = category.getAttribute("spaceCategory").replace(/-/g, ' ');
-      const categoryColor = category.getAttribute("categoryColor");
-      const modalHeaderCategory = document.getElementById("modalHeaderCategory");
-      const colorPicker = document.getElementById("colorValue"); // Ensure this is the ID of your color input in the modal
-
-      modalHeaderCategory.innerText = categoryName;
-
-      const color = categoryColor !== 'none' ? categoryColor : '#000000';
-      colorPicker.value = color;
-      colorPicker.jscolor.fromString(color);
-      
-      document.getElementById('updateColor').addEventListener('click', async () => {
-        showAlert('Updating color...', 'primary', true);
-        await updateCategoryColor();
-        setTimeout(() => {
-          letThereBeColor();
-        }, 3000);
-      })
-
-      myCustomizeColorModal.show();
-    });
-  });
-});
-
-// This is the function that would be called on successful response from your PUT AJAX call.
-function updateLocalCategoryColors(categoryName, colorHex) {
-  // Check if the category already exists in the array
-  const categoryIndex = categoryColors.findIndex(cat => cat.category === categoryName);
-
-  if (categoryIndex > -1) {
-    // Update the existing category's color
-    categoryColors[categoryIndex].color = colorHex;
-  } else {
-    // Add the new category color
-    categoryColors.push({ category: categoryName, color: colorHex });
-  }
-
-  console.log("Category Colors Now: ", categoryColors)
-}
-
-const updateCategoryColor = async () => {
-  myCustomizeColorModal.hide();
-  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/updateCategoryColor`;
-
-  const categoryName = document.getElementById('modalHeaderCategory').innerText;
-  const colorValue = document.getElementById('colorValue').value;
-  const color = `${colorValue}`; // Assuming colorValue is just the color part without '#'
-
-  const data = {
-    category: categoryName,
-    color: color
-  };
-
-  fetch(url, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      // If you're using token-based authentication include the Authorization header
-      // 'Authorization': 'Bearer your_token_here',
-    },
-    body: JSON.stringify(data)
-  })
-  .then(response => {
-    if (!response.ok) {
-      throw new Error('Network response was not ok');
-    }
-    return response.json();
-  })
-  .then(data => {
-    // console.log('Success:', data);
-    // Handle success
-    updateLocalCategoryColors(categoryName, color)
-    showAlert('Color Updated', 'success')
-  })
-  .catch(error => {
-    console.error('Error:', error);
-    showAlert('Error updating color', 'danger');
-    // Handle errors
-  })
-  .finally(() => {
-    endOperation();
-  });
-
-  // Close the modal, assuming 'myCustomizeColorModal' is your modal instance
-  
-}
-
 let numSpecialtySpaces = 0
 
-const prepareModal = () => {
-  console.log("Hit prepare modal")
+const addSpaceToSpecialtyAllocationSpaces = (space) => {
+  specialtyAllocationSpaces.push(space)
+}
+
+// Need one of these per specialty space
+const createSpecialtySpaceFormCard = (space) => {
+  const card = document.createElement('div');
+  card.className = 'card card-body';
+  card.id = `specialtySpaceCard-${space._id}`
+
+  card.innerHTML = `
+    <div class="row">
+      <div class="col-6">
+        ${space.fullName}  
+      </div>
+      <div class="col-6">
+        <div class="row">
+          <div class="col-6">
+            <a class="btn btn-secondary d-flex justify-content-center text-center" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}">Modify Space</a>
+          </div>
+          <div class="col-6">
+            <button spaceId="${space._id}" spaceName="${space.fullName}" spaceSize="${space.size.size}" spaceStyle="${space.style}" spaceDimension="${space.size.dimension}" spaceUnit="${space.size.unitOfMeasurement}" spaceSeats="${space.seats}" spaceSubcategory="${space.subcategory.replace(/\s+/g, '-')}" spaceCategory="${space.category.replace(/\s+/g, '-')}" class="removeSpecialSpace btn btn-danger d-flex justify-content-center text-center">Turn Off Space</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  specialtySpaceModalBody.appendChild(card);
+}
+
+// If there are spaces that are allocated by specific departments that haven't been allocated yet, display modal
+const prepareSpecialtySpaceModal = () => {
+  console.log("Hit prepare specialty space modal")
   const modal = document.getElementById("specialtySpaceModal")
 
   specialtyAllocationSpaces.forEach(space => {
@@ -502,12 +433,9 @@ const prepareModal = () => {
 
   modal.setAttribute("numSpecialtySpace", numSpecialtySpaces);
 
-  document.querySelectorAll(".removeSpecialSpace").forEach(async (space) => {
-    space.addEventListener("click", () => {
-      if (!beginOperation()) {
-        // If beginOperation returns false, it means an operation is already in progress.
-        return;
-      }
+  document.querySelectorAll(".removeSpecialSpace").forEach((space) => {
+    space.addEventListener("click", async () => {
+      space.disabled = true;
       showAlert('Updating', 'primary', true);
       // console.log("Number of specialty spaces: ", numSpecialtySpaces)
       const spaceId = space.getAttribute("spaceId");
@@ -519,21 +447,23 @@ const prepareModal = () => {
       const spaceSeats = space.getAttribute("spaceSeats");
       const spaceSubcategory = space.getAttribute("spaceSubcategory");
       const spaceCategory = space.getAttribute("spaceCategory");
-      fetch(`/api/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/removeSpaceFromScenario`, {
+      try {
+        const response = await fetch(`/api/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/removeSpaceFromScenario`, {
           method: 'PUT'
-      })
-      .then(response => {
+        });
+      
         if (!response.ok) {
           throw new Error('Network response was not ok');
         }
-        showAlert("Updated", 'success')        
-      })
-      .catch(error => {
+      
+        showAlert("Updated", 'success');
+      
+      } catch (error) {
         showAlert(`Error updating`, 'danger');
-      })
-      .finally(() => {
-        endOperation();
-      });
+      } 
+
+      // Remove the space from the specialtyAllocationSpaces array
+      specialtyAllocationSpaces = specialtyAllocationSpaces.filter(space => space._id !== spaceId);
 
       const spaceElementId = `space-${spaceId}`;
       let spaceElement = document.getElementById(spaceElementId);
@@ -567,8 +497,10 @@ const prepareModal = () => {
 
       // Append the new space element to the "Show turned off spaces" section for the respective category
       let turnedOffSpacesList = document.getElementById(`turnedOffSpaces-${spaceCategory.replace(/\s+/g, '-')}`);
-      turnedOffSpacesList.appendChild(newSpaceElement);
-
+      if (turnedOffSpacesList) {
+        turnedOffSpacesList.appendChild(newSpaceElement);
+      }
+      
       const removeSpace = newSpaceElement.querySelector('.removeSpace');
       if (removeSpace) {
         removeSpace.addEventListener('click', function() {
@@ -578,48 +510,108 @@ const prepareModal = () => {
       }
 
       const specialtySpaceCard = document.getElementById(`specialtySpaceCard-${spaceId}`)
-      specialtySpaceCard.remove();
-
+      if (specialtySpaceCard) {
+        specialtySpaceCard.remove();
+      }
+      
       numSpecialtySpaces -= 1;
       console.log("Number of specialty spaces after adjustment: ", numSpecialtySpaces)
 
       if (numSpecialtySpaces === 0) {
-        myModal.hide();
+        specialtySpaceModal.hide();
       }
     })
   })
 }
 
-// Need one of these per specialty space
-const createSpecialtySpaceFormCard = (space) => {
-  const card = document.createElement('div');
-  card.className = 'card card-body';
-  card.id = `specialtySpaceCard-${space._id}`
+// Prepare and Display Specialty Space Modal if there are spaces using 'specific departments' for allocation
+document.addEventListener('DOMContentLoaded', () => {
+  if (usingSpecialtyAllocation === 'true') {
+    prepareSpecialtySpaceModal()
+    specialtySpaceModal.show()
+  }
+})
 
-  card.innerHTML = `
-    <div class="row">
-      <div class="col-6">
-        ${space.fullName}  
-      </div>
-      <div class="col-6">
-        <div class="row">
-          <div class="col-6">
-            <a class="btn btn-secondary d-flex justify-content-center text-center" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}">Modify Space</a>
-          </div>
-          <div class="col-6">
-            <button spaceId="${space._id}" spaceName="${space.fullName}" spaceSize="${space.size.size}" spaceStyle="${space.style}" spaceDimension="${space.size.dimension}" spaceUnit="${space.size.unitOfMeasurement}" spaceSeats="${space.seats}" spaceSubcategory="${space.subcategory.replace(/\s+/g, '-')}" spaceCategory="${space.category.replace(/\s+/g, '-')}" class="removeSpecialSpace btn btn-danger d-flex justify-content-center text-center">Turn Off Space</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
+// Updating Category Color Logic 
+document.addEventListener('DOMContentLoaded', () => {
+  // Your existing code for other modal functionality
 
-  specialtySpaceModalBody.appendChild(card);
+  document.querySelectorAll('.customizeColor').forEach(category => {
+    category.addEventListener("click", () => {
+      const categoryName = category.getAttribute("spaceCategory").replace(/-/g, ' ');
+      const categoryColor = category.getAttribute("categoryColor");
+      const modalHeaderCategory = document.getElementById("modalHeaderCategory");
+      const colorPicker = document.getElementById("colorValue"); // Ensure this is the ID of your color input in the modal
+
+      modalHeaderCategory.innerText = categoryName;
+
+      const color = categoryColor !== 'none' ? categoryColor : '#000000';
+      colorPicker.value = color;
+      colorPicker.jscolor.fromString(color);
+      
+      document.getElementById('updateColor').addEventListener('click', async () => {
+        showAlert('Updating color...', 'primary', true);
+        await updateCategoryColor();
+        letThereBeColor();
+      })
+
+      myCustomizeColorModal.show();
+    });
+  });
+});
+
+// Update the category colors array
+function updateLocalCategoryColors(categoryName, colorHex) {
+  // Check if the category already exists in the array
+  const categoryIndex = categoryColors.findIndex(cat => cat.category === categoryName);
+
+  if (categoryIndex > -1) {
+    // Update the existing category's color
+    categoryColors[categoryIndex].color = colorHex;
+  } else {
+    // Add the new category color
+    categoryColors.push({ category: categoryName, color: colorHex });
+  }
+
+  console.log("Category Colors Now: ", categoryColors)
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+// Sent put for updating category color
+const updateCategoryColor = async () => {
+  myCustomizeColorModal.hide();
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/updateCategoryColor`;
+
+  const categoryName = document.getElementById('modalHeaderCategory').innerText;
+  const colorValue = document.getElementById('colorValue').value;
+  const color = `${colorValue}`; // Assuming colorValue is just the color part without '#'
+
+  const data = {
+    category: categoryName,
+    color: color
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data)
+    });
   
-})
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+  
+    // Handle success
+    updateLocalCategoryColors(categoryName, color);
+    showAlert('Color Updated', 'success');
+  
+  } catch (error) {
+    console.error('Error:', error);
+    showAlert('Error updating color', 'danger');
+  } 
+}
 
 function updateOpenCircNumberInput(value) {
   document.getElementById("openCircNumber").value = value;
@@ -667,15 +659,15 @@ function updateLevelOfSharing(value) {
 }
 
   // Make the escalation buttons pulse (i.e. 'beat') upon hover
-  $(document).ready(function(){
-    $('.fa-circle-plus').hover(
-        function() { $(this).addClass('fa-beat') },
-        function() { $(this).removeClass('fa-beat') }
-    );
-    $('.fa-circle-minus').hover(
-        function() { $(this).addClass('fa-beat') },
-        function() { $(this).removeClass('fa-beat') }
-    );
+  document.addEventListener("DOMContentLoaded", function() {
+    document.querySelectorAll('.fa-circle-plus, .fa-circle-minus').forEach(element => {
+        element.addEventListener("mouseenter", function() {
+            this.classList.add("fa-beat");
+        });
+        element.addEventListener("mouseleave", function() {
+            this.classList.remove("fa-beat");
+        });
+    });
   });
 
   // MAKE SURE THE CURRENT NAV CARD IS OPEN ON REFRESH FROM AJAX PUT, NOT ALWAYS FIRST
@@ -690,8 +682,6 @@ function updateLevelOfSharing(value) {
   document.addEventListener('DOMContentLoaded', () => {
     // Extract the hash and query string parameters
     const currentTab = window.location.hash.substring(1);
-    const urlParams = new URLSearchParams(window.location.search);
-    const highlightId = urlParams.get('highlight');
 
     // Open the tab corresponding to the hash (if it exists)
     if (currentTab) {
@@ -720,7 +710,7 @@ function updateLevelOfSharing(value) {
     function updateSectionsBasedOnAssignment() {
         const seatAssignmentValue = parseInt(seatAssignmentInput.value, 10);
         if (seatAssignmentValue === 100) {
-            console.log("HITTTTTT")
+            // console.log("HITTTTTT")
             levelOfSharingInput.value = 1;
             levelOfSharingSlider.value = 1;
             levelOfSharingCard.classList.add('greyOut');
@@ -742,12 +732,7 @@ function updateLevelOfSharing(value) {
 
   // Help with adding comma to target area field
   document.addEventListener('DOMContentLoaded', function () {
-    var input = document.getElementById('targetArea');
-
-    // Function to format number
-    function formatNumber(value) {
-      return new Intl.NumberFormat('en-US').format(value);
-    }
+    let input = document.getElementById('targetArea');
 
     // Format the initial value
     input.value = formatNumber(input.value);
@@ -861,6 +846,18 @@ function updateLevelOfSharing(value) {
     })
     .then(categorySpaces => {
       const space = categorySpaces.space
+      console.log("Space: ", space)
+
+      const allocationUnit = space.usePrimary ? space.primaryAllocation.allocationUnit : space.alternativeAllocation.allocationUnit;
+
+      console.log("Allocation Unit: ", allocationUnit)
+
+      if (allocationUnit === 'specific departments') {
+        addSpaceToSpecialtyAllocationSpaces(space);
+        prepareSpecialtySpaceModal();
+        specialtySpaceModal.show();
+      }
+
       const spaces = categorySpaces.spaces
       
       // console.log("categorySpaces")
@@ -2252,6 +2249,7 @@ function updateLevelOfSharing(value) {
     if (somethingWasBlank) {
       showAlert("Please don't leave assumptions blank.", 'warning');
       unlockInputs('scenario-setting');
+      unlockInputs('advancedIndividual')
       endOperation();
       return
     } else {
@@ -3161,7 +3159,7 @@ const letThereBeColor = () => {
     // console.log(categoryColors)
 
     const categoryColorObject = categoryColors.find(cat => cat.category === spaceCategory);
-    console.log("Category Color Object ", categoryColorObject)
+    // console.log("Category Color Object ", categoryColorObject)
     let finalColor = '';
 
     if (categoryColorObject && categoryColorObject.color) {
@@ -3207,45 +3205,44 @@ const letThereBeColor = () => {
   });
 }
   
-
 // Prevent people from ever entering a negative number
-document.addEventListener("DOMContentLoaded", function() {
-  // Find all input elements of type number
-  const inputs = document.querySelectorAll('input[type="number"]');
+// document.addEventListener("DOMContentLoaded", function() {
+//   // Find all input elements of type number
+//   const inputs = document.querySelectorAll('input[type="number"]');
 
-  // Add event listeners to each input
-  inputs.forEach(input => {
-      let lastValidValue = input.value; // Store the initial value
-      let timer; // Declare a timer variable for tracking the timeout
+//   // Add event listeners to each input
+//   inputs.forEach(input => {
+//       let lastValidValue = input.value; // Store the initial value
+//       let timer; // Declare a timer variable for tracking the timeout
 
-      input.addEventListener('input', function() {
-          // Clear any existing timer when the input changes
-          clearTimeout(timer);
+//       input.addEventListener('input', function() {
+//           // Clear any existing timer when the input changes
+//           clearTimeout(timer);
 
-          if (this.value < 0) {
-              showAlert("Important: Assumptions can't accept negative numbers.", "danger"); // Show alert
-              this.value = lastValidValue; // Revert to last valid value
-          } else if (this.value === '') {
-              // Set a timer to change the value to 0 if input is blank for 2 seconds
-              timer = setTimeout(() => {
-                  this.value = 0;
-                  lastValidValue = 0; // Update last valid value to 0
-              }, 1400);
-          } else {
-              lastValidValue = this.value; // Update last valid value if positive
-          }
-      });
+//           if (this.value < 0) {
+//               showAlert("Important: Assumptions can't accept negative numbers.", "danger"); // Show alert
+//               this.value = lastValidValue; // Revert to last valid value
+//           } else if (this.value === '') {
+//               // Set a timer to change the value to 0 if input is blank for 2 seconds
+//               timer = setTimeout(() => {
+//                   this.value = 0;
+//                   lastValidValue = 0; // Update last valid value to 0
+//               }, 1400);
+//           } else {
+//               lastValidValue = this.value; // Update last valid value if positive
+//           }
+//       });
 
-      // Also clear the timer when the input is no longer focused to avoid unexpected behavior
-      input.addEventListener('blur', function() {
-          clearTimeout(timer);
-          if (this.value === '') {
-              this.value = 0;
-              lastValidValue = 0;
-          }
-      });
-  });
-});
+//       // Also clear the timer when the input is no longer focused to avoid unexpected behavior
+//       input.addEventListener('blur', function() {
+//           clearTimeout(timer);
+//           if (this.value === '') {
+//               this.value = 0;
+//               lastValidValue = 0;
+//           }
+//       });
+//   });
+// });
 
 
 
@@ -3308,7 +3305,7 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
 
 // AI Testing
 // Create Bootstrap modal instance
-const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
+
 
 // // Show modal when the button is clicked
 document.getElementById("pokyButton").addEventListener("click", () => {
