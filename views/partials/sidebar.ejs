@@ -153,6 +153,10 @@
             <button id="pokyButton" class="nav-link ps-2 theNav text-white align-items-end">
                 <i class="fa-regular fa-comments me-1 pb-1"></i>Poky AI Assistant
             </button>
+
+            <button id="whatsNewButton" class="nav-link ps-2 theNav text-white align-items-end text-start">
+                <i class="bi bi-plus-circle me-2 pb-1"></i>What's New
+            </button>
             
             <button id="helpButton" class="nav-link ps-2 theNav text-white align-items-end">
                 <i class="bi bi-life-preserver me-2"></i>Help Video
@@ -218,6 +222,61 @@
       </div>
     </div>
 </div>
+
+<!-- What's New Modal -->
+<div class="modal fade" id="whatsNewModal" tabindex="-1" aria-labelledby="whatsNewModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="reportIssueModalLabel">What's New</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+            <div>
+                <a class="whatsNewUpdate" data-bs-toggle="collapse" href="#updateOne" role="button" aria-expanded="false" aria-controls="updateOne" style="text-decoration: none; color: inherit;">
+                    <i class="bi bi-caret-right"></i> 2/19/25
+                </a>
+            </div>
+            <div class="collapse" id="updateOne">
+                <ul>
+                    <li>Loss factor can now be zero if user wants rentable area to essentially be usable area.</li>
+                    <li>PDF font is not 'cabin'.</li>
+                </ul>
+            </div>
+            <div>
+                <a class="whatsNewUpdate" data-bs-toggle="collapse" href="#updateTwo" role="button" aria-expanded="false" aria-controls="updateTwo" style="text-decoration: none; color: inherit;">
+                    <i class="bi bi-caret-right"></i> 2/25/25
+                </a>
+            </div>                
+            <div class="collapse" id="updateTwo">
+                <ul>
+                    <li>Now allow SF spaces to have a decimal (tenth) for the size</li>
+                </ul>
+            </div>
+        </div>
+      </div>
+    </div>
+</div>
+
+<style>
+    .whatsNewUpdate i {
+        display: inline-block;
+        transition: transform 0.3s ease; /* applies to both adding and removing .rotated-90 */
+    }
+
+    .whatsNewUpdate {
+        font-weight: bold;
+    }
+
+    /* Rotated state */
+    .whatsNewUpdate i.rotated-90 {
+        transform: rotate(90deg);
+    }
+
+    .whatsNewUpdate:hover {
+        background-color: rgb(241, 241, 241);
+    }
+</style>
   
   
 <script src="/scripts/sidebar.js"></script> 

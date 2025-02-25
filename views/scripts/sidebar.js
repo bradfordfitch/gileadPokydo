@@ -156,4 +156,23 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
+const whatsNewModal = new bootstrap.Modal(document.getElementById('whatsNewModal'));
 
+document.getElementById("whatsNewButton").addEventListener("click", () => {
+    whatsNewModal.show();
+})
+
+document.addEventListener("DOMContentLoaded", () => {
+    function rotateIcon(element) {
+      const icon = element.querySelector("i");
+      console.log(icon)
+      icon.classList.toggle('rotated-90');
+    }
+  
+    document.querySelectorAll(".whatsNewUpdate").forEach(toggle => {
+        toggle.addEventListener("click", () => {
+            // console.log("toggle clicked")
+            rotateIcon(toggle);
+        });
+    });
+});
