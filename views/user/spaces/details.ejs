@@ -211,7 +211,7 @@
                     type="number"
                     class="form-control"
                     id="fixedSize"
-                    step=<%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? '1' : '.01' %> 
+                    step=<%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? '.1' : '.01' %> 
                     name="space[size][size]" 
                     value="<%= space.size.size %>"
                     aria-describedby="unitOfMeasurement" 
