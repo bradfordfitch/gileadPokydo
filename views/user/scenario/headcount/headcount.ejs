@@ -38,7 +38,7 @@
           <div class="card grey-fill card-body pb-0 mb-4">
             <h5>Copy population from a prior scenario:</h5>
             <form
-              id="scenarioForm"
+              id="populateHeadcountForm"
               class="mt-2 mb-2 mx-2 row needs-validation"
               method="POST"
               action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/populateHeadcount"
@@ -62,7 +62,7 @@
                 <div class="col-12">
                   <div class="row">
                     <div class="col-6">
-                      <button type="submit" class="btn btn-primary col-xl-6 mb-2">Copy Population</button>
+                      <button type="submit" class="btn btn-primary col-xl-6 mb-2" id="populateHeadcountButton">Copy Population</button>
                     </div>
                   </div>
                 </div>
@@ -156,7 +156,7 @@
           </div>
         </div>
         <div class="col-md-9 mt-4 d-grid gap-2">
-          <button class="btn btn-success" type="submit">Add Department</button>
+          <button class="btn btn-success" type="submit" id="submitDepartmentButton">Add Department</button>
         </div>
         <div class="col-md-3 mt-4 d-grid gap-2">
           <button class="btn btn-outline-danger" type="button">Clear</button>

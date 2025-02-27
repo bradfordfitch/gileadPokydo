@@ -410,7 +410,7 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
         // console.log("Assigned Population: ", assignedPopulation)
     
         const assignedSeats = assignedPopulation;
-        const sharedSeats = Math.floor(sharingPopulation / dsr);
+        const sharedSeats = Math.round(sharingPopulation / dsr);
     
         // console.log("Shared Seats: ", sharedSeats)
     
@@ -488,25 +488,32 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
         department.individualWorkSeating.defaultWorkstation = defaultWorkstation;
         department.individualWorkSeating.defaultOffice = defaultOffice;
 
-        const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-        const assignedPopulation = department.planningHeadcount - sharingPopulation;
+        const assignedPopulation = Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+        const sharingPopulation = department.planningHeadcount - assignedPopulation;
 
-        const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
+        // const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
+        // const assignedPopulation = department.planningHeadcount - sharingPopulation;
+
+        const assignedOffices = Math.ceil(assignedPopulation * (assignedPercentEnclosed / 100));
         const assignedWorkstations = assignedPopulation - assignedOffices;
 
         department.seats.offices.assigned = assignedOffices;
         department.seats.workstations.assigned = assignedWorkstations;
 
-        const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
-        const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
-        const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
-        let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
-        const checkNumSharedSeats = sharedWorkstations + sharedOffices;
-        if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
-          sharedOffices = Math.floor(sharedOffices);
-        } else {
-          sharedOffices = Math.round(sharedOffices);
-        }
+        // const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
+        const sharedSeats = Math.round(sharingPopulation / dsr);
+
+        const sharedOffices = Math.ceil(sharedSeats * sharedPercentEnclosed / 100)
+        const sharedWorkstations = sharedSeats - sharedOffices;
+
+        // const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
+        // let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
+        // const checkNumSharedSeats = sharedWorkstations + sharedOffices;
+        // if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
+        //   sharedOffices = Math.floor(sharedOffices);
+        // } else {
+        //   sharedOffices = Math.round(sharedOffices);
+        // }
 
         department.seats.workstations.shared = sharedWorkstations;
         department.seats.offices.shared = sharedOffices;

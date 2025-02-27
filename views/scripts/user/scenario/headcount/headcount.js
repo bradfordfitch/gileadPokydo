@@ -185,6 +185,45 @@ function updateFormFields(departmentData) {
     updateGrowthRateUnit(); // This function should be already defined elsewhere in your scripts
 }
 
+if (document.getElementById("populateHeadcountButton")) {
+    document.getElementById("populateHeadcountButton").addEventListener("click", (event) => {
+        const populateHeadcountForm = document.getElementById("populateHeadcountForm");
+
+        if (populateHeadcountForm) {
+            disableAndSpin(populateHeadcountForm);
+            populateHeadcountForm.submit(); // Manually submit the form
+        } else {
+            console.error("Form not found in the DOM.");
+        }
+    });
+}
+
+
+document.getElementById("submitDepartmentButton").addEventListener("click", (event) => {
+    const newDepartmentForm = document.getElementById("scenarioForm");
+
+    if (newDepartmentForm) {
+        // Check if the form is valid
+        if (newDepartmentForm.checkValidity()) {
+            disableAndSpin(newDepartmentForm);
+            newDepartmentForm.submit();
+        } else {
+            // If invalid, prevent submission and show Bootstrap validation
+            event.preventDefault();
+            event.stopPropagation();
+            newDepartmentForm.classList.add("was-validated");
+        }
+    } else {
+        console.error("Form not found in the DOM.");
+    }
+});
+
+
+
+
+
+
+
 document.addEventListener('DOMContentLoaded', function() {
     const clearButton = document.querySelector('.btn-outline-danger');
     const form = document.getElementById('scenarioForm');

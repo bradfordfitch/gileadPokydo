@@ -1023,7 +1023,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
 
           assignedSeats = assignedPopulation;
           //console.log("assignedPopulation: ", assignedSeats)
-          sharedSeats = Math.floor(sharingPopulation / dsr);
+          sharedSeats = Math.round(sharingPopulation / dsr);
           //console.log("shared seats: ", sharedSeats)
 
           //console.log("assignedPopulation", assignedPopulation)
@@ -1290,7 +1290,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       sharingPopulation = dynamicHeadcount - assignedPopulation;
 
       assignedSeats = assignedPopulation;
-      sharedSeats = Math.floor(sharingPopulation / dsr);
+      sharedSeats = Math.round(sharingPopulation / dsr);
 
       // console.log("assignedPopulation", assignedPopulation)
       // console.log("sharingPopulation", sharingPopulation)
@@ -1300,7 +1300,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       workstationsWithAssignedComposition.forEach(space => {
         // console.log(space.name)
         const composition = space.individualComposition.assignedComposition / 100
-        const qty = Math.round(composition * assignedSeats)
+        const qty = Math.floor(composition * assignedSeats)
 
         // console.log("composition", composition)
         // console.log("qty", qty)
@@ -1322,7 +1322,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       officesWithAssignedComposition.forEach(space => {
         // console.log(space.name)
         const composition = space.individualComposition.assignedComposition / 100
-        const qty = Math.round(composition * assignedSeats)
+        const qty = Math.ceil(composition * assignedSeats)
         
         // console.log("composition", composition)
         // console.log("qty", qty)
@@ -1344,7 +1344,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       workstationsWithSharedComposition.forEach(space => {
         // console.log(space.name)
         const composition = space.individualComposition.sharedComposition / 100
-        const qty = Math.round(composition * sharedSeats)
+        const qty = Math.floor(composition * sharedSeats)
 
         // console.log("composition", composition)
         // console.log("qty", qty)
@@ -1366,7 +1366,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       officesWithSharedComposition.forEach(space => {
         // console.log(space.name)
         const composition = space.individualComposition.sharedComposition / 100
-        const qty = Math.round(composition * sharedSeats)
+        const qty = Math.ceil(composition * sharedSeats)
         
         // console.log("composition", composition)
         // console.log("qty", qty)
@@ -1744,7 +1744,7 @@ const getIndividualSeats = (dynamicHeadcount, percentAssigned, assignedPercentEn
         assignedOffices = Math.ceil(assignedPopulation * assignedPercentEnclosed / 100);
         assignedWorkstations = assignedPopulation - assignedOffices;
 
-        const sharedSeats = Math.floor(sharingPopulation / dsr);
+        const sharedSeats = Math.round(sharingPopulation / dsr);
         sharedOffices = Math.ceil(sharedSeats * sharedPercentEnclosed / 100);
         sharedWorkstations = sharedSeats - sharedOffices;
     }

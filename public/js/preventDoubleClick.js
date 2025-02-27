@@ -76,21 +76,21 @@ document.addEventListener('DOMContentLoaded', function() {
             //     console.log("Classlist")
             //     console.log(form.classList)
             //     console.log(form.classList.contains('was-validated'))
-            //     // if (!form.classList.contains('.was-validated')) {
-            //     //     console.log("Form was invalid")
-            //     //     submitButtons.forEach(button => {
-            //     //         button.disabled = false;
-            //     //         // button.style.opacity = '0.5';
-            //     //     });
-            //     // } else {
-            //     //     console.log("Form was valid")
-            //     // }
-            //     // setTimeout(() => {
-            //     //     if (!form.checkValidity()) {
-            //     //         event.preventDefault();
-            //     //         return;
-            //     //     }
-            //     // }, 0);
+            //     if (!form.classList.contains('.was-validated')) {
+            //         console.log("Form was invalid")
+            //         submitButtons.forEach(button => {
+            //             button.disabled = false;
+            //             // button.style.opacity = '0.5';
+            //         });
+            //     } else {
+            //         console.log("Form was valid")
+            //     }
+            //     setTimeout(() => {
+            //         if (!form.checkValidity()) {
+            //             event.preventDefault();
+            //             return;
+            //         }
+            //     }, 0);
             // } 
         });
     });
@@ -105,6 +105,39 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
+function disableAndSpin(form) {
+    const submitButton = form.querySelector('button[type="submit"]'); // Get the specific submit button for the form
 
+    // Disable the specific submit button
+    submitButton.disabled = true;
+    submitButton.style.opacity = '0.5';
+    showSpinner();
+}
 
+function showSpinner() {
+    const spinnerOverlay = document.createElement('div');
+    spinnerOverlay.id = 'spinner-overlay';
+    spinnerOverlay.style.position = 'fixed';
+    spinnerOverlay.style.top = '0';
+    spinnerOverlay.style.left = '0';
+    spinnerOverlay.style.width = '100%';
+    spinnerOverlay.style.height = '100%';
+    spinnerOverlay.style.backgroundColor = 'rgba(255, 255, 255, 0.8)';
+    spinnerOverlay.style.zIndex = '1050';
+    spinnerOverlay.style.display = 'flex';
+    spinnerOverlay.style.justifyContent = 'center';
+    spinnerOverlay.style.alignItems = 'center';
+
+    const spinner = document.createElement('div');
+    spinner.className = 'spinner-border text-primary';
+    spinner.role = 'status';
+
+    const spinnerText = document.createElement('span');
+    spinnerText.className = 'visually-hidden';
+    spinnerText.textContent = 'Loading...';
+
+    spinner.appendChild(spinnerText);
+    spinnerOverlay.appendChild(spinner);
+    document.body.appendChild(spinnerOverlay);
+}
 

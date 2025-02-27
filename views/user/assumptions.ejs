@@ -289,7 +289,14 @@
                               <div class="col-10 d-flex no-wrap align-items-center py-0">
                                 <div class="d-flex align-items-center">
                                   <p class="m-0 h5">
-                                    <%= space.size && space.size.dimension || '' %> <%= space.name || '' %> <%= space.style ? `(${space.style})` : '' %>
+                                    <%= (space.size && space.size.dimensionL && space.size.dimensionW) 
+                                          ? space.size.dimension 
+                                          : (space.size && space.size.dimensionL) 
+                                          ? `${space.size.dimensionL}${space.size.unitOfMeasurement === "Square Feet" ? "'" : "m"}`
+                                          : (space.size && space.size.dimensionW) 
+                                          ? `${space.size.dimensionW}${space.size.unitOfMeasurement === "Square Feet" ? "'" : "m"}`
+                                          : '' 
+                                      %> <%= space.name || '' %> <%= space.style ? `(${space.style})` : '' %>
                                   </p>
                                   <span class="badge ms-1 text-bg-secondary">
                                     <% if (space.size.fixed === true) { %>
@@ -317,7 +324,19 @@
                                     class="badge text-bg-light">
                                     Dimension: <%= space.size.dimension %>
                                   </span>
+                                <% } else if (space.size && space.size.dimensionL) { %>
+                                  <span
+                                    class="badge text-bg-light">
+                                    Dimension: <%= space.size.dimensionL %><%= space.size.unitOfMeasurement === "Square Feet" ? "'" : "m" %>
+                                  </span>
+                                <% } else if (space.size && space.size.dimensionW) { %>
+                                  <span
+                                    class="badge text-bg-light">
+                                    Dimension: <%= space.size.dimensionW %><%= space.size.unitOfMeasurement === "Square Feet" ? "'" : "m" %>
+                                  </span>
                                 <% } %>
+
+                                
         
                                 <% if (space.style && space.style.trim() !== "") { %>
                                   <span
@@ -426,7 +445,15 @@
                                 <div class="col-10 d-flex no-wrap align-items-center py-0">
                                   <div class="d-flex align-items-center">
                                     <p class="m-0 h5">
-                                      <%= space.size && space.size.dimension || '' %> <%= space.name || '' %> <%= space.style ? `(${space.style})` : '' %>
+                                      <%= (space.size && space.size.dimensionL && space.size.dimensionW) 
+                                          ? space.size.dimension 
+                                          : (space.size && space.size.dimensionL) 
+                                          ? `${space.size.dimensionL}${space.size.unitOfMeasurement === "Square Feet" ? "'" : "m"}`
+                                          : (space.size && space.size.dimensionW) 
+                                          ? `${space.size.dimensionW}${space.size.unitOfMeasurement === "Square Feet" ? "'" : "m"}`
+                                          : '' 
+                                      %> <%= space.name || '' %> <%= space.style ? `(${space.style})` : '' %>
+
                                     </p>
                                     <span class="badge ms-1 text-bg-secondary">
                                       <% if (space.size.fixed === true) { %>
@@ -453,6 +480,16 @@
                                       <span
                                         class="badge text-bg-light">
                                         Dimension: <%= space.size.dimension %>
+                                      </span>
+                                    <% } else if (space.size && space.size.dimensionL) { %>
+                                      <span
+                                        class="badge text-bg-light">
+                                        Dimension: <%= space.size.dimensionL %><%= space.size.unitOfMeasurement === "Square Feet" ? "'" : "m" %>
+                                      </span>
+                                    <% } else if (space.size && space.size.dimensionW) { %>
+                                      <span
+                                        class="badge text-bg-light">
+                                        Dimension: <%= space.size.dimensionW %><%= space.size.unitOfMeasurement === "Square Feet" ? "'" : "m" %>
                                       </span>
                                     <% } %>
             
