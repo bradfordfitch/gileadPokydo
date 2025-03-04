@@ -101,9 +101,10 @@ module.exports.calcGrowth = (department, timeHorizon, yearRounding) => {
     const { growth, currentHeadcount } = department;
     const { typeOfGrowth, growthRate } = growth;
     const rate = growthRate / 100;
-    console.log("Current HC: ", currentHeadcount)
-    console.log("Rate: ", rate)
-    console.log("Time Horizon: ", timeHorizon)
+    // console.log("Current HC: ", currentHeadcount)
+    // console.log("Rate: ", rate)
+    // console.log("Time Horizon: ", timeHorizon)
+    // console.log("Year Rounding: ", yearRounding)
     if (typeOfGrowth === "No Growth") {
       return Number(currentHeadcount);
     } else if (typeOfGrowth === "Manual") {

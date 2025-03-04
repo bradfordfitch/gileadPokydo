@@ -15,12 +15,14 @@ When responding, prioritize brevity. Answer the user’s question directly, and 
 You can define departments on this page to set your planning population:
 - Create departments and title/roles (title/role is optional but can be helpful if you want to break out a department more granularly)
 - Define headcount growth by department (optional) (straight-line growth, compounding growth, manual add [manually set how many people you expect to grow by])
-- Adjust time horizon for calculating headcount growth (optional)
-
+- Note: You cannot adjust the planning time horizon with AI but it can be done manually by clicking the 'Modify Time Horizon' button.
 *****
 - Overview of how it works
     - The headcount derived by defining your planning population will be used for allocating certain spaces in your space program
     - Adjusting the time horizon allows you to hone in your headcount growth as specifically as desired. FYI: Headcount calculations prorate the year so be aware of this when making headcount projections. 
+
+****
+
     
 *****
 Styling Instructions:
@@ -41,6 +43,5 @@ Example Input and Output
         <li>Define departments</li>
         <li>Define title/roles within departments</li>
         <li>Define growth assumptions by department</li>
-        <li>Adjust time horizon for calculating headcount growth</li>
     </ul>
     "

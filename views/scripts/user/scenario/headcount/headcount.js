@@ -27,30 +27,34 @@ document.getElementById("pokyButton").addEventListener("click", () => {
     pokyAssistantModal.show();
 });
 
-// Attach the event listener to the modal's DOM element, not the Modal instance
+// Scroll to bottom of table after dismissing ai modal
 document.getElementById("pokyAssistantModal").addEventListener("hidden.bs.modal", () => {
-    const $tableContainer = $("#headcountTableBody").closest("div[style*='overflow-y']");
 
-    if ($tableContainer.length) {
-        // Scroll to the bottom of the container
-        $tableContainer.animate({
-            scrollTop: $tableContainer[0].scrollHeight
-        }, 500);
-
-        // Find all rows with the 'newDepartments' class and highlight them
-        const newDepartments = document.querySelectorAll('.newDepartments');
-
-        newDepartments.forEach((row) => {
-            row.classList.add("highlight-new"); // Apply highlight effect
-            row.classList.remove("newDepartments"); // Remove the tag after highlighting
-
-            // Remove the highlight after 3 seconds
-            setTimeout(() => {
-                row.classList.remove("highlight-new");
-            }, 3000);
-        });
+    const tableBody = document.getElementById("headcountTableBody");
+    if (tableBody) {
+        const tableContainer = tableBody.closest("div[style*='overflow-y']");
+        if (tableContainer) {
+            tableContainer.scrollTo({
+                top: tableContainer.scrollHeight,
+                behavior: "smooth"
+            });
+        }
     }
 });
+
+// Scroll to bottom of table on load
+document.addEventListener("DOMContentLoaded", () => {
+    const tableBody = document.getElementById("headcountTableBody");
+    if (tableBody) {
+        const tableContainer = tableBody.closest("div[style*='overflow-y']");
+        if (tableContainer) {
+            tableContainer.scrollTo({
+                top: tableContainer.scrollHeight,
+                behavior: "smooth"
+            });
+        }
+    }
+})
 
 // Prevent Negative Number
 document.addEventListener('DOMContentLoaded', function() {
@@ -66,10 +70,10 @@ document.addEventListener('DOMContentLoaded', function() {
   const currentHeadcountInput = document.getElementById('currentHC');
 
   currentHeadcountInput.addEventListener('input', function() {
-      let value = parseFloat(this.value);
-      if (value < 0) {
-          this.value = 1;
-      }
+    let value = parseInt(this.value);
+    if (value < 0) {
+        this.value = 1;
+    }
   });
 });
 
@@ -88,7 +92,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.getElementById("crumbProjectName").href = projectUrl
-//   document.getElementById("crumbScenarioName").href = scenarioUrl
   document.getElementById("crumbHeadcount").href = headcountUrl
   document.getElementById("crumbSeatAllocation").href = seatsUrl
   document.getElementById("crumbDesignAssumptions").href = assumptionsUrl
@@ -102,48 +105,24 @@ document.addEventListener('DOMContentLoaded', () => {
 })
 
 
- // Update the planning population header text
- function updatePlanningPopulationHeader() {
-   const planningPopulationHeader = document.getElementById("planningPopulationHeader");
-   planningPopulationHeader.textContent = `Planning Population: ${planningPopulation}`;
- }
+// Update the planning population header text
+function updatePlanningPopulationHeader() {
+    const planningPopulationHeader = document.getElementById("planningPopulationHeader");
+    planningPopulationHeader.textContent = `Planning Population: ${planningPopulation}`;
+}
 
- function updateGrowthRateUnit() {
-   const growthType = document.getElementById("growthType").value;
-   const unitElement = document.getElementById("growthRateUnit");
-   if (growthType === "Manual") {
-     unitElement.textContent = "ppl";
-   } else {
-     unitElement.textContent = "%";
-   }
- }
+function updateGrowthRateUnit() {
+    const growthType = document.getElementById("growthType").value;
+    const unitElement = document.getElementById("growthRateUnit");
+    if (growthType === "Manual") {
+        unitElement.textContent = "ppl";
+    } else {
+        unitElement.textContent = "%";
+    }
+}
 
-//  Update Time Horizon
-$(document).ready(function(){
-   $('#updateTimeHorizonForm').on('submit', function(e){
-    e.preventDefault(); // Prevent the default form submission
-    const formData = $(this).serialize(); // Serialize the form data
-    const formAction = $(this).attr('action');
-    
-    $.ajax({
-        type: 'POST',
-        url: formAction, // The URL to which the request is sent
-        data: formData, // Data to be sent to the server
-        success: function(response) {
-            // Redirect to the GET route after successful PUT operation
-            window.location.href = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
-        },
-        error: function(xhr, status, error) {
-            // Handle error
-            console.error('Error:', status, error);
-            alert('An error occurred while updating the time horizon.');
-        }
-    });
-   });
- });
-
- const youMayContinue = (planningPopulation) => {
-    console.log("Nav Buttons Already Visible: ", navButtonsAlreadyVisible)
+const youMayContinue = (planningPopulation) => {
+    // console.log("Nav Buttons Already Visible: ", navButtonsAlreadyVisible)
     if (planningPopulation > 0 && !navButtonsAlreadyVisible) {
         const seatAllocationButton = document.createElement('div');
         seatAllocationButton.className = 'col';
@@ -161,19 +140,9 @@ $(document).ready(function(){
 
         navButtonsAlreadyVisible = true;
     }
- }
-
-// Function to handle row click event
-function onRowClick(row) {
-    const departmentData = {
-    name: row.getAttribute('data-name'),
-    role: row.getAttribute('data-role'),
-    currentHeadcount: row.getAttribute('data-current-headcount'),
-    growthType: row.getAttribute('data-growth-type'),
-    growthRate: row.getAttribute('data-growth-rate')
-    };
-    updateFormFields(departmentData);
 }
+
+
 
 // Function to update form fields with department data
 function updateFormFields(departmentData) {
@@ -202,10 +171,11 @@ function updateFormFields(departmentData) {
     updateGrowthRateUnit();
 }
 
-if (document.getElementById("populateHeadcountButton")) {
-    document.getElementById("populateHeadcountButton").addEventListener("click", (event) => {
-        const populateHeadcountForm = document.getElementById("populateHeadcountForm");
 
+if (document.getElementById("populateHeadcountButton")) {
+    document.getElementById("populateHeadcountButton").addEventListener("click", () => {
+        const populateHeadcountForm = document.getElementById("populateHeadcountForm");
+    
         if (populateHeadcountForm) {
             disableAndSpin(populateHeadcountForm);
             populateHeadcountForm.submit(); // Manually submit the form
@@ -215,9 +185,8 @@ if (document.getElementById("populateHeadcountButton")) {
     });
 }
 
-
 document.getElementById("submitDepartmentButton").addEventListener("click", (event) => {
-    const newDepartmentForm = document.getElementById("scenarioForm");
+    const newDepartmentForm = document.getElementById("newDepartmentForm");
 
     if (newDepartmentForm) {
         // Check if the form is valid
@@ -235,17 +204,9 @@ document.getElementById("submitDepartmentButton").addEventListener("click", (eve
     }
 });
 
-
-
-
-
-
-
-
-
 document.addEventListener('DOMContentLoaded', function() {
     const clearButton = document.querySelector('.btn-outline-danger');
-    const form = document.getElementById('scenarioForm');
+    const form = document.getElementById('newDepartmentForm');
     const tableBody = document.querySelector("#teamTable tbody");
  
     updateGrowthRateUnit()
@@ -271,91 +232,11 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     })
 
-
-
     clearButton.addEventListener('click', function() {
         form.reset();
     });
  
-    tableBody.addEventListener('click', function(e) {
-        // Check if the click is on a delete button or inside a delete button
-        if (e.target.matches('.delete-button') || e.target.closest('.delete-button')) {
-            // Handle delete action here or do nothing to let the form be submitted normally
-            return; // Stop the function from continuing
-        }
-
-        // If the click is not on a delete button, then handle the row click
-        const row = e.target.closest('tr');
-        if (row && !e.target.matches('.delete-button')) {
-            onRowClick(row);
-        }
-    });  
-
     
-
-
-    
-
-
-    // Add click event listener to the table body for event delegation
-    tableBody.addEventListener('click', function(e) {
-        // Check if the click is on a delete button or a child of a delete button
-        if (e.target.closest('.delete-button')) {
-            // If it's a delete button, do the delete action or nothing
-            // You can call your delete function here if needed
-            return;
-        }
-
-        // If the click is not on a delete button, then handle the row click
-        const row = e.target.closest('tr');
-        if (row) {
-            onRowClick(row);
-        }
-    });
-
-
- 
-    // Function to check for duplicates
-    function checkForDuplicate(departmentName, titleRole) {
-        const rows = document.querySelectorAll("#teamTable tbody tr");
-        for (const row of rows) {
-        const existingName = row.getAttribute('data-name');
-        const existingRole = row.getAttribute('data-role');
-        if (departmentName === existingName && titleRole === existingRole) {
-            return true; // Duplicate found
-        }
-        }
-        return false; // No duplicate
-    }
- 
-    // Function to update form action and button
-    function updateFormActionAndButton(isDuplicate) {
-        
-        const submitButton = form.querySelector('button[type="submit"]');
-
-        if (isDuplicate) {
-        // Update form action to the PUT route
-        form.action = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount?_method=PUT`; 
-        // Change button to a warning button
-        submitButton.classList.remove('btn-success');
-        submitButton.classList.add('btn-warning');
-        submitButton.textContent = 'Update Department';
-        } else {
-        // Update form action to the original POST route
-        form.action = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
-        // Change button to a success button
-        submitButton.classList.remove('btn-warning');
-        submitButton.classList.add('btn-success');
-        submitButton.textContent = 'Add Department';
-        }
-    }
- 
-    // Function to check for duplicates and update form
-    function checkAndUpdateForm(departmentName, titleRole) {
-        const isDuplicate = checkForDuplicate(departmentName, titleRole);
-        updateFormActionAndButton(isDuplicate);
-    }
- 
     // Event listeners for input fields
     const departmentNameInput = document.getElementById('departmentName');
     const titleRoleInput = document.getElementById('titleRole');
@@ -367,18 +248,26 @@ document.addEventListener('DOMContentLoaded', function() {
     titleRoleInput.addEventListener('input', function() {
         checkAndUpdateForm(departmentNameInput.value, titleRoleInput.value);
     });
+
+    // Function to populate department info on row click
+    function onRowClick(row) {
+        console.log("Row clicked")
+        const departmentData = {
+            name: row.getAttribute('data-name'),
+            role: row.getAttribute('data-role'),
+            currentHeadcount: row.getAttribute('data-current-headcount'),
+            growthType: row.getAttribute('data-growth-type'),
+            growthRate: row.getAttribute('data-growth-rate')
+        };
+        updateFormFields(departmentData);
+        checkAndUpdateForm(departmentData.name, departmentData.role)
+    }
  
     // Event listener for table row click
     tableBody.addEventListener('click', function(e) {
         const row = e.target.closest('tr');
         if (row) {
-        const departmentName = row.getAttribute('data-name');
-        const titleRole = row.getAttribute('data-role');
-        // Populate the form fields with the clicked row's data
-        departmentNameInput.value = departmentName;
-        titleRoleInput.value = titleRole;
-        // Check for duplicates and update form
-        checkAndUpdateForm(departmentName, titleRole);
+            onRowClick(row);
         }
     });
 
@@ -397,6 +286,46 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
+// Function to update form action and button
+function updateFormActionAndButton(isDuplicate) {
+    const form = document.getElementById('newDepartmentForm');
+    const submitButton = form.querySelector('button[type="submit"]');
+
+    if (isDuplicate) {
+        // Update form action to the PUT route
+        form.action = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount?_method=PUT`; 
+        // Change button to a warning button
+        submitButton.classList.remove('btn-success');
+        submitButton.classList.add('btn-warning');
+        submitButton.textContent = 'Update Department';
+    } else {
+        // Update form action to the original POST route
+        form.action = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
+        // Change button to a success button
+        submitButton.classList.remove('btn-warning');
+        submitButton.classList.add('btn-success');
+        submitButton.textContent = 'Add Department';
+    }
+}
+
+// Function to check for duplicates
+function checkForDuplicate(departmentName, titleRole) {
+    const rows = document.querySelectorAll("#teamTable tbody tr");
+    for (const row of rows) {
+        const existingName = row.getAttribute('data-name');
+        const existingRole = row.getAttribute('data-role');
+        if (departmentName === existingName && titleRole === existingRole) {
+            return true; // Duplicate found
+        }
+    }
+    return false; // No duplicate
+}
+
+// Function to check for duplicates and update form
+function checkAndUpdateForm(departmentName, titleRole) {
+    const isDuplicate = checkForDuplicate(departmentName, titleRole);
+    updateFormActionAndButton(isDuplicate);
+}
 
 // Bootstrap Client-Side Validation
 (() => {
@@ -504,8 +433,6 @@ const addDepartmentToTable = (dept) => {
         </td>
     `;
 
-    // Add highlight class
-    newRow.classList.add("newDepartments");
     headcountTableBody.appendChild(newRow);
 };
 
@@ -687,7 +614,7 @@ const addDepartmentToTable = (dept) => {
                 
         } catch (error) {
             console.error("Error:", error);
-            addMessage("Something went wrong. Please try again.", "ai");
+            addMessage(error.message || "Something went wrong. Please try again.", "ai");
         } 
     }
   

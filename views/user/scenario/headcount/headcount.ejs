@@ -78,7 +78,7 @@
     <div class="col-xl-8 mb-3">
       <div class="card grey-fill p-2">
         <form
-        id="scenarioForm"
+        id="newDepartmentForm"
         class="my-2 row needs-validation"
         method="POST"
         action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount"
@@ -205,7 +205,7 @@
               <form
                 id="updateTimeHorizonForm"
                 method="POST"
-                action="/user/projects/<%= projectId %>/updateTimeHorizon?_method=PUT"
+                action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/updateTimeHorizon?_method=PUT"
               >
                 <div class="row my-2">
                   <div class="col">
@@ -219,7 +219,7 @@
                   </div>
                 </div>
                 <div class="d-grid gap-2">
-                  <button class="btn btn-sm btn-success" type="submit">Update</button>
+                  <button class="btn btn-sm btn-success" type="submit" id="updateTimeHorizonButton">Update</button>
                 </div>
               </form>
             </div>
@@ -326,8 +326,6 @@
     </div>
   </div>
 </div>
-
-
 
 <script src="/scripts/user/scenario/headcount/headcount.js"></script>
 <script src="/js/preventDoubleClick.js"></script>

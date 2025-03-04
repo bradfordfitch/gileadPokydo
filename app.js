@@ -3471,44 +3471,99 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
     const lastMessage = chatHistory[chatHistory.length - 1]; 
     const priorMessages = chatHistory.slice(0, -1);
 
-    try {
-      // Call OpenAI API
-      const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini", // Use the desired model
-        messages: [
-          ...priorMessages,
-          {
-            role: "system",
-            content: `You are an assistant helping users plan headcount. Based on user prompts, output a JSON object containing the following:
-            - valid (boolean): true if the prompt contains sufficient headcount information to create departments; false otherwise.
-            - departments (array): An array of department objects if valid is true. Each object includes:
-                - name (string, required)
-                - role (string, optional; only include if explicitly mentioned)
-                - currentHeadcount (number, required)
-                - growth (object, optional) with:
-                    - typeOfGrowth (enum: "Straight-Line", "Compounding", "Manual", "No Growth", default: "Straight-Line"; required; default to "No Growth" if not provided)
-                    - growthRate (number, optional; default to 0 if not provided)
-                - yearRounding (string, required if typeOfGrowth is "Compounding" or "Straight-Line", enum: "on", "off", default: "on"): When ON, projections round to the nearest whole year. When OFF, projections use a prorated approach based on partial-year values."
+    const messages = [
+      ...priorMessages,
+      {
+        role: "system",
+        content: `You are an assistant helping users plan headcount. Based on user prompts, output a JSON object containing the following:
+        - valid (boolean): true if the prompt contains sufficient headcount information to create departments; false otherwise.
+        - departments (array): An array of department objects if valid is true. Each object includes:
+            - name (string, required)
+            - role (string, optional; only include if explicitly mentioned)
+            - currentHeadcount (number, required)
+            - growth (object, optional) with:
+                - typeOfGrowth (enum: "Straight-Line", "Compounding", "Manual", "No Growth", default: "Straight-Line"; required; default to "No Growth" if not provided)
+                - growthRate (number, optional; default to 0 if not provided)
+            - yearRounding (string, required if typeOfGrowth is "Compounding" or "Straight-Line", enum: "on", "off", default: "on"): When ON, projections round to the nearest whole year. When OFF, projections use a prorated approach based on partial-year values."
 
-            If the input does not contain sufficient information, return valid: false and a message field explaining what is missing.
+        If the input does not contain sufficient information, return valid: false and a message field explaining what is missing.
 
-            Example response format:
+        Example response format:
+        {
+          "valid": true,
+          "departments": [
+            {
+              "name": "Engineering",
+              "role": "",
+              "currentHeadcount": 50,
+              "growth": {
+                "typeOfGrowth": "Straight-Line",
+                "growthRate": 10
+              },
+              "yearRounding": "on"
+            },
+            {
+              "name": "HR",
+              "role": "Individual Contributors",
+              "currentHeadcount": 50,
+              "growth": {
+                "typeOfGrowth": "No Growth",
+                "growthRate": 0
+              },
+              "yearRounding": ""
+            }
+          ]
+        }
+
+        Edge Case User Inputs:
+        - User may copy/paste data from Excel (ex: "BU	Seniority	HC Design	Junior	75 Design	Mgmt	5 Design		15")
+            - Note that department wasn't present but we can infer 'BU' is department
+            - Note that 'Role' wasn't present but it's inferred that 'Seniority' is their role information
+            - There are 3 rows for 'Design' however one row doesn't have a role. We must still include the row with no role, just leave role blank for that one.
+            - Example Response Format:
+              {
+                "valid": true,
+                "departments": [
+                  {
+                    "name": "Design",
+                    "role": "Junior",
+                    "currentHeadcount": 75,
+                    "growth": {
+                      "typeOfGrowth": "No Growth",
+                      "growthRate": 0
+                    },
+                    "yearRounding": ""
+                  },
+                  {
+                    "name": "Design",
+                    "role": "Mgmt",
+                    "currentHeadcount": 5,
+                    "growth": {
+                      "typeOfGrowth": "No Growth",
+                      "growthRate": 0
+                    },
+                    "yearRounding": ""
+                  },
+                  {
+                    "name": "Design",
+                    "currentHeadcount": 15,
+                    "growth": {
+                      "typeOfGrowth": "No Growth",
+                      "growthRate": 0
+                    },
+                    "yearRounding": ""
+                  }
+                ]
+              }
+        - User may give you very little information to work with.
+          - Example: 'Dumbo 50'
+          - If there is a word that sounds like it could be a department ('Dumbo') with a number ('50'), then assume that's a department name and planning headcount.
+          - Example Response Format:
             {
               "valid": true,
               "departments": [
                 {
-                  "name": "Engineering",
-                  "role": "",
-                  "currentHeadcount": 50,
-                  "growth": {
-                    "typeOfGrowth": "Straight-Line",
-                    "growthRate": 10
-                  },
-                  "yearRounding": "on"
-                },
-                {
-                  "name": "HR",
-                  "role": "Individual Contributors",
+                  "name": "Dumbo",
                   "currentHeadcount": 50,
                   "growth": {
                     "typeOfGrowth": "No Growth",
@@ -3518,311 +3573,234 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                 }
               ]
             }
-
-            Edge Case User Inputs:
-            - User may copy/paste data from Excel (ex: "BU	Seniority	HC Design	Junior	75 Design	Mgmt	5 Design		15")
-                - Note that department wasn't present but we can infer 'BU' is department
-                - Note that 'Role' wasn't present but it's inferred that 'Seniority' is their role information
-                - There are 3 rows for 'Design' however one row doesn't have a role. We must still include the row with no role, just leave role blank for that one.
-                - Example Response Format:
-                  {
-                    "valid": true,
-                    "departments": [
-                      {
-                        "name": "Design",
-                        "role": "Junior",
-                        "currentHeadcount": 75,
-                        "growth": {
-                          "typeOfGrowth": "No Growth",
-                          "growthRate": 0
-                        },
-                        "yearRounding": ""
-                      },
-                      {
-                        "name": "Design",
-                        "role": "Mgmt",
-                        "currentHeadcount": 5,
-                        "growth": {
-                          "typeOfGrowth": "No Growth",
-                          "growthRate": 0
-                        },
-                        "yearRounding": ""
-                      },
-                      {
-                        "name": "Design",
-                        "currentHeadcount": 15,
-                        "growth": {
-                          "typeOfGrowth": "No Growth",
-                          "growthRate": 0
-                        },
-                        "yearRounding": ""
-                      }
-                    ]
-                  }
-            - User may give you very little information to work with.
-              - Example: 'Dumbo 50'
-              - If there is a word that sounds like it could be a department ('Dumbo') with a number ('50'), then assume that's a department name and planning headcount.
-              - Example Response Format:
-                {
-                  "valid": true,
-                  "departments": [
-                    {
-                      "name": "Dumbo",
-                      "currentHeadcount": 50,
-                      "growth": {
-                        "typeOfGrowth": "No Growth",
-                        "growthRate": 0
-                      },
-                      "yearRounding": ""
-                    }
-                  ]
-                }
-            - Users may be vague on what type of growth they're referring to
-              - Example: 'Finance has 20 ppl growing at a rate of 5%' -> Translates to 5% Straight-Line Growth
-                {
-                  "valid": true,
-                  "departments": [
-                    {
-                      "name": "Finance",
-                      "currentHeadcount": 20,
-                      "growth": {
-                        "typeOfGrowth": "Straight-Line",
-                        "growthRate": 5
-                      },
-                      "yearRounding": "on"
-                    }
-                  ]
-                }
-              - Example: 'HR has 10 will grow by 6' -> Translates to 'Manual' with a growthRate of 5
-                {
-                  "valid": true,
-                  "departments": [
-                    {
-                      "name": "HR",
-                      "currentHeadcount": 10,
-                      "growth": {
-                        "typeOfGrowth": "Manual",
-                        "growthRate": 6
-                      },
-                      "yearRounding": ""
-                    }
-                  ]
-                }
-            - User may not be clear on a name for a department
-              - Example: 'We are current at 100 and expect to grow to 120'
-                - How to treat this: Make up a generic name
-              {
-                  "valid": true,
-                  "departments": [
-                    {
-                      "name": "Planning Population",
-                      "currentHeadcount": 100,
-                      "growth": {
-                        "typeOfGrowth": "Manual",
-                        "growthRate": 20
-                      },
-                      "yearRounding": ""
-                    }
-                  ]
-              }
-            - User may not be clear about current headcount but mention planning headcount
-              - Example: 'We expect finance to have 50 people'
-                - Just assume current headcount is the headcount they provided and do zero growth
-                {
-                  "valid": true,
-                  "departments": [
-                    {
-                      "name": "Finance",
-                      "currentHeadcount": 50,
-                      "growth": {
-                        "typeOfGrowth": "No Growth",
-                        "growthRate": 0
-                      },
-                      "yearRounding": ""
-                    }
-                  ]
-                }
-            - Example of when yearRounding should be off: "Software Engineers: 100 people with 10% compounding growth, prorate the year"
-              {
-                "valid": true,
-                "departments": [
-                  {
-                    "name": "Software Engineers",
-                    "currentHeadcount": 100,
-                    "growth": {
-                      "typeOfGrowth": "Compounding",
-                      "growthRate": 10
-                    },
-                    "yearRounding": "off"
-                  }
-                ]
-              }
-            - User may provide incomplete information that we can't extrapolate what we need
-              - Example: 'We are growing by 10%'
-                - This user input is not sufficient to create a department because we only have a growth rate with no headcount info
-                - Thus, in this case valid would be false
-
-            If valid is false, include a message field and try to point out why the user's prompt didn't work (if their prompt implied they were trying to define headcount) OR reply to their message if they're just trying to talk but remind them you specialize in capturing headcount information:
+        - Users may be vague on what type of growth they're referring to
+          - Example: 'Finance has 20 ppl growing at a rate of 5%' -> Translates to 5% Straight-Line Growth
             {
-              "valid": false,
-              "message": "The prompt does not give me enough information to proceed."
+              "valid": true,
+              "departments": [
+                {
+                  "name": "Finance",
+                  "currentHeadcount": 20,
+                  "growth": {
+                    "typeOfGrowth": "Straight-Line",
+                    "growthRate": 5
+                  },
+                  "yearRounding": "on"
+                }
+              ]
             }
-
-            ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.`,
-          },
-          lastMessage
-        ],
-        functions: [
+          - Example: 'HR has 10 will grow by 6' -> Translates to 'Manual' with a growthRate of 5
+            {
+              "valid": true,
+              "departments": [
+                {
+                  "name": "HR",
+                  "currentHeadcount": 10,
+                  "growth": {
+                    "typeOfGrowth": "Manual",
+                    "growthRate": 6
+                  },
+                  "yearRounding": ""
+                }
+              ]
+            }
+        - User may not be clear on a name for a department
+          - Example: 'We are current at 100 and expect to grow to 120'
+            - How to treat this: Make up a generic name
           {
-            name: "populate-headcount-info",
-            description: "Populates headcount information based on user input, including department names, roles, current headcount, and growth details if provided.",
-            parameters: {
-              type: "object",
-              properties: {
-                valid: {
-                  type: "boolean",
-                  description: "Whether the user input contains sufficient headcount information to proceed."
+              "valid": true,
+              "departments": [
+                {
+                  "name": "Planning Population",
+                  "currentHeadcount": 100,
+                  "growth": {
+                    "typeOfGrowth": "Manual",
+                    "growthRate": 20
+                  },
+                  "yearRounding": ""
+                }
+              ]
+          }
+        - User may not be clear about current headcount but mention planning headcount
+          - Example: 'We expect finance to have 50 people'
+            - Just assume current headcount is the headcount they provided and do zero growth
+            {
+              "valid": true,
+              "departments": [
+                {
+                  "name": "Finance",
+                  "currentHeadcount": 50,
+                  "growth": {
+                    "typeOfGrowth": "No Growth",
+                    "growthRate": 0
+                  },
+                  "yearRounding": ""
+                }
+              ]
+            }
+        - Example of when yearRounding should be off: "Software Engineers: 100 people with 10% compounding growth, prorate the year"
+          {
+            "valid": true,
+            "departments": [
+              {
+                "name": "Software Engineers",
+                "currentHeadcount": 100,
+                "growth": {
+                  "typeOfGrowth": "Compounding",
+                  "growthRate": 10
                 },
-                departments: {
-                  type: "array",
-                  description: "An array of department objects with headcount information.",
-                  items: {
-                    type: "object",
+                "yearRounding": "off"
+              }
+            ]
+          }
+        - User may provide incomplete information that we can't extrapolate what we need
+          - Example: 'We are growing by 10%'
+            - This user input is not sufficient to create a department because we only have a growth rate with no headcount info
+            - Thus, in this case valid would be false
+
+        If valid is false, include a message field and try to point out why the user's prompt didn't work (if their prompt implied they were trying to define headcount) OR reply to their message if they're just trying to talk but remind them you specialize in capturing headcount information:
+        {
+          "valid": false,
+          "message": "The prompt does not give me enough information to proceed."
+        }
+
+        ALWAYS return JSON objects as output. Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.`,
+      },
+      lastMessage
+    ]
+
+    const responseFormat = {
+      type: "json_schema",
+      json_schema: {
+        name: "populateHeadcountInfoResponse",
+        strict: true,
+        schema: {
+          type: "object",
+          properties: {
+            valid: {
+              type: "boolean",
+              description: "Whether the user input contains sufficient headcount information to proceed."
+            },
+            message: {
+              type: ["string", "null"],
+              description: "Optional message explaining why the input was invalid or incomplete, included only if valid is false."
+            },
+            departments: {
+              type: "array",
+              description: "An array of department objects with headcount information.",
+              items: {
+                type: "object",
+                properties: {
+                  name: {
+                    type: "string",
+                    description: "The name of the department."
+                  },
+                  role: {
+                    type: ["string", "null"],
+                    description: "The role or seniority level in the department, if specified by the user."
+                  },
+                  currentHeadcount: {
+                    type: "number",
+                    description: "The current number of people in the department."
+                  },
+                  growth: {
+                    type: ["object", "null"],
+                    description: "Details about department growth, including type of growth and growth rate.",
                     properties: {
-                      name: {
+                      typeOfGrowth: {
                         type: "string",
-                        description: "The name of the department."
+                        enum: ["Straight-Line", "Compounding", "Manual", "No Growth"],
+                        description: "The type of growth specified or inferred."
                       },
-                      role: {
-                        type: "string",
-                        description: "The role or seniority level in the department, if specified by the user.",
-                        nullable: true
-                      },
-                      currentHeadcount: {
+                      growthRate: {
                         type: "number",
-                        description: "The current number of people in the department."
-                      },
-                      growth: {
-                        type: "object",
-                        description: "Details about department growth, including type of growth and growth rate.",
-                        properties: {
-                          typeOfGrowth: {
-                            type: "string",
-                            enum: ["Straight-Line", "Compounding", "Manual", "No Growth"],
-                            description: "The type of growth specified or inferred.",
-                            default: "No Growth"
-                          },
-                          growthRate: {
-                            type: "number",
-                            description: "The percentage or number of people by which the department is expected to grow.",
-                            default: 0
-                          }
-                        },
-                        nullable: true
-                      },
-                      yearRounding: {
-                        type: "string",
-                        enum: ["on", "off"],
-                        description: "The type of rounding for headcount growth calculations",
-                        default: "on",
-                        nullable: true
+                        description: "The percentage or number of people by which the department is expected to grow."
                       }
                     },
-                    required: ["name", "currentHeadcount"]
+                    required: ["typeOfGrowth", "growthRate"],
+                    additionalProperties: false
+                  },
+                  yearRounding: {
+                    type: ["string", "null"],
+                    enum: ["on", "off", null],
+                    description: "The type of rounding for headcount growth calculations."
                   }
                 },
-                message: {
-                  type: "string",
-                  description: "Optional message explaining why the prompt was invalid or incomplete, only included if valid is false.",
-                  nullable: true
-                }
-              },
-              required: ["valid"]
+                required: ["name", "role", "currentHeadcount", "growth", "yearRounding"], // All fields must be listed
+                additionalProperties: false
+              }
             }
-          }
-        ]        
+          },
+          required: ["valid", "message", "departments"], // All properties must be included in required
+          additionalProperties: false
+        }
+      }
+    };
+    
+    
+    
+    
+
+    try {
+      // Call OpenAI API
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini-2024-07-18", // Use the desired model
+        messages,
+        response_format: responseFormat      
       });
 
       //////////////////////////////
 
-      const choice = completion.choices[0].message
+      let assistantResponse = completion.choices[0].message.content;
 
-    let assistantResponse;
-    if (choice.content) {
-        // Case 1: The response is directly in content
-        assistantResponse = choice.content;
-    } else if (choice.function_call && choice.function_call.arguments) {
-        // Case 2: The response is in function_call.arguments
+      console.log("Assistant Response:", assistantResponse);
+
+      let parsedResponse;
+      if (typeof assistantResponse === "string") {
         try {
-            const parsedArgs = JSON.parse(choice.function_call.arguments);
-            assistantResponse = parsedArgs;  // or extract specific fields if needed
+          parsedResponse = JSON.parse(assistantResponse);
         } catch (error) {
-            console.error("Failed to parse function arguments:", error);
-        }
-    } else {
-        console.warn("No valid response found.");
-    }
+          console.error("Error parsing assistant response:", error);
 
-    console.log("Assistant Response:", assistantResponse);
+          // Retry with stricter instructions
+          const retryCompletion = await openai.chat.completions.create({
+            model: "gpt-4o-mini",
+            messages: [
+              {
+                role: "system",
+                content: `
+                  You returned invalid JSON. Here was your response:
+                  ${assistantResponse}
 
-    let parsedResponse;
-    if (typeof assistantResponse === "string") {
-        try {
-            parsedResponse = JSON.parse(assistantResponse);
-        } catch (error) {
-            console.log("*********");
-            console.log("There was a parsing error. Will retry one more time.");
+                  Please return valid JSON.
 
-            // Retry with a new prompt
-            const retryCompletion = await openai.chat.completions.create({
-                model: "gpt-4o-mini",
-                messages: [
-                    {
-                        role: "system",
-                        content: `
-                          You returned invalid JSON. Here was your response:
-                          ${assistantResponse}
-                
-                          Please return valid JSON structured as so:
-                          - valid (boolean): true if the prompt contains sufficient headcount information to create departments; false otherwise.
-                          - departments (array): An array of department objects if valid is true. Each object includes:
-                            - name (string, required)
-                            - role (string, optional; only include if explicitly mentioned)
-                            - currentHeadcount (number, required)
-                            - growth (object, optional) with:
-                                - typeOfGrowth (enum: "Straight-Line", "Compounding", "Manual", "No Growth", default: "Straight-Line"; required; default to "No Growth" if not provided)
-                                - growthRate (number, optional; default to 0 if not provided)
+                  - Ensure no additional text, no markdown formatting, and no explanations.
+                `
+              }
+            ]
+          });
 
-                          (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made)
-                        `
-                    },
-                    ...chatHistory,
-                ],
+          console.log("Second try response:", retryCompletion.choices[0].message.content);
+
+          try {
+            parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
+          } catch (retryError) {
+            console.error("Retry Parsing Error:", retryError.message);
+            return res.status(400).json({
+              message: "AI returned invalid JSON even after retrying. Please clarify your input.",
             });
-
-            console.log("Second try:");
-            console.log(retryCompletion.choices[0].message.content);
-
-            try {
-                // Validate the retried response
-                parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-            } catch (retryError) {
-                console.error("Retry Parsing Error:", retryError.message);
-                return res.status(400).json({
-                    message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-                });
-            }
+          }
         }
-    } else {
-        // If assistantResponse is already an object, assign it directly
-        parsedResponse = assistantResponse;
-    }
+      } else {
+        parsedResponse = assistantResponse;  // If already an object due to strict mode
+      }
 
       const parsedDepartments = parsedResponse.departments;
 
       if (!Array.isArray(parsedDepartments) || parsedDepartments.length === 0) {
+        console.log("No departments")
         return res.status(400).json({
-          message: "No departments could be created. Please clarify your input.",
+          message: parsedResponse.message || "No departments could be created. Please clarify your input.",
           rawResponse: assistantResponse,
         });
       }
@@ -3877,7 +3855,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
 ));
 
 // Update Department
-app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
   if(!req.body.department) throw new ExpressError('Invalid department', 400);  
   console.log("Hit update department")
   console.log("Body: ",req.body);
@@ -3888,9 +3866,18 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn,
   const { datePlanning, dateCreated } = project;
   const timeHorizon = projects.getYearDifference(dateCreated, datePlanning);
 
+  let yearRounding;
+
+  if (req.body.yearRounding) {
+    yearRounding = req.body.yearRounding === 'on'
+  } else {
+    yearRounding = false
+  }
+
   req.body.department.planningHeadcount = projects.calcGrowth(
     req.body.department,
-    timeHorizon
+    timeHorizon,
+    yearRounding
   );
   console.log(req.body.department.planningHeadcount);
   req.body.department.plusMinus = projects.calcPlusMinus(
@@ -4009,13 +3996,18 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departme
 // Delete Department From Scenario
 app.delete("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(departments.deleteDepartment));
 
-app.put("/user/projects/:projectId/updateTimeHorizon", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/updateTimeHorizon", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.dateCreated) throw new ExpressError('Invalid date created', 400);
   if(!req.body.datePlanning) throw new ExpressError('Invalid planning date', 400);
   
-  const { projectId } = req.params;
+  const { projectId, scenarioId } = req.params;
 
   const { dateCreated, datePlanning } = req.body;
+
+  if (dateCreated > datePlanning) {
+    req.flash('error', `Your planning date must be after the start date.`)
+    return res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`)
+  }
 
   const project = await Project.findById(projectId);
 
@@ -4028,11 +4020,13 @@ app.put("/user/projects/:projectId/updateTimeHorizon", isLoggedIn, verifyUser, c
 
   await project.save();
   req.flash('success', `Project timeline successfully updated. Please note this effects all scenarios in ${project.name}.`)
-  res.json({
-    success: true,
-    dateCreated: dateCreated,
-    datePlanning: datePlanning,
-  });
+  res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
+  
+  // res.json({
+  //   success: true,
+  //   dateCreated: dateCreated,
+  //   datePlanning: datePlanning,
+  // });
 }));
 
 // Get the departments for a scenario
@@ -7499,7 +7493,7 @@ app.get("/api/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, veri
 }));
 
 // Update departments for seat allocation
-app.put("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   console.log("***********")
   console.log("HIT UPDATE DEPARTMENT ROUTE")
   const { scenarioId, departmentId } = req.params;
