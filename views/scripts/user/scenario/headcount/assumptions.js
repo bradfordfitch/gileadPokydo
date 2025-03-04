@@ -316,7 +316,7 @@ const updateCategoryColor = async () => {
 // Need one of these per specialty space
 const createSpecialtySpaceFormCard = (space, departments) => {
   const card = document.createElement('div');
-  card.className = 'card card-body';
+  card.className = 'card card-body mb-2';
   
   // let optionsHtml = '<option selected disabled>Select department(s)</option>';
   let optionsHtml;
@@ -357,23 +357,34 @@ const prepareModal = async () => {
     createSpecialtySpaceFormCard(space, departments)
   })
 
-  saveSpecialtySpacesButton.addEventListener("click", async () => {
-    showAlert('Assigning departments to specialty space...', 'primary', true);
-    myModal.hide();
-    // Use the correct class selector with a dot prefix
-    document.querySelectorAll(".specialtySpaceCard").forEach(async (space) => {
-      const spaceId = space.getAttribute('spaceId');
-      // Find the select element within the current space card
-      const selectElement = space.querySelector('select');
-      const selectedOptions = Array.from(selectElement.selectedOptions);
+  saveSpecialtySpacesButton.addEventListener("click", handleSpecialtySpaceSave);
+}
+
+async function handleSpecialtySpaceSave() {
+  showAlert('Assigning departments to specialty space...', 'primary', true);
+  myModal.hide();
+
+  // Get all specialty space cards
+  const specialtySpaceCards = document.querySelectorAll(".specialtySpaceCard");
+
+  console.log("Number of Specialty Space Cards: ", specialtySpaceCards.length)
+
+  for (const space of specialtySpaceCards) {
+    const spaceId = space.getAttribute('spaceId');
+    const selectElement = space.querySelector('select');
+    const selectedOptions = Array.from(selectElement.selectedOptions);
+
+    console.log("Space ID:")
+    console.log(spaceId)
+
+    const departmentIds = selectedOptions.map(option => option.value);
+    console.log("Department IDs:")
+    console.log(departmentIds)
+    await assignDepartmentsToSpecialtySpace(departmentIds, spaceId);
+    await displaySpace(spaceId);
+  }
   
-      const departmentIds = selectedOptions.map(option => option.value);
-      await assignDepartmentsToSpecialtySpace(departmentIds, spaceId);
-      await displaySpace(spaceId);
-    });
-    
-    showAlert('Departments assigned to specialty spaces successfully', 'success');
-  });
+  showAlert('Departments assigned to specialty spaces successfully', 'success');
 }
 
 const refillSpecialtyModal = async (spaceInfo) => {
@@ -386,31 +397,18 @@ const refillSpecialtyModal = async (spaceInfo) => {
 
   createSpecialtySpaceFormCard(spaceInfo, departments)
   
+  // Remove previous event listener (if it was set before)
+  saveSpecialtySpacesButton.removeEventListener("click", handleSpecialtySpaceSave);
 
-  saveSpecialtySpacesButton.addEventListener("click", async () => {
-    showAlert('Assigning departments to specialty space...', 'primary', true);
-    myModal.hide();
-    // Use the correct class selector with a dot prefix
-    document.querySelectorAll(".specialtySpaceCard").forEach(async (space) => {
-      const spaceId = space.getAttribute('spaceId');
-      // Find the select element within the current space card
-      const selectElement = space.querySelector('select');
-      const selectedOptions = Array.from(selectElement.selectedOptions);
-  
-      const departmentIds = selectedOptions.map(option => option.value);
-      await assignDepartmentsToSpecialtySpace(departmentIds, spaceId);
-      await displaySpace(spaceId);
-    });
-    
-    showAlert('Departments assigned to specialty spaces successfully', 'success');
-  });
+  // Attach the new event listener
+  saveSpecialtySpacesButton.addEventListener("click", handleSpecialtySpaceSave);
 }
 
 const assignDepartmentsToSpecialtySpace = async (departmentIds, spaceId) => {
-  if (!beginOperation()) {
-    // If beginOperation returns false, it means an operation is already in progress.
-    return;
-  }
+  // if (!beginOperation()) {
+  //   // If beginOperation returns false, it means an operation is already in progress.
+  //   return;
+  // }
   const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/specialtySpace`
 
   fetch(url, {
@@ -425,14 +423,14 @@ const assignDepartmentsToSpecialtySpace = async (departmentIds, spaceId) => {
     if (!response.ok) {
       throw new Error('Network response was not ok');
     }
-    showAlert('Department(s) assigned to specialty space', 'success');
+    // showAlert('Department(s) assigned to specialty space', 'success');
     return response.json();
   })
   .catch(error => {
     showAlert('Error assigning department to specialty space', 'danger');
   })
   .finally(() => {
-    endOperation();
+    // endOperation();
   });
 }
 
@@ -2278,54 +2276,74 @@ document.addEventListener('DOMContentLoaded', () => {
   letThereBeColor();
 });
 
-async function fetchCategorySpaces(url, maxRetries) {
-  const retryDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function fetchCategorySpaces(url) {
+  // const url = `/api/user/projects/${projectId}/scenarios/${scenarioId}/categorySpacesSpecial/${spaceId}`;
+  try {
+      const response = await fetch(url, {
+          method: 'GET',
+          headers: {
+              'X-Requested-With': 'XMLHttpRequest'
+          },
+      });
 
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-      try {
-          const response = await fetch(url, {
-              method: 'GET',
-              headers: {
-                  'X-Requested-With': 'XMLHttpRequest',
-              },
-          });
-
-          if (!response.ok) {
-              throw new Error(`Network response was not ok, status: ${response.status}`);
-          }
-
-          const categorySpaces = await response.json();
-          console.log("Category Spaces Data at fetchCategorySpaces:", categorySpaces);
-          return categorySpaces; // Return the data upon successful fetch
-      } catch (error) {
-          console.error(`Attempt ${attempt + 1} failed:`, error);
-          // Wait for a bit before retrying
-          if (attempt < maxRetries - 1) await retryDelay(1000 * (attempt + 1));
+      if (!response.ok) {
+          throw new Error(`Network response was not ok, status: ${response.status}`);
       }
-  }
 
-  throw new Error('Failed to load space details after multiple attempts');
+      const categorySpaces = await response.json();
+      // console.log("Category Spaces Data at fetchCategorySpaces:", categorySpaces);
+      return categorySpaces; // Return the data upon successful fetch
+  } catch (error) {
+      console.error(error);
+      // Wait for a bit before retrying
+      // if (attempt < maxRetries - 1) await retryDelay(1000 * (attempt + 1));
+  }
+  
+  // throw new Error('Failed to load space details after multiple attempts');
 }
 
 async function displaySpace(spaceId) {
   const url = `/api/user/projects/${projectId}/scenarios/${scenarioId}/categorySpacesSpecial/${spaceId}`;
-  const maxRetries = 3;
 
-  try {
-      // First fetch attempt
-      let categorySpaces = await fetchCategorySpaces(url, maxRetries);
+  let stillWaiting = true;
+  const maxTries = 5;
+  let tries = 0;
+  let dataReceived = false;
+  let categorySpaces;
 
-      // Second fetch attempt, immediately after the first
-      categorySpaces = await fetchCategorySpaces(url, maxRetries);
+  while (stillWaiting && tries < maxTries) {
+    console.log("Attempt #", tries)
+    try {
+      categorySpaces = await fetchCategorySpaces(url);
+      // console.log("Category Spaces:", categorySpaces);
 
-      console.log("Category Spacecs")
-      console.log(categorySpaces)
-      updateUI(categorySpaces); // Update UI with the data from the second fetch
-  } catch (error) {
+      const space = categorySpaces.space;
+
+      if ((space.usePrimary && space.primaryAllocation.specificDepartments.length > 0) ||
+          (!space.usePrimary && space.alternativeAllocation.specificDepartments.length > 0)) {
+        dataReceived = true;
+        break; // Exit loop immediately if data is valid
+      }
+    } catch (error) {
       console.error('Error:', error);
       showAlert(error.message, 'danger');
+      break; // Stop retrying on fetch failure
+    }
+
+    tries += 1;
+    
+    if (tries < maxTries) {
+      await new Promise(resolve => setTimeout(resolve, 300)); // Wait 300ms before retrying
+    }
+  }
+
+  if (dataReceived) {
+    updateUI(categorySpaces);
+  } else {
+    showAlert("We had trouble grabbing the latest data. Please refresh the page.", "danger");
   }
 }
+
 
 // Function to calculate brightness of the color
 function getBrightness(colorHex) {
@@ -2414,8 +2432,8 @@ const letThereBeColor = () => {
 }
 
 const updateUI = (categorySpaces) => {
-  console.log("Categoryspaces when updateUI runs:")
-  console.log(categorySpaces)
+  // console.log("Categoryspaces when updateUI runs:")
+  // console.log(categorySpaces)
   const space = categorySpaces.space
   const spaces = categorySpaces.spaces    
 
@@ -2433,7 +2451,7 @@ const updateUI = (categorySpaces) => {
   }
 
   if (spaces.noSubcategory) {
-    console.log("Iterating through spaces with noSubcategory")
+    // console.log("Iterating through spaces with noSubcategory")
     const noSubcategory = spaces.noSubcategory
     noSubcategory.forEach(space => {
       console.log(space)

@@ -182,7 +182,24 @@ function updateFormFields(departmentData) {
     document.getElementById('currentHC').value = departmentData.currentHeadcount || '';
     document.getElementById('growthType').value = departmentData.growthType || 'No Growth';
     document.getElementById('growthRate').value = departmentData.growthRate || '';
-    updateGrowthRateUnit(); // This function should be already defined elsewhere in your scripts
+    
+    const growthType = departmentData.growthType;
+
+    if (growthType === 'Compounding' || growthType === 'Straight-Line') {
+        document.getElementById("yearRoundingCol").classList.remove("d-none")
+    } else {
+        document.getElementById("yearRoundingCol").classList.add("d-none")
+    }
+
+    if (growthType !== "No Growth") {
+        document.getElementById("growthRateCol").classList.remove("d-none")
+        document.getElementById("growthRate").setAttribute('required', 'required');
+    } else {
+        document.getElementById("growthRateCol").classList.add("d-none")
+        document.getElementById("growthRate").removeAttribute('required');
+    }
+    
+    updateGrowthRateUnit();
 }
 
 if (document.getElementById("populateHeadcountButton")) {
@@ -224,6 +241,8 @@ document.getElementById("submitDepartmentButton").addEventListener("click", (eve
 
 
 
+
+
 document.addEventListener('DOMContentLoaded', function() {
     const clearButton = document.querySelector('.btn-outline-danger');
     const form = document.getElementById('scenarioForm');
@@ -236,6 +255,20 @@ document.addEventListener('DOMContentLoaded', function() {
     const growthType = document.getElementById("growthType");
     growthType.addEventListener('change', function() {
         updateGrowthRateUnit()
+
+        if (growthType.value === 'Compounding' || growthType.value === 'Straight-Line') {
+            document.getElementById("yearRoundingCol").classList.remove("d-none")
+        } else {
+            document.getElementById("yearRoundingCol").classList.add("d-none")
+        }
+
+        if (growthType.value !== "No Growth") {
+            document.getElementById("growthRateCol").classList.remove("d-none")
+            document.getElementById("growthRate").setAttribute('required', 'required');
+        } else {
+            document.getElementById("growthRateCol").classList.add("d-none")
+            document.getElementById("growthRate").removeAttribute('required');
+        }
     })
 
 

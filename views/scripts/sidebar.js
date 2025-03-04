@@ -46,15 +46,15 @@ document.addEventListener('DOMContentLoaded', function () {
     const mainContent = document.querySelector('main');
 
     function adjustLayout() {
-        console.log("Adjusting layout")
+        // console.log("Adjusting layout")
         if (window.innerWidth <= 992) {
-            console.log("Hiding sidebar for small screens");
+            // console.log("Hiding sidebar for small screens");
             sidebar.classList.remove('active');
             navbar.classList.remove('d-none');
             mainContent.style.paddingLeft = '0px';
             mainFooterContainer.style.paddingLeft = '0px'
         } else {
-            console.log("Showing sidebar for large screens");
+            // console.log("Showing sidebar for large screens");
             sidebar.classList.add('active');
             navbar.classList.add('d-none');
             mainContent.style.paddingLeft = '225px';

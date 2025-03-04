@@ -116,7 +116,7 @@
             <% }); %>
           </datalist>
         </div>
-        <div class="col-md-4 mt-3">
+        <div class="col-xl-3 col-6 mt-3">
           <label for="currentHC" class="form-label"> Current Headcount </label>
           <input
             class="form-control"
@@ -127,7 +127,7 @@
             type="number" 
             required />
         </div>
-        <div class="col-md-4 mt-3">
+        <div class="col-xl-4 col-6 mt-3">
           <label class="form-label" for="growthType"> Growth Type </label>
           <select
             class="form-select"
@@ -141,7 +141,7 @@
             <option selected="" value="No Growth">No Growth</option>
           </select>
         </div>
-        <div class="col-md-4 mt-3">
+        <div class="col-xl-2 col-6 mt-3 d-none" id="growthRateCol">
           <label class="form-label" for="growthRate"> Growth Rate </label>
           <div class="input-group">
             <input
@@ -153,6 +153,12 @@
               step=".25"
               type="number" />
             <span class="input-group-text" id="growthRateUnit">%</span>
+          </div>
+        </div>
+        <div class="col-xl-3 col-6 mt-3 d-none" id="yearRoundingCol">
+          <label class="form-check-label" for="yearRounding">Round to Nearest Year <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="Toggle rounding method for annual headcount projections. When ON, projections round to the nearest whole year. When OFF, projections use a prorated approach based on partial-year value"></i></label>
+          <div class="form-check form-switch ms-1">
+            <input class="form-check-input" type="checkbox" role="switch" id="yearRounding" style="width: 3.5rem; height: 2rem; margin-top: 8px;" name="yearRounding" checked>
           </div>
         </div>
         <div class="col-md-9 mt-4 d-grid gap-2">

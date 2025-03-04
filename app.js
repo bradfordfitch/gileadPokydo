@@ -3403,6 +3403,18 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
     return res.redirect(`/user/projects`);
   }
 
+  let yearRounding;
+
+  // console.log("Req.body.yearRounding: ", req.body.yearRounding)
+
+  if (req.body.yearRounding) {
+    yearRounding = req.body.yearRounding === 'on'
+  } else {
+    yearRounding = false
+  }
+
+  // console.log("Year Rounding: ", yearRounding)
+
   const { datePlanning, dateCreated } = project;
   const timeHorizon = projects.getYearDifference(dateCreated, datePlanning);
 
@@ -3412,7 +3424,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
   department.seats.workstations = {};
   department.seats.offices = {};
   
-  department.planningHeadcount = projects.calcGrowth(department, timeHorizon);
+  department.planningHeadcount = projects.calcGrowth(department, timeHorizon, yearRounding);
   department.plusMinus = projects.calcPlusMinus(department, timeHorizon);
 
   department.individualWorkSeating.useDefault = true;
@@ -3476,6 +3488,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                 - growth (object, optional) with:
                     - typeOfGrowth (enum: "Straight-Line", "Compounding", "Manual", "No Growth", default: "Straight-Line"; required; default to "No Growth" if not provided)
                     - growthRate (number, optional; default to 0 if not provided)
+                - yearRounding (string, required if typeOfGrowth is "Compounding" or "Straight-Line", enum: "on", "off", default: "on"): When ON, projections round to the nearest whole year. When OFF, projections use a prorated approach based on partial-year values."
 
             If the input does not contain sufficient information, return valid: false and a message field explaining what is missing.
 
@@ -3490,7 +3503,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                   "growth": {
                     "typeOfGrowth": "Straight-Line",
                     "growthRate": 10
-                  }
+                  },
+                  "yearRounding": "on"
                 },
                 {
                   "name": "HR",
@@ -3499,7 +3513,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                   "growth": {
                     "typeOfGrowth": "No Growth",
                     "growthRate": 0
-                  }
+                  },
+                  "yearRounding": ""
                 }
               ]
             }
@@ -3520,7 +3535,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                         "growth": {
                           "typeOfGrowth": "No Growth",
                           "growthRate": 0
-                        }
+                        },
+                        "yearRounding": ""
                       },
                       {
                         "name": "Design",
@@ -3529,7 +3545,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                         "growth": {
                           "typeOfGrowth": "No Growth",
                           "growthRate": 0
-                        }
+                        },
+                        "yearRounding": ""
                       },
                       {
                         "name": "Design",
@@ -3537,7 +3554,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                         "growth": {
                           "typeOfGrowth": "No Growth",
                           "growthRate": 0
-                        }
+                        },
+                        "yearRounding": ""
                       }
                     ]
                   }
@@ -3554,7 +3572,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                       "growth": {
                         "typeOfGrowth": "No Growth",
                         "growthRate": 0
-                      }
+                      },
+                      "yearRounding": ""
                     }
                   ]
                 }
@@ -3569,7 +3588,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                       "growth": {
                         "typeOfGrowth": "Straight-Line",
                         "growthRate": 5
-                      }
+                      },
+                      "yearRounding": "on"
                     }
                   ]
                 }
@@ -3583,7 +3603,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                       "growth": {
                         "typeOfGrowth": "Manual",
                         "growthRate": 6
-                      }
+                      },
+                      "yearRounding": ""
                     }
                   ]
                 }
@@ -3599,7 +3620,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                       "growth": {
                         "typeOfGrowth": "Manual",
                         "growthRate": 20
-                      }
+                      },
+                      "yearRounding": ""
                     }
                   ]
               }
@@ -3615,10 +3637,26 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                       "growth": {
                         "typeOfGrowth": "No Growth",
                         "growthRate": 0
-                      }
+                      },
+                      "yearRounding": ""
                     }
                   ]
                 }
+            - Example of when yearRounding should be off: "Software Engineers: 100 people with 10% compounding growth, prorate the year"
+              {
+                "valid": true,
+                "departments": [
+                  {
+                    "name": "Software Engineers",
+                    "currentHeadcount": 100,
+                    "growth": {
+                      "typeOfGrowth": "Compounding",
+                      "growthRate": 10
+                    },
+                    "yearRounding": "off"
+                  }
+                ]
+              }
             - User may provide incomplete information that we can't extrapolate what we need
               - Example: 'We are growing by 10%'
                 - This user input is not sufficient to create a department because we only have a growth rate with no headcount info
@@ -3680,6 +3718,13 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
                             default: 0
                           }
                         },
+                        nullable: true
+                      },
+                      yearRounding: {
+                        type: "string",
+                        enum: ["on", "off"],
+                        description: "The type of rounding for headcount growth calculations",
+                        default: "on",
                         nullable: true
                       }
                     },
@@ -3792,7 +3837,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
       for (const dept of parsedDepartments) {
         dept.individualWorkSeating = {};
         dept.seats = { workstations: {}, offices: {} };
-        dept.planningHeadcount = projects.calcGrowth(dept, timeHorizon);
+        dept.planningHeadcount = projects.calcGrowth(dept, timeHorizon, dept.yearRounding === 'on');
         dept.plusMinus = projects.calcPlusMinus(dept, timeHorizon);
         dept.individualWorkSeating.useDefault = true;
 
@@ -7454,7 +7499,7 @@ app.get("/api/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, veri
 }));
 
 // Update departments for seat allocation
-app.put("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
   console.log("***********")
   console.log("HIT UPDATE DEPARTMENT ROUTE")
   const { scenarioId, departmentId } = req.params;

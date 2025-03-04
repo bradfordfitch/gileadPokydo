@@ -97,7 +97,7 @@ module.exports.getYearsAndMonthsBetween = (startDate, endDate) => {
 
 
 
-module.exports.calcGrowth = (department, timeHorizon) => {
+module.exports.calcGrowth = (department, timeHorizon, yearRounding) => {
     const { growth, currentHeadcount } = department;
     const { typeOfGrowth, growthRate } = growth;
     const rate = growthRate / 100;
@@ -109,9 +109,21 @@ module.exports.calcGrowth = (department, timeHorizon) => {
     } else if (typeOfGrowth === "Manual") {
       return Number(currentHeadcount) + Number(growthRate)
     } else if (typeOfGrowth === "Straight-Line") {
-      return Math.round(Number(currentHeadcount) * rate * Number(timeHorizon) + Number(currentHeadcount));
+      if (yearRounding) {
+        const roundedTimeHorizon = Math.max(1, Math.round(Number(timeHorizon)))
+        console.log("Rounded Time Horizon: ", roundedTimeHorizon)
+        return Math.round(Number(currentHeadcount) * rate * roundedTimeHorizon + Number(currentHeadcount));
+      } else {
+        return Math.round(Number(currentHeadcount) * rate * Number(timeHorizon) + Number(currentHeadcount));
+      }
     } else if (typeOfGrowth === "Compounding") {
-      return Math.round(Number(currentHeadcount) * Math.pow(1 + rate, timeHorizon));
+      if (yearRounding) {
+        const roundedTimeHorizon = Math.max(1, Math.round(Number(timeHorizon)))
+        console.log("Rounded Time Horizon: ", roundedTimeHorizon)
+        return Math.round(Number(currentHeadcount) * Math.pow(1 + rate, roundedTimeHorizon));
+      } else {
+        return Math.round(Number(currentHeadcount) * Math.pow(1 + rate, timeHorizon));
+      }
     }
 };
 

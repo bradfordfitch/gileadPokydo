@@ -120,7 +120,8 @@ module.exports.departmentSchema = Joi.object({
                 otherwise: Joi.number().optional().allow('') // otherwise, growth rate is optional and can be empty
             })
         })
-    })
+    }),
+    yearRounding: Joi.string().valid("on", "off").optional().escapeHTML()
 });
 
 // module.exports.userSchema = Joi.object({

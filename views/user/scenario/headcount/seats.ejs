@@ -238,10 +238,10 @@
                 What portion of population needs an assigned seat?
               </p>
               <div class="row">
-                <div class="col-xl-4 col-md-6 col-8">
+                <div class="col-xxl-4 col-md-6 col-8">
                   <div class="input-group">
                     <input min="0" max="100" step="5" type="number" name="scenario[defaultSeating][percentAssigned]" class="form-control text-end scenario-setting" id="seatAssignmentInput" value="<%= scenario.defaultSeating.percentAssigned %>" aria-label="Seat assignment percentage">
-                    <span class="input-group-text">% assigned</span>
+                    <span class="input-group-text px-2" id="percentAssignedLabel">% assigned</span>
                   </div>
                 </div>
               </div>
@@ -604,7 +604,6 @@
     max-height: 150px; /* Adjust as needed */
     overflow-y: auto;
   }
-
 </style>
 
 <script src="/scripts/user/scenario/headcount/seats.js"></script>

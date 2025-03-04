@@ -1517,7 +1517,7 @@ document.getElementById("moreChartsButton").addEventListener("click", () => {
 
 
 // Allow "Enter" to send the message
-document.getElementById("sendButton").addEventListener("keydown", (event) => {
+document.getElementById("chartSendButton").addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
       event.preventDefault();
       document.getElementById("chartSendButton").click();
