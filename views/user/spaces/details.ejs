@@ -6,24 +6,6 @@
   <i id="closeButton" class="bi bi-x-circle" style="position:absolute; top:0; right:10px; cursor:pointer;"></i>
 </div>
 
-<!-- Attribute Modal -->
-<div class="modal fade " id="attributeModal">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">Attribute</h5>
-      </div>
-      <div class="modal-body" id="attributeModalBody">
-        Hello
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-        <button type="button" class="btn btn-primary">Understood</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <!-- Specialty Space Modal -->
 <div class="modal fade " id="specialtySpaceModal">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
@@ -46,7 +28,39 @@
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
 
-  <h1>Edit: <%= space.name %></h1>
+  <h1>
+    <a class="me-1"
+      <% if (project.master) { %>
+        <% if (scenario.master === true) { %>
+          <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') { %>
+            href="/user/assumptions/default/squareFeet"
+          <% } else if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') { %>
+            href="/user/assumptions/default/squareMeters"
+          <% } else { %>
+            href="/user/assumptions/presets/<%= scenarioId %>"
+          <% } %>
+        <% } else { %>
+          href="/user/assumptions/presets/<%= scenarioId %>"
+        <% } %>
+      <% } else if (scenario.flow === "Headcount") { %>
+        <% if (program === 'headcount') { %>
+          href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/program"
+        <% } else { %>
+          href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"
+        <% } %>
+      <% } else { %>
+        <% if (program === 'area') { %>
+          href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area/program"
+        <% } else { %>
+          href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area"
+        <% } %>
+      <% } %>
+    >
+      <i class="bi bi-arrow-left-circle" style="color: black;"></i>
+    </a>
+    Edit: <%= space.name %>
+  </h1>
+
   <form
     id="editSpaceForm"
     method="POST"
@@ -57,7 +71,7 @@
     <div class="card card-body">
       <div class="row mb-2">
         <div class="col-6">
-          <h5 class="mb-3">Basic Information</h5>
+          <h3 class="mb-3">Basic Information</h3>
         </div>
         <div class="col-6">
           
@@ -160,9 +174,9 @@
         <textarea class="form-control" maxlength="800" id="description" name="space[description]" rows="3"><%= space.description ? space.description : '' %></textarea>
       </div>
 
-      <hr class="my-4">
+      <hr class="mb-3 mt-4">
 
-      <h5 class="mb-3">Design Characteristics</h5>
+      <h3 class="mb-3">Design Characteristics</h3>
       <div class="row">
         <!-- Open/Enclosed -->
         <div class="col col-xl-3">
@@ -405,11 +419,11 @@
       </div>   
     </div>  
 
-    <hr class="mb-1 allocationRow">
+    <hr class="mb-1 mt-4 allocationRow">
 
     <div class="row my-2 allocationRow">
       <div class="col">
-        <h5 class="spaceAllocationHeader">Quantity of Space Allocation</h5>
+        <h3 class="spaceAllocationHeader">Quantity of Space Allocation</h3>
       </div>  
     </div>
     
@@ -646,6 +660,10 @@
     </div>
 
     <style>
+      a {
+        text-decoration: none;
+      }
+
       li:hover {
         background-color: lightgray;
       }

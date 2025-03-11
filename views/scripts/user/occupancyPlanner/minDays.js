@@ -28,6 +28,12 @@ document.querySelectorAll(".setting").forEach(setting => {
         clearTimeout(changeTimer); // Clear any previous timer
         
         if (this.id === "minDays") {
+            // Validate and enforce integer values
+            if (!Number.isInteger(Number(this.value))) {
+                this.value = Math.round(this.value);
+                showAlert("Required days must be a whole number.", "warning");
+            }
+
             // Validate the input value
             if (this.value > 4) {
                 this.value = 4;
@@ -130,7 +136,6 @@ const packageData = () => {
     let data;
 
     if (wfhDataIsValid) {
-        
         
         data = {
             wfhPreference: {

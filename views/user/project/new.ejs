@@ -14,7 +14,7 @@
         novalidate>
         <!-- Project Name -->
         <div class="col-lg-8 col-12 pe-4">
-          <label for="projectName" class="form-label">Project Name</label>
+          <label for="projectName" class="form-label">Project Name <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
           <input
             type="text"
             class="form-control noSpecialCharacter"
@@ -29,7 +29,7 @@
         <!-- Unit of Measurement -->
         <div class="row">
           <div class="col-md-4 col-12 mt-4">
-            <label class="form-label" for="unitofMeasurement">Unit of Measurement</label>
+            <label class="form-label" for="unitofMeasurement">Unit of Measurement <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
             <div aria-label="Basic radio toggle button group" class="btn-group d-flex" role="group">
               <input
                 autocomplete="off"
@@ -53,7 +53,7 @@
           
           <!-- Currency -->
           <div class="col-md-4 col-12 mt-4">
-            <label for="projectCurrency" class="form-label">Currency Symbol</label>
+            <label for="projectCurrency" class="form-label">Currency Symbol <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
             <input
               type="text"
               class="form-control"
@@ -77,7 +77,7 @@
           
           <!-- Planning Date -->
           <div class="col-md-4 col-12 mt-4">
-            <label for="projectDatePlanning" class="form-label">Move-In, Day One Date</label>
+            <label for="projectDatePlanning" class="form-label">Move-In, Day One Date <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
             <input
               type="date"
               class="form-control"
@@ -90,7 +90,7 @@
           
         <!-- Description Textarea -->
         <div class="col-12 mt-4">
-          <label for="projectDescription" class="form-label">Description</label>
+          <label for="projectDescription" class="form-label">Description <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
           <textarea
             class="form-control"
             name="project[description]"
@@ -102,7 +102,7 @@
           <div class="invalid-feedback">Please provide a project description.</div>
         </div>
 
-        <h4 class="mt-4">Location Info</h4>
+        <h4 class="mt-4">Location Info <span class="badge bg-secondary rounded-pill halfP shrinkBadge">Optional</span></h4>
 
         <!-- Address Line 1 -->
         <div class="col-12 mt-1">
@@ -285,7 +285,7 @@
 
         <!-- Submit Button -->
         <div class="col-12 mt-2 mb-2">
-          <button type="submit" class="btn btn-primary">Create Project</button>
+          <button type="submit" class="btn btn-success">Create Project</button>
         </div>
       </form>
     </div>

@@ -9,7 +9,31 @@
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
 <div class="container mx-0 mx-xl-2">
-  <h1>New Space</h1>
+  <!-- <h1>New Space</h1> -->
+  <h1>
+    <a class="me-1" style="text-decoration: none;"
+      <% if (project.master) { %>
+        <% if (scenario.master === true) { %>
+          <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') { %>
+            href="/user/assumptions/default/squareFeet"
+          <% } else if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') { %>
+            href="/user/assumptions/default/squareMeters"
+          <% } else { %>
+            href="/user/assumptions/presets/<%= scenarioId %>"
+          <% } %>
+        <% } else { %>
+          href="/user/assumptions/presets/<%= scenarioId %>"
+        <% } %>
+      <% } else if (scenario.flow === "Headcount") { %>
+        href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"
+      <% } else { %>
+        href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area"
+      <% } %>
+    >
+      <i class="bi bi-arrow-left-circle" style="color: black;"></i>
+    </a>
+    New Space
+  </h1>
   <div class="card card-body">
     <form
       class="row g-3 mt-0 needs-validation d-grid"
@@ -19,7 +43,7 @@
       novalidate>
       <div class="row mb-2">
         <div class="col-6">
-          <h5 class="mb-3">Basic Information</h5>
+          <h3 class="mb-3">Basic Information</h3>
         </div>
         <div class="col-6">
           <div class="row">
@@ -96,9 +120,9 @@
         </div>
       </div>
 
-      <hr class="mb-1">
+      <hr class="mb-1 mt-4">
       
-      <h5 class="mb-3">Design Characteristics</h5>
+      <h3 class="mb-3">Design Characteristics</h3>
       <div class="row">
         <!-- Open/Enclosed -->
         <div class="col col-xl-3">
@@ -320,11 +344,11 @@
 
 
 
-      <hr class="mb-1 allocationRow">
+      <hr class="mb-1 mt-4 allocationRow">
 
       <div class="row my-2 allocationRow">
         <div class="col">
-          <h5 class="spaceAllocationHeader">Quantity of Space Allocation</h5>
+          <h3 class="spaceAllocationHeader">Quantity of Space Allocation</h3>
         </div>  
         
       </div>

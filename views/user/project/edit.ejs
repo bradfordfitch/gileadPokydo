@@ -10,7 +10,7 @@
         novalidate>
         <!-- Project Name -->
         <div class="col-lg-8 col-12 pe-4">
-          <label for="projectName" class="form-label">Project Name</label>
+          <label for="projectName" class="form-label">Project Name <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
           <input
             type="text"
             class="form-control noSpecialCharacter"
@@ -27,7 +27,7 @@
           
 
           <div class="col-md-4 col-12 mt-4">
-            <label class="form-label" for="unitofMeasurement">Unit of Measurement</label>
+            <label class="form-label" for="unitofMeasurement">Unit of Measurement <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
             <div aria-label="Basic radio toggle button group" class="btn-group d-flex" role="group">
               <input
                 autocomplete="off"
@@ -51,33 +51,9 @@
             </div>
           </div>
           
-          <!-- Planning Date -->
-          <div class="col-md-4 col-12 mt-4">
-            <!-- Planning Date -->
-            <label for="projectDatePlanning" class="form-label">Move-In, Day One Date</label>
-            <% 
-              let datePlanningValue = '';
-              if (project.datePlanning) {
-                  const offsetDate = new Date(project.datePlanning.getTime() + project.datePlanning.getTimezoneOffset() * 60000);
-                  const year = offsetDate.getFullYear();
-                  const month = ('0' + (offsetDate.getMonth() + 1)).slice(-2); // add 1 because months are 0-indexed
-                  const day = ('0' + offsetDate.getDate()).slice(-2);
-                  datePlanningValue = `${year}-${month}-${day}`;
-              }
-            %>
-            <input
-              type="date"
-              class="form-control"
-              name="project[datePlanning]"
-              id="projectDatePlanning"
-              value="<%= datePlanningValue %>"
-              required />
-            <div class="invalid-feedback">Please provide a planning date.</div>
-          </div>
-
           <!-- Currency -->
           <div class="col-md-4 col-12 mt-4">
-            <label for="projectCurrency" class="form-label">Currency Symbol</label>
+            <label for="projectCurrency" class="form-label">Currency Symbol <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
             <input
               type="text"
               class="form-control"
@@ -99,16 +75,35 @@
                 <option value="NZ$">NZD</option>
             </datalist>
           </div>
+
+          <!-- Planning Date -->
+          <div class="col-md-4 col-12 mt-4">
+            <!-- Planning Date -->
+            <label for="projectDatePlanning" class="form-label">Move-In, Day One Date <span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
+            <% 
+              let datePlanningValue = '';
+              if (project.datePlanning) {
+                  const offsetDate = new Date(project.datePlanning.getTime() + project.datePlanning.getTimezoneOffset() * 60000);
+                  const year = offsetDate.getFullYear();
+                  const month = ('0' + (offsetDate.getMonth() + 1)).slice(-2); // add 1 because months are 0-indexed
+                  const day = ('0' + offsetDate.getDate()).slice(-2);
+                  datePlanningValue = `${year}-${month}-${day}`;
+              }
+            %>
+            <input
+              type="date"
+              class="form-control"
+              name="project[datePlanning]"
+              id="projectDatePlanning"
+              value="<%= datePlanningValue %>"
+              required />
+            <div class="invalid-feedback">Please provide a planning date.</div>
+          </div>
         </div>
-
-        
-
-        
-        
 
         <!-- Description Textarea -->
         <div class="col-12 mt-4">
-          <label for="projectDescription" class="form-label">Description</label>
+          <label for="projectDescription" class="form-label">Description <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
           <textarea
             class="form-control"
             name="project[description]"
@@ -120,7 +115,7 @@
           <div class="invalid-feedback">Please provide a project description.</div>
         </div>
 
-        <h4 class="mt-4">Location Info</h4>
+        <h4 class="mt-4">Location Info <span class="badge bg-secondary rounded-pill halfP shrinkBadge">Optional</span></h4>
 
         <!-- Address Line 1 -->
         <div class="col-12 mt-1">

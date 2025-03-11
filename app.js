@@ -262,13 +262,9 @@ const invalidRouteLimiter = rateLimit({
     return clientIP; // Confirms the key is correct
   },
 
-  onLimitReached: (req, res, options) => {
-    const clientIP = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
-    console.log(`Rate limit reached for IP: ${clientIP}`);
-  },
-
   handler: async (req, res) => {
     const clientIP = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+    console.log(`Rate limit reached for IP: ${clientIP}`);
     console.log(`Hit invalid rate limiter for IP: ${clientIP}`);
 
     try {
@@ -286,7 +282,14 @@ const invalidRouteLimiter = rateLimit({
     }
 
     res.status(429).json({ error: 'Too many invalid requests. Your IP has been blocked.' });
-  }
+  },
+  
+  // If you need to skip rate limiting for specific requests
+  // skip: (req, res) => {
+  //   // Optional: implement logic to skip rate limiting for certain requests
+  //   // Return true to skip, false to apply rate limiting
+  //   return false;
+  // }
 });
 
 
@@ -4193,7 +4196,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
 
 app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
-  console.log("Hit route")
+  // console.log("Hit route")
   
   const project = await Project.findById(projectId);
   if(!project) {
@@ -4225,11 +4228,11 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", checkSessi
     categoryMap[category] = Array.from(categoryMap[category]);
   }
 
-  console.log("Category Map")
-  console.log(categoryMap)
+  // console.log("Category Map")
+  // console.log(categoryMap)
 
-  console.log("Scenario attributes: ")
-  console.log(scenario.attributes)
+  // console.log("Scenario attributes: ")
+  // console.log(scenario.attributes)
 
   res.render("user/spaces/new", {
     projectId,
@@ -8645,7 +8648,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpacesSpeci
 
 // ASSUMPTIONS
 app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(async (req, res) => {
-  console.log("Hit default assumptions")
+  // console.log("Hit default assumptions")
   const { unit } = req.params;
   const userId = req.user._id; 
 
@@ -8675,85 +8678,12 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
 
   // End new Stuff
 
-
-  // // Find the user's master project where the user's ID is in the 'users' array
-  // const userMasterProject = await Project.findOne({
-  //   master: true,
-  //   users: userId // Adjusted to match projects where the user is in the 'users' array
-  // }).populate({
-  //   path: 'scenarios',
-  //   populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
-  // });
-
-  // if (!userMasterProject) {
-  //   return res.status(404).send("Master project not found for the current user.");
-  // }
-
-  // // Find the master scenario related to the unit of measurement within the user's master project
-  // const masterScenario = userMasterProject.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
-
   if (!masterScenario) {
     throw new Error('No default scenario found for the given unit of measurement.');
   }
 
-  // console.log("orderedSpaces before sort:")
-  // const beforeSort = masterScenario.spaces.slice(0,5);
-  // console.log(beforeSort)
-
   const scenarioId = masterScenario._id;
   const highlightSpace = req.query.highlightSpace;
-
-  // Fetch the Presets - scenarios where master is false
-  // const presets = userMasterProject.scenarios.filter(scenario => scenario.master === false && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
-
-  // Category Order Stuff
-  // if (!(masterScenario.categoryOrder && masterScenario.categoryOrder.length > 0)) {
-  //   // console.log("No categoryOrder array. Make it now")
-  //   masterScenario.categoryOrder = []
-  //   // If there isn't a defined order, initialize the categoryOrder in the order of how spaces appear in spaces array
-  //   let categories = [];
-  //   let counter = 0;
-  //   masterScenario.spaces.forEach(s => {
-  //     if (!categories.includes(s.category)) {
-  //       categories.push(s.category);
-  //       masterScenario.categoryOrder.push({category: s.category, order: counter});
-  //       counter += 1;
-  //     }
-  //   })
-  //   await masterScenario.save();
-  // } else {
-  //   // console.log("We have categoryOrder object:")
-  // }
-
-  // console.log("Category Order:")
-  // console.log(masterScenario.categoryOrder)
-
-  // Step 1: Create a category to order mapping
-  // const categoryOrderMap = masterScenario.categoryOrder.reduce((acc, curr) => {
-  //   acc[curr.category] = curr.order;
-  //   return acc;
-  // }, {});
-
-  // // console.log("After reduce:")
-  // // console.log(masterScenario.categoryOrder)
-
-  // // Step 2: Sort the spaces based on the category order
-  // const orderedSpaces = masterScenario.spaces.sort((a, b) => {
-  //   // Retrieve the order for each category from the mapping
-  //   const orderA = categoryOrderMap[a.category];
-  //   const orderB = categoryOrderMap[b.category];
-
-  //   // Compare the order numbers
-  //   return orderA - orderB;
-  // });
-
-  // // console.log("orderedSpaces:")
-  // // const preview = orderedSpaces.slice(0,5);
-  // // console.log(preview)
-
-  // masterScenario.spaces = orderedSpaces;
-  // // masterScenario.markModified("spaces");
-  // await masterScenario.save();
 
   const spaces = masterScenario.spaces;
 
@@ -8773,31 +8703,6 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
     })
   }
 
-  // console.log("Attributes", attributes)
-
-  // Figure Out Associated Spaces
-  // spaces.forEach(space => {
-  //   // console.log(space.name)
-  //   if (space.attributes && space.attributes.length > 0) {
-  //     // console.log("Space has attributes")
-  //     space.attributes.forEach(spaceAttribute => {
-  //       // console.log(spaceAttribute)
-  //       // console.log("Current attribute: ", spaceAttribute.name);
-  //       attributes[spaceAttribute.category].forEach(existingAttribute => {
-  //         // If the attribute name is already contained within the category, consolidate qty, add to associated spaces
-  //         if (!(spaceAttribute._id.toString() === existingAttribute._id.toString())) {
-  //           // Create associated spaces array for the attribute
-  //           attributes[spaceAttribute.category][attributes[spaceAttribute.category].length - 1].associatedSpaces = []
-  //           // Add to associated spaces
-  //           attributes[spaceAttribute.category][attributes[spaceAttribute.category].length - 1].associatedSpaces.push({name: space.fullName, id: space._id})
-  //         } 
-  //       })
-  //     })
-  //   }
-  // })
-  // End Attribute Stuff
-
-
   const turnedOnSpaces = spaces.filter((space) => {
     return (space.onByDefault === true);
   });
@@ -8805,8 +8710,6 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
   const turnedOffSpaces = spaces.filter((space) => {
     return (space.onByDefault === false);
   });
-
-  
 
   const meetingRooms = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Enclosed' && space.onByDefault === true);
   const openCollab = spaces.filter(space => space.category === 'Collaboration' && space.openEnclosed === 'Open' && space.onByDefault === true);
@@ -8816,12 +8719,10 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
   const numMeetingRoomsOn =  spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Enclosed" && space.onByDefault === true).length
   const numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Open" && space.onByDefault === true).length
 
-  
-
   const programHelper = programFunctions.organizeSpaces(spaces);
 
-  console.log("Category Order: ")
-  console.log(masterScenario.categoryOrder)
+  // console.log("Category Order: ")
+  // console.log(masterScenario.categoryOrder)
 
   // console.log("programHelper:")
   // console.log(programHelper)
@@ -9893,7 +9794,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
     categoryMap[category] = Array.from(categoryMap[category]);
   }
 
-  console.log(categoryMap)
+  // console.log(categoryMap)
   
   // Search for the space within the scenario's spaces array
   const space = scenario.spaces.id(spaceId);
@@ -9913,7 +9814,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
   let spaceHasDepartments = false
   let departmentsForSpace = []
   if (space.usePrimary === true) {
-    console.log("SPECIFIC DEPARTMENT LENGTH: ", space.primaryAllocation.specificDepartments.length)
+    // console.log("SPECIFIC DEPARTMENT LENGTH: ", space.primaryAllocation.specificDepartments.length)
     if (space.primaryAllocation.specificDepartments && space.primaryAllocation.specificDepartments.length > 0) {
       
       space.primaryAllocation.specificDepartments.forEach(department => {
@@ -9926,7 +9827,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
       })
     }
   } else {
-    console.log("SPECIFIC DEPARTMENT LENGTH: ", space.alternativeAllocation.specificDepartments.length)
+    // console.log("SPECIFIC DEPARTMENT LENGTH: ", space.alternativeAllocation.specificDepartments.length)
     if (space.alternativeAllocation.specificDepartments && space.alternativeAllocation.specificDepartments.length > 0) {
       space.alternativeAllocation.specificDepartments.forEach(department => {
         if (department !== undefined) {
@@ -9962,14 +9863,14 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
   
   
   scenario.attributes.forEach(scenarioAttribute => {
-    console.log("Scenario attribute: ", scenarioAttribute.name, " id: ", scenarioAttribute._id)
+    // console.log("Scenario attribute: ", scenarioAttribute.name, " id: ", scenarioAttribute._id)
     if (space.attributes && space.attributes.length > 0) {
-      console.log("space has attributes")
+      // console.log("space has attributes")
       let foundMatch = false;
       space.attributes.forEach(thisSpaceAttribute => {
-        console.log("Currently looking at this attribute in space: ", thisSpaceAttribute.name, " id: ", thisSpaceAttribute._id)
+        // console.log("Currently looking at this attribute in space: ", thisSpaceAttribute.name, " id: ", thisSpaceAttribute._id)
         if (thisSpaceAttribute._id.toString() === scenarioAttribute._id.toString()) {
-          console.log("Match")
+          // console.log("Match")
           linkedAttributes.push(thisSpaceAttribute);
           foundMatch = true;
         } 
@@ -9984,10 +9885,10 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
   })
 
   
-  if (spaceHasDepartments === true) {
-    console.log("DEPARTMENTS FOR SPACE")
-    console.log(departmentsForSpace)
-  }
+  // if (spaceHasDepartments === true) {
+  //   console.log("DEPARTMENTS FOR SPACE")
+  //   console.log(departmentsForSpace)
+  // }
   
   // console.log("SPACE ATTRIBUTES")
   // console.log(spaceAttributes)

@@ -306,7 +306,7 @@ let minDaysChangeTimer;  // Timer identifier
 const minDaysChangeDelay = 2500; // 1.5 seconds delay
 
 document.getElementById("minDays").addEventListener("input", () => {
-    clearTimeout(complianceChangeTimer); // Clear any previous timer
+    clearTimeout(minDaysChangeTimer); // Clear any previous timer
     minDaysChangeTimer = setTimeout(() => {
         saveData(packageData());
     }, minDaysChangeDelay);
@@ -401,6 +401,13 @@ const packageData = () => {
                 thur: document.getElementById('p4ThurCheckBox').checked,
                 fri: document.getElementById('p4FriCheckBox').checked
             })
+        }
+
+        const minDays = document.getElementById("minDays")
+
+        if (!Number.isInteger(Number(minDays.value))) {
+            minDays.value = Math.round(minDays.value);
+            showAlert("Required days must be a whole number.", "warning");
         }
         
         data = {
