@@ -10,7 +10,7 @@
   </form>
 </div>
 
-<% if (bugLogs && bugLogs.bugs.length > 0) { %>
+<% if (bugLogs && bugLogs.length > 0) { %>
   <table class="table">
     <thead>
       <tr>
@@ -24,7 +24,7 @@
       </tr>
     </thead>
     <tbody>
-      <% bugLogs.bugs.forEach(bug => { %>
+      <% bugLogs.forEach(bug => { %>
         <tr>
           <td><%= bug.date.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }) %></td>
           <td>
@@ -77,4 +77,3 @@
 <% } else { %>
   <p>No error logs found.</p>
 <% } %>
-

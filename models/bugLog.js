@@ -39,7 +39,6 @@ const blockedIPSchema = new Schema({
 });
 
 module.exports = {
-    Bug: mongoose.model("ErrorLog", bugSchema),
-    BugLogs: mongoose.model("ErrorLogs", bugLogsSchema),
+    Bug: mongoose.model("Bug", bugSchema),
     BlockedIPAddress: mongoose.model("BlockedIPAddress", blockedIPSchema)
 };

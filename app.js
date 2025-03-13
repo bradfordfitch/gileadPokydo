@@ -73,7 +73,6 @@ const {
 } = require('./models/user');
 const {
   Bug,
-  BugLogs,
   BlockedIPAddress
 } = require('./models/bugLog.js');
 const {
@@ -15119,6 +15118,61 @@ app.post('/poky/spreadsheet/upload', isLoggedIn, isAdmin, fileStorage.single('fi
   fs.unlinkSync(req.file.path);
 }));
 
+// app.get("/oldBugLogCleanup", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+//   try {
+//     // Find and delete all documents in "buglogs" that do NOT have a "bugs" field
+//     const result = await BugLogs.deleteMany({ bugs: { $exists: false } });
+
+//     console.log(`Deleted ${result.deletedCount} incorrectly stored logs.`);
+//     res.json({ message: `Cleanup successful! Deleted ${result.deletedCount} incorrect entries.` });
+
+//   } catch (error) {
+//     console.error("Cleanup error:", error);
+//     res.status(500).json({ message: "Cleanup failed.", error: error.message });
+//   }
+
+// }))
+
+// app.get("/bugmigration", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+//   console.log("hit migration")
+//   try {
+//     const bugLogs = await BugLogs.findOne({});
+
+//     if (!bugLogs || !bugLogs.bugs || bugLogs.bugs.length === 0) {
+//       return res.render("migrationResult", { message: "No bugs found to migrate." });
+//     }
+
+//     // Map each bug in the array to a new BugLog document
+//     const newBugLogs = bugLogs.bugs.map((bug) => ({
+//       date: bug.date,
+//       user: bug.user,
+//       message: bug.message,
+//       detailedMessage: bug.detailedMessage,
+//       type: bug.type || "Async Error", // Default if type is missing
+//       url: bug.url,
+//       ipAddress: bug.ipAddress,
+//     }));
+
+//     console.log("newBugLogs:")
+//     console.log(newBugLogs)
+
+//     console.log("Model Name:", Bug.modelName); 
+//     console.log("Collection Name:", Bug.collection.name);
+
+//     // Insert all new bug log documents in bulk
+//     await Bug.insertMany(newBugLogs);
+
+//     // Optional: Delete old BugLogs document after migration
+//     // await BugLogs.deleteOne({ _id: bugLogs._id });
+
+//     res.render("migrationResult", { message: `Migration successful! Migrated ${newBugLogs.length} bug logs.` });
+
+//   } catch (error) { // Fix: Pass error into catch block
+//     console.error("Migration error:", error);
+//     console.log(error)
+//     res.status(500).render("migrationResult", { message: "Migration failed.", error: error.message });
+//   }
+// }));
 
 
 
@@ -15129,33 +15183,22 @@ app.get('/admin/bugLogs', checkSession, isLoggedIn, isAdmin, catchAsync(async (r
     const limit = 25;
     const skip = (page - 1) * limit;
 
-    // Retrieve the BugLogs document
-    const bugLogs = await BugLogs.findOne({});
+    // Get paginated bug logs from the correct collection
+    const bugLogs = await Bug.find()
+      .sort({ date: -1 }) // Most recent first
+      .skip(skip)
+      .limit(limit)
+      .populate("user"); // Populate user details
 
-    if (bugLogs) {
-      // Sort the bugs array by date (most recent first)
-      const sortedBugs = bugLogs.bugs.sort((a, b) => b.date - a.date);
+    // Get total count for pagination
+    const totalBugs = await Bug.countDocuments();
+    const totalPages = Math.ceil(totalBugs / limit);
 
-      // Paginate the sorted bugs array
-      const paginatedBugs = sortedBugs.slice(skip, skip + limit);
-
-      // Populate the user field for the paginated bugs
-      await BugLogs.populate(bugLogs, { 
-        path: 'bugs.user', 
-        match: { _id: { $in: paginatedBugs.map(bug => bug.user) } }
-      });
-
-      const totalBugs = sortedBugs.length;
-      const totalPages = Math.ceil(totalBugs / limit);
-
-      res.render('admin/bugLogs', {
-        bugLogs: { bugs: paginatedBugs },
-        currentPage: page,
-        totalPages
-      });
-    } else {
-      res.render('admin/bugLogs', { bugLogs: null, currentPage: 1, totalPages: 1 });
-    }
+    res.render('admin/bugLogs', {
+      bugLogs, // No need to wrap in `{ bugs: bugLogs }`
+      currentPage: page,
+      totalPages
+    });
   } catch (err) {
     console.error('Failed to retrieve bug logs:', err);
     res.status(500).send('Error retrieving bug logs.');
@@ -15167,16 +15210,13 @@ app.delete('/admin/bugLogs/cleanup', checkSession, isLoggedIn, isAdmin, catchAsy
     const oneMonthAgo = new Date();
     oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
 
-    // Update the BugLogs document by removing bugs older than one month
-    const result = await BugLogs.updateOne(
-      {},
-      { $pull: { bugs: { date: { $lt: oneMonthAgo } } } }
-    );
+    // Delete bug logs older than one month
+    const result = await Bug.deleteMany({ date: { $lt: oneMonthAgo } });
 
-    if (result.modifiedCount > 0) {
-      req.flash('success', `Deleted ${result.modifiedCount} old bug logs.`);
+    if (result.deletedCount > 0) {
+      req.flash('success', `Deleted ${result.deletedCount} old bug logs.`);
     } else {
-      req.flash('info', 'No old bug logs to delete.');
+      req.flash('error', 'No old bug logs to delete.');
     }
 
     res.redirect('/admin/bugLogs');
@@ -15186,7 +15226,6 @@ app.delete('/admin/bugLogs/cleanup', checkSession, isLoggedIn, isAdmin, catchAsy
     res.redirect('/admin/bugLogs');
   }
 }));
-
 
 app.get('/admin/blockedIPs', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   try {
@@ -15285,24 +15324,16 @@ app.use(async (err, req, res, next) => {
   const ipAddress = req.headers['x-forwarded-for'] || req.ip;
 
   // Create a new Bug entry
-  const bug = new Bug({
-    user: req.user ? req.user._id : null,
-    message: err.message,
-    detailedMessage: req.user ? err.stack : '',
-    url: req.originalUrl,
-    ipAddress: ipAddress
-  });
-
   try {
-    // Find the single BugLogs document and push the new bug entry to it
-    await BugLogs.findOneAndUpdate(
-      {},
-      { $push: { bugs: bug } },
-      { upsert: true, new: true }
-    );
-
+    await Bug.create({
+      user: req.user ? req.user._id : null,
+      message: err.message,
+      detailedMessage: req.user ? err.stack : "",
+      url: req.originalUrl,
+      ipAddress: ipAddress,
+    });
   } catch (dbError) {
-    console.error('Failed to log error to BugLogs:', dbError);
+    console.error("Failed to log error to BugLog:", dbError);
   }
 
   res.status(statusCode).render('error', { err: {} });
