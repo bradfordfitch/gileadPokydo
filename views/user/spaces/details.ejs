@@ -579,7 +579,7 @@
               <label for="alternativeY" class="form-label">Y</label>
             </div>
             <div class="col-md-6">
-              <select name=space[alternativeAllocation][allocationUnit] id="alternativeUnit" class="form-select" aria-label="Default select example">
+              <select name="space[alternativeAllocation][allocationUnit]" id="alternativeUnit" class="form-select" aria-label="Default select example">
                 <option value="individual seats" <%= space.alternativeAllocation.allocationUnit === 'individual seats' ? 'selected' : '' %>>individual seats</option>
                 <option value="headcount" <%= space.alternativeAllocation.allocationUnit === 'headcount' ? 'selected' : '' %>>headcount</option>
                 <option value="sharing population" <%= space.alternativeAllocation.allocationUnit === 'sharing population' ? 'selected' : '' %>>sharing population</option>

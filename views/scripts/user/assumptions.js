@@ -2280,6 +2280,9 @@ document.addEventListener("DOMContentLoaded", () => {
         disableSharingAndCollabRatio(true)
         document.getElementById("standardWorkpointSection").classList.add("d-none");
         document.getElementById("advancedWorkpointSection").classList.remove("d-none");
+        document.getElementById("targetCollaborationRatioRadio").checked = true
+        const contentToHide = document.getElementById('contentToHide').style = 'block';
+        
       }
       
       otherButton.classList.remove('btn-primary')

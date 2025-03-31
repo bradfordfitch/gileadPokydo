@@ -17,6 +17,15 @@ const alternativeYInput = document.getElementById("alternativeY");
 const alternativeUnitInput = document.getElementById("alternativeUnit");
 const alternativeAllocationExplainer = document.getElementById("alternativeAllocationExplainer");
 
+const compositionInput = document.getElementById("composition");
+
+const primaryAllocationCard = document.getElementById('primaryAllocationCard');
+const alternativeAllocationCard = document.getElementById('alternativeAllocationCard');
+
+// Radio buttons for allocation method (assuming they exist)
+const allocationRatioButton = document.getElementById("allocationRatioButton");
+const compositionButton = document.getElementById("compositionButton");
+
 const sizeType = document.getElementById("sizeType");
 const fixedSize = document.getElementById("fixedSize");
 const fixedSizeContainer = document.querySelector(".fixedSize");
@@ -41,6 +50,17 @@ const variableSizeUnit = document.getElementById('variableSizeUnit')
 
 const fixedSizeRadio = document.getElementById('btnradioFixed');
 const variableSizeRadio = document.getElementById('btnradioVariable');
+
+const categoriesUsingWorkpointCoverage = JSON.parse(document.getElementById("data-container").getAttribute("categoriesUsingWorkpointCoverage"));
+const planningMethodology = document.getElementById("data-container").getAttribute("planningMethodology");
+const collaborationAllocation = document.getElementById("data-container").getAttribute("collaborationAllocation");
+
+const seatsInput = document.getElementById('seats');
+const seatsLabel = document.querySelector('label[for="seats"]');
+
+console.log("categoriesUsingWorkpointCoverage: ", categoriesUsingWorkpointCoverage)
+console.log("planningMethodology: ", planningMethodology)
+console.log("collaborationAllocation: ", collaborationAllocation)
 
 let attributeCounter = 0;
 
@@ -268,40 +288,102 @@ const toggleSpaceAllocationVisibility = () => {
     
 const compositionCard = document.getElementById("compositionCard"); // Corrected method call
   
-function showComposition() {
+function showAllocations() {
+  console.log("Category: ", category.value)
   // Corrected comparison operator
-  if (category.value === "Collaboration") {
-    // Assuming you want to modify compositionCard's classes based on your logic,
-    // but your current logic modifies the category element itself, which might not be what you intended.
-    compositionCard.classList.add('d-block');
-    compositionCard.classList.remove('d-none');
+  toggleRequired(primaryXInput, false)  
+  toggleRequired(primaryYInput, false)
+  toggleRequired(primaryUnitInput, false)
+  toggleRequired(compositionInput, false)
+  toggleRequired(seatsInput, false)
+  
+  if (category.value === 'Individual') {
+    document.querySelectorAll('.allocationRow').forEach(section => {
+      section.classList.add('d-none'); // Hide all allocation rows
+    })
+    toggleRequired(seatsInput, true);
+    seatsInput.value = 1;
   } else {
-    compositionCard.classList.add('d-none');
-    compositionCard.classList.remove('d-block');
+    document.querySelectorAll('.allocationRow').forEach(section => {
+      section.classList.remove('d-none'); // Hide all allocation rows
+    })
+
+    if (category.value === "Collaboration") {
+      toggleRequired(seatsInput, true)
+      document.getElementById("advancedRadioSection").classList.add("d-none")
+  
+      if (collaborationAllocation === "Target Collaboration Ratio") {
+        // Assuming you want to modify compositionCard's classes based on your logic,
+        // but your current logic modifies the category element itself, which might not be what you intended.
+        compositionCard.classList.remove('d-none');
+        primaryAllocationCard.classList.add('d-none');
+        alternativeAllocationCard.classList.add('d-none');
+        toggleRequired(compositionInput, true)
+        document.getElementById("compositionRadio").checked = true
+        document.getElementById("standardRadio").checked = false
+      } else {
+        compositionCard.classList.add('d-none');
+        primaryAllocationCard.classList.remove('d-none');
+        alternativeAllocationCard.classList.remove('d-none');
+        toggleRequired(primaryXInput, true)  
+        toggleRequired(primaryYInput, true)
+        toggleRequired(primaryUnitInput, true)
+        document.getElementById("standardRadio").checked = true
+        document.getElementById("compositionRadio").checked = false
+      }
+    } else if (planningMethodology === "Advanced" && categoriesUsingWorkpointCoverage.includes(category.value)) {
+      document.getElementById("advancedRadioSection").classList.remove("d-none")
+      if (document.getElementById("compositionRadio").checked === true) {
+        compositionCard.classList.remove('d-none');
+        primaryAllocationCard.classList.add('d-none');
+        alternativeAllocationCard.classList.add('d-none');
+        toggleRequired(compositionInput, true)
+        toggleRequired(seatsInput, true)
+      } else {
+        compositionCard.classList.add('d-none');
+        primaryAllocationCard.classList.remove('d-none');
+        alternativeAllocationCard.classList.remove('d-none');
+        toggleRequired(primaryXInput, true)  
+        toggleRequired(primaryYInput, true)
+        toggleRequired(primaryUnitInput, true)
+      }
+    } else {
+      compositionCard.classList.add('d-none');
+      primaryAllocationCard.classList.remove('d-none');
+      alternativeAllocationCard.classList.remove('d-none');
+      toggleRequired(primaryXInput, true)  
+      toggleRequired(primaryYInput, true)
+      toggleRequired(primaryUnitInput, true)
+      document.getElementById("advancedRadioSection").classList.add("d-none")
+      document.getElementById("standardRadio").checked = true
+      document.getElementById("compositionRadio").checked = false 
+    }
   }
 }
 
-const seatsInput = document.getElementById('seats');
-const seatsLabel = document.querySelector('label[for="seats"]');
+const allocationMethodRadios = document.querySelectorAll('input[name="space[allocationMethod]"]');
+allocationMethodRadios.forEach(radio => {
+  radio.addEventListener('change', showAllocations);
+});
     
 // Function to toggle 'required' on seats input and label
-const toggleSeatsRequirement = (isRequirement) => {
-  if (isRequirement) {
-    seatsInput.setAttribute('required', 'required');
-    if (!seatsLabel.querySelector('.shrinkBadge')) {
-      const requiredBadge = document.createElement('span');
-      requiredBadge.classList.add('ms-1', 'badge', 'bg-primary', 'rounded-pill', 'shrinkBadge');
-      requiredBadge.textContent = 'Required';
-      seatsLabel.appendChild(requiredBadge);
-    }
-  } else {
-    seatsInput.removeAttribute('required');
-    const requiredBadge = seatsLabel.querySelector('.shrinkBadge');
-    if (requiredBadge) {
-      seatsLabel.removeChild(requiredBadge);
-    }
-  }
-};
+// const toggleSeatsRequirement = (isRequirement) => {
+//   if (isRequirement) {
+//     seatsInput.setAttribute('required', 'required');
+//     if (!seatsLabel.querySelector('.shrinkBadge')) {
+//       const requiredBadge = document.createElement('span');
+//       requiredBadge.classList.add('ms-1', 'badge', 'bg-primary', 'rounded-pill', 'shrinkBadge');
+//       requiredBadge.textContent = 'Required';
+//       seatsLabel.appendChild(requiredBadge);
+//     }
+//   } else {
+//     seatsInput.removeAttribute('required');
+//     const requiredBadge = seatsLabel.querySelector('.shrinkBadge');
+//     if (requiredBadge) {
+//       seatsLabel.removeChild(requiredBadge);
+//     }
+//   }
+// };
 
 const primaryAllocationFields = {
   x: document.getElementById('x'),
@@ -367,41 +449,23 @@ document.addEventListener("DOMContentLoaded", (event) => {
     // Hide allocation if the category is individual space
     category.addEventListener('input', toggleSpaceAllocationVisibility);
 
-    showComposition();
+    showAllocations();
 
-    category.addEventListener("change", showComposition);
-    category.addEventListener("input", showComposition);
+    category.addEventListener("change", showAllocations);
+    category.addEventListener("input", showAllocations);
 
     
 
     category.addEventListener('input', function(e) {
       const categoryValue = e.target.value.toLowerCase();
       const isIndividualOrCollaboration = categoryValue === 'individual' || categoryValue === 'collaboration';
-      const isIndividual = categoryValue === 'individual'
-      toggleSeatsRequirement(isIndividualOrCollaboration);
       if (isIndividualOrCollaboration) {
         sizeTypeContainer.classList.add('d-none')
         toggleRequired(subcategory, true)
-        if (isIndividual) {
-          toggleRequired(primaryXInput, false)  
-          toggleRequired(primaryYInput, false)
-          toggleRequired(primaryUnitInput, false)
-        } else {
-          toggleRequired(primaryXInput, true)  
-          toggleRequired(primaryYInput, true)
-          toggleRequired(primaryUnitInput, true)
-        }
-        
+
       } else {
         toggleRequired(subcategory, false)
         sizeTypeContainer.classList.remove('d-none')
-        toggleRequired(primaryXInput, true)  
-        toggleRequired(primaryYInput, true)
-        toggleRequired(primaryUnitInput, true)
-      }
-
-      if (categoryValue === 'individual') {
-        seatsInput.value = 1
       }
     });
 
@@ -419,11 +483,6 @@ document.addEventListener("DOMContentLoaded", (event) => {
 
     // Initialize subcategory list with the first category's subcategories
     updateSubcategoryList();
-
-
-    // Initialize on page load based on the current category value
-    const initialCategoryValue = category.value.toLowerCase();
-    toggleSeatsRequirement(initialCategoryValue === 'individual' || initialCategoryValue === 'collaboration');
 
     // Event listeners
     // category.addEventListener('input', updatePrimaryAllocationRequirements);
@@ -579,10 +638,6 @@ const showAlert = (message, type, isLoading = false) => {
   }
 };
 
-
-
-
-
 document.getElementById('helpButton').addEventListener('click', function() {
   let videoContainer = document.getElementById('videoContainer');
   
@@ -606,3 +661,5 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
   }
 });
 
+// Added 3/31/25
+// Function to handle category changes

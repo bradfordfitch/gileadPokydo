@@ -8998,6 +8998,11 @@ app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, v
       }
 
       scenario.designAssumptions.planningMethodology = methodology;
+
+      if (methodology === "Advanced") {
+        scenario.designAssumptions.collaborationAllocation = "Target Collaboration Ratio";
+      }
+
       await scenario.save();
 
       res.json({ success: true, message: "Assumptions updated successfully." });
