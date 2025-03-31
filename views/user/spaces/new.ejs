@@ -8,7 +8,7 @@
 
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
-<div class="container mx-0 mx-xl-2">
+
   <!-- <h1>New Space</h1> -->
   <h1>
     <a class="me-1" style="text-decoration: none;"
@@ -151,7 +151,7 @@
         <!-- Size Card -->
         <div class="col-12 pt-1">
           <div class="row">
-            <div class="col-12 col-xl-8 card px-3 pt-3 pb-1 m-2">
+            <div class="col-12 col-xl-8 px-3 pt-3 pb-1 m-2">
               <div class="row">
                 <div class="col-6" id="sizeTypeContainer">
                   <label class="form-label" for="sizeType">Size<span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
@@ -182,7 +182,7 @@
                 <!-- Allocation -->
                 <div class="col-12 variableSize mt-3 px-3">
                   <div class="row">
-                    <div class="col-12 card py-2">
+                    <div class="col-12 py-2">
                       <div class="row">
                         <div class="col-12">
                           <label for="variableSizeX" class="form-label" id="sizeInputLabel">Variable Size</label><span class="ms-1 badge bg-primary rounded-pill shrinkBadge">Required</span>
@@ -257,7 +257,7 @@
         </div>
         
         <!-- Dimensions -->
-        <div class="col-6 xol-xl-4 card m-2 mt-1 px-3 pt-3 pb-1">
+        <div class="col-6 xol-xl-4 m-2 mt-1 px-3 pt-3 pb-1">
           <label for="dimensionL" class="form-label">Dimensions <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
           <div class="row">
             <div class="col-6">
@@ -485,7 +485,7 @@
         <!-- Composition -->
         <div class="col-lg-6 col-12 col-xl-4 d-flex" id="compositionCard">
           <div class="card p-2">
-            <div class="h6">Collaboration Composition</div>
+            <div class="h6">Composition</div>
             
             
             <div class="row">
@@ -544,11 +544,14 @@
       </div>
     </form>
   </div>
-</div>
+
 
 <div id="data-container"
   data-unitOfMeasurement="<%= project.unitOfMeasurement %>"
   categoryMap="<%= JSON.stringify(categoryMap) %>"
+  planningMethodology="<%= planningMethodology %>"
+  categoriesUsingWorkpointCoverage="<%= JSON.stringify(categoriesUsingWorkpointCoverage) %>"
+  collaborationAllocation="<%= collaborationAllocation %>"
   >
 </div>
 

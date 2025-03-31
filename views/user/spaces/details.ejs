@@ -206,7 +206,7 @@
         <!-- Size Card -->
         <div class="col-12 pt-1">
           <div class="row">
-            <div class="col-12 col-xl-8 card px-3 pt-3 pb-1 m-2">
+            <div class="col-12 col-xl-8 px-3 pt-3 pb-1 m-2">
               <div class="row">
                 <div class="col-6" id="sizeTypeContainer">
                   <label class="form-label" for="sizeType">Size<span class="badge bg-primary rounded-pill shrinkBadge">Required</span></label>
@@ -236,9 +236,9 @@
                 </div>
                 <!-- If space size is variable -->
                 <!-- Allocation -->
-                <div class="col-12 variableSize mt-3 px-3">
+                <div class="col-12 variableSize mt-3 px-2">
                   <div class="row">
-                    <div class="col-12 card py-2">
+                    <div class="col-12 py-2">
                       <div class="row">
                         <div class="col-12">
                           <label for="variableSizeX" class="form-label" id="sizeInputLabel">Variable Size</label><span class="ms-1 badge bg-primary rounded-pill shrinkBadge">Required</span>
@@ -317,7 +317,7 @@
         </div>
         
         <!-- Dimensions -->
-        <div class="col-6 card m-2 mt-1 px-3 pt-3 pb-1">
+        <div class="col-6 m-2 mt-1 px-3 pt-3 pb-1">
           <label for="dimensionL" class="form-label">Dimensions <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
           <div class="row">
             <div class="col-6">
@@ -423,13 +423,55 @@
 
     <div class="row my-2 allocationRow">
       <div class="col">
-        <h3 class="spaceAllocationHeader">Quantity of Space Allocation</h3>
+        <h3 id="spaceAllocationHeader">Quantity of Space Allocation</h3>
+        <div class="<%= needsAdvancedInputs ? '' : 'd-none' %>" id="advancedRadioSection">
+          <h5 class="mt-3 ms-2">Allocate quantity by:</h5>
+          <div id="needsAdvancedInputs">
+            <div
+            aria-label="Basic radio toggle button group"
+            class="btn-group col-xl-4 col-6  mb-2 p-2"
+            role="group"
+            id="quantityMethodButtonGroup">
+              <input
+                class="btn-check"
+                id="standardRadio"
+                name="space[allocationMethod]"
+                type="radio"
+                value="Standard"
+                <%= space.allocationMethod === "Standard" ? "checked" : "" %>
+                />
+              <label class="btn btn-outline-primary px-5" for="standardRadio" style="width: 75px !important;">
+                Allocation Ratio
+              </label>
+              <input
+                class="btn-check"
+                id="compositionRadio"
+                name="space[allocationMethod]"
+                type="radio"
+                value="Advanced" 
+                <%= space.allocationMethod === "Advanced" || (space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio")  ? "checked" : "" %>
+                />
+              <label class="btn btn-outline-primary" for="compositionRadio" style="width: 75px !important;">
+                Composition %
+              </label>
+            </div>
+  
+            <a class="btn btn-outline-secondary mb-2" href="#whatThisRadioMeans" data-bs-toggle="collapse" role="button">What is this asking?</a>
+            <div id="whatThisRadioMeans" class="collapse">
+              <h4>Allocation Ratio vs. Composition %</h4>
+              <p>Since you are using the advanced programming methodology and <%= space.category %> uses workpoint coverage, decide whether or not this space's quantity is allocated by the composition percentage needed for this category of workpoints. Not every space in a category using workpoint coverage must be allocated by workpoint coverage. You get to decide.</p>
+              <p><strong>Allocation Ratio</strong>: Allocate the quantity of this space by an allocation ratio (ex: 1 <%= space.name %> for ever 20 people).</p>
+              <p><strong>Composition %</strong>: Allocate the quantity of this space by the % of workpoints allocated to the <%= space.categry %> category by its workpoint coverage.</p>            
+            </div>
+          </div>     
+        </div>
+           
       </div>  
     </div>
     
     <div class="row allocationRow d-flex">
       <!-- Primary Qty Allocation -->
-      <div class="col-xl-6 col-12 allocationRow mb-3">
+      <div class="col-xl-6 col-12 allocationRow mb-3 <%= scenario.designAssumptions.collaborationAllocation === 'Target Collaboration Ratio' ? 'd-none' : '' %>" id="primaryAllocationCard">
         <div class="card p-2 me-0">
           <div class="h6" id="primaryAllocationHeader">Primary Allocation</div>
           <div class="row">
@@ -477,14 +519,15 @@
             <div id="primaryAllocationExplainer" class="fw-light text-wrap col-md-12">
               Replace via script
             </div>
+            
+            <% if(space.primaryAllocation.specificDepartments.length > 0 && spaceHasDepartments === true && space.primaryAllocation.allocationUnit === 'specific departments') {%>
             <ul class="ms-4 fw-light" id="primaryAllocationDepartmentList">
-              <% if(space.primaryAllocation.specificDepartments.length > 0 && spaceHasDepartments === true && space.primaryAllocation.allocationUnit === 'specific departments') {%>
                 <% departmentsForSpace.forEach(department => { %>
                   <%  %>
                   <li><%= department.name %> (HC: <%= department.planningHeadcount %>)</li>
                 <% }) %>
-              <% } %>
             </ul>
+            <% } %>
             <p class="d-inline-flex gap-1 mb-0 mt-2" id="primaryAllocationButtons">
               <a class="btn btn-outline-secondary" data-bs-toggle="collapse" href="#specifyRoundingPrimary" role="button" aria-expanded="false" aria-controls="specifyRoundingPrimary">
                 Optional: Rounding
@@ -507,7 +550,7 @@
         </div>
       </div>
       <!-- Alternative Qty Allocation -->
-      <div class="col-xl-6 col-12 allocationRow mb-3">
+      <div class="col-xl-6 col-12 allocationRow mb-3 <%= scenario.designAssumptions.collaborationAllocation === 'Target Collaboration Ratio' ? 'd-none' : '' %>" id="alternativeAllocationCard">
         <div class="card p-2 ">
           <div class="h6">Alternative Allocation</div>
           <div class="row">
@@ -548,7 +591,7 @@
               </select>
               <label for="alternativeUnit" class="form-label">Unit</label>
             </div>
-            <div id="alternativeAllocationExplainer" class="fw-light  col-md-12">
+            <div id="alternativeAllocationExplainer" class="fw-light col-md-12">
               Alternative Allocation Explainer
             </div>
             
@@ -583,7 +626,7 @@
       <!-- Composition -->
       <div class="col-lg-6 col-12 col-xl-4 d-flex" id="compositionCard">
         <div class="card p-2">
-          <div class="h6">Collaboration Composition</div>
+          <div class="h6">Composition %</div>
           <div class="row">
             <div class="col-5">
               <div class="input-group">
@@ -597,12 +640,18 @@
                 placeholder="Ex: 20"
                 aria-label="Composition Percentage"
                 aria-describedby="compPercent"
-                value="<%= space.composition %>">
+                value="<%= space.composition %>"
+                <%= space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? 'required' : '' %>
+                >
                 <span class="input-group-text" id="compPercent">%</span>
               </div>
             </div>
             <div class="col-12 fw-light">
-              <span class="halfP">When allocating meeting space by a target collaboration ratio, percent of seats that will be this collaboration space.</span>
+              <% if (space.category === "Collaboration") { %>
+                <span class="halfP">When allocating meeting space by a target collaboration ratio, percent of seats that will be this collaboration space.</span>  
+              <% } else { %>
+                <span class="halfP">% of workpoints for <%= space.category %> category that will be this space.</span>
+              <% } %>
             </div>
           </div>
         </div>
@@ -736,6 +785,10 @@
      spaceHasDepartments="<%= spaceHasDepartments %>"
      protect="<%= protect %>"
      categoryMap="<%= JSON.stringify(categoryMap) %>"
+     collaborationAllocation="<%= scenario.designAssumptions.collaborationAllocation %>"
+     categoriesUsingWorkpointCoverage="<%= JSON.stringify(categoriesUsingWorkpointCoverage) %>"
+     planningMethodology="<%= planningMethodology %>"
+     needsAdvancedInputs="<%= needsAdvancedInputs %>"
      >
 </div>
 

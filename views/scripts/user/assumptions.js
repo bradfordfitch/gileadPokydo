@@ -512,86 +512,107 @@ async function saveChangesAndRedirect(scenarioId) {
     // Prevent the default form submission
     // event.preventDefault();
 
-    // Prepare data for submission
-    const jsonData = prepareDataForSubmission();
-    console.log("DATA")
-    console.log(jsonData)
+  // Prepare data for submission
+  const jsonData = prepareDataForSubmission();
+  console.log("DATA")
+  console.log(jsonData)
 
-    try {
-        // Perform a fetch request to send the JSON data
-        let response = await fetch(`/user/updateAssumptions/${scenarioId}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: JSON.stringify(jsonData)
+  try {
+      // Perform a fetch request to send the JSON data
+      let response = await fetch(`/user/updateAssumptions/${scenarioId}`, {
+          method: 'PUT',
+          headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: JSON.stringify(jsonData)
+      });
+
+      // Process the response
+      if (response.ok) {
+          let data = await response.json();
+
+          // Logic after successful response
+          if (data.success) {
+              showAlert("Saved", "success")
+          } else {
+              console.error('Form submission failed:', data.message);
+              showAlert("Error updating assumptions", "danger")
+          }
+      } else {
+          // Handle HTTP errors
+          showAlert("Error updating assumptions", "danger")
+          // throw new Error(`HTTP error: ${response.status}`);
+      }
+
+
+      const collaborationSpaces = document.querySelectorAll('.space-card[category="Collaboration"]');
+
+      // Update collab cards allocation, if need be
+      if (jsonData.scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+        collaborationSpaces.forEach(space => {
+          // Find the span with the class 'collabComposition' and remove the 'd-none' class
+          const collabComp = space.querySelector('.collabComposition');
+          if (collabComp) {
+              collabComp.classList.remove('d-none');
+          }
+      
+          // Find all spans with the class 'traditionalAllocation' and add the 'd-none' class
+          const traditionalAllocations = space.querySelectorAll('.traditionalAllocation');
+          traditionalAllocations.forEach(span => {
+              span.classList.add('d-none');
+          });
+        });
+      } else {
+        collaborationSpaces.forEach(space => {
+          // Find the span with the class 'collabComposition' and add the 'd-none' class
+          const collabComp = space.querySelector('.collabComposition');
+          if (collabComp) {
+              collabComp.classList.add('d-none');
+          }
+      
+          // Find all spans with the class 'traditionalAllocation' and add the 'd-none' class
+          const traditionalAllocations = space.querySelectorAll('.traditionalAllocation');
+          traditionalAllocations.forEach(span => {
+              span.classList.remove('d-none');
+          });
         });
 
-        // Process the response
-        if (response.ok) {
-            let data = await response.json();
+        // Set planning methodology to standard because it can't be advanced with collab allocated by allocation ratios
+        const button = document.querySelector('.planningMethodologyButton[methodology="Standard"]')
+        const otherButton = document.querySelector('.planningMethodologyButton[methodology="Advanced"]')
 
-            // Logic after successful response
-            if (data.success) {
-                showAlert("Saved", "success")
-            } else {
-                console.error('Form submission failed:', data.message);
-                showAlert("Error updating assumptions", "danger")
-            }
-        } else {
-            // Handle HTTP errors
-            showAlert("Error updating assumptions", "danger")
-            // throw new Error(`HTTP error: ${response.status}`);
-        }
+        let newCard = document.getElementById("standardMethodologyCard")
+        let oldCard = document.getElementById("advancedMethodologyCard")
 
+        otherButton.classList.remove('btn-primary')
+        otherButton.classList.add('btn-outline-primary')
+        otherButton.querySelector('.select').innerText = 'Select'
 
-        const collaborationSpaces = document.querySelectorAll('.space-card[category="Collaboration"]');
+        oldCard.querySelector('.card-header').classList.remove("text-bg-primary", "border-primary")
+        oldCard.classList.remove("border-primary")
 
-        // Update collab cards allocation, if need be
-        if (jsonData.scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
-          collaborationSpaces.forEach(space => {
-            // Find the span with the class 'collabComposition' and remove the 'd-none' class
-            const collabComp = space.querySelector('.collabComposition');
-            if (collabComp) {
-                collabComp.classList.remove('d-none');
-            }
+        button.classList.remove('btn-outline-primary')
+        button.classList.add('btn-primary')
+        button.querySelector('.select').innerText = 'Selected'
         
-            // Find all spans with the class 'traditionalAllocation' and add the 'd-none' class
-            const traditionalAllocations = space.querySelectorAll('.traditionalAllocation');
-            traditionalAllocations.forEach(span => {
-                span.classList.add('d-none');
-            });
-          });
-        } else {
-          collaborationSpaces.forEach(space => {
-            // Find the span with the class 'collabComposition' and remove the 'd-none' class
-            const collabComp = space.querySelector('.collabComposition');
-            if (collabComp) {
-                collabComp.classList.add('d-none');
-            }
-        
-            // Find all spans with the class 'traditionalAllocation' and add the 'd-none' class
-            const traditionalAllocations = space.querySelectorAll('.traditionalAllocation');
-            traditionalAllocations.forEach(span => {
-                span.classList.remove('d-none');
-            });
-          });
-        }
+        newCard.querySelector('.card-header').classList.add("text-bg-primary", "border-primary")
+        newCard.classList.add("border-primary")
+      }
 
-        // Update individual allocation cards, if need be
-        if (jsonData.scenario.designAssumptions.individualAllocation === "Standard") {
-          document.querySelectorAll(".hideIfAdvanced").forEach(section => {
-            section.classList.remove("d-none")
-          })
-          
-         document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
-        } else {
-          document.querySelectorAll(".hideIfAdvanced").forEach(section => {
-            section.classList.add("d-none")
-          })
-          document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
-        }
+      // Update individual allocation cards, if need be
+      if (jsonData.scenario.designAssumptions.individualAllocation === "Standard") {
+        document.querySelectorAll(".hideIfAdvanced").forEach(section => {
+          section.classList.remove("d-none")
+        })
+        
+        document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
+      } else {
+        document.querySelectorAll(".hideIfAdvanced").forEach(section => {
+          section.classList.add("d-none")
+        })
+        document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
+      }
     } catch (error) {
         // Handle any errors that occur during fetch
         showAlert("Error updating assumptions", "danger")
@@ -840,8 +861,8 @@ function updateLevelOfSharingSlider(value) {
 
 document.addEventListener('DOMContentLoaded', () => {
   // Select the radio buttons
-  const allocationRatioRadio = document.getElementById('btnradio1');
-  const targetCollaborationRadio = document.getElementById('btnradio2');
+  const allocationRatioRadio = document.getElementById('allocationRatioRadio');
+  const targetCollaborationRadio = document.getElementById('targetCollaborationRatioRadio');
 
   // Select the content to hide
   const contentToHide = document.getElementById('contentToHide');
@@ -1855,7 +1876,7 @@ function updateCategoryOrderOnServer() {
 }
 
 
-const showAlert = (message, type, isLoading = false) => {
+const showAlert = (message, type, isLoading = false, long = false) => {
   const alertPlaceholder = document.getElementById('alertPlaceholder');
   const alert = document.createElement('div');
   alert.className = `alert alert-${type} alert-dismissible fade show`;
@@ -1874,10 +1895,12 @@ const showAlert = (message, type, isLoading = false) => {
   }
   alertPlaceholder.appendChild(alert);
 
+  let duration = long ? 10000 : 3000; // Set duration based on long parameter
+
   if (!isLoading) {
       setTimeout(() => {
           alert.remove();
-      }, 3000);
+      }, duration);
   }
 };
 
@@ -2065,102 +2088,6 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
   }
 });
 
-// WORKPOINT MODAL
-const workpointModal = document.getElementById('workpointModal');
-const myWorkpointModal = new bootstrap.Modal(workpointModal);
-
-document.addEventListener('DOMContentLoaded', () => {
-  const triggerWorkpointModalButton = document.getElementById("triggerWorkpointModal");
-
-  triggerWorkpointModalButton.addEventListener("click", () => {
-    // Grab all categories of spaces where there are any spaces with seats
-    // => INSERT FUNCTION
-
-    // Iterate through categories and create an input
-    getWorkpointCategories();
-  })
-
-  // Add Event listener 
-  const saveWorkpointsButton = document.getElementById("saveWorkpoints");
-  saveWorkpointsButton.addEventListener("click", () => {
-    saveWorkpoints();
-  })
-
-})
-
-const populateWorkpointInputs = (categories) => {
-  const insertModalInputs = document.getElementById("insertModalInputs")
-  insertModalInputs.innerHTML = ''
-  if (categories.length > 0) {
-    categories.forEach(category => {
-      const workpointInput = document.createElement('div');
-      workpointInput.classList = 'col-xxl-4 col-sm-6 col-12 mb-2'
-      workpointInput.innerHTML = `
-        <strong>${category.name}: </strong>
-        
-        <div class="input-group">
-          <input type="number" class="form-control workpoint" value="${category.efficiency}" min="0" max="100" step="1" category-name="${category.name}">
-          <span class="input-group-text">%</span>
-        </div>
-      `
-
-      insertModalInputs.appendChild(workpointInput)
-    })
-
-    myWorkpointModal.show();
-  }
-}
-
-const getWorkpointCategories = () => {
-  fetch(`/users/scenarios/${scenarioId}/grabWorkpointCategories`, {
-    method: 'GET'
-  })
-  .then(response => {
-    if (!response.ok) {
-      throw new Error('Network response was not ok');
-    }
-    return response.json();
-  })
-  .then(data => {
-    populateWorkpointInputs(data.categories);
-  })
-  .catch(error => {
-    console.error('Error:', error);
-    showAlert('Error grabbing categories', 'danger');
-    // Handle errors
-  })
-}
-
-const saveWorkpoints = () => {
-  const data = []
-  document.querySelectorAll(".workpoint").forEach(category => {
-    const name = category.getAttribute("category-name")
-    data.push({ name, efficiency: category.value})
-  })
-
-  myWorkpointModal.hide();
-
-  showAlert("Saving workpoint data...", "primary", true);
-
-  fetch(`/users/scenarios/${scenarioId}/saveWorkpointEfficiencies`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({data})
-  })
-  .then(response => {
-    if (!response.ok) {
-      throw new Error('Network response was not ok');
-    }
-    showAlert("Saved", 'success') 
-  })
-  .catch(error => {
-    console.error('Error:', error);
-    showAlert('Error saving workpoint efficiencies', 'danger');
-  })
-}
-
 // Protect form while saving
 const lockInputs = (specificClass) => {
   console.log("Locking inputs");
@@ -2280,3 +2207,340 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
+
+
+// Stuff Relating to New Programming Methodologies
+document.addEventListener("DOMContentLoaded", () => {
+  function rotateIcon(element) {
+    const icon = element.querySelector("i");
+    console.log(icon)
+    icon.classList.toggle('rotated-90');
+  }
+
+  document.querySelectorAll(".toggles").forEach(toggle => {
+      toggle.addEventListener("click", () => {
+          // console.log("toggle clicked")
+          rotateIcon(toggle);
+      });
+  });
+
+  const disableSharingAndCollabRatio = (disable = true) => {
+    const sharingRatioInput = document.getElementById("levelOfSharingInput")
+    const collaborationRatioInput = document.getElementById("targetCollaborationRatio")
+
+    if (disable) {
+      sharingRatioInput.disabled = true
+      document.getElementById("levelOfSharingSlider").disabled = true
+      document.getElementById("iWantToAdjustDeskSharing").classList.remove("d-none")
+      collaborationRatioInput.disabled = true
+      document.getElementById("iWantToAdjustCollaborationRatio").classList.remove("d-none")
+    } else {
+      sharingRatioInput.disabled = false
+      document.getElementById("levelOfSharingSlider").disabled = false
+      document.getElementById("iWantToAdjustDeskSharing").classList.add("d-none")
+      collaborationRatioInput.disabled = false
+      document.getElementById("iWantToAdjustCollaborationRatio").classList.add("d-none")
+    }
+  }
+
+  document.querySelectorAll(".planningMethodologyButton").forEach(button => {
+    button.addEventListener("click", async () => {
+      if (!beginOperation()) {
+        // If beginOperation returns false, it means an operation is already in progress.
+        return;
+      }
+
+      document.querySelectorAll(".planningMethodologyButton").forEach(b => {
+        b.disabled = true
+      })
+
+      showAlert('Updating planning methodology...', 'primary', true);
+      button.querySelector(".spinner-border").classList.remove("d-none")
+
+      const methodology = button.getAttribute("methodology")
+
+      console.log("Methodology: ", methodology)
+
+      const otherButton = methodology === "Standard" ? document.querySelector('.planningMethodologyButton[methodology="Advanced"]') : document.querySelector('.planningMethodologyButton[methodology="Standard"]')
+
+      let newCard;
+      let oldCard;
+
+      if (methodology === 'Standard'){
+        console.log("Methodology standard")
+        newCard = document.getElementById("standardMethodologyCard")
+        oldCard = document.getElementById("advancedMethodologyCard")
+        disableSharingAndCollabRatio(false)
+        document.getElementById("advancedWorkpointSection").classList.add("d-none");
+        document.getElementById("standardWorkpointSection").classList.remove("d-none");
+      } else {
+        console.log("Methodology Advanced")
+        newCard = document.getElementById("advancedMethodologyCard")
+        oldCard = document.getElementById("standardMethodologyCard")
+        disableSharingAndCollabRatio(true)
+        document.getElementById("standardWorkpointSection").classList.add("d-none");
+        document.getElementById("advancedWorkpointSection").classList.remove("d-none");
+      }
+      
+      otherButton.classList.remove('btn-primary')
+      otherButton.classList.add('btn-outline-primary')
+      otherButton.querySelector('.select').innerText = 'Select'
+
+      oldCard.querySelector('.card-header').classList.remove("text-bg-primary", "border-primary")
+      oldCard.classList.remove("border-primary")
+
+      button.classList.remove('btn-outline-primary')
+      button.classList.add('btn-primary')
+      button.querySelector('.select').innerText = 'Selected'
+      
+      newCard.querySelector('.card-header').classList.add("text-bg-primary", "border-primary")
+      newCard.classList.add("border-primary")
+
+      try {
+          const value = { methodology }; // Store as an object
+          console.log("Value: ", value);
+
+          const url = `/user/updateAssumptions/planningMethodology/${scenarioId}`;
+          const options = { 
+              method: 'PUT', 
+              body: JSON.stringify(value), 
+              headers: { 
+                  'Content-Type': 'application/json', 
+                  'X-Requested-With': 'XMLHttpRequest'
+              } 
+          };
+
+          const response = await fetch(url, options);
+          const data = await response.json(); // Parse response
+
+          if (!response.ok) {
+              throw new Error(data.message || "Something went wrong.");
+          } else {
+              showAlert('Planning methodology updated', 'success');
+          }
+      } catch (error) {
+          showAlert('Something went wrong updating planning methodology', 'danger');
+          console.error(`Fetch error: ${error.message}`);
+      } finally {
+        endOperation();
+        button.querySelector(".spinner-border").classList.add("d-none")
+        document.querySelectorAll(".planningMethodologyButton").forEach(b => {
+          b.disabled = false
+        })
+      }
+    });
+  });
+
+
+});
+
+// Update Adjusted Workpoing Coverage in Real Time 
+document.addEventListener("DOMContentLoaded", function () {
+  function updateAdjustedCoverage(index) {
+    let workpointCoverageInput = document.getElementById(`workpointCoverage${index}`);
+    let efficiencyInput = document.getElementById(`efficiency${index}`);
+    let adjustedWorkpointCoverageInput = document.getElementById(`adjustedWorkpointCoverage${index}`);
+
+    let workpointCoverage = parseFloat(workpointCoverageInput.value) || 0;
+    let efficiency = parseFloat(efficiencyInput.value) || 0;
+
+    let adjustedCoverage = efficiency !== 0 
+      ? Math.round((workpointCoverage / 100) / (efficiency / 100) * 100) 
+      : "N/A";
+
+      adjustedWorkpointCoverageInput.textContent = adjustedCoverage + "%";
+  }
+
+  // Attach event listeners to all input fields
+  document.querySelectorAll(".workpoint-input, .efficiency-input").forEach(input => {
+    input.addEventListener("input", function () {
+      let index = this.getAttribute("data-index");
+      updateAdjustedCoverage(index);
+    });
+  });
+
+  document.querySelectorAll(".workpointCategoryCollapses").forEach(cat => {
+    cat.addEventListener("click", () => {
+      const status = cat.getAttribute("status")
+      console.log("Status: ", status)
+
+      if (status === 'closed') {
+        console.log("Now opening")
+        const category = cat.getAttribute("space-category")
+        const index = cat.getAttribute("data-index")
+        console.log("Index: ", index)
+    
+        if (category === 'Individual') {
+          const planningShowUprate = parseFloat(document.getElementById("planningShowUpRateInput").value) / 100
+          console.log("planningShowUpRate: ", planningShowUprate)
+          const workpointCoverage = parseFloat(document.getElementById(`workpointCoverage${index}`).value) / 100
+          const efficiency = parseFloat(document.getElementById(`efficiency${index}`).value) / 100
+          const adjustedWorkpointCoverage = workpointCoverage / efficiency
+          console.log("Workpoint Coverage: ", adjustedWorkpointCoverage)
+          const sharingRatio = (1 / (planningShowUprate * adjustedWorkpointCoverage)).toFixed(2)
+          document.getElementById(`collapsedRowDetails${index}`).innerHTML = `<strong>Sharing Ratio (Sharing Population Only): </strong>${sharingRatio} : 1.00`
+        }
+
+        if (category === 'Collaboration') {
+          // Look at chatgpt thread...it's complicated
+        }
+
+        cat.setAttribute("status", "open")
+      } else {
+        cat.setAttribute("status", "closed")
+      }   
+    })
+  })
+
+  // Declare a debounce timer variable outside of the loop
+  let debounceTimer;
+
+  document.querySelectorAll(".advancedWorkpoints").forEach(input => {
+    input.addEventListener("input", () => {
+      // Clear any previous timer
+      clearTimeout(debounceTimer);
+      
+      // Set a new timer that will execute your code after 3000ms
+      debounceTimer = setTimeout(async () => {
+        lockInputs("advancedWorkpoints");
+        const planningShowUp = document.getElementById("planningShowUpRateInput").value;
+        
+        let workpointCategories = [];
+        document.querySelectorAll(".workpointCategoryRow").forEach(cat => {
+          const category = cat.getAttribute("category");
+          const useCoverage = cat.querySelector(".useCoverage").checked;
+          const workpointCoverage = cat.querySelector(".workpointCoverage").value;
+          const workpointEfficiency = cat.querySelector(".workpointEfficiency").value;
+    
+          workpointCategories.push({ category, useCoverage, workpointCoverage, workpointEfficiency });
+        });
+        
+        await saveAdvancedWorkpoints(workpointCategories, planningShowUp);
+        disableAdvancedWorkpointInputs();
+      }, 3000);
+    });
+  });
+
+
+  const saveAdvancedWorkpoints = async (categories, planningShowUp) => {
+    showAlert("Saving advanced workpoint assumptions...", "primary", true);
+  
+    try {
+      const response = await fetch(`/api/scenarios/${scenarioId}/updateWorkpointCoverages`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({categories, planningShowUp})
+      })
+
+      const data = await response.json();
+
+      if (data.status === "error") {
+        throw new Error(data.message || "Something went wrong.");
+      }
+
+      const { dsr, dsrTotalPop, collaborationRatio } = data;
+
+      document.getElementById("levelOfSharingInput").value = dsr
+      document.getElementById('sharingRatioText').innerText = `${dsr} people for every 1 individual seat (workstations + offices)`;
+      document.getElementById("targetCollaborationRatioRadio").checked = true
+      document.getElementById('contentToHide').style.display = 'block';
+      document.getElementById("targetCollaborationRatio").value = collaborationRatio
+      console.log("DSR: ", dsr)
+      console.log("DSR Total Pop: ", dsrTotalPop)
+      console.log("Collaboration Ratio: ", collaborationRatio)
+
+      
+
+      showAlert("Advanced workpoints assumptions saved", "success")
+    } catch (error) {
+      console.error('Error:', error);
+      showAlert('Error saving advanced workpoint assumptions', 'danger');
+    } finally {
+      unlockInputs("advancedWorkpoints")
+    }
+    
+  }
+
+  const disableAdvancedWorkpointInputs = () => {
+    document.querySelectorAll(".workpointCategoryRow").forEach(cat => {
+      const useCoverage = cat.querySelector(".useCoverage").checked
+      
+      if (!useCoverage) {
+        cat.querySelector(".workpointCoverage").disabled = true
+        cat.querySelector(".workpointEfficiency").disabled = true
+        cat.querySelector(".adjustedWorkpointCoverage").style.color = "grey"
+      } else {
+        const workpointCoverage = cat.querySelector(".workpointCoverage").disabled = false
+        const workpointEfficiency = cat.querySelector(".workpointEfficiency").disabled = false
+        cat.querySelector(".adjustedWorkpointCoverage").style.color = "black"
+      }
+    })
+  }
+
+  disableAdvancedWorkpointInputs();
+
+  // Correct way to trigger a Bootstrap tab
+  // Trigger the workpoints tab
+  const workpointsTab = document.getElementById('workpoints-tab');
+
+  document.getElementById("iWantToAdjustDeskSharing").addEventListener("click", () => {
+    // Use the show() method to activate the tab
+    new bootstrap.Tab(workpointsTab).show();
+    showAlert("Adjust the workpoint coverage index and/or efficiency % for individual space and the sharing ratio will adjust accordingly. If you would prefer the sharing ratio to be an input, go to the 'Methodology' tab and select 'Standard.'", "primary", false, true)
+  });
+
+  document.getElementById("iWantToAdjustCollaborationRatio").addEventListener("click", () => {
+    // Use the show() method to activate the tab
+    new bootstrap.Tab(workpointsTab).show();
+    showAlert("Adjust the workpoint coverage index and/or efficiency % for collaboration space and the sharing ratio will adjust accordingly. If you would prefer the collaboration ratio to be an input, go to the 'Methodology' tab and select 'Standard.'", "primary", false, true)
+  })
+
+  const saveWorkpoints = async () => {
+    const data = []
+    document.querySelectorAll(".workpoint").forEach(category => {
+      const name = category.getAttribute("category-name")
+      data.push({ name, efficiency: category.value})
+    })
+  
+    showAlert("Saving workpoint data...", "primary", true);
+  
+    try {
+      const response = await fetch(`/users/scenarios/${scenarioId}/saveWorkpointEfficiencies`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({data})
+      })
+  
+      if(!response.ok) {
+        throw new Error('Network response was not ok');
+      }
+
+    } catch (error) {
+      console.error('Error:', error);
+      showAlert('Error saving workpoint data', 'danger');
+    } finally {
+      unlockInputs("workpoint")
+      showAlert("Workpoint data saved", "success")
+    }
+  }
+
+  document.querySelectorAll(".workpoint").forEach(input => {
+    input.addEventListener("input", () => {
+      // Clear any previous timer
+      clearTimeout(debounceTimer);
+      
+      // Set a new timer that will execute your code after 3000ms
+      debounceTimer = setTimeout(async () => {
+        lockInputs("workpoint");
+        
+        showAlert('Saving workpoint data...', 'primary', true);
+
+        await saveWorkpoints();
+      }, 3000);
+    });
+  });
+
+});
+

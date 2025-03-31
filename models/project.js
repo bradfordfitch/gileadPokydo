@@ -131,6 +131,7 @@ const spaceSchema = new Schema(
     minimumThreshold: minimumThresholdSchema,
     primaryAllocation: allocationSchema,
     alternativeAllocation: allocationSchema,
+    allocationMethod: {type: String, enum: ['Standard', 'Advanced'], default: 'Standard'},
     composition: { type: Number, default: 0 },
     usePrimary: { type: Boolean, default: true, required: true },
     netArea: { type: Number, default: 0, required: true },
@@ -356,106 +357,6 @@ departmentSchema.virtual("assignedPopulation").get(function () {
   return this.planningHeadcount - this.sharingPopulation;
 });
 
-// // Assigned Workstations
-// departmentSchema.virtual("qtyAssignedWorkstations").get(function () {
-//   return Math.round(this.planningHeadcount * 
-//     (this.individualWorkSeating.percentAssigned / 100) * 
-//     (1 - this.individualWorkSeating.assignedPercentEnclosed / 100));
-// });
-
-// // Assigned Offices
-// departmentSchema.virtual("qtyAssignedOffices").get(function () {
-//   return Math.round(this.planningHeadcount * 
-//     (this.individualWorkSeating.percentAssigned / 100) * 
-//     (this.individualWorkSeating.assignedPercentEnclosed / 100));
-// });
-
-// // Remaining Headcount for Sharing
-// departmentSchema.virtual("remainingHeadcountForSharing").get(function () {
-//   return this.planningHeadcount - (this.qtyAssignedWorkstations + this.qtyAssignedOffices);
-// });
-
-// // Shared Workstations
-// departmentSchema.virtual("qtySharedWorkstations").get(function () {
-//   return Math.floor(this.remainingHeadcountForSharing / 
-//     this.individualWorkSeating.dsr * 
-//     (1 - this.individualWorkSeating.sharedPercentEnclosed / 100));
-// });
-
-// // Shared Offices
-// departmentSchema.virtual("qtySharedOffices").get(function () {
-//   const sharedOffices = this.remainingHeadcountForSharing / 
-//     this.individualWorkSeating.dsr * 
-//     (this.individualWorkSeating.sharedPercentEnclosed / 100);
-
-//   // Adjust the rounding to avoid overallocation
-//   const totalSeats = this.qtySharedWorkstations + Math.round(sharedOffices);
-//   if (totalSeats > (this.remainingHeadcountForSharing / this.individualWorkSeating.dsr)) {
-//     return Math.floor(sharedOffices);
-//   }
-//   return Math.round(sharedOffices);
-// });
-
-// departmentSchema.virtual("netAreaAssignedWorkstations").get(function () {
-//   return Math.round(
-//     this.qtyAssignedWorkstations * this.individualWorkSeating.defaultWorkstation.size.size
-//   );
-// });
-
-// departmentSchema.virtual("netAreaAssignedOffices").get(function () {
-//   return Math.round(
-//     this.qtyAssignedOffices * this.individualWorkSeating.defaultOffice.size.size
-//   );
-// });
-
-// departmentSchema.virtual("netAreaSharedWorkstations").get(function () {
-//   return Math.round(
-//     this.qtySharedWorkstations * this.individualWorkSeating.defaultWorkstation.size.size
-//   );
-// });
-
-// departmentSchema.virtual("netAreaSharedOffices").get(function () {
-//   return Math.round(
-//     this.qtySharedOffices * this.individualWorkSeating.defaultOffice.size.size
-//   );
-// });
-
-// // Seat Totals
-// departmentSchema.virtual("qtyAssignedSeats").get(function () {
-//   return this.qtyAssignedWorkstations + this.qtyAssignedOffices;
-// });
-
-// departmentSchema.virtual("netAreaAssignedSeats").get(function () {
-//   return this.netAreaAssignedWorkstations + this.netAreaAssignedOffices;
-// });
-
-// departmentSchema.virtual("qtySharedSeats").get(function () {
-//   return this.qtySharedWorkstations + this.qtySharedOffices;
-// });
-
-// departmentSchema.virtual("netAreaSharedSeats").get(function () {
-//   return this.netAreaSharedWorkstations + this.netAreaSharedOffices;
-// });
-
-// departmentSchema.virtual("qtyWorkstations").get(function () {
-//   return this.qtyAssignedWorkstations + this.qtySharedWorkstations;
-// });
-
-// departmentSchema.virtual("qtyOffices").get(function () {
-//   return this.qtyAssignedOffices + this.qtySharedOffices;
-// });
-
-// // Total Individual Seats
-// departmentSchema.virtual("qtyIndividualSeats").get(function () {
-//   return this.seats.workstations.total + this.seats.offices.total;
-// });
-
-// departmentSchema.virtual("netAreaIndividualSeats").get(function () {
-//   return this.netAreaAssignedSeats + this.netAreaSharedSeats;
-// });
-
-
-
 // Survey Stuff
 
 const policySchema = new Schema ({
@@ -569,7 +470,9 @@ const seatingSchema = new Schema({
 
 const workpointSchema = new Schema({
   totalSeats: {type: Number, default: 0},
-  efficiency: {type: Number, default: 100}
+  efficiency: {type: Number, default: 100},
+  workpointCoverageIndex: {type: Number, default: 20},
+  useCoverage: {type: Boolean, default: true}
 }, { _id: false })
 
 const scenarioSchema = new Schema({
@@ -604,7 +507,13 @@ const scenarioSchema = new Schema({
         default: "Standard"
       },
       targetCollaborationRatio: { type: Number, default: 0.8 },
-      percentEnclosedCollaboration: { type: Number, default: 0.6 }
+      percentEnclosedCollaboration: { type: Number, default: 0.6 },
+      planningMethodology: {
+        type: String,
+        enum: ["Standard", "Advanced"],
+        default: "Standard"
+      },
+      planningShowUpRate: { type: Number, default: 60 }
     },
     defaultSeating: defaultSeatsSchema,
     departments: [

@@ -1113,3 +1113,25 @@ box-shadow: none; /* Removes any additional focus shadow */
   overflow-y: hidden;
 }
 
+.border-primary {
+  border-color: #7AC8E5 !important; 
+}
+
+
+.toggles i {
+    display: inline-block;
+    transition: transform 0.3s ease; /* applies to both adding and removing .rotated-90 */
+}
+
+.toggles {
+    font-weight: bold;
+}
+
+/* Rotated state */
+.toggles i.rotated-90 {
+    transform: rotate(90deg);
+}
+
+.toggles:hover {
+    background-color: rgb(241, 241, 241);
+}

@@ -4233,6 +4233,15 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", checkSessi
   // console.log("Scenario attributes: ")
   // console.log(scenario.attributes)
 
+  let categoriesUsingWorkpointCoverage = [];
+  if (scenario.workpoints) {
+    scenario.workpoints.forEach((value, key) => {
+      if (value.useCoverage) {
+        categoriesUsingWorkpointCoverage.push(key);
+      }
+    });
+  }
+
   res.render("user/spaces/new", {
     projectId,
     scenarioId,
@@ -4240,7 +4249,10 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", checkSessi
     project,
     unitOfMeasurement,
     categoryMap,
-    unlinkedAttributes: scenario.attributes
+    unlinkedAttributes: scenario.attributes,
+    collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
+    categoriesUsingWorkpointCoverage,
+    planningMethodology: scenario.designAssumptions.planningMethodology
   })
 }));
 
@@ -8720,6 +8732,39 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
 
   const programHelper = programFunctions.organizeSpaces(spaces);
 
+  // Grab Workpoint Info
+  const workpointCategories = []
+
+  let hasWorkpoints = true
+  
+  if (!masterScenario.workpoints) {
+    masterScenario.workpoints = new Map();
+    hasWorkpoints = false
+  }
+
+  masterScenario.spaces.forEach(space => {
+    let efficiency = 100;
+    let workpointCoverageIndex = 20;
+    let useCoverage = true;
+    if (space.onByDefault && space.seats) {
+      if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
+        console.log("Category not yet in categories array")
+        if (hasWorkpoints) {
+          if (masterScenario.workpoints.has(space.category)) {
+            efficiency = masterScenario.workpoints.get(space.category).efficiency 
+            workpointCoverageIndex = masterScenario.workpoints.get(space.category).workpointCoverageIndex,
+            useCoverage = masterScenario.workpoints.get(space.category).useCoverage 
+          }
+        }
+        workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage })
+      }
+    }
+  })
+
+  // console.log("categories")
+  // console.log(workpoingCategories)
+
+
   // console.log("Category Order: ")
   // console.log(masterScenario.categoryOrder)
 
@@ -8758,6 +8803,7 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
     percentAssigned: masterScenario.defaultSeating.percentAssigned,
     targetCollaborationRatio: masterScenario.designAssumptions.targetCollaborationRatio,
     percentEnclosedCollaboration: masterScenario.designAssumptions.percentEnclosedCollaboration,
+    workpointCategories
   });
 }));
 
@@ -8876,6 +8922,10 @@ app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsyn
     req.body.scenario.designAssumptions = {};
   }
 
+  if (scenario.designAssumptions.collaborationAllocation === "Allocation Ratio") {
+    scenario.designAssumptions.planningMethodology === "Standard"
+  }
+
   req.body.scenario.designAssumptions.unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement;
   
   // Ensure numFloors is set
@@ -8924,6 +8974,40 @@ app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsyn
     }
   }
 }));
+
+app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  console.log("******************************");
+  console.log("Hit planning methodology put");
+  console.log("******************************");
+
+  try {
+      const { scenarioId } = req.params;
+
+      const scenario = await Scenario.findById(scenarioId);
+      if (!scenario) {
+          return res.status(404).json({ success: false, message: "Scenario not found." });
+      }
+
+      // console.log("Scenario Body:", req.body);
+
+      const { methodology } = req.body;
+
+      // Ensure methodology is provided and valid
+      if (!methodology || typeof methodology !== "string" || !["Advanced", "Standard"].includes(methodology)) {
+          return res.status(400).json({ success: false, message: "Invalid or missing methodology value." });
+      }
+
+      scenario.designAssumptions.planningMethodology = methodology;
+      await scenario.save();
+
+      res.json({ success: true, message: "Assumptions updated successfully." });
+
+  } catch (error) {
+      console.error("Error updating assumptions:", error);
+      res.status(500).json({ success: false, message: "Error updating assumptions." });
+  }
+}));
+
 
 // Update individual seating compositions
 app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -9310,6 +9394,34 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verif
   //   console.log(scenario.workpoints)
   // }
 
+  const workpointCategories = []
+
+  let hasWorkpoints = true
+  
+  if (!scenario.workpoints) {
+    scenario.workpoints = new Map();
+    hasWorkpoints = false
+  }
+
+  scenario.spaces.forEach(space => {
+    let efficiency = 100;
+    let workpointCoverageIndex = 20;
+    let useCoverage = true;
+    if (space.onByDefault && space.seats) {
+      if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
+        console.log("Category not yet in categories array")
+        if (hasWorkpoints) {
+          if (scenario.workpoints.has(space.category)) {
+            efficiency = scenario.workpoints.get(space.category).efficiency 
+            workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex
+            useCoverage = scenario.workpoints.get(space.category).useCoverage 
+          }
+        }
+        workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage })
+      }
+    }
+  })
+
   const programHelper = programFunctions.organizeSpaces(spaces);
 
   res.render("user/assumptions", {
@@ -9342,7 +9454,8 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verif
     enclosedCirculation: scenario.designAssumptions.enclosedCirculation, 
     lossFactor: scenario.designAssumptions.lossFactor,
     dsr: scenario.defaultSeating.dsr,
-    percentAssigned: scenario.defaultSeating.percentAssigned
+    percentAssigned: scenario.defaultSeating.percentAssigned,
+    workpointCategories
   });
 
 }));
@@ -9759,26 +9872,6 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
 
   const spaces = scenario.spaces;
 
-  // let scenarioHasAttributes = false;
-  // let scenarioUniqueAttributeNames = []
-  // let scenarioUniqueAttributeCategories = []
-  
-  // spaces.forEach(space => {
-  //   if (space.attributes && space.attributes.length > 0) {
-  //     if (scenarioHasAttributes === false) {
-  //       scenarioHasAttributes = true;
-  //     }
-  //     space.attributes.forEach(attribute => {
-  //       if (! scenarioUniqueAttributeNames.includes(attribute.name)) {
-  //         scenarioUniqueAttributeNames.push(attribute.name)
-  //       }
-  //       if (! scenarioUniqueAttributeCategories.includes(attribute.category)) {
-  //         scenarioUniqueAttributeCategories.push(attribute.category)
-  //       }
-  //     })
-  //   }
-  // })
-
   const categoryMap = {};
   spaces.forEach(space => {
     if (!categoryMap[space.category]) {
@@ -9838,28 +9931,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
     }
   }
 
-  // let spaceHasAttributes = false;
-  // let spaceAttributes = {}
-  // if (space.attributes && space.attributes.length > 0) {
-  //   spaceHasAttributes = true;
-  //   spaceAttributes['all'] = []
-  //   space.attributes.forEach(attribute => {
-  //     if (attribute.category) {
-  //       console.log("Attribute has a category")
-  //       console.log(attribute.category)
-  //       if (! Object.keys(spaceAttributes).includes(attribute.category)) {
-  //         console.log("Creating new spaceAttribute category")
-  //         spaceAttributes[attribute.category] = [];
-  //       }
-  //       spaceAttributes[attribute.category].push(attribute)
-  //       spaceAttributes['all'].push(attribute)
-  //     }
-  //   })
-  // }
-
   let linkedAttributes = []
   let unlinkedAttributes = []
-  
   
   scenario.attributes.forEach(scenarioAttribute => {
     // console.log("Scenario attribute: ", scenarioAttribute.name, " id: ", scenarioAttribute._id)
@@ -9883,14 +9956,25 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
     }
   })
 
-  
-  // if (spaceHasDepartments === true) {
-  //   console.log("DEPARTMENTS FOR SPACE")
-  //   console.log(departmentsForSpace)
-  // }
-  
-  // console.log("SPACE ATTRIBUTES")
-  // console.log(spaceAttributes)
+  const usesAdvancedPlanningMethod = scenario.designAssumptions.planningMethodology === "Advanced"
+  let categoryUsesCoverage = false;
+  if (scenario.workpoints) {
+    if (scenario.workpoints.get(space.category)) {
+      categoryUsesCoverage = scenario.workpoints.get(space.category).useCoverage
+    }
+  }
+
+  let categoriesUsingWorkpointCoverage = [];
+  if (scenario.workpoints) {
+    scenario.workpoints.forEach((value, key) => {
+      if (value.useCoverage) {
+        categoriesUsingWorkpointCoverage.push(key);
+      }
+    });
+  }
+
+  // console.log("Needs advanced inputs:")
+  // console.log(usesAdvancedPlanningMethod && categoryUsesCoverage && space.category !== 'Individual' && space.category !== 'Collaboration')
 
   // Render the page
   res.render("user/spaces/details", {
@@ -9908,7 +9992,10 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
     protect,
     program,
     linkedAttributes,
-    unlinkedAttributes
+    unlinkedAttributes,
+    needsAdvancedInputs: usesAdvancedPlanningMethod && categoryUsesCoverage && space.category !== 'Individual' && space.category !== 'Collaboration',
+    categoriesUsingWorkpointCoverage,
+    planningMethodology: scenario.designAssumptions.planningMethodology
   });
 
 }));
@@ -14588,495 +14675,6 @@ app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req,
   }
 }));
 
-
-// app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req, res) => {
-//   console.log("Hit diagnose chart");
-
-//   const { apiObject } = req.body; // apiObject is just the user's message already in the object structure that goes into array
-//   const { scenarioId } = req.params;
-
-//   // Validate chat history
-//   if (!apiObject || !apiObject.role || !apiObject.content) {
-//     console.log("No user prompt")
-//     return res.status(400).json({ error: "Invalid api object" });
-//   } else {
-//     console.log("User prompt: ", apiObject)
-//   }
-
-//   if (!scenarioId) {
-//     return res.status(400).json({ error: "Missing scenario id" })
-//   }
-
-//   const project = await Project.findOne({ scenarios: scenarioId })
-  
-//   const scenario = await Scenario.findById(scenarioId).populate("departments");
-//   const hasDepartments = scenario.departments.length > 0 || scenario.flow === 'Headcount'
-
-//   const prompt = prompts['chartBuilderDiagnoseNEW'];
-
-//   // Grab data that goes into prompt
-//   let spaceCategories = [];
-//   let spaceSubcategories = [];  
-//   let spaceCategoryAndSubcategory = [];
-//   let componentCategories = [];
-
-//   scenario.spaces.forEach(space => {
-//     const { category } = space;
-//     if (!spaceCategories.includes(category)) {
-//       spaceCategories.push(category);
-//     }
-
-//     if (!spaceSubcategories.includes(space.subcategory) && space.subcategory) {
-//       spaceSubcategories.push(space.subcategory);
-//       spaceCategoryAndSubcategory.push(`${space.subcategory} (${category})`)
-//     }
-
-//     if (space.attributes && space.attributes.length > 0) {
-//       space.attributes.forEach(attribute => {
-//         if (!componentCategories.includes(attribute.category)) {
-//           componentCategories.push(attribute.category);
-//         }
-//       })
-//     }
-//   })
-
-//   let departments = [];
-//   if (hasDepartments) {
-//     scenario.departments.forEach(department => {
-//       departments.push(department.name);
-//     })
-//   } else {
-//     departments.push("There are no departments in this scenario so if the user request is related to departments, set valid to false and explain to the user this is the issue.")
-//   }
-
-//   const populatedPrompt = prompt
-//   .replace('${spaceCategories}', spaceCategories)
-//   .replace('${spaceCategoryAndSubcategory}', spaceCategoryAndSubcategory)
-//   .replace('${departments}', departments)
-//   .replace('${componentCategories}', componentCategories);
-  
-//   // const lastMessage = chatHistory[chatHistory.length - 1]; 
-//   // const priorMessages = chatHistory.slice(0, -1);
-
-//   try {
-//     const messages = [
-//       { role: "system", content: populatedPrompt },
-//       apiObject
-//     ];
-
-//     console.log("messages:")
-//     console.log(messages)
-  
-//     const completion = await openai.chat.completions.create({
-//       model: "gpt-4o-mini",
-//       messages,
-//       functions: [
-//         {
-//           name: "create_chart_response",
-//           description: "Diagnoses the chart request and provides structured details including validity, chart type, required category, value type, filters, and an optional message.",
-//           parameters: {
-//             type: "object",
-//             properties: {
-//               valid: { 
-//                 type: "boolean", 
-//                 description: "Indicates if the chart request is valid (true) or invalid (false)." 
-//               },
-//               chartType: { 
-//                 type: "string", 
-//                 description: "The type of chart to create. Possible values: 'hsbc', 'bar', 'donut'. Default is 'hsbc' if unspecified.",
-//                 enum: ["hsbc", "bar", "donut"]
-//               },
-//               category: {
-//                 type: "string",
-//                 description: "The category of data to group by.",
-//                 enum: [
-//                   "spaceCategory",               // High-level space categories
-//                   "spaceSubcategory",            // Detailed space subcategories
-//                   "department",                  // Grouping by department
-//                   "componentCategory",           // Space component categories
-//                   "financialCategory",           // Financial data grouping
-//                   "workstationsAndOffices",      // Combined group of workstations and offices
-//                   "workstationsAndOfficesByAssignment", // Breakdown by assignment (e.g., assigned/shared)
-//                   "areaType"                     // Breakdowns of area types (net, usable, rentable)
-//                 ]
-//               },
-//               valueType: {
-//                 type: "string",
-//                 description: "The type of value to measure. Examples include rentable area, usable area, seats, or monetary values.",
-//                 enum: [
-//                   "rentableArea",                 // Rentable area
-//                   "usableArea",                   // Usable area
-//                   "netArea",                      // Net area
-//                   "seats",                        // Total seats
-//                   "workpoints",                   // Workpoints count
-//                   "settings",                     // Count of spaces/settings
-//                   "money",                        // Cost or financial values
-//                   "workstations",                 // Seat count specific to workstations
-//                   "offices",                      // Seat count specific to offices
-//                   "components",                   // Component breakdown
-//                   "area"                          // Generic area breakdown (net, usable, rentable)
-//                 ]
-//               },
-//               isFiltered: {
-//                 type: "boolean",
-//                 description: "Indicates if the chart includes a filter (true) or not (false)."
-//               },
-//               filterCategory: {
-//                 type: "string",
-//                 description: "The category being filtered if a filter is applied. Examples include space categories or departments.",
-//                 enum: [
-//                   "spaceCategory",                // High-level space category filtering
-//                   "spaceSubcategory",             // Space subcategory filtering
-//                   "department",                   // Department-level filtering
-//                   "componentCategory"             // Filtering by component category
-//                 ]
-//               },
-//               byOnly: {
-//                 type: "array",
-//                 description: "Specific items to include in the filter.",
-//                 items: { type: "string" }
-//               },
-//               everythingExcept: {
-//                 type: "array",
-//                 description: "Specific items to exclude in the filter.",
-//                 items: { type: "string" }
-//               },
-//               message: { 
-//                 type: "string", 
-//                 description: "Optional message for invalid requests or additional clarification for valid ones." 
-//               },
-//               title: { 
-//                 type: "string", 
-//                 description: "Optional chart title for valid requests to describe the chart in 10 or fewer words" 
-//               }
-//             },
-//             required: ["valid", "chartType", "category", "valueType", "isFiltered"]
-//           }
-//         }
-//       ]
-      
-//     });
-
-//     ////////////
-
-//     const choice = completion.choices[0].message
-
-//     let assistantResponse;
-//     if (choice.content) {
-//         // Case 1: The response is directly in content
-//         assistantResponse = choice.content;
-//     } else if (choice.function_call && choice.function_call.arguments) {
-//         // Case 2: The response is in function_call.arguments
-//         try {
-//             const parsedArgs = JSON.parse(choice.function_call.arguments);
-//             assistantResponse = parsedArgs;  // or extract specific fields if needed
-//         } catch (error) {
-//             console.error("Failed to parse function arguments:", error);
-//         }
-//     } else {
-//         console.warn("No valid response found.");
-//     }
-
-//     console.log("Assistant Response:", assistantResponse);
-
-//     let parsedResponse;
-//     if (typeof assistantResponse === "string") {
-//         try {
-//             // Check if the response is wrapped in triple backticks
-//             const regex = /^```json\s*([\s\S]*?)\s*```$/;
-//             const match = assistantResponse.match(regex);
-            
-//             if (match) {
-//                 console.log("Response wrapped in triple backticks. Cleaning up...");
-//                 assistantResponse = match[1]; // Extract the JSON content without the backticks
-//             }
-
-//             parsedResponse = JSON.parse(assistantResponse);
-//         } catch (error) {
-//             console.log("*********");
-//             console.log("There was a parsing error. Will retry one more time.");
-
-//             // Retry with a new prompt
-//             const retryCompletion = await openai.chat.completions.create({
-//                 model: "gpt-4o-mini",
-//                 messages: [
-//                     {
-//                         role: "system",
-//                         content: `
-//                           You returned invalid JSON. Here was your response:
-//                           ${assistantResponse}
-                
-//                           Please return valid JSON structured as so:
-//                           { 
-//                             "valid": true/false,
-//                             "chartType": (ENUM: "hsbc", "bar", "donut"),
-//                             "categories": ["category1", "category2", ...],
-//                             "valueType": (ENUM: "rentable area", "usable area", "net area", "seats", "workpoints", "money"),
-//                             "message": "optional message if valid = false" 
-//                           }
-
-//                           Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
-//                         `
-//                     }
-//                 ],
-//             });
-
-//             console.log("Second try:");
-//             console.log(retryCompletion.choices[0].message.content);
-
-//             try {
-//                 // Validate the retried response
-//                 parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-//             } catch (retryError) {
-//                 console.error("Retry Parsing Error:", retryError.message);
-//                 return res.status(400).json({
-//                     message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-//                 });
-//             }
-//         }
-//     } else {
-//         // If assistantResponse is already an object, assign it directly
-//         parsedResponse = assistantResponse;
-//     }
-    
-//     // If the chart is valid, save it to user history.
-//     if (parsedResponse && parsedResponse.valid) {
-//       console.log("Saving chart prompt to user history...")
-//       const id = res.locals.currentUser._id; // or req.user._id
-//       const user = await User.findById(id)
-
-//       if (!user) {
-//         return res.status(400).json({ error: "Couldn't find the user" })
-//       }
-      
-//       if (user.chartHistory) {
-//         if (!user.chartHistory.includes(apiObject.content)) {
-//           if (user.chartHistory.length < 5) {
-//             user.chartHistory.push(apiObject.content)
-//           } else {
-//             user.chartHistory.shift(); // Removes the first (oldest) item
-//             user.chartHistory.push(apiObject.content); // Adds the new item
-//           }
-//           console.log("Prompt added to chart history")
-//         } else {
-//           console.log("Chart history already has prompt")
-//         }
-//       } else {
-//         console.log("No chart history")
-//         user.chartHistory = [];
-//       }
-
-//       await user.save();
-//     }
-
-//     const { chartType, category, valueType, isFiltered, message, title } = parsedResponse;
-//     const comboValidity = chartHelper.checkComboValidity(category, valueType)
-//     const filterValidity = !isFiltered || (scenario.flow === 'Area' && parsedResponse.filterCategory === 'department') || chartHelper.checkFilterValidity(parsedResponse.filterCategory, valueType, category)
-//     console.log("Combo Valid: ", comboValidity)
-//     console.log("Filter Valid: ", filterValidity)
-
-//     if (!comboValidity || !filterValidity) {
-//       console.log("Something isn't valid")
-//     }
-
-//     console.log("****************")
-//     console.log("****************")
-//     console.log("****************")
-//     console.log("Grabbing Data...")
-
-//     let chartData;
-
-//     if (comboValidity && filterValidity) {
-//       chartData = await chartHelper.grabChartData(scenarioId, category, valueType, isFiltered, parsedResponse.filterCategory, parsedResponse.byOnly.length > 0 ? parsedResponse.byOnly : [], parsedResponse.everythingExcept.length > 0 ? parsedResponse.everythingExcept : [] )
-//     } else {
-//       console.log("Not a valid combo")
-//       return
-//     }
-
-//     /////////
-//     res.json({ chartData, chartType, message, title });
-//   } catch (error) {
-//     console.error("Error calling OpenAI API:", error);
-//     res.status(500).json({ error: error.message});
-//   }
-// }));
-
-//// Phase 2: Extract + Prepare Data for Chart
-// app.post('/poky/charts/prepare/:scenarioId', isLoggedIn, catchAsync(async (req, res) => {
-//   console.log("Hit Prepare chart");
-
-//   const { chatHistory, categories, valueType, chartType } = req.body; // Expect full chat history array
-//   const { scenarioId } = req.params; // Expect full chat history array
-
-//   if (!scenarioId) {
-//     return res.status(400).json({ error: "Scenario id is required to retrieve data" });
-//   }
-
-//   // Validate chat history
-//   if (!chatHistory || !Array.isArray(chatHistory) || chatHistory.length === 0) {
-//     return res.status(400).json({ error: "Chat history is required and should not be empty." });
-//   }
-
-//   // Validate chat history
-//   if (!categories || !Array.isArray(categories) || categories.length === 0) {
-//     return res.status(400).json({ error: "At least one category of data is needed." });
-//   }
-
-//   // Validate chat history
-//   if (!valueType || valueType.length === 0) {
-//     return res.status(400).json({ error: "Value Unit is required in order to know what to prepare." });
-//   }
-
-//   const scenario = await Scenario.findById(scenarioId)
-
-//   const prompt = prompts['chartBuilderPrepare'];
-  
-//   const chartTypeDetailsPrompt = prompts[`chartTypeDetails-${chartType}`];
-//   const chartValueTypePrompt = prompts[`chartValueType-${valueType}`]
-
-//   const lastMessage = chatHistory[chatHistory.length - 1]; 
-//   const priorMessages = chatHistory.slice(0, -1);
-
-//   try {
-//     const messages = [
-//       // ...priorMessages,
-//       { role: "system", content: prompt },
-//       { role: "system", content: chartTypeDetailsPrompt },
-//       { role: "system", content: chartValueTypePrompt }
-//     ];
-
-//     for (let c = 0; c < categories.length; c++) {
-//       const promptName = `chartData-${categories[c]}`;
-//       let prompt = prompts[promptName]; // Retrieve the prompt from the array or object
-//       let data = '';
-
-//       console.log("Category: ", categories[c])
-
-//       switch (categories[c]) {
-//         case "spaceCategory":
-//           data += `There are ${scenario.categoryTotals.size} categories, so the 'data' array should contain ${scenario.categoryTotals.size} objects in it unless some categories were explicitly filtered out by user.\n`;
-//           data += `Here are area totals by space category: ${JSON.stringify(Object.fromEntries(scenario.categoryTotals))} **END OF TOTALS**\n`;
-//           data += `Here are total seats and efficiency by space category (workpoints for a category = total seats for category * (efficiency / 100), rounded to nearest whole): ${JSON.stringify(Object.fromEntries(scenario.workpoints))} **END OF SEATS & WORKPOINTS**\n`;
-//           data += `Here are the colors for categories (used for the color argument in data array for chart...if there is a match use it): ${scenario.categoryColors}`
-//           break;
-//         case "spaceSubcategory":
-
-//           break;
-//         case "departments":
-//           break;
-//         case "componentCategory":
-//           break;
-//         case "financialCategory":
-//           break;
-//         default: 
-//           console.log("Didn't find category")
-//       }
-
-//       if (prompt) { // Ensure the prompt exists
-//           prompt += data; // Append the data to the prompt
-//           // console.log("Adjusted prompt: ", prompt)
-//           messages.push({ role: "system", content: prompt });
-//       }
-//     }
-
-//     // Final message is the last user message
-//     messages.push(lastMessage);
-
-//     console.log("******************")
-//     console.log("messages")
-//     console.log(messages)
-//     console.log("******************")
-  
-//     const completion = await openai.chat.completions.create({
-//       model: "gpt-4o-mini",
-//       messages: messages,
-//     });
-
-//     ///////////////////
-//     const choice = completion.choices[0].message
-
-//     let assistantResponse;
-//     if (choice.content) {
-//         // Case 1: The response is directly in content
-//         assistantResponse = choice.content;
-//     } else if (choice.function_call && choice.function_call.arguments) {
-//         // Case 2: The response is in function_call.arguments
-//         try {
-//             const parsedArgs = JSON.parse(choice.function_call.arguments);
-//             assistantResponse = parsedArgs;  // or extract specific fields if needed
-//         } catch (error) {
-//             console.error("Failed to parse function arguments:", error);
-//         }
-//     } else {
-//         console.warn("No valid response found.");
-//     }
-
-//     console.log("Assistant Response:", assistantResponse);
-
-//     let parsedResponse;
-//     if (typeof assistantResponse === "string") {
-//         try {
-//             parsedResponse = JSON.parse(assistantResponse);
-//         } catch (error) {
-//             console.log("*********");
-//             console.log("There was a parsing error. Will retry one more time.");
-
-//             // Retry with a new prompt
-//             const retryCompletion = await openai.chat.completions.create({
-//                 model: "gpt-4o-mini",
-//                 messages: [
-//                     {
-//                         role: "system",
-//                         content: `
-//                           You returned invalid JSON. Here was your response:
-//                           ${assistantResponse}
-                
-//                           Please return valid JSON structured as so:
-//                           { 
-//                               "valid": true/false,
-//                               "data": [{ "label": "<category name>", "value": <number>, "color": "<hex code, including #>"}],
-//                               "arguments": { "<argument name>": <boolean> },
-//                               "message": "optional message if valid = false",
-//                               "title": "Title for the chart which is required whenever valid = true"
-//                           }
-
-//                           Do not include additional text or explanations (Do NOT wrap the JSON response in triple backticks or any code block markers...you do this a lot and is most likely the mistake you made). No exceptions.
-//                         `
-//                     },
-//                     ...chatHistory,
-//                 ],
-//             });
-
-//             console.log("Second try:");
-//             console.log(retryCompletion.choices[0].message.content);
-
-//             try {
-//                 // Validate the retried response
-//                 parsedResponse = JSON.parse(retryCompletion.choices[0].message.content);
-//             } catch (retryError) {
-//                 console.error("Retry Parsing Error:", retryError.message);
-//                 return res.status(400).json({
-//                     message: "AI returned invalid JSON even after retrying. Please clarify your input.",
-//                 });
-//             }
-//         }
-//     } else {
-//         // If assistantResponse is already an object, assign it directly
-//         parsedResponse = assistantResponse;
-//     }
-
-//     ///////////////////
-
-//     res.json(parsedResponse);
-
-//   } catch (error) {
-//     console.error("Error calling OpenAI API:", error);
-//     res.status(500).json({ error: "Something went wrong. Please try again." });
-//   }
-// }));
-
-//// Phase 3: 
-
 ///////////////////////
 // Error and Port Stuff
 ///////////////////////
@@ -15117,6 +14715,95 @@ app.post('/poky/spreadsheet/upload', isLoggedIn, isAdmin, fileStorage.single('fi
   // **3. Clean Up the File After Processing**
   fs.unlinkSync(req.file.path);
 }));
+
+/////////////////////////////
+// New Advanced Seating Logic
+/////////////////////////////
+
+app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  if (!req.body.categories || !req.body.planningShowUp) {
+    return res.json({ status: "error", message: "Body not valid" });
+  }
+  
+  const { categories, planningShowUp } = req.body;
+  
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  let scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  console.log("Hit update workpoint coverages:")
+  console.log(categories)
+
+  if (!scenario.workpoints) {
+    scenario.workpoints = new Map();
+  }
+
+  let dsr = scenario.defaultSeating.dsr;
+  const percentAssigned = scenario.defaultSeating.percentAssigned;
+  let dsrTotalPop = 1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr);
+  let collaborationRatio = scenario.designAssumptions.targetCollaborationRatio;
+
+  console.log("DSR: ", dsr)
+  console.log("DSR Total Pop: ", dsrTotalPop)
+  console.log("Collaboration Ratio: ", collaborationRatio)
+
+  categories.forEach(cat => {
+    const { category, useCoverage, workpointCoverage, workpointEfficiency } = cat
+
+    if (!scenario.workpoints.has(category)) {
+      scenario.workpoints.set(category, {
+          totalSeats: 0,
+          efficiency: Number(workpointEfficiency), 
+          useCoverage,
+          workpointCoverageIndex: Number(workpointCoverage)
+      });
+    } else {
+      scenario.workpoints.get(category).efficiency = Number(workpointEfficiency)
+      scenario.workpoints.get(category).useCoverage = useCoverage
+      scenario.workpoints.get(category).workpointCoverageIndex = Number(workpointCoverage)
+    }
+  })
+
+  console.log("Planning Show-up: ", planningShowUp)
+
+  if (scenario.workpoints.get("Individual").useCoverage) {
+    console.log("Individual:")
+    console.log(((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)))
+    dsr = Math.round(1 / (((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (Number(planningShowUp) / 100)) * 100) / 100
+    // scenario.defaultSeating.dsr = dsr
+    
+    dsrTotalPop = Math.round(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr) * 100) / 100;
+  } else {
+    console.log("Not using coverage for individual")
+  }
+
+  if (scenario.workpoints.get("Collaboration").useCoverage) {
+    collaborationRatio = Math.round((((scenario.workpoints.get("Collaboration").workpointCoverageIndex / 100) / (scenario.workpoints.get("Collaboration").efficiency / 100)) * (Number(planningShowUp) / 100)) / ((percentAssigned / 100) + ((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (1 - (percentAssigned / 100)) * (Number(planningShowUp) / 100)) * 100) / 100
+  } else {
+    console.log("Not using workpoint coverage for collab")
+  }
+  
+  scenario.defaultSeating.dsr = dsr;
+  scenario.designAssumptions.collaborationAllocation = "Target Collaboration Ratio";
+  scenario.designAssumptions.targetCollaborationRatio = collaborationRatio;
+  // console.log("DSR: ", dsr)
+  // console.log("DSR Total Pop: ", dsrTotalPop)
+  // console.log("Collaboration Ratio: ", collaborationRatio)
+
+  await scenario.save();
+
+  // Do we need to recalcculate workpoints at this point???
+  // await calculator.exportCalculateWorkpoints(scenarioId);
+
+  res.json({status: "success", dsr, dsrTotalPop, collaborationRatio})
+}))
+
+/////////////////////////////
 
 // app.get("/oldBugLogCleanup", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
 //   try {
@@ -15264,7 +14951,7 @@ app.post('/admin/blockedIPs', isLoggedIn, isAdmin, catchAsync(async (req, res) =
   try {
     const existingBlock = await BlockedIPAddress.findOne({ ip });
     if (existingBlock) {
-      req.flash('info', `IP ${ip} is already blocked.`);
+      req.flash('error', `IP ${ip} is already blocked.`);
     } else {
       await BlockedIPAddress.create({
         ip,

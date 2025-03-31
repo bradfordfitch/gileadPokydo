@@ -98,7 +98,8 @@ module.exports.spaceSchema = Joi.object({
             allocationUnit: Joi.string().valid("individual seats", "headcount", "sharing population", "building", "floors", "specific departments").optional().escapeHTML(),
             round: Joi.string().valid("Up", "Down", "Nearest").optional().escapeHTML()
         }).optional(),
-        composition: Joi.number().optional().min(0).allow('')
+        composition: Joi.number().optional().min(0).allow(''),
+        allocationMethod: Joi.string().optional().valid("Standard", "Advanced").escapeHTML()
     }),
     attributes: Joi.array().optional(),
     attributeQuantities: Joi.object().pattern(

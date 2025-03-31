@@ -157,10 +157,28 @@
     <li class="nav-item">
       <a
         class="menu nav-link rounded-5"
+        id="planningMethodology-tab"
+        data-bs-toggle="tab"
+        href="#planningMethodology"
+        >Methodology</a
+      >
+    </li>
+    <li class="nav-item">
+      <a
+        class="menu nav-link rounded-5"
+        id="workpoints-tab"
+        data-bs-toggle="tab"
+        href="#workpoints"
+        >Workpoints</a
+      >
+    </li>
+    <li class="nav-item">
+      <a
+        class="menu nav-link rounded-5"
         id="seatAllocation-tab"
         data-bs-toggle="tab"
         href="#seatAllocation"
-        >Individual Seating</a
+        >Individual Seats</a
       >
     </li>
     <li class="nav-item">
@@ -169,7 +187,7 @@
         id="collaborative-tab"
         data-bs-toggle="tab"
         href="#collaborative"
-        >Collaborative Seating</a
+        >Collaborative Seats</a
       >
     </li>
     <li class="nav-item">
@@ -178,7 +196,7 @@
         id="collaborative-tab"
         data-bs-toggle="tab"
         href="#financials"
-        >Financial Assumptions</a
+        >Financials</a
       >
     </li>
     <li class="nav-item">
@@ -187,7 +205,7 @@
         id="circulation-tab"
         data-bs-toggle="tab"
         href="#circulation"
-        >Circulation & Loss Factor</a
+        >Design Factors</a
       >
     </li>
   </ul>
@@ -593,7 +611,6 @@
 
     <form class="mainForm" data-scenario-id="<%= scenarioId %>" method="POST" action=""></form>
     <!-- Attributes -->
-    
     <div class="tab-pane fade show" id="attributes">
       <div class="row">
         <div class="mb-3" style="display: flex; align-items: center">
@@ -697,7 +714,300 @@
       </div>
     </div>
 
+    <div class="tab-pane fade show" id="planningMethodology">
+      <header>
+        <div class="p-3 pb-md-4 mx-auto text-center">
+          <h4>Planning Methodology</h4>
+          <p class="fs-6 text-body-secondary">Pokydo offers two planning methodologies to choose from for space programming, each with its own strengths and weaknesses.</p>
+          <hr>
+          <u class="fs-5 fw-bold">Choose the planning methodology that best meets your needs:</u>
+        </div>
+      </header>
+    
+      <main class="mx-3">
+        <div class="row row-cols-1 row-cols-md-2 mb-3 ">
+          <div class="col">
+            <div id="standardMethodologyCard" class="card mb-4 rounded-3 shadow-sm <%= scenario.designAssumptions.planningMethodology === 'Standard' ? 'border-primary' : '' %>">
+              <div class="card-header py-3 <%= scenario.designAssumptions.planningMethodology === 'Standard' ? 'text-bg-primary border-primary' : '' %>">
+                <h4 class="my-0 fw-normal text-center">Standard</h4>
+              </div>
+              <div class="card-body text-start">
+                <p class="fw-light fs-5 text-center">Tried and true, program your office around classic workplace strategy principles.</p>
+                
+                <div>
+                  <a class="toggles fs-6 text-start w-100 d-block" 
+                     data-bs-toggle="collapse" 
+                     href="#descriptionStandard" 
+                     role="button" 
+                     aria-expanded="false" 
+                     aria-controls="descriptionStandard" 
+                     style="text-decoration: none; color: inherit;">
+                      <i class="bi bi-caret-right"></i> Details
+                  </a>
+                </div>
+              
+                <hr class="mt-0 mb-1">
+                <div class="collapse px-1 mb-2" id="descriptionStandard">
+                  Space program with sharing ratios as the focal point of your assumptions. With standard assumptions spaces that aren't individual or collaborative spaces, are all allocated by an allocation ratio. Collaboration spaces can be allocated either by an allocation ratio or by a target collaboration ratio.
+                </div>
 
+                <div>
+                  <a class="toggles fs-6 text-start w-100 d-block" 
+                     data-bs-toggle="collapse" 
+                     href="#prosConsStandard" 
+                     role="button" 
+                     aria-expanded="false" 
+                     aria-controls="updateOne" 
+                     style="text-decoration: none; color: inherit;">
+                      <i class="bi bi-caret-right"></i> Pro's and Con's
+                  </a>
+                </div>
+              
+                <hr class="my-0">
+                <div class="collapse px-1" id="prosConsStandard">
+                  <div class="row mt-2">
+                    <div class="col-lg-6">
+                      <strong>Pro's</strong>
+                      <hr class="my-0">
+                      <ul class="mb-4">
+                        <li>Simpler than advanced</li>
+                        <li>Better for more in-office approaches</li>
+                      </ul>
+                    </div>
+                    <div class="col-lg-6">
+                      <strong>Con's</strong>
+                      <hr class="my-0">
+                      <ul class="mb-4">
+                        <li>More heavily influenced by individual space</li>
+                        <li>Less control over workpoint allocation</li>
+                        <li>Planning show-up rate only influences individual seats</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+                
+                <div class="w-100 btn btn-lg planningMethodologyButton <%= scenario.designAssumptions.planningMethodology === 'Standard' ? 'btn-primary' : 'btn-outline-primary' %> mt-4" methodology="Standard"><span class="select">Select<%= scenario.designAssumptions.planningMethodology === 'Standard' ? 'ed' : '' %></span><span class="spinner-border text-light spinner-border-sm ms-2 d-none" role="status"><span class="visually-hidden">Loading...</span></span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col">
+            <div id="advancedMethodologyCard" class="card mb-4 rounded-3 shadow-sm <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'border-primary' : '' %>">
+              <div class="card-header py-3 <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'text-bg-primary border-primary' : '' %>">
+                <h4 class="my-0 fw-normal text-center">Advanced</h4>
+              </div>
+              <div class="card-body">
+                
+                <p class="fw-light fs-5 text-center">A more robust planning methodology that treats all workpoints equally based on expected office attendance.</p>
+                
+                <div>
+                  <a class="toggles fs-6 text-start w-100 d-block" 
+                     data-bs-toggle="collapse" 
+                     href="#descriptionAdvanced" 
+                     role="button" 
+                     aria-expanded="false" 
+                     aria-controls="descriptionStandard" 
+                     style="text-decoration: none; color: inherit;">
+                      <i class="bi bi-caret-right"></i> Details
+                  </a>
+                </div>
+              
+                <hr class="mt-0 mb-1">
+                <div class="collapse px-1 mb-2" id="descriptionAdvanced">
+                  The advanced programming methodology is meant to be more flexible in handling any in-office policy, be it more traditional (4-5 days in-office) or some type of hybrid office approach. It treats all workpoint categories equally and allows you to quantify space categories based on expected attendance and percentage coverage that category requires.
+                </div>
+
+                <div>
+                  <a class="toggles fs-6 text-start w-100 d-block" 
+                     data-bs-toggle="collapse" 
+                     href="#prosConsAdvanced" 
+                     role="button" 
+                     aria-expanded="false" 
+                     aria-controls="" 
+                     style="text-decoration: none; color: inherit;">
+                      <i class="bi bi-caret-right"></i> Pro's and Con's
+                  </a>
+                </div>
+              
+                <hr class="my-0">
+                <div class="collapse px-1" id="prosConsAdvanced">
+                  <div class="row mt-2">
+                    <div class="col-lg-6">
+                      <strong>Pro's</strong>
+                      <hr class="my-0">
+                      <ul class="mb-4">
+                        <li>More control over workpoints</li>
+                        <li>Treats all workpoint categories equally</li>
+                        <li>Flexible for any in-office policy</li>
+                      </ul>
+                    </div>
+                    <div class="col-lg-6">
+                      <strong>Con's</strong>
+                      <hr class="my-0">
+                      <ul class="mb-4">
+                        <li>Higher learning curve</li>
+                        <li>Unnecessary for more traditional in-office approaches</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="w-100 btn btn-lg planningMethodologyButton mt-4 <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'btn-primary' : 'btn-outline-primary' %>" methodology="Advanced"><span class="select">Select<%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'ed' : '' %></span><span class="spinner-border text-light spinner-border-sm ms-2 d-none" role="status"><span class="visually-hidden">Loading...</span></span></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+
+    <div class="tab-pane fade show" id="workpoints">
+      <div id="standardWorkpointSection" class="<%= scenario.designAssumptions.planningMethodology === 'Standard' ? '' : 'd-none' %>">
+        <h2>Workpoint Efficiency</h2>
+        <div class="row">
+          <% if (workpointCategories.length > 0) { %>
+            <% workpointCategories.forEach((category, index) => { %>
+              <div class="col-xxl-2 col-md-4 col-12 mb-2">
+                <label class="h6" for="workpointEfficiency-<%= index %>"><%= category.name %></label>
+                <div class="input-group">
+                  <input type="number" id="workpointEfficiency-<%= index %>" class="form-control workpoint" value="<%= category.efficiency %>" min="0" max="100" step="1" category-name="<%= category.name %>">
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+            <% }) %>
+          <% } %>
+        </div>
+        
+      </div>
+      <div id="advancedWorkpointSection" class="<%= scenario.designAssumptions.planningMethodology === 'Advanced' ? '' : 'd-none' %>">
+        <div class="col-12 col-lg-6">
+          <h5 class="mb-0 mt-2">Planning Show-Up Rate</h5>
+          <p class="lead d-flex align-items-center mt-2">
+            What office show-up rate should we use for planning?
+          </p>
+          <div class="row">
+            <div class="col-xxl-4 col-md-6 col-8">
+              <div class="input-group">
+                <input min="0" max="100" step="1" type="number" class="form-control text-end advancedWorkpoints" id="planningShowUpRateInput" value="<%= scenario.designAssumptions.planningShowUpRate %>" aria-label="Planning show-up rate percentage">
+                <span class="input-group-text px-2" id="planningShowUpRateLabel">%</span>
+              </div>
+            </div>
+            <div class="col">
+              <a class="btn btn-sm btn-outline-success mt-1" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">Occupancy Planner</a>
+            </div>
+          </div>
+        </div>
+  
+        <div class="table-responsive">
+          <table class="table mt-3">
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col">Space Category</th>
+                <th scope="col">
+                  Use Workpoint Coverage?
+                  <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
+                     title="Decide whether a space category's spaces should use workpoint coverage to determine space quantities. You can pick and choose. For example, it wouldn't make much sense for amenities to use workpoint coverage, even if there are workpoints associated with certain amenities, because there tend to only be 1 of a certain amenity space.">
+                  </i>
+                </th>
+                <th scope="col" class="text-center">
+                  Workpoint Coverage Index (%) 
+                  <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
+                     title="The percentage of the planning population (NOT total population) that should have a workpoint in this category. This represents the desired coverage of workpoints for a space category before accounting for efficiency.">
+                  </i>
+                </th>
+                <th scope="col" class="text-center">
+                  Efficiency (%) 
+                  <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
+                     title="The percentage of workpoints in this category that are effectively usable, accounting for vacant seats, design inefficiencies, or unutilized space.">
+                  </i>
+                </th>
+                <th scope="col" class="text-center">
+                  Adjusted Workpoint Coverage Index (%) 
+                  <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
+                     title="The final workpoint requirement after adjusting for efficiency. Calculated as Workpoint Coverage Index divided by Efficiency Factor.">
+                  </i>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <% workpointCategories.forEach((category, index) => { %>
+                <!-- Row -->
+                <tr class="workpointCategoryRow" category="<%= category.name %>">
+                  <!-- Arrow Icon (Collapse Trigger) -->
+                  <td class="toggles text-center workpointCategoryCollapses" status="closed" space-category="<%= category.name %>" data-index="<%= index %>" data-bs-toggle="collapse" data-bs-target="#collapseRow<%= index %>" style="cursor: pointer;">
+                    <i class="bi bi-caret-right toggle-icon rotated-90" data-bs-toggle="tooltip" title="Click to expand for more details"></i>
+                  </td>
+        
+                  <td><%= category.name %></td>
+  
+                  <td class="text-center">
+                    <div class="form-check form-switch">
+                      <input class="form-check-input advancedWorkpoints useCoverage" type="checkbox" role="switch" id="useCoverage-<%= index %>" <%= category.useCoverage ? 'checked' : '' %> <%= category.name === "Individual" || category.name === "Collaboration" ? "disabled" : "" %>>
+                    </div>
+                  </td>
+        
+                  <!-- Workpoint Coverage Index Input -->
+                  <td class="text-center">
+                    <div class="input-group mx-auto" style="width: 120px;">
+                      <input min="0" max="100" step="1" type="number" 
+                             name="workpointCategories[<%= index %>][workpointCoverageIndex]"
+                             class="form-control text-end workpoint-input advancedWorkpoints workpointCoverage"
+                             id="workpointCoverage<%= index %>"
+                             value="<%= category.workpointCoverageIndex %>"
+                             aria-label="Workpoint coverage percentage"
+                             data-index="<%= index %>">
+                      <span class="input-group-text px-2">%</span>
+                    </div>
+                  </td>
+        
+                  <!-- Efficiency Input -->
+                  <td class="text-center">
+                    <div class="input-group mx-auto" style="width: 120px;">
+                      <input min="0" max="100" step="1" type="number" 
+                             name="workpointCategories[<%= index %>][efficiency]"
+                             class="form-control text-end efficiency-input advancedWorkpoints workpointEfficiency"
+                             id="efficiency<%= index %>"
+                             value="<%= category.efficiency %>"
+                             aria-label="Efficiency percentage"
+                             data-index="<%= index %>">
+                      <span class="input-group-text px-2">%</span>
+                    </div>
+                  </td>
+        
+                  <!-- Adjusted Workpoint Capacity Index (Auto-Calculated) -->
+                  <td class="text-center adjustedWorkpointCoverage" id="adjustedWorkpointCoverage<%= index %>">
+                    <% 
+                      const nominalCapacityIndex = category.efficiency !== 0 
+                        ? Math.round(category.workpointCoverageIndex / 100 / (category.efficiency / 100) * 100)
+                        : "N/A"; 
+                    %>
+                    <%= nominalCapacityIndex %>%  
+                  </td>
+                </tr>
+        
+                <!-- Collapsible Row -->
+                <tr id="collapseRow<%= index %>" class="collapse show" category="<%= category.name %>">
+                  <td colspan="6" id="collapsedRowDetails<%= index %>">
+                    <% if(category.name === 'Individual') { %>
+                      Individual
+                    <% } %>
+                    
+                    <% if(category.name === 'Collaboration') { %>
+                      Collaboration
+                    <% } %>
+
+                    <% if(category.name !== 'Individual' && category.name !== 'Collaboration') { %>
+                      Other Category
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
    
     
     
@@ -715,26 +1025,25 @@
                     autocomplete="off"
                     checked=""
                     class="btn-check scenario-setting"
-                    id="btnradio1"
+                    id="allocationRatioRadio"
                     name="scenario[designAssumptions][collaborationAllocation]"
                     type="radio"
                     value="Allocation Ratio"
                     <%= scenario.designAssumptions.collaborationAllocation === "Allocation Ratio" ? "checked" : "" %>
                     />
-                  <label class="btn btn-outline-primary flex-grow-1 px-5" for="btnradio1">
+                  <label class="btn btn-outline-primary flex-grow-1 px-5" for="allocationRatioRadio">
                     Allocation Ratio
                   </label>
                   <input
                     autocomplete="off"
                     class="btn-check scenario-setting"
-                    id="btnradio2"
+                    id="targetCollaborationRatioRadio"
                     name="scenario[designAssumptions][collaborationAllocation]"
-                    
                     type="radio"
                     value="Target Collaboration Ratio" 
                     <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? "checked" : "" %>
                     />
-                  <label class="btn btn-outline-primary flex-grow-1" for="btnradio2">
+                  <label class="btn btn-outline-primary flex-grow-1" for="targetCollaborationRatioRadio">
                     Target Collaboration Ratio
                   </label>
                 </div>
@@ -747,10 +1056,11 @@
                         <div class="row">
                             <div class="col-6">
                                 <div class="row">
-                                    <label class="col-12 h5 form-label " for="targetCollaborationRatio">Target Collaboration Ratio</label>                                  
-                                    <div class="col-lg-4 col-xxl-3">
+                                  <label class="col-12 h5 form-label " for="targetCollaborationRatio">Target Collaboration Ratio</label>                                  
+                                    <div class="col-4 col-xxl-3">    
+                                      <div class="btn btn-warning mb-3 <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? '' : 'd-none' %>" id="iWantToAdjustCollaborationRatio" >I want to adjust the collaboration ratio</div>  
                                         <div class="input-group">
-                                            <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".05" type="number" value="<%= scenario.designAssumptions.targetCollaborationRatio ? scenario.designAssumptions.targetCollaborationRatio : 0.8 %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                            <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".05" type="number" value="<%= scenario.designAssumptions.targetCollaborationRatio ? scenario.designAssumptions.targetCollaborationRatio : 0.8 %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2" <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'disabled' : '' %>>
                                             <span class="input-group-text" id="basic-addon2">: 1.00</span>
                                         </div>    
                                     </div>
@@ -844,7 +1154,7 @@
                                     </table>
                                 </div>
                             </div>      
-                        </div>
+                      </div>
                     </div>    
 
                     <hr class="my-1">
@@ -1111,7 +1421,6 @@
       <div class="card card-body pb-1 m-1 mb-3">
         <div class="d-flex justify-content-between align-items-center">
           <span class="h4 card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></span>
-          <span id="triggerWorkpointModal" class="btn btn-sm btn-outline-secondary ms-auto outlineSecondary">Workpoint Utilization <i class="fas fa-info-circle" data-bs-toggle="tooltip" title='If you desire to plan around total workpoints, not just traditional individual seating, this is where you can define the utilization, or "efficiency," of workpoints.'></i></span>  
         </div>
         <div
           aria-label="Basic radio toggle button group"
@@ -1223,10 +1532,11 @@
                   <p class="lead d-flex align-items-center">
                     Specify a Desk Sharing Ratio (DSR)
                   </p>
+                  <div class="btn btn-warning mb-3 <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? '' : 'd-none' %>" id="iWantToAdjustDeskSharing" >I want to adjust desk sharing</div>
                   <div class="row">
                     <div class="col-xl-4">
                       <div class="input-group">
-                        <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= scenario.defaultSeating.dsr %>" step="0.01" min="1" aria-label="Level of sharing">
+                        <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= scenario.defaultSeating.dsr %>" step="0.01" min="1" aria-label="Level of sharing" <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'disabled' : '' %>>
                         <span class="input-group-text">: 1.00</span>
                       </div>
                     </div>
@@ -1241,7 +1551,9 @@
                     min="1"
                     max="3"
                     step="0.01"
-                    value="<%= scenario.defaultSeating.dsr %>" />
+                    value="<%= scenario.defaultSeating.dsr %>" 
+                    <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'disabled' : '' %>
+                    />
                   <div class="row">
                     <div class="col-4" >
                       <strong>No Sharing</strong>
@@ -1559,27 +1871,6 @@
   </div>
 </div>
 
-
-<!-- Workpoint Modal -->
-<div class="modal fade " id="workpointModal">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-    <div class="modal-content">
-      <div class="modal-header" style="background-color: #88d8f5; color: white;">
-        <h5 class="modal-title">Workpoint Efficiency</h5>
-        
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <p>Define what level of "utilization" or "efficiency" different types of workpoints should have in your space program.</p>
-        <div id="insertModalInputs" class="row"></div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-success" id="saveWorkpoints">Save</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script src="/scripts/user/assumptions.js"></script>
 <script src="/scripts/searchLogic.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
@@ -1666,5 +1957,4 @@
     max-height: 200px;
     overflow-y: auto;
   } 
-
 </style>
