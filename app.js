@@ -8742,24 +8742,36 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
     hasWorkpoints = false
   }
 
-  masterScenario.spaces.forEach(space => {
-    let efficiency = 100;
-    let workpointCoverageIndex = 20;
-    let useCoverage = true;
-    if (space.onByDefault && space.seats) {
-      if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
-        console.log("Category not yet in categories array")
-        if (hasWorkpoints) {
+  if (hasWorkpoints) {
+    masterScenario.spaces.forEach(space => {
+      let efficiency = 100;
+      let workpointCoverageIndex = 20;
+      let useCoverage = true;
+      if (space.onByDefault && space.seats) {
+        if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
+          console.log("Category not yet in categories array")
           if (masterScenario.workpoints.has(space.category)) {
             efficiency = masterScenario.workpoints.get(space.category).efficiency 
             workpointCoverageIndex = masterScenario.workpoints.get(space.category).workpointCoverageIndex,
             useCoverage = masterScenario.workpoints.get(space.category).useCoverage 
           }
+
+          if (space.allocationMethod === "Advanced") {
+            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+          } else {
+            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+          }
+        } else {
+          if (space.allocationMethod === "Advanced") {
+            workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+          } else {
+            workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+          }
         }
-        workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage })
       }
-    }
-  })
+    })
+  }
+  
 
   // console.log("categories")
   // console.log(workpoingCategories)
@@ -8922,8 +8934,10 @@ app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsyn
     req.body.scenario.designAssumptions = {};
   }
 
-  if (scenario.designAssumptions.collaborationAllocation === "Allocation Ratio") {
-    scenario.designAssumptions.planningMethodology === "Standard"
+  if (req.body.scenario.designAssumptions.collaborationAllocation === "Allocation Ratio") {
+    req.body.scenario.designAssumptions.planningMethodology = "Standard"
+  } else {
+    req.body.scenario.designAssumptions.planningMethodology = scenario.designAssumptions.planningMethodology
   }
 
   req.body.scenario.designAssumptions.unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement;
@@ -8988,7 +9002,7 @@ app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, v
           return res.status(404).json({ success: false, message: "Scenario not found." });
       }
 
-      // console.log("Scenario Body:", req.body);
+      console.log("Scenario Body:", req.body);
 
       const { methodology } = req.body;
 
@@ -9001,6 +9015,13 @@ app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, v
 
       if (methodology === "Advanced") {
         scenario.designAssumptions.collaborationAllocation = "Target Collaboration Ratio";
+        if (req.body.sharingRatioSharingPop) {
+          scenario.defaultSeating.dsr = req.body.sharingRatioSharingPop;
+        }
+
+        if (req.body.collaborationRatio) {
+          scenario.designAssumptions.targetCollaborationRatio = req.body.collaborationRatio;
+        }
       }
 
       await scenario.save();
@@ -9408,24 +9429,55 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verif
     hasWorkpoints = false
   }
 
-  scenario.spaces.forEach(space => {
-    let efficiency = 100;
-    let workpointCoverageIndex = 20;
-    let useCoverage = true;
-    if (space.onByDefault && space.seats) {
-      if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
-        console.log("Category not yet in categories array")
-        if (hasWorkpoints) {
+  // scenario.spaces.forEach(space => {
+  //   let efficiency = 100;
+  //   let workpointCoverageIndex = 20;
+  //   let useCoverage = true;
+  //   if (space.onByDefault && space.seats) {
+  //     if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
+  //       console.log("Category not yet in categories array")
+  //       if (hasWorkpoints) {
+  //         if (scenario.workpoints.has(space.category)) {
+  //           efficiency = scenario.workpoints.get(space.category).efficiency 
+  //           workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex
+  //           useCoverage = scenario.workpoints.get(space.category).useCoverage 
+  //         }
+  //       }
+  //       workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage })
+  //     }
+  //   }
+  // })
+
+  if (hasWorkpoints) {
+    scenario.spaces.forEach(space => {
+      let efficiency = 100;
+      let workpointCoverageIndex = 20;
+      let useCoverage = true;
+      if (space.onByDefault && space.seats) {
+        if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
+          console.log("Category not yet in categories array")
           if (scenario.workpoints.has(space.category)) {
             efficiency = scenario.workpoints.get(space.category).efficiency 
-            workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex
+            workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex,
             useCoverage = scenario.workpoints.get(space.category).useCoverage 
           }
+
+          if (space.allocationMethod === "Advanced") {
+            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+          } else {
+            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+          }
+        } else {
+          if (space.allocationMethod === "Advanced") {
+            workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+          } else {
+            workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+          }
         }
-        workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage })
       }
-    }
-  })
+    })
+  }
+
 
   const programHelper = programFunctions.organizeSpaces(spaces);
 
@@ -14776,7 +14828,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
 
   console.log("Planning Show-up: ", planningShowUp)
 
-  if (scenario.workpoints.get("Individual").useCoverage) {
+  if (scenario.workpoints.get("Individual").useCoverage === true) {
     console.log("Individual:")
     console.log(((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)))
     dsr = Math.round(1 / (((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (Number(planningShowUp) / 100)) * 100) / 100
@@ -14787,7 +14839,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
     console.log("Not using coverage for individual")
   }
 
-  if (scenario.workpoints.get("Collaboration").useCoverage) {
+  if (scenario.workpoints.get("Collaboration").useCoverage === true) {
     collaborationRatio = Math.round((((scenario.workpoints.get("Collaboration").workpointCoverageIndex / 100) / (scenario.workpoints.get("Collaboration").efficiency / 100)) * (Number(planningShowUp) / 100)) / ((percentAssigned / 100) + ((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (1 - (percentAssigned / 100)) * (Number(planningShowUp) / 100)) * 100) / 100
   } else {
     console.log("Not using workpoint coverage for collab")
@@ -14805,7 +14857,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
   // Do we need to recalcculate workpoints at this point???
   // await calculator.exportCalculateWorkpoints(scenarioId);
 
-  res.json({status: "success", dsr, dsrTotalPop, collaborationRatio})
+  res.json({status: "success"})
 }))
 
 /////////////////////////////

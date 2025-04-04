@@ -168,7 +168,7 @@
                   <div class="input-group">
                     <input
                     type="number"
-                    class="form-control"
+                    class="form-control sizeInput"
                     step=<%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? '.1' : '.01' %> 
                     id="fixedSize"
                     name="space[size][size]" 
@@ -191,7 +191,7 @@
                           <div class="input-group">
                             <input
                               type="number"
-                              class="form-control"
+                              class="form-control sizeInput"
                               id="variableSizeX"
                               name="space[size][variableSize][x]"
                               step=<%= scenario.designAssumptions.unitOfMeasurement === "Square Feet" ? '.1' : '.01' %> 
@@ -264,7 +264,7 @@
               <div class="input-group" id="length">
                 <input
                 type="number"
-                class="form-control"
+                class="form-control sizeInput"
                 id="dimensionL"
                 name="space[size][dimensionL]" 
                 aria-describedby="length" 
@@ -281,7 +281,7 @@
               <div class="input-group" id="width">
                 <input
                 type="number"
-                class="form-control"
+                class="form-control sizeInput"
                 id="dimensionW"
                 name="space[size][dimensionW]" 
                 aria-describedby="width" 

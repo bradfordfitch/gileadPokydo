@@ -806,7 +806,7 @@ function updateLevelOfSharing(value) {
         if (Math.floor(areaData.dynamicArea / areaPerFloor) === 0) {
           estimatedFloors = "Estimated Number of Floors: 1";
         } else {
-          estimatedFloors = `Estimated Number of Floors: <br> ${Math.floor(areaData.dynamicArea / areaPerFloor)} - ${Math.ceil(areaData.dynamicArea / areaPerFloor)}`;
+          estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)} - ${Math.ceil(areaData.dynamicArea / areaPerFloor)}`;
         }
       } else {
         estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)}`;

@@ -39,7 +39,7 @@ const collapseAddAttributeButton = document.getElementById("collapseAddAttribute
 // Hiding Space Allocation For Individual Spaces
 const category = document.getElementById("category");
 const subcategory = document.getElementById('subcategory')
-const spaceAllocationHeader = document.querySelector('.spaceAllocationHeader')
+const spaceAllocationHeader = document.getElementById('.spaceAllocationHeader')
 const allocationRow = document.querySelectorAll('.allocationRow')
 const subcategoryList = document.getElementById('subcategoryList');
 
@@ -663,3 +663,23 @@ document.getElementById('videoContainer').addEventListener('click', function(e) 
 
 // Added 3/31/25
 // Function to handle category changes
+
+
+document.querySelectorAll(".sizeInput").forEach(input => {
+  input.addEventListener("input", function() {
+    console.log("HIT HIT HIT")
+    const val = input.value;
+    // Check if the string contains a decimal point.
+    if (val.indexOf('.') === -1) {
+      console.log("Integer")
+      // Value is a whole number; set step to 1.
+      input.step = "1";
+    } else {
+      console.log("Has decimal")
+      // Value contains a decimal; revert to your desired step.
+      input.step = unitOfMeasurement === "Square Feet" ? ".1" : ".01";
+    }
+
+    input.value = val
+  })
+})

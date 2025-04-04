@@ -20,7 +20,8 @@
   targetCollaborationRatio="<%= targetCollaborationRatio %>"
   percentEnclosedCollaboration="<%= percentEnclosedCollaboration %>"
   dsr="<%= dsr %>"
-  percentAssigned="<%=  %>"
+  percentAssigned="<%= percentAssigned %>"
+  planningMethodology="<%= scenario.designAssumptions.planningMethodology %>"
   >
 </div>
 
@@ -933,10 +934,10 @@
             <tbody>
               <% workpointCategories.forEach((category, index) => { %>
                 <!-- Row -->
-                <tr class="workpointCategoryRow" category="<%= category.name %>">
+                <tr class="workpointCategoryRow" category="<%= category.name %>" style="background-color: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color : 'default' %> !important; --bs-table-bg: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color : 'default' %> !important;">
                   <!-- Arrow Icon (Collapse Trigger) -->
                   <td class="toggles text-center workpointCategoryCollapses" status="closed" space-category="<%= category.name %>" data-index="<%= index %>" data-bs-toggle="collapse" data-bs-target="#collapseRow<%= index %>" style="cursor: pointer;">
-                    <i class="bi bi-caret-right toggle-icon rotated-90" data-bs-toggle="tooltip" title="Click to expand for more details"></i>
+                    <i class="bi bi-caret-right toggle-icon <%= category.useCoverage === true ? "rotated-90" : "" %>" data-bs-toggle="tooltip" title="Click to expand for more details"></i>
                   </td>
         
                   <td><%= category.name %></td>
@@ -948,7 +949,7 @@
                   </td>
         
                   <!-- Workpoint Coverage Index Input -->
-                  <td class="text-center">
+                  <td class="text-center" category="<%= category.name %>">
                     <div class="input-group mx-auto" style="width: 120px;">
                       <input min="0" max="100" step="1" type="number" 
                              name="workpointCategories[<%= index %>][workpointCoverageIndex]"
@@ -956,13 +957,14 @@
                              id="workpointCoverage<%= index %>"
                              value="<%= category.workpointCoverageIndex %>"
                              aria-label="Workpoint coverage percentage"
-                             data-index="<%= index %>">
+                             data-index="<%= index %>"
+                             category="<%= category.name %>">
                       <span class="input-group-text px-2">%</span>
                     </div>
                   </td>
         
                   <!-- Efficiency Input -->
-                  <td class="text-center">
+                  <td class="text-center efficiency" category="<%= category.name %>">
                     <div class="input-group mx-auto" style="width: 120px;">
                       <input min="0" max="100" step="1" type="number" 
                              name="workpointCategories[<%= index %>][efficiency]"
@@ -970,35 +972,103 @@
                              id="efficiency<%= index %>"
                              value="<%= category.efficiency %>"
                              aria-label="Efficiency percentage"
-                             data-index="<%= index %>">
+                             data-index="<%= index %>"
+                             category="<%= category.name %>">
                       <span class="input-group-text px-2">%</span>
                     </div>
                   </td>
         
                   <!-- Adjusted Workpoint Capacity Index (Auto-Calculated) -->
-                  <td class="text-center adjustedWorkpointCoverage" id="adjustedWorkpointCoverage<%= index %>">
+                  <td class="text-center adjustedWorkpointCoverage" id="adjustedWorkpointCoverage<%= index %>" category="<%= category.name %>">
                     <% 
-                      const nominalCapacityIndex = category.efficiency !== 0 
+                      const adjustedCapacityIndex = category.efficiency !== 0 
                         ? Math.round(category.workpointCoverageIndex / 100 / (category.efficiency / 100) * 100)
                         : "N/A"; 
                     %>
-                    <%= nominalCapacityIndex %>%  
+                    <%= adjustedCapacityIndex %>%  
                   </td>
                 </tr>
         
                 <!-- Collapsible Row -->
-                <tr id="collapseRow<%= index %>" class="collapse show" category="<%= category.name %>">
-                  <td colspan="6" id="collapsedRowDetails<%= index %>">
+                <tr id="collapseRow<%= index %>" class="collapse <%= category.useCoverage === true ? "show" : "" %>" category="<%= category.name %>" style="background-color: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important; --bs-table-bg: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important;">
+                  <td colspan="6" class="pb-5" id="collapsedRowDetails<%= index %>">
                     <% if(category.name === 'Individual') { %>
-                      Individual
+                      <% if (percentAssigned < 100) { %>
+                        <div class="text-bg-dark px-2 py-1 rounded-4 mb-2" id="individualCategoryWorkpointExplainer">
+                          There will be <%= (adjustedCapacityIndex / 100).toFixed(2) %> individual workpoints for every person expected to show-up on a given day (<%= scenario.designAssumptions.planningShowUpRate %>% of the total population).
+                        </div>   
+                      <% } %>
+                        
+                      <div class="text-bg-dark px-2 py-1 rounded-4" id="individualCategoryInfo">
+                        <%= percentAssigned < 100 ? 
+                          `Sharing Ratio (Sharing Population): ${scenario.defaultSeating.dsr.toFixed(2)} | Sharing Ratio (Entire Population): ${(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / scenario.defaultSeating.dsr)).toFixed(2)}` 
+                          : 'Seating is 100% assigned so seats will be allocated on a 1:1 basis per employee.' 
+                        %>
+                      </div>                     
                     <% } %>
                     
                     <% if(category.name === 'Collaboration') { %>
-                      Collaboration
+                      <span class="text-bg-dark px-2 py-1 rounded-4" id="individualCategoryInfo">
+                          Collaboration Ratio: <%= scenario.designAssumptions.targetCollaborationRatio.toFixed(2) %> 
+                      </span>
                     <% } %>
 
-                    <% if(category.name !== 'Individual' && category.name !== 'Collaboration') { %>
-                      Other Category
+                    <% if(category.name !== 'Individual' && category.name !== 'Collaboration' && category.useCoverage === true) { %>
+                      <div class="row">
+                        <div class="col-lg-6">
+                          <h6>Workpoint Allocated Spaces:</h6>
+                          <div class="d-flex justify-content-between mb-1">
+                            <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
+                            <span class="halfP col-4 text-end me-4"><u>Composition %</u></span>
+                          </div>
+                          <ul class="list-group">
+                            <% let cumulativeComposition = 0; %>
+                            <% category.advancedSpaces.forEach(space => { %>
+                              <% cumulativeComposition += space.composition; %>
+
+                              <li class="list-group-item">
+                                <div class="row align-items-center">
+                                  <div class="col-auto pe-0">
+                                    <div class="form-check form-switch">
+                                      <input class="form-check-input" type="checkbox" role="switch" id="" checked>
+                                    </div>
+                                  </div>
+                                  <div class="col ps-2 my-auto"><%= space.name %></div>
+                                  <div class="col-3">
+                                    <div class="input-group mx-auto">
+                                      <input min="0" max="100" step="1" type="number" 
+                                             class="form-control text-end"
+                                             id=""
+                                             value="<%= space.composition %>"
+                                             aria-label="Composition Percentage"
+                                             category="">
+                                      <span class="input-group-text px-2">%</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </li>
+                            <% }) %>
+                          </ul>
+                          <div class="text-end"><strong class="text-end me-4">Total: <%= cumulativeComposition %>%</strong></div>
+                        </div>
+                        <div class="col-lg-6">
+                          <h6>Standard Allocation Spaces:</h6>
+                        </div>
+                      </div>
+                      
+                      Advanced Spaces:
+                      <ul>
+                        <% category.advancedSpaces.forEach(space => { %>
+                          <li><%= space.name %></li>
+                        <% }) %>
+                      </ul>
+                      <br>
+                      Standard Spaces:
+                      <ul>
+                        <% category.standardSpaces.forEach(space => { %>
+                          <li><%= space.name %></li>
+                        <% }) %>
+                      </ul>
                     <% } %>
                   </td>
                 </tr>
@@ -1060,7 +1130,7 @@
                                     <div class="col-4 col-xxl-3">    
                                       <div class="btn btn-warning mb-3 <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? '' : 'd-none' %>" id="iWantToAdjustCollaborationRatio" >I want to adjust the collaboration ratio</div>  
                                         <div class="input-group">
-                                            <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".05" type="number" value="<%= scenario.designAssumptions.targetCollaborationRatio ? scenario.designAssumptions.targetCollaborationRatio : 0.8 %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2" <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'disabled' : '' %>>
+                                            <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".01" type="number" value="<%= scenario.designAssumptions.targetCollaborationRatio ? scenario.designAssumptions.targetCollaborationRatio : 0.8 %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2" <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'disabled' : '' %>>
                                             <span class="input-group-text" id="basic-addon2">: 1.00</span>
                                         </div>    
                                     </div>
@@ -1077,7 +1147,7 @@
                                           name="scenario[designAssumptions][percentEnclosedCollaboration]"
                                           min="0"
                                           max="100"
-                                          step="5"
+                                          step="1"
                                           value="<%= scenario.designAssumptions.percentEnclosedCollaboration %>"
                                           aria-describedby="collabRatioLabel"
                                           />
