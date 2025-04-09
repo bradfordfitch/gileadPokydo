@@ -1166,3 +1166,42 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
+
+
+
+// Fancy Nav Stuff
+document.addEventListener('DOMContentLoaded', function () {
+  const navLinks = document.querySelectorAll('.menu.nav-link');
+  let originalActiveLink = document.querySelector('.menu.nav-link.active');
+
+  // Function to update the original active link
+  function updateOriginalActiveLink() {
+      originalActiveLink = document.querySelector('.menu.nav-link.active');
+  }
+
+  navLinks.forEach(link => {
+      link.addEventListener('click', function() {
+          if (link !== originalActiveLink) {
+              // Update active link on click
+              originalActiveLink.classList.remove('active', 'hover-active');
+              link.classList.add('active');
+              updateOriginalActiveLink();
+          }
+      });
+
+      link.addEventListener('mouseenter', function() {
+          if (link !== originalActiveLink) {
+              link.classList.add('hover-active');
+              originalActiveLink.classList.add('nav-link-inactive');
+          }
+      });
+
+      link.addEventListener('mouseleave', function() {
+          link.classList.remove('hover-active');
+          originalActiveLink.classList.remove('nav-link-inactive');
+      });
+  });
+
+  // Update original active link on tab change
+  document.querySelector('.nav').addEventListener('shown.bs.tab', updateOriginalActiveLink);
+});

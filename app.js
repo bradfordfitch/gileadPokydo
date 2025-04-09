@@ -4431,7 +4431,45 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
       }
     })
 
+    // Grab Workpoint Info
+    const workpointCategories = []
+
+    let hasWorkpoints = true
     
+    if (!scenario.workpoints) {
+      scenario.workpoints = new Map();
+      hasWorkpoints = false
+    }
+
+    if (hasWorkpoints) {
+      scenario.spaces.forEach(space => {
+        let efficiency = 100;
+        let workpointCoverageIndex = 20;
+        let useCoverage = true;
+        if (space.onByDefault && space.seats) {
+          if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
+            console.log("Category not yet in categories array")
+            if (scenario.workpoints.has(space.category)) {
+              efficiency = scenario.workpoints.get(space.category).efficiency 
+              workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex,
+              useCoverage = scenario.workpoints.get(space.category).useCoverage 
+            }
+
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+            } else {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            }
+          } else {
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+            } else {
+              workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            }
+          }
+        }
+      })
+    }
 
     res.render("user/scenario/headcount/seats", {
       projectId,
@@ -4443,7 +4481,10 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
       hasRogueDepartments,
       numRogueDepartments,
       defaultDepartments,
-      customDepartments
+      customDepartments,
+      categoryColors: scenario.categoryColors,
+      workpointCategories,
+      percentAssigned: scenario.defaultSeating.percentAssigned,
     });
 }));
 
@@ -7701,6 +7742,46 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
 
   const programHelper = area.organizeSpaces(turnedOnSpaces);
 
+  // Grab Workpoint Info
+  const workpointCategories = []
+
+  let hasWorkpoints = true
+  
+  if (!scenario.workpoints) {
+    scenario.workpoints = new Map();
+    hasWorkpoints = false
+  }
+
+  if (hasWorkpoints) {
+    scenario.spaces.forEach(space => {
+      let efficiency = 100;
+      let workpointCoverageIndex = 20;
+      let useCoverage = true;
+      if (space.onByDefault && space.seats) {
+        if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
+          console.log("Category not yet in categories array")
+          if (scenario.workpoints.has(space.category)) {
+            efficiency = scenario.workpoints.get(space.category).efficiency 
+            workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex,
+            useCoverage = scenario.workpoints.get(space.category).useCoverage 
+          }
+
+          if (space.allocationMethod === "Advanced") {
+            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+          } else {
+            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+          }
+        } else {
+          if (space.allocationMethod === "Advanced") {
+            workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+          } else {
+            workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+          }
+        }
+      }
+    })
+  }
+
   // console.log("Category Order:")
   // console.log(scenario.categoryOrder)
 
@@ -7740,7 +7821,11 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
     categoriesWithAllOff, 
     usingSpecialtyAllocation, 
     specialtyAllocationSpaces, 
-    programHelper
+    programHelper,
+    workpointCategories,
+    percentAssigned: scenario.defaultSeating.percentAssigned,
+    planningMethodology: scenario.designAssumptions.planningMethodology,
+    planningShowUpRate: scenario.designAssumptions.planningShowUpRate
   });
 }));
 
@@ -11107,13 +11192,13 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn
   }
 
   if (project.master === true) {
-    res.redirect(`/user/assumptions/presets/${scenarioId}`)
+    return res.redirect(`/user/assumptions/presets/${scenarioId}`)
   }
 
   if (scenario.flow === 'Headcount') {
-    res.redirect(`/user/projects/${project._id}/scenarios/${scenarioId}/headcount/seats`)
+    return res.redirect(`/user/projects/${project._id}/scenarios/${scenarioId}/headcount/seats`)
   } else {
-    res.redirect(`/user/projects/${project._id}/scenarios/${scenarioId}/area`)
+    return res.redirect(`/user/projects/${project._id}/scenarios/${scenarioId}/area`)
   }
 }))
 
@@ -11459,7 +11544,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistr
     return res.json({ status: "error", message: "Scenario not found" });
   }
   
-  res.render("user/occupancyPlanner/betaDistribution.ejs", { scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', policySurvey: scenario.policySurvey });
+  res.render("user/occupancyPlanner/betaDistribution.ejs", { scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', policySurvey: scenario.policySurvey, planningMethodology: scenario.designAssumptions.planningMethodology });
 }))
 
 //// Save Beta Distribution Inputs
@@ -11568,7 +11653,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedI
   // console.log("******************************")
   // console.log("Policy Survey Inputs On Render: ", scenario.policySurvey.inputs)
   
-  res.render("user/occupancyPlanner/peakAttendance.ejs", { scenarioId, policySurvey: scenario.policySurvey });
+  res.render("user/occupancyPlanner/peakAttendance.ejs", { scenarioId, policySurvey: scenario.policySurvey, planningMethodology: scenario.designAssumptions.planningMethodology });
 }))
 
 app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -11653,7 +11738,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
 
   const weightedAverageDays = (0 * zeroDays / 100 + 1 * oneDay / 100 + 2 * twoDays / 100 + 3 * threeDays / 100 + 4 * fourDays / 100 + 5 * fiveDays / 100).toFixed(2)
   
-  res.render("user/occupancyPlanner/empSeg_specDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays });
+  res.render("user/occupancyPlanner/empSeg_specDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays, planningMethodology: scenario.designAssumptions.planningMethodology });
 }))
 
 // Save Assumptions, Return Sharing Ratio
@@ -12234,7 +12319,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
   const sharingRatio = (1 / (max / 100)).toFixed(2)
 
   const outputData = {
-    max,
+    max: Math.round(max),
     sharingRatio,
     mon: Math.round(expShowUpMon),
     tues: Math.round(expShowUpTues),
@@ -12266,7 +12351,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentati
 
   const weightedAverageDays = (0 * zeroDays / 100 + 1 * oneDay / 100 + 2 * twoDays / 100 + 3 * threeDays / 100 + 4 * fourDays / 100 + 5 * fiveDays / 100).toFixed(2)
   
-  res.render("user/occupancyPlanner/empSeg_minDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays });
+  res.render("user/occupancyPlanner/empSeg_minDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays, planningMethodology: scenario.designAssumptions.planningMethodology });
 }))
 
 // Save Assumptions, Return Sharing Ratio
@@ -12414,7 +12499,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentati
   const sharingRatio = (1 / (expShowUpMiddle / 100)).toFixed(2)
 
   const outputData = {
-    max: expShowUpMiddle,
+    max: Math.round(expShowUpMiddle),
     sharingRatio,
     mon: Math.round(expShowUpMon),
     tues: Math.round(expShowUpTues),
@@ -12457,7 +12542,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSe
   console.log("Policy Survey:")
   console.log(scenario.policySurvey)
   
-  res.render("user/occupancyPlanner/empSeg_specDaysMinDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays, maxSpecifiedDays });
+  res.render("user/occupancyPlanner/empSeg_specDaysMinDays.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays, maxSpecifiedDays, planningMethodology: scenario.designAssumptions.planningMethodology });
 }))
 
 
@@ -13298,7 +13383,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employ
   const sharingRatio = (1 / (max / 100)).toFixed(2)
 
   const outputData = {
-    max,
+    max: Math.round(max),
     sharingRatio,
     mon: Math.round(expShowUpMon),
     tues: Math.round(expShowUpTues),
@@ -13336,7 +13421,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
 
   const weightedAverageDays = (0 * zeroDays / 100 + 1 * oneDay / 100 + 2 * twoDays / 100 + 3 * threeDays / 100 + 4 * fourDays / 100 + 5 * fiveDays / 100).toFixed(2)
 
-  res.render("user/occupancyPlanner/empSeg_empChoice.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays });
+  res.render("user/occupancyPlanner/empSeg_empChoice.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays, planningMethodology: scenario.designAssumptions.planningMethodology });
 }))
 
 app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employeeSegmentation/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -13434,13 +13519,14 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
 
   // Find the max show-up dotw
   const max = Math.max(expShowUpMon, expShowUpTues, expShowUpWed, expShowUpThur, expShowUpFri)
-  // console.log(max)
+  console.log("Max: ", max)
 
   // Use show-up to calculate sharing ratio
   const sharingRatio = (1 / (max / 100)).toFixed(2)
 
   const outputData = {
     max,
+    planningShowUpRate: Math.round(max),
     sharingRatio,
     mon: Math.round(expShowUpMon),
     tues: Math.round(expShowUpTues),
@@ -13567,8 +13653,116 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLogge
 
   // }
 
+  console.log("Project found: ", project)
+
   // Part 2 Redirect to either preset page or assumption page
   res.json({ status: "success", projectId: project._id, isMasterProject: project.master === true, flow: scenario.flow });
+}));
+
+//// Save planning show-up to scenario object
+//// Save sharing ratio to scenario object
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePlanningShowUp", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  
+  // Find the master scenario
+  let scenario = await Scenario.findById(scenarioId);
+
+  if (!scenario) {
+    return res.json({ status: "error", message: "Scenario not found" });
+  }
+
+  console.log("Body: ", req.body);
+  const {planningShowUp} = req.body;
+
+  scenario.designAssumptions.planningShowUpRate = planningShowUp;
+
+
+
+  if (scenario.workpoints.get("Individual").useCoverage === true) {
+    const dsr = Math.max(1,Math.round(1 / (((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (Number(planningShowUp) / 100)) * 100) / 100);
+    scenario.defaultSeating.dsr = dsr
+
+    console.log("DSR: ", dsr)
+  } else {
+    console.log("Not using coverage for individual")
+  }
+
+  await scenario.save();
+
+  // Check to see if these are an assumption preset or a scenario, if scenario calc program
+  const userId = req.user._id;
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+
+  const presets = account.assumptions.scenarios     
+  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+  if (!isAssumptionPreset) {
+    if (scenario.flow === "Area") {
+      scenario = await Scenario.findById(scenarioId)
+
+      const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+      const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+      scenario = await Scenario.findById(scenarioId)
+
+      scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+      scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+      scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+      scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+      scenario.summaryStats.offices.shared = offices.shared.totalQty;
+      scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+      scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+      scenario.summaryStats.openCollabs.settings = openCollab.qty
+      scenario.summaryStats.openCollabs.seats = openCollab.seats
+      
+      scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+      await scenario.save();
+    } else {
+      scenario = await Scenario.findById(scenarioId).populate("departments");
+      await departments.setupDepartmentSeats(scenario.departments, scenario);
+      await scenario.save();
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
+  } else {
+    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+  }
+
+  const project = await Project.findOne({ scenarios: scenarioId });
+
+  // console.log("Project found: ", project)
+
+  console.log("Project ID: ", project ? project._id.toString() : "No project found")
+  
+  if (!project) {
+    req.flash('error', 'Project not found.');
+    return res.redirect('/user/projects');
+  }
+
+  // if (project.master === true) {
+  //   res.redirect(`/user/assumptions/presets/${scenarioId}`)
+  // } else {
+  //   if (scenario.flow === "Headcount") {
+  //     res.redirect(`user/projects/${project._id}/scenarios/${scenarioId}/headcount/seats`)
+  //   } else {
+  //     res.redirect(`user/projects/${project._id}/scenarios/${scenarioId}/area/assumptions`)
+  //   } 
+
+  // }
+
+  // Part 2 Redirect to either preset page or assumption page
+  res.json({ status: "success", projectId: project._id.toString(), isMasterProject: project.master === true, flow: scenario.flow });
 }));
 
 ///////////////////////
@@ -14800,14 +14994,11 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
     scenario.workpoints = new Map();
   }
 
+  // Get legacy assumptions for baseline
   let dsr = scenario.defaultSeating.dsr;
   const percentAssigned = scenario.defaultSeating.percentAssigned;
-  let dsrTotalPop = 1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr);
+  // let dsrTotalPop = 1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr);
   let collaborationRatio = scenario.designAssumptions.targetCollaborationRatio;
-
-  console.log("DSR: ", dsr)
-  console.log("DSR Total Pop: ", dsrTotalPop)
-  console.log("Collaboration Ratio: ", collaborationRatio)
 
   categories.forEach(cat => {
     const { category, useCoverage, workpointCoverage, workpointEfficiency } = cat
@@ -14834,7 +15025,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
     dsr = Math.round(1 / (((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (Number(planningShowUp) / 100)) * 100) / 100
     // scenario.defaultSeating.dsr = dsr
     
-    dsrTotalPop = Math.round(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr) * 100) / 100;
+    // dsrTotalPop = Math.round(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr) * 100) / 100;
   } else {
     console.log("Not using coverage for individual")
   }
@@ -14859,6 +15050,73 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
 
   res.json({status: "success"})
 }))
+
+app.put('/api/scenarios/:scenarioId/updateAllocationTypes', checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+    const { scenarioId } = req.params;
+    const { changes } = req.body;
+    
+    if (!changes || !Array.isArray(changes) || changes.length === 0) {
+      return res.status(400).json({ success: false, message: 'Invalid or missing changes data' });
+    }
+    
+    // Find the scenario
+    const scenario = await Scenario.findById(scenarioId);
+    if (!scenario) {
+      return res.status(404).json({ success: false, message: 'Scenario not found' });
+    }
+    
+    // Process each change
+    changes.forEach(change => {
+      const { spaceId, allocationType } = change;
+      const space = scenario.spaces.id(spaceId);
+      
+      if (space) {
+        space.allocationMethod = allocationType;
+      }
+    });
+    
+    // Save the updated scenario
+    await scenario.save();
+    
+    res.json({ success: true, message: 'Allocation types updated successfully' });
+  })
+);
+
+// Update space compositions (for workpoint allocation)
+app.put('/api/scenarios/:scenarioId/updateCompositions', checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+    const { scenarioId } = req.params;
+    const { category, compositions } = req.body;
+    
+    if (!category || !compositions || !Array.isArray(compositions) || compositions.length === 0) {
+      return res.status(400).json({ success: false, message: 'Invalid or missing data' });
+    }
+    
+    // Find the scenario
+    const scenario = await Scenario.findById(scenarioId);
+    if (!scenario) {
+      return res.status(404).json({ success: false, message: 'Scenario not found' });
+    }
+    
+    // Process each composition update
+    compositions.forEach(comp => {
+      const { spaceId, value } = comp;
+      const space = scenario.spaces.id(spaceId);
+      
+      if (space) {
+        space.composition = value;
+      }
+    });
+    
+    // Save the updated scenario
+    await scenario.save();
+    
+    res.json({ 
+      success: true, 
+      message: 'Compositions updated successfully',
+      category
+    });
+  })
+);
 
 /////////////////////////////
 

@@ -749,466 +749,978 @@ function updateLevelOfSharing(value) {
 // *************************
 
   // Remove Space From Scenario
-  function toggleOnByDefault(spaceId) {
-    if (!beginOperation()) {
-      // If beginOperation returns false, it means an operation is already in progress.
-      return;
-    }
-    showAlert('Updating...', 'primary', true);
-    console.log("Hit remove space from scenario **********");
-    let collaborationAllocation = '';
-    fetch(`/api/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/removeSpaceFromScenario`, {
-        method: 'PUT'
-    })
-    .then(response => {
-      if (!response.ok) {
-        throw new Error('Network response was not ok');
-      }
-      return response.json();
-    })
-    .then(data => {
-        showAlert('Scenario assumption updated successfully', 'success');
-        console.log("First get")
-        // Initial fetch to potentially allow backend processes to complete
-        const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/area`;
-        return fetch(urlGet, {
-            method: 'GET',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
-            }
-        });
-    })
-    .then(response => response.json()) // Assuming this fetch is successful but might not get the latest
-    .then(data => {
-        // Optional: process or log the first GET request data
-        console.log("Second get")
-        // Second fetch, hoping backend processing has completed
-        return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/area`, {
-            method: 'GET',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        });
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        return response.json(); // This fetch should have the latest data
-    })
-    .then(areaData => {
+  // Old:
+  // function toggleOnByDefault(spaceId) {
+  //   if (!beginOperation()) {
+  //     // If beginOperation returns false, it means an operation is already in progress.
+  //     return;
+  //   }
+  //   showAlert('Updating...', 'primary', true);
+  //   console.log("Hit remove space from scenario **********");
+  //   let collaborationAllocation = '';
+  //   fetch(`/api/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/removeSpaceFromScenario`, {
+  //       method: 'PUT'
+  //   })
+  //   .then(response => {
+  //     if (!response.ok) {
+  //       throw new Error('Network response was not ok');
+  //     }
+  //     return response.json();
+  //   })
+  //   .then(data => {
+  //       showAlert('Scenario assumption updated successfully', 'success');
+  //       console.log("First get")
+  //       // Initial fetch to potentially allow backend processes to complete
+  //       const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/area`;
+  //       return fetch(urlGet, {
+  //           method: 'GET',
+  //           headers: {
+  //               'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
+  //           }
+  //       });
+  //   })
+  //   .then(response => response.json()) // Assuming this fetch is successful but might not get the latest
+  //   .then(data => {
+  //       // Optional: process or log the first GET request data
+  //       console.log("Second get")
+  //       // Second fetch, hoping backend processing has completed
+  //       return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/area`, {
+  //           method: 'GET',
+  //           headers: {
+  //               'X-Requested-With': 'XMLHttpRequest'
+  //           }
+  //       });
+  //   })
+  //   .then(response => {
+  //       if (!response.ok) {
+  //           throw new Error('Network response was not ok');
+  //       }
+  //       return response.json(); // This fetch should have the latest data
+  //   })
+  //   .then(areaData => {
 
-      console.log("AREA DATA RECEIVED", areaData);
-      document.getElementById('actualAreaDisplay').textContent = `${Math.round(areaData.dynamicArea).toLocaleString("en-US")} ${areaData.unitOfMeasurement === "Square Feet" ? 'RSF' : 'RSqM'}`;
+  //     console.log("AREA DATA RECEIVED", areaData);
+  //     document.getElementById('actualAreaDisplay').textContent = `${Math.round(areaData.dynamicArea).toLocaleString("en-US")} ${areaData.unitOfMeasurement === "Square Feet" ? 'RSF' : 'RSqM'}`;
       
-      let estimatedFloors;
-      if (Math.ceil(areaData.dynamicArea / areaPerFloor) > Math.floor(areaData.dynamicArea / areaPerFloor)) {
-        if (Math.floor(areaData.dynamicArea / areaPerFloor) === 0) {
-          estimatedFloors = "Estimated Number of Floors: 1";
-        } else {
-          estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)} - ${Math.ceil(areaData.dynamicArea / areaPerFloor)}`;
-        }
-      } else {
-        estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)}`;
-      }
+  //     let estimatedFloors;
+  //     if (Math.ceil(areaData.dynamicArea / areaPerFloor) > Math.floor(areaData.dynamicArea / areaPerFloor)) {
+  //       if (Math.floor(areaData.dynamicArea / areaPerFloor) === 0) {
+  //         estimatedFloors = "Estimated Number of Floors: 1";
+  //       } else {
+  //         estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)} - ${Math.ceil(areaData.dynamicArea / areaPerFloor)}`;
+  //       }
+  //     } else {
+  //       estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)}`;
+  //     }
 
-      document.getElementById("estNumFloors").textContent = estimatedFloors;
+  //     document.getElementById("estNumFloors").textContent = estimatedFloors;
 
-      document.getElementById('projectedHeadcountDisplay').textContent = `${areaData.dynamicHeadcount} people | ${areaData.totalSeats} Seats`;
+  //     document.getElementById('projectedHeadcountDisplay').textContent = `${areaData.dynamicHeadcount} people | ${areaData.totalSeats} Seats`;
       
-      collaborationAllocation = areaData.collaborationAllocation;
+  //     collaborationAllocation = areaData.collaborationAllocation;
 
-      if (collaborationAllocation === "Target Collaboration Ratio") {
+  //     if (collaborationAllocation === "Target Collaboration Ratio") {
       
-        // Recreate Tables
-        updateMeetingRoomsTable(areaData.meetingRooms)
-        updateOpenCollabTable(areaData.openCollab)
+  //       // Recreate Tables
+  //       updateMeetingRoomsTable(areaData.meetingRooms)
+  //       updateOpenCollabTable(areaData.openCollab)
 
-        // Add the event listeners back to new table
-        updateInputEventListeners();
-      }
-    })
-    .then(data => {
-      // console.log("Getting Space Info")
+  //       // Add the event listeners back to new table
+  //       updateInputEventListeners();
+  //     }
+  //   })
+  //   .then(data => {
+  //     // console.log("Getting Space Info")
       
-      return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/categorySpaces/${spaceId}`, {
-          method: 'GET',
-          headers: {
-              'X-Requested-With': 'XMLHttpRequest'
-          }
-      });
-    })
-    .then(response => {
-        if (!response.ok) {
-          throw new Error('Network response was not ok');
-        }
-        return response.json(); // This fetch should have the latest data
-    })
-    .then(categorySpaces => {
-      const space = categorySpaces.space
-      console.log("Space: ", space)
+  //     return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/categorySpaces/${spaceId}`, {
+  //         method: 'GET',
+  //         headers: {
+  //             'X-Requested-With': 'XMLHttpRequest'
+  //         }
+  //     });
+  //   })
+  //   .then(response => {
+  //       if (!response.ok) {
+  //         throw new Error('Network response was not ok');
+  //       }
+  //       return response.json(); // This fetch should have the latest data
+  //   })
+  //   .then(categorySpaces => {
+  //     const space = categorySpaces.space
+  //     console.log("Space: ", space)
 
-      const allocationUnit = space.usePrimary ? space.primaryAllocation.allocationUnit : space.alternativeAllocation.allocationUnit;
+  //     const allocationUnit = space.usePrimary ? space.primaryAllocation.allocationUnit : space.alternativeAllocation.allocationUnit;
 
-      console.log("Allocation Unit: ", allocationUnit)
+  //     console.log("Allocation Unit: ", allocationUnit)
 
-      if (allocationUnit === 'specific departments') {
-        addSpaceToSpecialtyAllocationSpaces(space);
-        prepareSpecialtySpaceModal();
-        specialtySpaceModal.show();
-      }
+  //     if (allocationUnit === 'specific departments') {
+  //       addSpaceToSpecialtyAllocationSpaces(space);
+  //       prepareSpecialtySpaceModal();
+  //       specialtySpaceModal.show();
+  //     }
 
-      const spaces = categorySpaces.spaces
+  //     const spaces = categorySpaces.spaces
       
-      // console.log("categorySpaces")
-      // console.log(categorySpaces)
+  //     // console.log("categorySpaces")
+  //     // console.log(categorySpaces)
 
-      // console.log("spaces:")
-      // console.log(spaces)
+  //     // console.log("spaces:")
+  //     // console.log(spaces)
 
-      // Update Category Total for Card
-      let categoryTotalId = `categoryTotal-${space.category.replace(/\s+/g, '-')}`;
-      let categoryTotalElement = document.getElementById(categoryTotalId);
-      if (categoryTotalElement) {
-        categoryTotalElement.innerText = categorySpaces.categoryTotal.toLocaleString("en-us");
-      }
+  //     // Update Category Total for Card
+  //     let categoryTotalId = `categoryTotal-${space.category.replace(/\s+/g, '-')}`;
+  //     let categoryTotalElement = document.getElementById(categoryTotalId);
+  //     if (categoryTotalElement) {
+  //       categoryTotalElement.innerText = categorySpaces.categoryTotal.toLocaleString("en-us");
+  //     }
 
-      if (space.onByDefault === true) {
-        // Remove space from turned off spaces:
-        const spaceListGroupItemId = `space-${space._id}`;
-        const spaceElementToRemove = document.getElementById(spaceListGroupItemId);
-        spaceElementToRemove.remove();
+  //     if (space.onByDefault === true) {
+  //       // Remove space from turned off spaces:
+  //       const spaceListGroupItemId = `space-${space._id}`;
+  //       const spaceElementToRemove = document.getElementById(spaceListGroupItemId);
+  //       spaceElementToRemove.remove();
         
-        // Find the list group for said category
-        let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
-        let olElement = document.getElementById(olId);
+  //       // Find the list group for said category
+  //       let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
+  //       let olElement = document.getElementById(olId);
 
-        let cardId = `card-${space.category.replace(/\s+/g, '-')}`;
-        let cardElement = document.getElementById(cardId);
+  //       let cardId = `card-${space.category.replace(/\s+/g, '-')}`;
+  //       let cardElement = document.getElementById(cardId);
 
-        // console.log("olElement")
-        // console.log(olElement)
+  //       // console.log("olElement")
+  //       // console.log(olElement)
 
-        // If the category already had spaces, then it had a card, thus this would be true
-        // If not, then we need to create the card
-        if (cardElement) {
-          olElement.remove();
+  //       // If the category already had spaces, then it had a card, thus this would be true
+  //       // If not, then we need to create the card
+  //       if (cardElement) {
+  //         olElement.remove();
 
-          let newOlElement = document.createElement('ol');
-          newOlElement.className = 'list-group';
-          newOlElement.id = olId;
-          newOlElement.style.overflowY = 'auto';
-          newOlElement.style.minHeight = '350px';
-          newOlElement.style.maxHeight = '350px';
+  //         let newOlElement = document.createElement('ol');
+  //         newOlElement.className = 'list-group';
+  //         newOlElement.id = olId;
+  //         newOlElement.style.overflowY = 'auto';
+  //         newOlElement.style.minHeight = '350px';
+  //         newOlElement.style.maxHeight = '350px';
 
-          if (spaces.noSubcategory && spaces.noSubcategory.length) {
-            spaces.noSubcategory.forEach(space => {
-              let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
-              newOlElement.appendChild(spaceElement);
-            });
-          }
+  //         if (spaces.noSubcategory && spaces.noSubcategory.length) {
+  //           spaces.noSubcategory.forEach(space => {
+  //             let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
+  //             newOlElement.appendChild(spaceElement);
+  //           });
+  //         }
 
-          // Do any spaces in space category have subcategories?
-          let hasSubcategories = false;
-          // Iterate over the keys of the output object
-          Object.keys(spaces).forEach(key => {
-            // Check if the current key is not 'noSubcategory'
-            if (key !== 'noSubcategory') {
-              hasSubcategories = true;
-            }
-          });
+  //         // Do any spaces in space category have subcategories?
+  //         let hasSubcategories = false;
+  //         // Iterate over the keys of the output object
+  //         Object.keys(spaces).forEach(key => {
+  //           // Check if the current key is not 'noSubcategory'
+  //           if (key !== 'noSubcategory') {
+  //             hasSubcategories = true;
+  //           }
+  //         });
 
-          if (hasSubcategories) {
+  //         if (hasSubcategories) {
             
-            Object.entries(spaces).forEach(([subcategory, spaces]) => {
-              if (subcategory.length > 0 && subcategory !== "noSubcategory"){
-                // Create Subcategory Header inside an <li> tag
-                let subcategoryListItem = document.createElement('li');
-                subcategoryListItem.className = 'subcategory-header';
+  //           Object.entries(spaces).forEach(([subcategory, spaces]) => {
+  //             if (subcategory.length > 0 && subcategory !== "noSubcategory"){
+  //               // Create Subcategory Header inside an <li> tag
+  //               let subcategoryListItem = document.createElement('li');
+  //               subcategoryListItem.className = 'subcategory-header';
             
-                let subcategoryHeader = document.createElement('h5');
-                subcategoryHeader.className = 'ms-4 mt-3';
-                subcategoryHeader.innerText = subcategory;
+  //               let subcategoryHeader = document.createElement('h5');
+  //               subcategoryHeader.className = 'ms-4 mt-3';
+  //               subcategoryHeader.innerText = subcategory;
                 
-                // Append the <h5> to the <li>
-                subcategoryListItem.appendChild(subcategoryHeader);
+  //               // Append the <h5> to the <li>
+  //               subcategoryListItem.appendChild(subcategoryHeader);
                 
-                // Append the <li> to the <ol>
-                newOlElement.appendChild(subcategoryListItem);
-              }
-              spaces.forEach(space => {
-                if (space.subcategory.length > 0) {
-                  let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
-                  newOlElement.appendChild(spaceElement);
-                }
-              })
-            });      
-          }
+  //               // Append the <li> to the <ol>
+  //               newOlElement.appendChild(subcategoryListItem);
+  //             }
+  //             spaces.forEach(space => {
+  //               if (space.subcategory.length > 0) {
+  //                 let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
+  //                 newOlElement.appendChild(spaceElement);
+  //               }
+  //             })
+  //           });      
+  //         }
 
-          // Add the new ol in replacement of the old:
-          cardElement.insertBefore(newOlElement, cardElement.firstElementChild.nextElementSibling)
-        } else {
-          console.log("Need to create a category card")
-          // Remove accordion section for this category from turnedOffSpaces
-          const turnedOffAccordion = document.getElementById(`turnedOffAccordion-${categorySpaces.category.replace(/\s+/g, '-')}`)
-          turnedOffAccordion.remove();
+  //         // Add the new ol in replacement of the old:
+  //         cardElement.insertBefore(newOlElement, cardElement.firstElementChild.nextElementSibling)
+  //       } else {
+  //         console.log("Need to create a category card")
+  //         // Remove accordion section for this category from turnedOffSpaces
+  //         const turnedOffAccordion = document.getElementById(`turnedOffAccordion-${categorySpaces.category.replace(/\s+/g, '-')}`)
+  //         turnedOffAccordion.remove();
 
-          let newCategoryCard = document.createElement('div');
-          newCategoryCard.className = 'col-xl-4 col-lg-6 col-12';
-          newCategoryCard.id = `parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`
-          newCategoryCard.innerHTML = `
-            <div class="card mb-4 categoryCard" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}"  id="card-${categorySpaces.category.replace(/\s+/g, '-')}">
-              <div class="card-header color-cycle-header">
-                <div class="row">
-                  <div class="col-10 categoryCardHeader" >
-                    <span class="h4 m-0 p-0 ">${categorySpaces.category}</span> <span id="categoryTotal-${categorySpaces.category.replace(/\s+/g, '-')}">${categorySpaces.categoryTotal.toLocaleString("en-us")}</span> ${unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
-                  </div>
-                  <div class="col-2 d-flex justify-content-end align-items-center">
-                    <button class="btn btn-light btn-sm customizeColor" type="button" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}" categoryColor="none" >
-                        <i style="color: darkgrey;" class="fa-solid fa-palette"></i>
-                    </button>
+  //         let newCategoryCard = document.createElement('div');
+  //         newCategoryCard.className = 'col-xl-4 col-lg-6 col-12';
+  //         newCategoryCard.id = `parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`
+  //         newCategoryCard.innerHTML = `
+  //           <div class="card mb-4 categoryCard" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}"  id="card-${categorySpaces.category.replace(/\s+/g, '-')}">
+  //             <div class="card-header color-cycle-header">
+  //               <div class="row">
+  //                 <div class="col-10 categoryCardHeader" >
+  //                   <span class="h4 m-0 p-0 ">${categorySpaces.category}</span> <span id="categoryTotal-${categorySpaces.category.replace(/\s+/g, '-')}">${categorySpaces.categoryTotal.toLocaleString("en-us")}</span> ${unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
+  //                 </div>
+  //                 <div class="col-2 d-flex justify-content-end align-items-center">
+  //                   <button class="btn btn-light btn-sm customizeColor" type="button" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}" categoryColor="none" >
+  //                       <i style="color: darkgrey;" class="fa-solid fa-palette"></i>
+  //                   </button>
 
-                  </div>
-                </div>
-              </div>  
-              <ol class="list-group" id="list-group-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 350px; max-height: 350px">
+  //                 </div>
+  //               </div>
+  //             </div>  
+  //             <ol class="list-group" id="list-group-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 350px; max-height: 350px">
                 
-              </ol>
+  //             </ol>
               
-              <a 
-              data-bs-toggle="collapse"
-              href="#collapse-${categorySpaces.category.replace(/\s+/g, '-')}" 
-              role="button" 
-              aria-expanded="false" 
-              data-category-id="${categorySpaces.category.replace(/\s+/g, '-')}"
-              class="card-footer custom-link color-cycle-footer text-center text-body-secondary show-off-spaces-link">
-              <span class="categoryCardFooter">Show turned off spaces</span> 
-              </a>
+  //             <a 
+  //             data-bs-toggle="collapse"
+  //             href="#collapse-${categorySpaces.category.replace(/\s+/g, '-')}" 
+  //             role="button" 
+  //             aria-expanded="false" 
+  //             data-category-id="${categorySpaces.category.replace(/\s+/g, '-')}"
+  //             class="card-footer custom-link color-cycle-footer text-center text-body-secondary show-off-spaces-link">
+  //             <span class="categoryCardFooter">Show turned off spaces</span> 
+  //             </a>
               
-              <div class="collapse" id="collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
-                  <ol class="list-group" id="turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 200px; max-height: 200px">
+  //             <div class="collapse" id="collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
+  //                 <ol class="list-group" id="turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 200px; max-height: 200px">
                     
-                  </ol>
-              </div>
-            </div>
-            `;
+  //                 </ol>
+  //             </div>
+  //           </div>
+  //           `;
 
-          categoryRow.appendChild(newCategoryCard);
+  //         categoryRow.appendChild(newCategoryCard);
 
           
 
-          const turnedOffSpaceCollapse = document.getElementById(`turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}`)
+  //         const turnedOffSpaceCollapse = document.getElementById(`turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}`)
           
-          if (categorySpaces.turnedOffSpaces.length > 0) {
-            categorySpaces.turnedOffSpaces.forEach(space => {
-              const newTurnedOffSpace = document.createElement('li');
-              newTurnedOffSpace.classList = "list-group-item"
-              newTurnedOffSpace.id = `space-${space.id}`;
-              newTurnedOffSpace.innerHTML = `
-                <div class="ms-2">
-                  <div class="row">
-                    <div class="col-10">
-                      <a class="h6 fw-bold" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space.id}">${space.name}</a>
-                      <span>${space.size && space.size.size ? space.size.size.toLocaleString("en-US") : "N/A"} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? "| " + space.seats + " seats" : ''}</span>
-                      <div class="mt-0 mb-1">
-                        ${space.subcategory ? `
-                          <span class="badge text-bg-light">${space.subcategory.length > 0 ? space.subcategory : ''}</span>
-                        ` : ''}
-                        ${space.style ? `
-                          <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
-                        ` : ''}
-                        ${space.size.dimension ? `
-                          <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>  
-                        ` : ''}
-                      </div>
-                    </div>
-                    <div class="col-2 d-flex justify-content-end align-items-center">
-                      <i class="fa-solid fa-circle-plus removeSpace" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Add space to scenario" data-space-id="${space.id}"></i>
-                    </div>
-                  </div>
-                </div>
-              `;             
+  //         if (categorySpaces.turnedOffSpaces.length > 0) {
+  //           categorySpaces.turnedOffSpaces.forEach(space => {
+  //             const newTurnedOffSpace = document.createElement('li');
+  //             newTurnedOffSpace.classList = "list-group-item"
+  //             newTurnedOffSpace.id = `space-${space.id}`;
+  //             newTurnedOffSpace.innerHTML = `
+  //               <div class="ms-2">
+  //                 <div class="row">
+  //                   <div class="col-10">
+  //                     <a class="h6 fw-bold" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space.id}">${space.name}</a>
+  //                     <span>${space.size && space.size.size ? space.size.size.toLocaleString("en-US") : "N/A"} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? "| " + space.seats + " seats" : ''}</span>
+  //                     <div class="mt-0 mb-1">
+  //                       ${space.subcategory ? `
+  //                         <span class="badge text-bg-light">${space.subcategory.length > 0 ? space.subcategory : ''}</span>
+  //                       ` : ''}
+  //                       ${space.style ? `
+  //                         <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
+  //                       ` : ''}
+  //                       ${space.size.dimension ? `
+  //                         <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>  
+  //                       ` : ''}
+  //                     </div>
+  //                   </div>
+  //                   <div class="col-2 d-flex justify-content-end align-items-center">
+  //                     <i class="fa-solid fa-circle-plus removeSpace" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Add space to scenario" data-space-id="${space.id}"></i>
+  //                   </div>
+  //                 </div>
+  //               </div>
+  //             `;             
 
-              const removeSpace = newTurnedOffSpace.querySelector('.removeSpace');
-              if (removeSpace) {
-                console.log("Adding event listener to test")
-                removeSpace.addEventListener('click', function() {
-                  toggleOnByDefault(space.id);
-                });
-              }
+  //             const removeSpace = newTurnedOffSpace.querySelector('.removeSpace');
+  //             if (removeSpace) {
+  //               console.log("Adding event listener to test")
+  //               removeSpace.addEventListener('click', function() {
+  //                 toggleOnByDefault(space.id);
+  //               });
+  //             }
 
-              turnedOffSpaceCollapse.appendChild(newTurnedOffSpace)
+  //             turnedOffSpaceCollapse.appendChild(newTurnedOffSpace)
 
               
-            })
-          }
+  //           })
+  //         }
 
-          let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
+  //         let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
 
-          let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
-          olElement = document.getElementById(olId);
-          olElement.appendChild(spaceElement);
+  //         let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
+  //         olElement = document.getElementById(olId);
+  //         olElement.appendChild(spaceElement);
           
-          // These make sure the turned off spaces accordion is at the bottom
-          turnedOffCategories.remove();
-          categoryRow.appendChild(turnedOffCategories)
-        }
-      } else {
-        // If all spaces are turned off, we need to add the category to the turned off spaces collapse containers
-        if (categorySpaces.allOff === true) {
-          const parentCategoryCard = document.getElementById(`parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`)
-          parentCategoryCard.remove()
+  //         // These make sure the turned off spaces accordion is at the bottom
+  //         turnedOffCategories.remove();
+  //         categoryRow.appendChild(turnedOffCategories)
+  //       }
+  //     } else {
+  //       // If all spaces are turned off, we need to add the category to the turned off spaces collapse containers
+  //       if (categorySpaces.allOff === true) {
+  //         const parentCategoryCard = document.getElementById(`parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`)
+  //         parentCategoryCard.remove()
           
-          // Make sure the turned off categories card is visible
-          turnedOffCategories.classList.remove('d-none');
-          const categoryAccordion = document.getElementById('categoryAccordion')
+  //         // Make sure the turned off categories card is visible
+  //         turnedOffCategories.classList.remove('d-none');
+  //         const categoryAccordion = document.getElementById('categoryAccordion')
 
-          // Create the accordion item for the new turned off category
-          const newAccordionItem = document.createElement('div')
-          newAccordionItem.classList = 'accordion-item'
-          newAccordionItem.id = `turnedOffAccordion-${categorySpaces.category.replace(/\s+/g, '-')}`
-          newAccordionItem.innerHTML = `
-            <h2 class="accordion-header">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" aria-expanded="false" aria-controls="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
-                  ${categorySpaces.category}
-                </button>
-            </h2>
-            <div id="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" class="accordion-collapse collapse" data-bs-parent="#accordionFlushExample">
-                <div class="accordion-body p-0">
-                  <ol class="list-group" style="overflow-y: auto; min-height: 200px; max-height: 335px" id="turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}">
+  //         // Create the accordion item for the new turned off category
+  //         const newAccordionItem = document.createElement('div')
+  //         newAccordionItem.classList = 'accordion-item'
+  //         newAccordionItem.id = `turnedOffAccordion-${categorySpaces.category.replace(/\s+/g, '-')}`
+  //         newAccordionItem.innerHTML = `
+  //           <h2 class="accordion-header">
+  //               <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" aria-expanded="false" aria-controls="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
+  //                 ${categorySpaces.category}
+  //               </button>
+  //           </h2>
+  //           <div id="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" class="accordion-collapse collapse" data-bs-parent="#accordionFlushExample">
+  //               <div class="accordion-body p-0">
+  //                 <ol class="list-group" style="overflow-y: auto; min-height: 200px; max-height: 335px" id="turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}">
                     
-                  </ol>
-                </div>
-            </div>
-          `
-          // Add the new accordion item to the turned off category accordion
-          categoryAccordion.appendChild(newAccordionItem)
+  //                 </ol>
+  //               </div>
+  //           </div>
+  //         `
+  //         // Add the new accordion item to the turned off category accordion
+  //         categoryAccordion.appendChild(newAccordionItem)
 
-          // Make sure we can access this accordion item... this may be redundant
-          const accordionItem = document.getElementById(`turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}`)
+  //         // Make sure we can access this accordion item... this may be redundant
+  //         const accordionItem = document.getElementById(`turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}`)
 
-          // For each space in this category, add a li for it
-          categorySpaces.turnedOffSpaces.forEach(space => {
-            const turnedOffSpace = document.createElement('li') 
-            turnedOffSpace.classList = "list-group-item"
-            turnedOffSpace.id = `space-${space.id}`
-            turnedOffSpace.innerHTML = `
-              <div class="ms-2">
-                <div class="row">
-                  <div class="col-10">
-                    <span class="h6 fw-bold">${space.name}</span>
-                    <span>${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? "| " + space.seats + " seats" : ''}</span>
-                    ${space.style && space.size.dimension ? `
-                        <div class="mt-0 mb-1">
-                          <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
-                          <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>
-                        </div>
-                      ` : space.style ? `
-                        <div class="mt-0 mb-1">
-                          <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
-                        </div>
-                      ` : space.size.dimension ? `
-                        <div class="mt-0 mb-1">
-                          <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>
-                        </div>
-                      ` : ``
-                    }
-                  </div>  
-                  <div class="col-2 d-flex justify-content-end align-items-center">
-                    <i class="fa-solid fa-circle-plus removeSpace" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Add space to scenario" data-space-id="${space.id}"></i>
-                  </div>
+  //         // For each space in this category, add a li for it
+  //         categorySpaces.turnedOffSpaces.forEach(space => {
+  //           const turnedOffSpace = document.createElement('li') 
+  //           turnedOffSpace.classList = "list-group-item"
+  //           turnedOffSpace.id = `space-${space.id}`
+  //           turnedOffSpace.innerHTML = `
+  //             <div class="ms-2">
+  //               <div class="row">
+  //                 <div class="col-10">
+  //                   <span class="h6 fw-bold">${space.name}</span>
+  //                   <span>${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? "| " + space.seats + " seats" : ''}</span>
+  //                   ${space.style && space.size.dimension ? `
+  //                       <div class="mt-0 mb-1">
+  //                         <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
+  //                         <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>
+  //                       </div>
+  //                     ` : space.style ? `
+  //                       <div class="mt-0 mb-1">
+  //                         <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
+  //                       </div>
+  //                     ` : space.size.dimension ? `
+  //                       <div class="mt-0 mb-1">
+  //                         <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>
+  //                       </div>
+  //                     ` : ``
+  //                   }
+  //                 </div>  
+  //                 <div class="col-2 d-flex justify-content-end align-items-center">
+  //                   <i class="fa-solid fa-circle-plus removeSpace" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Add space to scenario" data-space-id="${space.id}"></i>
+  //                 </div>
                   
-                </div>
-              </div>
-            `
-            // Append each of these spaces to accordionItem
-            accordionItem.appendChild(turnedOffSpace);
+  //               </div>
+  //             </div>
+  //           `
+  //           // Append each of these spaces to accordionItem
+  //           accordionItem.appendChild(turnedOffSpace);
 
-            const removeSpace = turnedOffSpace.querySelector('.removeSpace');
-            if (removeSpace) {
-              removeSpace.addEventListener('click', function() {
-                toggleOnByDefault(spaceId);
-              });
-            }
+  //           const removeSpace = turnedOffSpace.querySelector('.removeSpace');
+  //           if (removeSpace) {
+  //             removeSpace.addEventListener('click', function() {
+  //               toggleOnByDefault(spaceId);
+  //             });
+  //           }
             
-          })
-        } else {
-          const spaceElementId = `space-${space._id}`;
-          let spaceElement = document.getElementById(spaceElementId);
+  //         })
+  //       } else {
+  //         const spaceElementId = `space-${space._id}`;
+  //         let spaceElement = document.getElementById(spaceElementId);
     
-          if (spaceElement) {
-            spaceElement.parentNode.removeChild(spaceElement);
-          }
+  //         if (spaceElement) {
+  //           spaceElement.parentNode.removeChild(spaceElement);
+  //         }
     
-          let newSpaceElement = document.createElement('li');
-          newSpaceElement.className = 'list-group-item';
-          newSpaceElement.id = spaceElementId;
+  //         let newSpaceElement = document.createElement('li');
+  //         newSpaceElement.className = 'list-group-item';
+  //         newSpaceElement.id = spaceElementId;
     
-          newSpaceElement.innerHTML = `
-                <div class="ms-2">
-                    <div class="row">
-                        <div class="col-10">
-                            <a class="h6 fw-bold" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}">${space.name}</a>
-                            <span>${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? "| " + space.seats + " seats" : ''}</span>
-                            <div class="mt-0 mb-1">
-                                ${space.subcategory ? `<span class="badge text-bg-light">${space.subcategory.length > 0 ? space.subcategory : ''}</span>` : ''}
-                                ${space.style ? `<span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>` : ''}
-                                ${space.size.dimension ? `<span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>` : ''}  
-                            </div>
-                        </div>
-                        <div class="col-2 d-flex justify-content-end align-items-center">
-                            <i class="fa-solid fa-circle-plus removeSpace" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Add space to scenario" data-space-id="${space._id}"></i>
-                        </div>
-                    </div>
-                </div>
-            `;
+  //         newSpaceElement.innerHTML = `
+  //               <div class="ms-2">
+  //                   <div class="row">
+  //                       <div class="col-10">
+  //                           <a class="h6 fw-bold" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}">${space.name}</a>
+  //                           <span>${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? "| " + space.seats + " seats" : ''}</span>
+  //                           <div class="mt-0 mb-1">
+  //                               ${space.subcategory ? `<span class="badge text-bg-light">${space.subcategory.length > 0 ? space.subcategory : ''}</span>` : ''}
+  //                               ${space.style ? `<span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>` : ''}
+  //                               ${space.size.dimension ? `<span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>` : ''}  
+  //                           </div>
+  //                       </div>
+  //                       <div class="col-2 d-flex justify-content-end align-items-center">
+  //                           <i class="fa-solid fa-circle-plus removeSpace" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Add space to scenario" data-space-id="${space._id}"></i>
+  //                       </div>
+  //                   </div>
+  //               </div>
+  //           `;
     
-          // Append the new space element to the "Show turned off spaces" section for the respective category
-          let turnedOffSpacesList = document.getElementById(`turnedOffSpaces-${space.category.replace(/\s+/g, '-')}`);
-          turnedOffSpacesList.appendChild(newSpaceElement);
+  //         // Append the new space element to the "Show turned off spaces" section for the respective category
+  //         let turnedOffSpacesList = document.getElementById(`turnedOffSpaces-${space.category.replace(/\s+/g, '-')}`);
+  //         turnedOffSpacesList.appendChild(newSpaceElement);
     
-          const removeSpace = newSpaceElement.querySelector('.removeSpace');
-          if (removeSpace) {
-            removeSpace.addEventListener('click', function() {
-              toggleOnByDefault(spaceId);
-            });
-          }
-        }
-      }
+  //         const removeSpace = newSpaceElement.querySelector('.removeSpace');
+  //         if (removeSpace) {
+  //           removeSpace.addEventListener('click', function() {
+  //             toggleOnByDefault(spaceId);
+  //           });
+  //         }
+  //       }
+  //     }
 
-      letThereBeColor();
+  //     letThereBeColor();
 
-      // Don't forget to add event listeners !!!!!!!!!!!!!!!!!
-      const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
-      const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+  //     // Don't forget to add event listeners !!!!!!!!!!!!!!!!!
+  //     const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+  //     const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
     
-      if (space.category === 'Collaboration' && categorySpaces.collaborationAllocation === "Target Collaboration Ratio") {
+  //     if (space.category === 'Collaboration' && categorySpaces.collaborationAllocation === "Target Collaboration Ratio") {
       
-        const tabs = document.querySelectorAll('.nav-link');
+  //       const tabs = document.querySelectorAll('.nav-link');
   
-        console.log("Should display collaborative")
-        tabs.forEach(tab => {
-          console.log(tab.getAttribute('href'))
-          if (tab.getAttribute('href') === "#collaboration") {
-            console.log("Found it")
-            // Activate this tab
-            new bootstrap.Tab(tab).show(); // Using Bootstrap's Tab component
-            showAlert("Important: Make sure to update your composition of collaboration space.", "warning")
+  //       console.log("Should display collaborative")
+  //       tabs.forEach(tab => {
+  //         console.log(tab.getAttribute('href'))
+  //         if (tab.getAttribute('href') === "#collaboration") {
+  //           console.log("Found it")
+  //           // Activate this tab
+  //           new bootstrap.Tab(tab).show(); // Using Bootstrap's Tab component
+  //           showAlert("Important: Make sure to update your composition of collaboration space.", "warning")
+  //         }
+  //       });
+  //     } else {
+  //       showAlert(`Updated`, 'success');
+  //     }
+  //   })
+  //   .catch(error => {
+  //     showAlert(`Error updating space`, 'danger');
+  //     console.log(error)
+  //     // 'Error updating collaboration space: '
+  //   })
+  //   .finally(() => {
+  //     endOperation();
+  //   });
+  // }
+
+  // New (4/8/25) - Remove Space From Scenario
+  
+  async function toggleOnByDefault(spaceId) {
+    // Guard clause to prevent multiple operations
+    if (!beginOperation()) {
+      return; // Operation already in progress
+    }
+    
+    try {
+      showAlert('Updating...', 'primary', true);
+      console.log("Hit remove space from scenario **********");
+      
+      // Step 1: Remove space from scenario
+      await removeSpaceFromScenario(spaceId);
+      showAlert('Scenario assumption updated successfully', 'success');
+      
+      // Step 2: Fetch updated area data with delay to allow server-side processing
+      const areaData = await fetchAreaDataWithDelay();
+      updateAreaDisplay(areaData);
+      
+      // Step 3: Get space info
+      const categorySpaces = await fetchSpaceInfo(spaceId);
+      const space = categorySpaces.space;
+      
+      // Step 4: Handle special allocation cases
+      handleSpecialAllocation(space);
+      
+      // Step 5: Update UI based on space status
+      updateCategoryTotal(space, categorySpaces);
+      
+      // Step 6: Update UI elements based on on/off status
+      if (space.onByDefault === true) {
+        handleSpaceTurnedOn(space, categorySpaces);
+      } else {
+        handleSpaceTurnedOff(space, categorySpaces);
+      }
+      
+      // Step 7: Final UI updates
+      applyFinalUIUpdates(space, categorySpaces);
+      
+    } catch (error) {
+      showAlert(`Error updating space`, 'danger');
+      console.log(error);
+    } finally {
+      endOperation();
+    }
+  }
+  
+  // Step 1: Remove space from scenario
+  async function removeSpaceFromScenario(spaceId) {
+    const response = await fetch(`/api/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/removeSpaceFromScenario`, {
+      method: 'PUT'
+    });
+    
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    
+    return response.json();
+  }
+  
+  // Step 2: Fetch updated area data with delay
+  async function fetchAreaDataWithDelay() {
+    const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/area`;
+    
+    // Wait 500ms to allow server-side processing to complete
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    const response = await fetch(urlGet, {
+      method: 'GET',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    
+    return response.json();
+  }
+  
+  // Function to update the area display with fetched data
+  function updateAreaDisplay(areaData) {
+    console.log("AREA DATA RECEIVED", areaData);
+    
+    // Update area display
+    document.getElementById('actualAreaDisplay').textContent = 
+      `${Math.round(areaData.dynamicArea).toLocaleString("en-US")} ${areaData.unitOfMeasurement === "Square Feet" ? 'RSF' : 'RSqM'}`;
+    
+    // Calculate and update estimated floors
+    let estimatedFloors;
+    if (Math.ceil(areaData.dynamicArea / areaPerFloor) > Math.floor(areaData.dynamicArea / areaPerFloor)) {
+      if (Math.floor(areaData.dynamicArea / areaPerFloor) === 0) {
+        estimatedFloors = "Estimated Number of Floors: 1";
+      } else {
+        estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)} - ${Math.ceil(areaData.dynamicArea / areaPerFloor)}`;
+      }
+    } else {
+      estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)}`;
+    }
+    document.getElementById("estNumFloors").textContent = estimatedFloors;
+    
+    // Update headcount display
+    document.getElementById('projectedHeadcountDisplay').textContent = 
+      `${areaData.dynamicHeadcount} people | ${areaData.totalSeats} Seats`;
+    
+    // Update tables if needed
+    if (areaData.collaborationAllocation === "Target Collaboration Ratio") {
+      // Recreate Tables
+      updateMeetingRoomsTable(areaData.meetingRooms);
+      updateOpenCollabTable(areaData.openCollab);
+      
+      // Add the event listeners back to new table
+      updateInputEventListeners();
+    }
+  }
+  
+  // Step 3: Fetch space info
+  async function fetchSpaceInfo(spaceId) {
+    const response = await fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/categorySpaces/${spaceId}`, {
+      method: 'GET',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    
+    return response.json();
+  }
+  
+  // Step 4: Handle special allocation
+  function handleSpecialAllocation(space) {
+    const allocationUnit = space.usePrimary ? space.primaryAllocation.allocationUnit : space.alternativeAllocation.allocationUnit;
+    
+    console.log("Allocation Unit: ", allocationUnit);
+    
+    if (allocationUnit === 'specific departments') {
+      addSpaceToSpecialtyAllocationSpaces(space);
+      prepareSpecialtySpaceModal();
+      specialtySpaceModal.show();
+    }
+  }
+  
+  // Step 5: Update category total
+  function updateCategoryTotal(space, categorySpaces) {
+    let categoryTotalId = `categoryTotal-${space.category.replace(/\s+/g, '-')}`;
+    let categoryTotalElement = document.getElementById(categoryTotalId);
+    
+    if (categoryTotalElement) {
+      categoryTotalElement.innerText = categorySpaces.categoryTotal.toLocaleString("en-us");
+    }
+  }
+  
+  // Step 6a: Handle when a space is turned on
+  function handleSpaceTurnedOn(space, categorySpaces) {
+    // Remove space from turned off spaces
+    const spaceListGroupItemId = `space-${space._id}`;
+    const spaceElementToRemove = document.getElementById(spaceListGroupItemId);
+    if (spaceElementToRemove) {
+      spaceElementToRemove.remove();
+    }
+    
+    // Find the list group for said category
+    let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
+    let olElement = document.getElementById(olId);
+    
+    let cardId = `card-${space.category.replace(/\s+/g, '-')}`;
+    let cardElement = document.getElementById(cardId);
+    
+    // If category card already exists
+    if (cardElement) {
+      updateExistingCategoryCard(olElement, cardElement, space, categorySpaces);
+    } else {
+      createNewCategoryCard(space, categorySpaces);
+    }
+  }
+  
+  // Helper for updating existing category card
+  function updateExistingCategoryCard(olElement, cardElement, space, categorySpaces) {
+    olElement.remove();
+    
+    let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
+    let newOlElement = document.createElement('ol');
+    newOlElement.className = 'list-group';
+    newOlElement.id = olId;
+    newOlElement.style.overflowY = 'auto';
+    newOlElement.style.minHeight = '350px';
+    newOlElement.style.maxHeight = '350px';
+    
+    const spaces = categorySpaces.spaces;
+    
+    // Add spaces with no subcategory
+    if (spaces.noSubcategory && spaces.noSubcategory.length) {
+      spaces.noSubcategory.forEach(spaceItem => {
+        let spaceElement = createSpaceElement(spaceItem, categorySpaces.collaborationAllocation);
+        newOlElement.appendChild(spaceElement);
+      });
+    }
+    
+    // Add spaces with subcategories
+    addSpacesWithSubcategories(newOlElement, spaces, categorySpaces.collaborationAllocation);
+    
+    // Add the new ol in replacement of the old
+    cardElement.insertBefore(newOlElement, cardElement.firstElementChild.nextElementSibling);
+  }
+  
+  // Helper to add spaces with subcategories
+  function addSpacesWithSubcategories(olElement, spaces, collaborationAllocation) {
+    // Check if any spaces have subcategories
+    let hasSubcategories = false;
+    Object.keys(spaces).forEach(key => {
+      if (key !== 'noSubcategory') {
+        hasSubcategories = true;
+      }
+    });
+    
+    if (hasSubcategories) {
+      Object.entries(spaces).forEach(([subcategory, spacesArray]) => {
+        if (subcategory.length > 0 && subcategory !== "noSubcategory") {
+          // Create Subcategory Header
+          let subcategoryListItem = document.createElement('li');
+          subcategoryListItem.className = 'subcategory-header';
+          
+          let subcategoryHeader = document.createElement('h5');
+          subcategoryHeader.className = 'ms-4 mt-3';
+          subcategoryHeader.innerText = subcategory;
+          
+          subcategoryListItem.appendChild(subcategoryHeader);
+          olElement.appendChild(subcategoryListItem);
+        }
+        
+        spacesArray.forEach(spaceItem => {
+          if (spaceItem.subcategory && spaceItem.subcategory.length > 0) {
+            let spaceElement = createSpaceElement(spaceItem, collaborationAllocation);
+            olElement.appendChild(spaceElement);
           }
         });
-      } else {
-        showAlert(`Updated`, 'success');
-      }
-    })
-    .catch(error => {
-      showAlert(`Error updating space`, 'danger');
-      console.log(error)
-      // 'Error updating collaboration space: '
-    })
-    .finally(() => {
-      endOperation();
-    });
+      });      
+    }
   }
+  
+  // Helper to create a new category card
+  function createNewCategoryCard(space, categorySpaces) {
+    console.log("Need to create a category card");
+    // Remove accordion section for this category from turnedOffSpaces
+    const turnedOffAccordion = document.getElementById(`turnedOffAccordion-${categorySpaces.category.replace(/\s+/g, '-')}`);
+    if (turnedOffAccordion) {
+      turnedOffAccordion.remove();
+    }
+    
+    let newCategoryCard = document.createElement('div');
+    newCategoryCard.className = 'col-xl-4 col-lg-6 col-12';
+    newCategoryCard.id = `parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`;
+    
+    // Create card HTML structure
+    newCategoryCard.innerHTML = `
+      <div class="card mb-4 categoryCard" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}"  id="card-${categorySpaces.category.replace(/\s+/g, '-')}">
+        <div class="card-header color-cycle-header">
+          <div class="row">
+            <div class="col-10 categoryCardHeader" >
+              <span class="h4 m-0 p-0 ">${categorySpaces.category}</span> <span id="categoryTotal-${categorySpaces.category.replace(/\s+/g, '-')}">${categorySpaces.categoryTotal.toLocaleString("en-us")}</span> ${unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
+            </div>
+            <div class="col-2 d-flex justify-content-end align-items-center">
+              <button class="btn btn-light btn-sm customizeColor" type="button" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}" categoryColor="none" >
+                  <i style="color: darkgrey;" class="fa-solid fa-palette"></i>
+              </button>
+            </div>
+          </div>
+        </div>  
+        <ol class="list-group" id="list-group-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 350px; max-height: 350px">
+          
+        </ol>
+        
+        <a 
+        data-bs-toggle="collapse"
+        href="#collapse-${categorySpaces.category.replace(/\s+/g, '-')}" 
+        role="button" 
+        aria-expanded="false" 
+        data-category-id="${categorySpaces.category.replace(/\s+/g, '-')}"
+        class="card-footer custom-link color-cycle-footer text-center text-body-secondary show-off-spaces-link">
+        <span class="categoryCardFooter">Show turned off spaces</span> 
+        </a>
+        
+        <div class="collapse" id="collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
+            <ol class="list-group" id="turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 200px; max-height: 200px">
+              
+            </ol>
+        </div>
+      </div>
+    `;
+    
+    categoryRow.appendChild(newCategoryCard);
+    
+    // Add turned off spaces to the collapse container
+    addTurnedOffSpacesToCard(categorySpaces);
+    
+    // Add the space to the category list
+    let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
+    let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
+    let olElement = document.getElementById(olId);
+    olElement.appendChild(spaceElement);
+    
+    // Make sure the turned off spaces accordion is at the bottom
+    turnedOffCategories.remove();
+    categoryRow.appendChild(turnedOffCategories);
+  }
+  
+  // Helper to add turned off spaces to a card
+  function addTurnedOffSpacesToCard(categorySpaces) {
+    const turnedOffSpaceCollapse = document.getElementById(`turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}`);
+    
+    if (categorySpaces.turnedOffSpaces && categorySpaces.turnedOffSpaces.length > 0) {
+      categorySpaces.turnedOffSpaces.forEach(space => {
+        const newTurnedOffSpace = createTurnedOffSpaceElement(space);
+        turnedOffSpaceCollapse.appendChild(newTurnedOffSpace);
+        
+        // Add event listener to the add button
+        const removeSpace = newTurnedOffSpace.querySelector('.removeSpace');
+        if (removeSpace) {
+          removeSpace.addEventListener('click', function() {
+            toggleOnByDefault(space.id);
+          });
+        }
+      });
+    }
+  }
+  
+  // Helper to create a turned off space element
+  function createTurnedOffSpaceElement(space) {
+    const newTurnedOffSpace = document.createElement('li');
+    newTurnedOffSpace.classList = "list-group-item";
+    newTurnedOffSpace.id = `space-${space.id}`;
+    
+    newTurnedOffSpace.innerHTML = `
+      <div class="ms-2">
+        <div class="row">
+          <div class="col-10">
+            <a class="h6 fw-bold" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space.id}">${space.name}</a>
+            <span>${space.size && space.size.size ? space.size.size.toLocaleString("en-US") : "N/A"} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? "| " + space.seats + " seats" : ''}</span>
+            <div class="mt-0 mb-1">
+              ${space.subcategory ? `
+                <span class="badge text-bg-light">${space.subcategory.length > 0 ? space.subcategory : ''}</span>
+              ` : ''}
+              ${space.style ? `
+                <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
+              ` : ''}
+              ${space.size.dimension ? `
+                <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>  
+              ` : ''}
+            </div>
+          </div>
+          <div class="col-2 d-flex justify-content-end align-items-center">
+            <i class="fa-solid fa-circle-plus removeSpace" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Add space to scenario" data-space-id="${space.id}"></i>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    return newTurnedOffSpace;
+  }
+  
+  // Step 6b: Handle when a space is turned off
+  function handleSpaceTurnedOff(space, categorySpaces) {
+    // If all spaces are turned off, add the category to turned off spaces
+    if (categorySpaces.allOff === true) {
+      handleAllSpacesTurnedOff(space, categorySpaces);
+    } else {
+      handleSomeSpacesTurnedOff(space, categorySpaces);
+    }
+  }
+  
+  // Helper when all spaces in a category are turned off
+  function handleAllSpacesTurnedOff(space, categorySpaces) {
+    const parentCategoryCard = document.getElementById(`parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`);
+    if (parentCategoryCard) {
+      parentCategoryCard.remove();
+    }
+    
+    // Make sure the turned off categories card is visible
+    turnedOffCategories.classList.remove('d-none');
+    const categoryAccordion = document.getElementById('categoryAccordion');
+    
+    // Create accordion item for the new turned off category
+    const newAccordionItem = createTurnedOffCategoryAccordion(categorySpaces);
+    categoryAccordion.appendChild(newAccordionItem);
+    
+    // Get the list group for the turned off spaces
+    const accordionItem = document.getElementById(`turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}`);
+    
+    // Add each turned off space to the accordion
+    if (categorySpaces.turnedOffSpaces && categorySpaces.turnedOffSpaces.length > 0) {
+      categorySpaces.turnedOffSpaces.forEach(space => {
+        const turnedOffSpace = createTurnedOffSpaceElement(space);
+        accordionItem.appendChild(turnedOffSpace);
+        
+        // Add event listener to the add button
+        const removeSpace = turnedOffSpace.querySelector('.removeSpace');
+        if (removeSpace) {
+          removeSpace.addEventListener('click', function() {
+            toggleOnByDefault(space.id);
+          });
+        }
+      });
+    }
+  }
+  
+  // Helper to create a turned off category accordion
+  function createTurnedOffCategoryAccordion(categorySpaces) {
+    const newAccordionItem = document.createElement('div');
+    newAccordionItem.classList = 'accordion-item';
+    newAccordionItem.id = `turnedOffAccordion-${categorySpaces.category.replace(/\s+/g, '-')}`;
+    
+    newAccordionItem.innerHTML = `
+      <h2 class="accordion-header">
+          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" aria-expanded="false" aria-controls="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
+            ${categorySpaces.category}
+          </button>
+      </h2>
+      <div id="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" class="accordion-collapse collapse" data-bs-parent="#accordionFlushExample">
+          <div class="accordion-body p-0">
+            <ol class="list-group" style="overflow-y: auto; min-height: 200px; max-height: 335px" id="turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}">
+              
+            </ol>
+          </div>
+      </div>
+    `;
+    
+    return newAccordionItem;
+  }
+  
+  // Helper when only some spaces in a category are turned off
+  function handleSomeSpacesTurnedOff(space, categorySpaces) {
+    const spaceElementId = `space-${space._id}`;
+    let spaceElement = document.getElementById(spaceElementId);
+  
+    if (spaceElement) {
+      spaceElement.parentNode.removeChild(spaceElement);
+    }
+  
+    // Create new space element for the turned off space
+    let newSpaceElement = document.createElement('li');
+    newSpaceElement.className = 'list-group-item';
+    newSpaceElement.id = spaceElementId;
+  
+    newSpaceElement.innerHTML = `
+      <div class="ms-2">
+          <div class="row">
+              <div class="col-10">
+                  <a class="h6 fw-bold" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}">${space.name}</a>
+                  <span>${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? "| " + space.seats + " seats" : ''}</span>
+                  <div class="mt-0 mb-1">
+                      ${space.subcategory ? `<span class="badge text-bg-light">${space.subcategory.length > 0 ? space.subcategory : ''}</span>` : ''}
+                      ${space.style ? `<span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>` : ''}
+                      ${space.size.dimension ? `<span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>` : ''}  
+                  </div>
+              </div>
+              <div class="col-2 d-flex justify-content-end align-items-center">
+                  <i class="fa-solid fa-circle-plus removeSpace" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Add space to scenario" data-space-id="${space._id}"></i>
+              </div>
+          </div>
+      </div>
+    `;
+  
+    // Append to the "Show turned off spaces" section for this category
+    let turnedOffSpacesList = document.getElementById(`turnedOffSpaces-${space.category.replace(/\s+/g, '-')}`);
+    if (turnedOffSpacesList) {
+      turnedOffSpacesList.appendChild(newSpaceElement);
+  
+      // Add event listener to the add button
+      const removeSpace = newSpaceElement.querySelector('.removeSpace');
+      if (removeSpace) {
+        removeSpace.addEventListener('click', function() {
+          toggleOnByDefault(space._id);
+        });
+      }
+    }
+  }
+  
+  // Step 7: Apply final UI updates
+  function applyFinalUIUpdates(space, categorySpaces) {
+    // Apply color styling
+    letThereBeColor();
+    
+    // Initialize tooltips
+    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+    
+    // Handle collaboration spaces specially
+    if (space.category === 'Collaboration' && categorySpaces.collaborationAllocation === "Target Collaboration Ratio") {
+      const tabs = document.querySelectorAll('.nav-link');
+      
+      console.log("Should display collaborative");
+      tabs.forEach(tab => {
+        if (tab.getAttribute('href') === "#collaboration") {
+          console.log("Found it");
+          // Activate this tab
+          new bootstrap.Tab(tab).show();
+          showAlert("Important: Make sure to update your composition of collaboration space.", "warning");
+        }
+      });
+    } else {
+      showAlert(`Updated`, 'success');
+    }
+  }
+
+// END New (4/8/25) - Remove Space From Scenario
 
   function createSpaceElement(space, collaborationAllocation) {
     let li = document.createElement('li');
@@ -2927,8 +3439,8 @@ function updateLevelOfSharing(value) {
 
     document.addEventListener('DOMContentLoaded', () => {
       // Select the radio buttons
-      const allocationRatioRadio = document.getElementById('btnradio1');
-      const targetCollaborationRadio = document.getElementById('btnradio2');
+      const allocationRatioRadio = document.getElementById('allocationRatioRadio');
+      const targetCollaborationRadio = document.getElementById('targetCollaborationRatioRadio');
 
       // Select the content to hide
       const contentToHide = document.getElementById('contentToHide');
@@ -3505,12 +4017,12 @@ const actions = async () => {
             const contentToHide = document.getElementById('contentToHide');  
           
             if (data.value === 'Allocation Ratio') {
-              document.getElementById("btnradio1").checked = true 
+              document.getElementById("allocationRatioRadio").checked = true 
               contentToHide.style.display = 'none';
     
               weUpdatedScenarioSettings = true;
             } else if (data.value === 'Target Collaboration Ratio') {
-              document.getElementById("btnradio2").checked = true
+              document.getElementById("targetCollaborationRatioRadio").checked = true
               contentToHide.style.display = 'block';
               weUpdatedScenarioSettings = true;
             } else {

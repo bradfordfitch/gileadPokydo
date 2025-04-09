@@ -2252,12 +2252,54 @@ document.addEventListener("DOMContentLoaded", () => {
     icon.classList.toggle('rotated-90');
   }
 
+  function updateToggleStatus(element) {
+    const oldStatus = element.getAttribute("status");
+    const newStatus = oldStatus === "open" ? "closed" : "open";
+    const category = element.getAttribute("space-category");
+    console.log("Category: ", category);
+    element.setAttribute("status", newStatus);
+
+    // if (oldStatus === "open") {
+    //   document.querySelector(`.workpointCategoryCollapse[category="${category}"]`).classList.add("d-none");
+    // } else {
+    //   document.querySelector(`.workpointCategoryCollapse[category="${category}"]`).classList.remove("d-none");
+    // }
+  }
+
   document.querySelectorAll(".toggles").forEach(toggle => {
       toggle.addEventListener("click", () => {
           // console.log("toggle clicked")
           rotateIcon(toggle);
+          updateToggleStatus(toggle);
       });
   });
+
+  const updateInfo_individualWorkpoints = () => {
+    const percentAssigned = document.getElementById("seatAssignmentInput").value / 100
+    const individualAdjustedWorkpointCoverage = (document.querySelector(".workpointCoverage[category='Individual']").value / 100) / (document.querySelector(".workpointEfficiency[category='Individual']").value / 100)
+    const planningShowUpRate = document.getElementById("planningShowUpRateInput").value / 100
+    
+    if (percentAssigned === 1) {
+      console.log("Fully assigned!")
+      document.getElementById("individualCategoryWorkpointExplainer").innerText = `Since seats are currently 100% asssigned, workpoint coverage is irrelevant and won't be used for calculating individual seating needs.`
+      document.getElementById("individualCategoryInfo").innerText = '1:1 Sharing Ratio (No Sharing)'
+    } else {
+      let sharingRatioSharingPop;
+      let sharingRatioEntirePop;
+  
+      sharingRatioSharingPop = (1 / (individualAdjustedWorkpointCoverage * planningShowUpRate)).toFixed(2);
+      sharingRatioEntirePop = (1 / (percentAssigned + (1 - percentAssigned) / sharingRatioSharingPop)).toFixed(2);
+  
+      // console.log("Sharing Ratio Sharing Pop: ", sharingRatioSharingPop);
+      // console.log("Sharing Ratio Entire Pop: ", sharingRatioEntirePop);
+  
+      document.getElementById("individualCategoryWorkpointExplainer").innerText = `${Math.round(percentAssigned * 100)}% of the total population is assigned and will have their own seat. The remaining ${Math.round((1 - percentAssigned) * 100)}% of the total population will be sharing seats using your workpoint coverage settings. There will be ${(individualAdjustedWorkpointCoverage).toFixed(2)} individual workpoints for every person expected to show-up on a given day (${Math.round(planningShowUpRate * 100)}% of the total sharing population).`
+      document.getElementById("individualCategoryInfo").innerText = `Sharing Ratio (Sharing Population): ${sharingRatioSharingPop} | Sharing Ratio (Entire Population): ${sharingRatioEntirePop}`
+    }
+  }
+
+  // Call at the beginning;
+  updateInfo_individualWorkpoints();
 
   const getNewSharingAndCollabRatios = () => {
     const workpointCoverageIndividual = document.querySelector(".workpointCoverage[category='Individual']").value / 100
@@ -2275,7 +2317,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // console.log("Adjusted Workpoint Coverage Collaboration: ", adjustedWorkpointCoverageCollaboration)
 
     const sharingRatioSharingPop = (1 / (adjustedWorkpointCoverageIndividual * planningShowUpRate)).toFixed(2);
-    const sharingRatioEntirePop = (1 / (percentAssigned + (1 - percentAssigned) / sharingRatioSharingPop)).toFixed(2);
+    // const sharingRatioEntirePop = (1 / (percentAssigned + (1 - percentAssigned) / sharingRatioSharingPop)).toFixed(2);
 
     const collaborationRatio = ((adjustedWorkpointCoverageCollaboration * planningShowUpRate) / (percentAssigned + adjustedWorkpointCoverageIndividual * (1 - percentAssigned) * planningShowUpRate)).toFixed(2)
 
@@ -2286,22 +2328,9 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("targetCollaborationRatioRadio").checked = true
     document.getElementById("targetCollaborationRatio").value = parseFloat(collaborationRatio); // Update the collaboration ratio input as well
 
-    // console.log("Sharing Ratio Sharing Pop: ", sharingRatioSharingPop);
-    // console.log("Sharing Ratio Entire Pop: ", sharingRatioEntirePop);
-    // console.log("Collaboration Ratio: ", collaborationRatio);
+    updateInfo_individualWorkpoints();
 
-    let individualText;
-
-    if (percentAssigned < 1) {
-      individualText = `Sharing Ratio (Sharing Population): ${sharingRatioSharingPop} | Sharing Ratio (Entire Population): ${sharingRatioEntirePop}` 
-      document.getElementById("individualCategoryWorkpointExplainer").classList.remove("d-none"); // Hide the explainer for individual workpoints when 100% assigned
-      document.getElementById("individualCategoryWorkpointExplainer").innerText = `There will be ${(adjustedWorkpointCoverageIndividual).toFixed(2)} individual workpoints for every person expected to show-up on a given day (${Math.round(planningShowUpRate * 100)}% of the total population).`
-    } else {
-      individualText = 'Seating is 100% assigned so seats will be allocated on a 1:1 basis per employee.'
-      document.getElementById("individualCategoryWorkpointExplainer").classList.add("d-none"); // Hide the explainer for individual workpoints when 100% assigned
-    }
-
-    document.getElementById("individualCategoryInfo").innerText = individualText
+    document.getElementById("collaborationCategoryInfo").innerText = `Collaboration Ratio: ${collaborationRatio} : 1.00`
 
     return {sharingRatioSharingPop, collaborationRatio};
   }
@@ -2640,4 +2669,472 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
 });
+
+
+///////////////
+
+// Global variables for tracking state
+// Global variables for tracking state
+let compositionChangeQueue = [];
+let allocationSwitchQueue = [];
+let isProcessingQueue = false;
+let processingSpaceIds = new Set(); // Track spaces currently being processed
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Set up event listeners for allocation type switches
+  setupAllocationSwitchListeners();
+  
+  // Set up event listeners for composition inputs
+  setupCompositionInputListeners();
+  
+  // Initialize the UI state
+  updateCompositionTotals();
+  checkEmptyContainers();
+});
+
+function setupAllocationSwitchListeners() {
+  // Use event delegation for switch changes
+  document.addEventListener('change', function(event) {
+    console.log("Hit change event listener")
+    if (event.target.classList.contains('allocationTypeSwitch')) {
+      handleSwitchChange(event);
+    }
+  });
+}
+
+function setupCompositionInputListeners() {
+  // Use event delegation for composition inputs
+  document.addEventListener('input', function(event) {
+    if (event.target.classList.contains('composition-input')) {
+      handleCompositionInput(event);
+    }
+  });
+}
+
+async function handleCompositionInput(event) {
+  const input = event.target;
+  // Find the closest list item and then the switch input within it
+  const listItem = input.closest('li');
+  const switchInput = listItem.querySelector('.form-check-input.allocationTypeSwitch');
+  const spaceId = switchInput.getAttribute('space-id');
+  const category = input.getAttribute('category');
+  const value = parseInt(input.value) || 0;
+  
+  // Clear existing timeout
+  clearTimeout(debounceTimer);
+  
+  // Add to composition change queue
+  const existingIndex = compositionChangeQueue.findIndex(item => item.spaceId === spaceId);
+  if (existingIndex !== -1) {
+    // Update existing entry
+    compositionChangeQueue[existingIndex].value = value;
+  } else {
+    // Add new entry
+    compositionChangeQueue.push({
+      spaceId,
+      category,
+      value,
+      input
+    });
+  }
+  
+  // Set timeout to process the queue
+  debounceTimer = setTimeout(async () => {
+    if (!isProcessingQueue) {
+      await processQueues();
+    }
+  }, 1500);
+}
+
+async function handleSwitchChange(event) {
+  const switchInput = event.target;
+  const spaceId = switchInput.getAttribute('space-id');
+  const category = switchInput.getAttribute('category');
+  const currentStatus = switchInput.getAttribute('status');
+
+  // Prevent duplicate processing
+  if (processingSpaceIds.has(spaceId)) {
+    return;
+  }
+  
+  // Determine target status and container
+  const newStatus = currentStatus === 'advanced' ? 'standard' : 'advanced';
+  const targetContainer = document.querySelector(`.${newStatus}Container[category="${category}"]`);
+  const sourceContainer = document.querySelector(`.${currentStatus}Container[category="${category}"]`);
+  
+  if (targetContainer && sourceContainer) {
+    const listItem = switchInput.closest('li');
+    
+    // Mark this space as being processed
+    processingSpaceIds.add(spaceId);
+    
+    // Immediately move the element for better UX
+    // Remove from source container
+    sourceContainer.removeChild(listItem);
+    
+    // Update switch attributes before moving
+    switchInput.setAttribute('status', newStatus);
+    
+    // Transform the list item structure
+    if (newStatus === 'advanced') {
+      transformToAdvancedListItem(listItem, switchInput);
+    } else {
+      transformToStandardListItem(listItem, switchInput);
+    }
+    
+    // Add to target container
+    targetContainer.appendChild(listItem);
+    
+    // Update the UI state
+    updateCompositionTotals();
+    checkEmptyContainers();
+    
+    // Queue the API call without visual delay
+    allocationSwitchQueue.push({
+      spaceId,
+      category,
+      newStatus,
+      switchInput,
+      completed: true // Mark as already visually completed
+    });
+    
+    // Trigger the API call after a short delay
+    setTimeout(async () => {
+      if (!isProcessingQueue) {
+        await processQueues();
+      }
+    }, 300);
+  }
+}
+
+async function processQueues() {
+  if (isProcessingQueue || (compositionChangeQueue.length === 0 && allocationSwitchQueue.length === 0)) {
+    return;
+  }
+  
+  isProcessingQueue = true;
+  const updatedSpaceIds = new Set(); // Track which spaces were updated
+  
+  try {
+    // Process allocation switches first if any
+    if (allocationSwitchQueue.length > 0) {
+      // Keep track of spaces that will be updated
+      allocationSwitchQueue.forEach(item => {
+        updatedSpaceIds.add(item.spaceId);
+      });
+      
+      await processAllocationSwitches();
+    }
+    
+    // Process composition changes if any
+    if (compositionChangeQueue.length > 0) {
+      // Keep track of spaces that will be updated
+      compositionChangeQueue.forEach(item => {
+        updatedSpaceIds.add(item.spaceId);
+      });
+      
+      // Lock composition inputs while processing
+      lockInputs('composition-input');
+      await processCompositionChanges();
+      unlockInputs('composition-input');
+    }
+    
+    // Now that all updates are complete, update the space cards
+    // Add a small delay to ensure the server has processed everything
+    setTimeout(async () => {
+      for (const spaceId of updatedSpaceIds) {
+        await updateSpaceCardAllocationInfo(spaceId);
+      }
+    }, 500); // 500ms delay should be enough for server-side processing
+    
+  } catch (error) {
+    console.error('Error processing changes:', error);
+    showAlert('Error updating allocation settings', 'danger');
+  } finally {
+    // Clear processing state
+    isProcessingQueue = false;
+    
+    // Check if new items were added to queues while processing
+    if (compositionChangeQueue.length > 0 || allocationSwitchQueue.length > 0) {
+      setTimeout(processQueues, 100); // Process remaining items
+    }
+  }
+}
+
+async function processAllocationSwitches() {
+  const switchesToProcess = [...allocationSwitchQueue];
+  allocationSwitchQueue = []; // Clear the queue
+  
+  // Prepare batch data for API call
+  const batchData = switchesToProcess.map(item => ({
+    spaceId: item.spaceId,
+    category: item.category,
+    allocationType: item.newStatus === 'advanced' ? 'Advanced' : 'Standard'
+  }));
+  
+  // Show alert
+  showAlert('Updating allocation types...', 'primary', true);
+  
+  try {
+    // Make the actual API call
+    const response = await fetch(`/api/scenarios/${scenarioId}/updateAllocationTypes`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({ changes: batchData })
+    });
+    
+    if (!response.ok) {
+      throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+    }
+    
+    const result = await response.json();
+    
+    if (result.success) {
+      showAlert('Allocation types updated successfully', 'success');
+    } else {
+      throw new Error(result.message || 'Unknown error');
+    }
+  } catch (error) {
+    console.error('Error updating allocation types:', error);
+    showAlert('Error updating allocation types: ' + error.message, 'danger');
+    throw error; // Re-throw to be caught by the caller
+  } finally {
+    // Clear processing flags for these spaces
+    switchesToProcess.forEach(item => {
+      processingSpaceIds.delete(item.spaceId);
+    });
+  }
+}
+
+function transformToAdvancedListItem(listItem, switchInput) {
+  // Get necessary attributes
+  const spaceName = listItem.querySelector('.twoThirdP').textContent.trim();
+  const spaceId = switchInput.getAttribute('space-id');
+  const category = switchInput.getAttribute('category');
+  
+  // Get the current structure of the allocation display element
+  const allocationDisplay = listItem.querySelector('.row.halfP, .col-6');
+  
+  // Create the composition input structure
+  const compositionColumn = document.createElement('div');
+  compositionColumn.className = 'col-xxl-3 col-lg-4 col-5';
+  compositionColumn.innerHTML = `
+    <div class="input-group mx-auto">
+      <input min="0" max="100" step="1" type="number" 
+             class="form-control text-end composition-input"
+             value="0"
+             aria-label="Composition Percentage"
+             category="${category}">
+      <span class="input-group-text px-2">%</span>
+    </div>
+  `;
+  
+  // Replace the allocation display with the composition input
+  if (allocationDisplay) {
+    allocationDisplay.parentNode.replaceChild(compositionColumn, allocationDisplay);
+  } else {
+    // If structure is different, recreate the entire content
+    const rowDiv = listItem.querySelector('.row.align-items-center');
+    if (rowDiv) {
+      rowDiv.innerHTML = `
+        <div class="col-auto pe-0">
+          <div class="form-check form-switch">
+            <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" 
+                   status="advanced" space-id="${spaceId}" category="${category}" checked>
+          </div>
+        </div>
+        <div class="col ps-2 my-auto twoThirdP">${spaceName}</div>
+        <div class="col-xxl-3 col-lg-4 col-5">
+          <div class="input-group mx-auto">
+            <input min="0" max="100" step="1" type="number" 
+                   class="form-control text-end composition-input"
+                   value="0"
+                   aria-label="Composition Percentage"
+                   category="${category}">
+            <span class="input-group-text px-2">%</span>
+          </div>
+        </div>
+      `;
+    }
+  }
+}
+
+function transformToStandardListItem(listItem, switchInput) {
+  // Get necessary attributes
+  const spaceName = listItem.querySelector('.twoThirdP').textContent.trim();
+  const spaceId = switchInput.getAttribute('space-id');
+  const category = switchInput.getAttribute('category');
+  
+  // Get the composition input column
+  const compositionColumn = listItem.querySelector('.col-xxl-3, .col-lg-4, .col-5');
+  
+  // Create allocation description display
+  const allocationDisplay = document.createElement('div');
+  allocationDisplay.className = 'col-6';
+  // Get allocation data (you might need to fetch this from your data store or API)
+  const primaryAllocation = "1 for every 100 individual seats"; // Example, replace with actual data
+  allocationDisplay.innerHTML = `
+    <div class="row halfP text-end me-1">
+      <div class="px-0"><strong>Primary:</strong> ${primaryAllocation}</div>
+    </div>
+  `;
+  
+  // Replace the composition input with the allocation display
+  if (compositionColumn) {
+    compositionColumn.parentNode.replaceChild(allocationDisplay, compositionColumn);
+  } else {
+    // If structure is different, recreate the entire content
+    const rowDiv = listItem.querySelector('.row.align-items-center');
+    if (rowDiv) {
+      rowDiv.innerHTML = `
+        <div class="col-auto pe-0">
+          <div class="form-check form-switch">
+            <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" 
+                   status="standard" space-id="${spaceId}" category="${category}">
+          </div>
+        </div>
+        <div class="col ps-2 my-auto twoThirdP">${spaceName}</div>
+        <div class="col-6">
+          <div class="row halfP text-end me-1">
+            <div class="px-0"><strong>Primary:</strong> ${primaryAllocation}</div>
+          </div>
+        </div>
+      `;
+    }
+  }
+}
+
+async function processCompositionChanges() {
+  const compositionsToProcess = [...compositionChangeQueue];
+  compositionChangeQueue = []; // Clear the queue
+  
+  // Group by category for batch updates
+  const compositionsByCategory = {};
+  compositionsToProcess.forEach(item => {
+    if (!compositionsByCategory[item.category]) {
+      compositionsByCategory[item.category] = [];
+    }
+    compositionsByCategory[item.category].push({
+      spaceId: item.spaceId,
+      value: item.value
+    });
+  });
+  
+  // Show alert
+  showAlert('Updating composition values...', 'primary', true);
+  
+  try {
+    // Process each category batch
+    for (const [category, compositions] of Object.entries(compositionsByCategory)) {
+      // Make the actual API call
+      const response = await fetch(`/api/scenarios/${scenarioId}/updateCompositions`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ 
+          category,
+          compositions
+        })
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+      }
+      
+      const result = await response.json();
+      
+      if (!result.success) {
+        throw new Error(result.message || 'Unknown error');
+      }
+    }
+    
+    // Update the cumulative composition totals in the UI
+    updateCompositionTotals();
+    
+    showAlert('Composition values updated successfully', 'success');
+  } catch (error) {
+    console.error('Error updating composition values:', error);
+    showAlert('Error updating compositions: ' + error.message, 'danger');
+    throw error; // Re-throw to be caught by the caller
+  }
+}
+
+function updateCompositionTotals() {
+  // For each category, recalculate the cumulative composition total
+  document.querySelectorAll('.cumulativeComposition').forEach(totalElement => {
+    const category = totalElement.getAttribute('category');
+    const inputs = document.querySelectorAll(`.composition-input[category="${category}"]`);
+    
+    let total = 0;
+    inputs.forEach(input => {
+      total += parseInt(input.value) || 0;
+    });
+    
+    totalElement.textContent = `Total: ${total}%`;
+    
+    // Highlight if not 100%
+    if (total !== 100) {
+      totalElement.classList.add('text-danger');
+    } else {
+      totalElement.classList.remove('text-danger');
+    }
+  });
+}
+
+function checkEmptyContainers() {
+  document.querySelectorAll('.advancedContainer').forEach(container => {
+    const category = container.getAttribute('category');
+    const totalElement = document.querySelector(`.cumulativeComposition[category="${category}"]`);
+    
+    // Check if there are any items in the container
+    const hasItems = container.querySelectorAll('li').length > 0;
+    
+    // Hide/show the total based on whether there are items
+    if (totalElement) {
+      if (hasItems) {
+        totalElement.style.display = '';
+      } else {
+        totalElement.style.display = 'none';
+      }
+    }
+  });
+}
+
+//////
+const updateAllocationInfo = (space) => {
+  const spaceCard = document.getElementById(`space-card-${space._id}`);
+
+  const allocationMethod = space.allocationMethod
+  const allocationInfoSection = spaceCard.querySelector(".allocationInfo")
+
+  if (allocationMethod === 'Advanced') {
+    allocationInfoSection.innerHTML = `<span class="badge text-bg-light workpointComposition"><u>${space.composition}%</u> of ${space.category} workpoints will be a ${space.name}</span>`
+  } else {
+    if (space.alternativeAllocation.x && space.alternativeAllocation.y) {
+      allocationInfoSection.innerHTML = `<span class="badge text-bg-light traditionalAllocation"><u>Primary Qty Allocation:</u> ${space.primaryAllocationDescription}</span> <span class="badge text-bg-light traditionalAllocation"><u>Alternative Qty Allocation:</u> ${space.alternativeAllocationDescription}</span>`
+    } else {
+      allocationInfoSection.innerHTML = `<span class="badge text-bg-light traditionalAllocation"><u>Primary Qty Allocation:</u> ${space.primaryAllocationDescription}</span>`
+    }
+  }
+
+  // console.log("Allocation Type: ", space.allocationMethod)
+
+  // console.log("Space Card: ", spaceCard);
+}
+
+const grabSpace = async (spaceId) => {
+  const response = await fetch(`/api/${scenarioId}/spaces/${spaceId}`);
+  const space = await response.json();
+  return space;
+}
+
+const updateSpaceCardAllocationInfo = async (spaceId) => {
+  const space = await grabSpace(spaceId);
+  updateAllocationInfo(space);
+}
 

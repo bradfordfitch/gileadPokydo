@@ -391,12 +391,16 @@
                                 </span>
                               </div>
                               <% if (space.category !== "Individual") { %>
-                                <div class="col-12 mt-0 mb-1">
+                                <div class="col-12 mt-0 mb-1 allocationInfo">
                                   <% if (space.category === "Collaboration" && space.composition) { %>
                                     <span class="badge text-bg-light collabComposition <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
                                       <u><%= space.composition %>%</u> of <%= space.subcategory %> seats
                                     </span>
-                                  <% } %>
+                                  <% } else if (scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced") { %>
+                                    <span class="badge text-bg-light workpointComposition">
+                                      <u><%= space.composition %>%</u> of <%= space.category %> workpoints will be a <%= space.name %>
+                                    </span>
+                                  <% } else { %>
                                     <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
                                       <u>Primary Qty Allocation:</u> <%= space.primaryAllocationDescription %>
                                     </span>
@@ -405,6 +409,7 @@
                                         <u>Alternative Qty Allocation:</u> <%= space.alternativeAllocationDescription %>
                                       </span>
                                     <% } %>
+                                  <% } %>
                                 </div>
                               <% } %>
                               <div class="col-12">
@@ -546,12 +551,16 @@
                                     </span>
                                 </div>
                                 <% if (space.category !== "Individual") { %>
-                                  <div class="col-12 mt-0 mb-1">
+                                  <div class="col-12 mt-0 mb-1 allocationInfo">
                                     <% if (space.category === "Collaboration" && space.composition) { %>
                                       <span class="badge text-bg-light collabComposition <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
                                         <u><%= space.composition %>%</u> of <%= space.subcategory %> seats
                                       </span>
-                                    <% } %>
+                                    <% } else if (scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced") { %>
+                                      <span class="badge text-bg-light workpointComposition">
+                                        <u><%= space.composition %>%</u> of <%= space.category %> workpoints will be a <%= space.name %>
+                                      </span>
+                                    <% } else { %>
                                       <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
                                         <u>Primary Qty Allocation:</u> <%= space.primaryAllocationDescription %>
                                       </span>
@@ -560,6 +569,7 @@
                                           <u>Alternative Qty Allocation:</u> <%= space.alternativeAllocationDescription %>
                                         </span>
                                       <% } %>
+                                    <% } %>
                                   </div>
                                 <% } %>
                                 <div class="col-12">
@@ -707,11 +717,6 @@
             
           </div>
           
-          
-          
-          
-       
-        
       </div>
     </div>
 
@@ -936,7 +941,7 @@
                 <!-- Row -->
                 <tr class="workpointCategoryRow" category="<%= category.name %>" style="background-color: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color : 'default' %> !important; --bs-table-bg: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color : 'default' %> !important;">
                   <!-- Arrow Icon (Collapse Trigger) -->
-                  <td class="toggles text-center workpointCategoryCollapses" status="closed" space-category="<%= category.name %>" data-index="<%= index %>" data-bs-toggle="collapse" data-bs-target="#collapseRow<%= index %>" style="cursor: pointer;">
+                  <td class="toggles text-center" status="closed" space-category="<%= category.name %>" data-index="<%= index %>" data-bs-toggle="collapse" data-bs-target="#collapseRow<%= index %>" style="cursor: pointer;">
                     <i class="bi bi-caret-right toggle-icon <%= category.useCoverage === true ? "rotated-90" : "" %>" data-bs-toggle="tooltip" title="Click to expand for more details"></i>
                   </td>
         
@@ -995,33 +1000,30 @@
                     <% if(category.name === 'Individual') { %>
                       <% if (percentAssigned < 100) { %>
                         <div class="text-bg-dark px-2 py-1 rounded-4 mb-2" id="individualCategoryWorkpointExplainer">
-                          There will be <%= (adjustedCapacityIndex / 100).toFixed(2) %> individual workpoints for every person expected to show-up on a given day (<%= scenario.designAssumptions.planningShowUpRate %>% of the total population).
+                          
                         </div>   
                       <% } %>
                         
                       <div class="text-bg-dark px-2 py-1 rounded-4" id="individualCategoryInfo">
-                        <%= percentAssigned < 100 ? 
-                          `Sharing Ratio (Sharing Population): ${scenario.defaultSeating.dsr.toFixed(2)} | Sharing Ratio (Entire Population): ${(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / scenario.defaultSeating.dsr)).toFixed(2)}` 
-                          : 'Seating is 100% assigned so seats will be allocated on a 1:1 basis per employee.' 
-                        %>
+                        
                       </div>                     
                     <% } %>
                     
                     <% if(category.name === 'Collaboration') { %>
-                      <span class="text-bg-dark px-2 py-1 rounded-4" id="individualCategoryInfo">
+                      <span class="text-bg-dark px-2 py-1 rounded-4" id="collaborationCategoryInfo">
                           Collaboration Ratio: <%= scenario.designAssumptions.targetCollaborationRatio.toFixed(2) %> 
                       </span>
                     <% } %>
 
-                    <% if(category.name !== 'Individual' && category.name !== 'Collaboration' && category.useCoverage === true) { %>
-                      <div class="row">
-                        <div class="col-lg-6">
+                    <% if(category.name !== 'Individual' && category.name !== 'Collaboration') { %>
+                      <div class="row workpointCategoryCollapse" category="<%= category.name %>">
+                        <div class="col-lg-6 col-xxl-4">
                           <h6>Workpoint Allocated Spaces:</h6>
                           <div class="d-flex justify-content-between mb-1">
                             <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
                             <span class="halfP col-4 text-end me-4"><u>Composition %</u></span>
                           </div>
-                          <ul class="list-group">
+                          <ul class="list-group advancedContainer" category="<%= category.name %>">
                             <% let cumulativeComposition = 0; %>
                             <% category.advancedSpaces.forEach(space => { %>
                               <% cumulativeComposition += space.composition; %>
@@ -1030,18 +1032,18 @@
                                 <div class="row align-items-center">
                                   <div class="col-auto pe-0">
                                     <div class="form-check form-switch">
-                                      <input class="form-check-input" type="checkbox" role="switch" id="" checked>
+                                      <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="advanced" space-id="<%= space._id %>" category="<%= category.name %>" checked>
                                     </div>
                                   </div>
-                                  <div class="col ps-2 my-auto"><%= space.name %></div>
-                                  <div class="col-3">
+                                  <div class="col ps-2 my-auto twoThirdP"><%= space.name %></div>
+                                  <div class="col-xxl-3 col-lg-4 col-5">
                                     <div class="input-group mx-auto">
                                       <input min="0" max="100" step="1" type="number" 
-                                             class="form-control text-end"
+                                             class="form-control text-end composition-input"
                                              id=""
                                              value="<%= space.composition %>"
                                              aria-label="Composition Percentage"
-                                             category="">
+                                             category="<%= category.name %>">
                                       <span class="input-group-text px-2">%</span>
                                     </div>
                                   </div>
@@ -1049,26 +1051,38 @@
                               </li>
                             <% }) %>
                           </ul>
-                          <div class="text-end"><strong class="text-end me-4">Total: <%= cumulativeComposition %>%</strong></div>
+                          <div class="text-end me-4 fw-bold cumulativeComposition" category="<%= category.name %>">Total: <%= cumulativeComposition %>%</div>
                         </div>
-                        <div class="col-lg-6">
+                        <div class="col-lg-6 col-xxl-4">
                           <h6>Standard Allocation Spaces:</h6>
+                          <div class="d-flex justify-content-between mb-1">
+                            <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
+                            <span class="halfP col-4 text-end me-4"><u>Allocation Ratio</u></span>
+                          </div>
+                          <ul class="list-group standardContainer" category="<%= category.name %>">
+                            <% category.standardSpaces.forEach(space => { %>
+                              <li class="list-group-item">
+                                <div class="row align-items-center">
+                                  <div class="col-auto pe-0">
+                                    <div class="form-check form-switch">
+                                      <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="standard" space-id="<%= space._id %>" category="<%= category.name %>">
+                                    </div>
+                                  </div>
+                                  <div class="col ps-2 my-auto twoThirdP"><%= space.name %></div>
+                                  <div class="col-6">
+                                    <div class="row halfP text-end me-1">
+                                      <div class="px-0"><strong>Primary:</strong> <%= space.primaryAllocationDescription %></div>
+                                      <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
+                                        <div class="px-0"><strong>Alt:</strong> <%= space.alternativeAllocationDescription %></div>
+                                      <% } %>
+                                    </div>
+                                  </div>
+                                </div>
+                              </li>
+                            <% }) %>
+                          </ul>
                         </div>
                       </div>
-                      
-                      Advanced Spaces:
-                      <ul>
-                        <% category.advancedSpaces.forEach(space => { %>
-                          <li><%= space.name %></li>
-                        <% }) %>
-                      </ul>
-                      <br>
-                      Standard Spaces:
-                      <ul>
-                        <% category.standardSpaces.forEach(space => { %>
-                          <li><%= space.name %></li>
-                        <% }) %>
-                      </ul>
                     <% } %>
                   </td>
                 </tr>
@@ -2027,4 +2041,9 @@
     max-height: 200px;
     overflow-y: auto;
   } 
+
+  .composition-input {
+    padding-left: 0px;
+    padding-right: 0px;
+  }
 </style>

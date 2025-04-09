@@ -262,7 +262,7 @@ const calcIndividualSpace = async (scenario) => {
     if (!scenario.categoryTotals) {
         scenario.categoryTotals = new Map(); // If you're using a Map
         // Or scenario.categoryTotals = {}; // If you're using a plain object
-      }
+    }
       
     // Now you can safely check and set 'Individual' in categoryTotals
     if (scenario.categoryTotals.get('Individual')) {

@@ -2,8 +2,13 @@ const scenarioId = document.getElementById("data").getAttribute("scenario-id");
 let weightedAverageDays = document.getElementById("data").getAttribute("weightedAverageDays");
 let wfhDataIsValid = true;
 let sharingRatio = 1;
+let planningShowUpRate = 100;
 
 let saveInputsInProgress = false;
+
+let dsrIsValid = true; // Data Sharing Ratio validity flag
+let planningShowUpRateIsValid = true; // Planning Show-Up Rate validity flag
+
 
 function beginSaveInputsOperation() {
     if (saveInputsInProgress) {
@@ -242,6 +247,8 @@ const saveData = (data) => {
         showAlert('Saved', 'success');
         createShowUpChart(data.outputData);
         document.getElementById("sharingRatio").innerText = `${data.outputData.sharingRatio} : 1.00`
+        document.getElementById("planningShowUpRate").innerText = `${data.outputData.planningShowUpRate}%`
+        planningShowUpRate = data.outputData.planningShowUpRate
         sharingRatio = data.outputData.sharingRatio
     })
     .catch(error => {
@@ -346,16 +353,6 @@ const saveSharingRatio = (dsr) => {
     });
 }
 
-const acceptSharingRatioButton = document.getElementById("acceptSharingRatio")
-acceptSharingRatioButton.addEventListener("click", () => {
-    checkSharingRatioValidity(sharingRatio)
-    if (dsrIsValid === true) {
-        saveSharingRatio(sharingRatio);
-    } else {
-        showAlert("Invalid sharing ratio. Sharing ratios should be be between 1.00:1.00 and 3.00:1.00", "danger")
-    }
-})
-
 const checkSharingRatioValidity = (dsr) => {
     if (dsr && dsr >= 1 && dsr <= 3) {
         dsrIsValid = true;
@@ -367,3 +364,74 @@ const checkSharingRatioValidity = (dsr) => {
         console.log("DSR not valid");
     }
 }
+
+const acceptSharingRatioButton = document.getElementById("acceptSharingRatio")
+acceptSharingRatioButton.addEventListener("click", () => {
+    checkSharingRatioValidity(sharingRatio)
+    if (dsrIsValid === true) {
+        saveSharingRatio(sharingRatio);
+    } else {
+        showAlert("Invalid sharing ratio. Sharing ratios should be be between 1.00:1.00 and 3.00:1.00", "danger")
+    }
+})
+
+const savePlanningShowUp = async (planningShowUp) => {
+    try {
+        const response = await fetch(`/user/scenarios/${scenarioId}/occupancyPlanner/savePlanningShowUp`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({planningShowUp})
+        })
+
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+
+        const responseData = await response.json();
+        console.log("Response: ", responseData);
+        
+        const { projectId, isMasterProject, flow } = responseData;
+
+        console.log("Project ID:", projectId);
+        console.log("Is Master Project:", isMasterProject);
+        console.log("Flow:", flow);
+
+        // Redirection logic based on isMasterProject and flow
+        if (isMasterProject) {
+            window.location.href = `/user/assumptions/presets/${scenarioId}`;
+        } else {
+            if (flow === "Headcount") {
+                window.location.href = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`;
+            } else {
+                window.location.href = `/user/projects/${projectId}/scenarios/${scenarioId}/area`;
+            }
+        }
+    
+    } catch (error) {
+        console.log(error)
+        showAlert(`Error updating`, 'danger');
+    } 
+}
+
+const checkPlanningShowUpValidity = (planningShowUp) => {
+    if (planningShowUp && planningShowUp >= 1 && planningShowUp <= 100) {
+        planningShowUpRateIsValid = true;
+    } else {
+        planningShowUpRateIsValid = false;
+    }
+}
+
+const acceptPlanningShowUpButton = document.getElementById("acceptPlanningShowUp");
+acceptPlanningShowUpButton.addEventListener("click", async () => {
+    checkPlanningShowUpValidity(planningShowUpRate)
+    if (planningShowUpRateIsValid === true) {
+        await savePlanningShowUp(planningShowUpRate);
+    } else {
+        showAlert("Invalid sharing ratio", "danger")
+    }
+})
+
+
+
+
+

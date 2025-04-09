@@ -124,7 +124,22 @@ const retrieveCalculationMethods = () => {
         loadingMessage.classList.add("d-none")
         // console.log(calculationMethods)
         displayCalculationMethods(calculationMethods);
+        addMethodEventListeners();
     })
+}
+
+const addMethodEventListeners = () => {
+    if (document.querySelectorAll('.methods').length > 0) {
+        console.log("I see methods")
+
+        document.querySelectorAll('.methods').forEach(method => {
+            method.addEventListener('click', function(event) {
+                
+                showSpinner();
+                
+            });
+        });
+    }
 }
 
 const displayCalculationMethods = (calculationMethods) => {

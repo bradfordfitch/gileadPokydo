@@ -61,17 +61,26 @@ document.addEventListener('DOMContentLoaded', function() {
         })
     }
 
+    if (document.getElementById("acceptPlanningShowUp")) {
+        document.getElementById("acceptPlanningShowUp").addEventListener("click", () => {
+            disableLinks();
+            showSpinner();
+        })
+    }
+
+    
+
+
     document.querySelectorAll('form').forEach(form => {
         form.addEventListener('submit', function(event) {
 
-
+            console.log("Form submitted")
 
             if (!form.hasAttribute('novalidate') && form.id !== 'reportIssueForm') {
                 console.log("A form was submitted!")
                 disableAndSpin(form);
             }
-            
-            
+                        
             // if (form.hasAttribute('novalidate')) {
             //     console.log("Classlist")
             //     console.log(form.classList)

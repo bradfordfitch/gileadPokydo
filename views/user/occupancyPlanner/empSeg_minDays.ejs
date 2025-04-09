@@ -113,14 +113,39 @@
         <canvas class="my-3" id="showUpChart" width="400" height="300"></canvas>
     </div>
     
-    <div class="row">
-        <div class="col-4">
+    <!-- Sharing Ratio Card Section -->
+    <div class="row justify-content-center mb-2 <%= planningMethodology === 'Standard' ? '' : 'd-none' %>" id="sharingRatioCard">
+        <!-- Left Spacer -->
+        <div class="col-0 col-sm-1 col-md-2 col-lg-3 col-xl-4 col-xxl-4"></div>
+        
+        <!-- Sharing Ratio Card -->
+        <div class="col-12 col-sm-10 col-md-8 col-lg-6 col-xl-4 col-xxl-4">
             <div class="card card-body mb-2">
-                <div id="sharingRatio" class="col-12 text-center h4"></div>
-                <h6 class="h6 text-center">Proposed Sharing Ratio</h6>
-                <button class="btn btn-success btn-sm" id="acceptSharingRatio">Accept Sharing Ratio</button>
+                <h3 class="text-center">Sharing Ratio: <span id="sharingRatio"></span></h3>
+                <p id="sharingExplainer" class="text-center"></p>
+                <button class="btn btn-success btn-sm w-auto" id="acceptSharingRatio">Accept Sharing Ratio</button>
             </div>
         </div>
+        
+        <!-- Right Spacer -->
+        <div class="col-0 col-sm-1 col-md-2 col-lg-3 col-xl-4 col-xxl-4"></div>
+    </div>
+
+    <!-- Planning Show-Up Card Section -->
+    <div class="row justify-content-center mb-2 <%= planningMethodology === 'Advanced' ? '' : 'd-none' %>" id="planningShowUpCard">
+        <!-- Left Spacer -->
+        <div class="col-0 col-sm-1 col-md-2 col-lg-3 col-xl-4 col-xxl-4"></div>
+        
+        <!-- Sharing Ratio Card -->
+        <div class="col-12 col-sm-10 col-md-8 col-lg-6 col-xl-4 col-xxl-4">
+            <div class="card card-body mb-2">
+                <h5 class="text-center">Planning Show-Up Rate: <span id="planningShowUpRate"></span></h5>
+                <button class="btn btn-success btn-sm w-auto" id="acceptPlanningShowUp">Accept Planning Show-Up</button>
+            </div>
+        </div>
+        
+        <!-- Right Spacer -->
+        <div class="col-0 col-sm-1 col-md-2 col-lg-3 col-xl-4 col-xxl-4"></div>
     </div>
 </div>
 

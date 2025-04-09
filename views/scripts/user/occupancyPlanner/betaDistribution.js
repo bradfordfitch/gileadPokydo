@@ -77,6 +77,9 @@ const riskThresholdInput = document.getElementById("riskThreshold")
 let dsr = 1;
 let dsrIsValid = true;
 
+let planningShowUpRate = 0;
+let planningShowUpRateIsValid = true;
+
 const showAlert = (message, type, isLoading = false) => {
     const alertPlaceholder = document.getElementById('alertPlaceholder');
     const alert = document.createElement('div');
@@ -218,9 +221,6 @@ const renderBetaChart = (alpha, beta, planningShowUpRate) => {
     });
 };
 
-
-
-
 // Debounce function using let/const and arrow functions
 const debounce = (func, wait, immediate) => {
     let timeout;
@@ -319,6 +319,7 @@ const getCalculations = async () => {
     .then(calculations => {
         const { planningShowUp, sharingRatio, alpha, beta } = calculations;
         dsr = sharingRatio;
+        planningShowUpRate = planningShowUp; // Store the latest planning show-up rate
         populateCalculations(planningShowUp, sharingRatio, alpha, beta);
     })
     .catch(error => {
@@ -392,6 +393,48 @@ const saveSharingRatio = (dsr) => {
     });
 }
 
+const savePlanningShowUp = async (planningShowUp) => {
+    try {
+        beginOperation();
+
+        const response = await fetch(`/user/scenarios/${scenarioId}/occupancyPlanner/savePlanningShowUp`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({planningShowUp})
+        })
+
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+
+        const responseData = await response.json();
+        console.log("Response: ", responseData);
+        
+        const { projectId, isMasterProject, flow } = responseData;
+
+        console.log("Project ID:", projectId);
+        console.log("Is Master Project:", isMasterProject);
+        console.log("Flow:", flow);
+
+        // Redirection logic based on isMasterProject and flow
+        if (isMasterProject) {
+            window.location.href = `/user/assumptions/presets/${scenarioId}`;
+        } else {
+            if (flow === "Headcount") {
+                window.location.href = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`;
+            } else {
+                window.location.href = `/user/projects/${projectId}/scenarios/${scenarioId}/area`;
+            }
+        }
+    
+    } catch (error) {
+        console.log(error)
+        showAlert(`Error updating`, 'danger');
+    } finally {
+        endOperation();
+    }
+}
+
 const acceptSharingRatioButton = document.getElementById("acceptSharingRatio")
 acceptSharingRatioButton.addEventListener("click", () => {
     checkSharingRatioValidity(dsr)
@@ -402,11 +445,29 @@ acceptSharingRatioButton.addEventListener("click", () => {
     }
 })
 
+const acceptPlanningShowUpButton = document.getElementById("acceptPlanningShowUp");
+acceptPlanningShowUpButton.addEventListener("click", async () => {
+    checkPlanningShowUpValidity(planningShowUpRate)
+    if (planningShowUpRateIsValid === true) {
+        await savePlanningShowUp(planningShowUpRate);
+    } else {
+        showAlert("Invalid sharing ratio", "danger")
+    }
+})
+
 const checkSharingRatioValidity = (dsr) => {
     if (dsr && dsr >= 1 && dsr <= 3) {
         dsrIsValid = true
     } else {
         dsrIsValid = false
+    }
+}
+
+const checkPlanningShowUpValidity = (planningShowUp) => {
+    if (planningShowUp && planningShowUp >= 1 && planningShowUp <= 100) {
+        planningShowUpRateIsValid = true;
+    } else {
+        planningShowUpRateIsValid = false;
     }
 }
 
@@ -422,11 +483,11 @@ const checkSharingRatioValidity = (dsr) => {
 
 // Update `populateCalculations` to include renderBetaChart
 const populateCalculations = (planningShowUp, sharingRatio, alpha, beta) => {
-    // const planningShowUpText = document.getElementById("planningShowUp");
+    const planningShowUpText = document.getElementById("planningShowUpRate");
     const sharingRatioText = document.getElementById("sharingRatio");
     const sharingExplainerText = document.getElementById("sharingExplainer");
 
-    // planningShowUpText.innerText = `${planningShowUp}%`;
+    planningShowUpText.innerText = `${planningShowUp}%`;
     sharingRatioText.innerText = `${sharingRatio} : 1.00`;
     sharingExplainerText.innerText = `${sharingRatio} people for every 1 individual seat`;
 

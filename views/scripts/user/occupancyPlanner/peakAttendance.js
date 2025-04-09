@@ -1,10 +1,15 @@
 const scenarioId = document.getElementById("data").getAttribute("scenario-id");
 const policyVariation = document.getElementById("data").getAttribute("policy-variation");
 let currentMethod = '';
+
 let sharingRatio;
+let planningShowUpRate = 100;
 
 let saveOperationInProgress = false;
 let saveInputsInProgress = false;
+
+let dsrIsValid = true; // Data Sharing Ratio validity flag
+let planningShowUpRateIsValid = true; // Planning Show-Up Rate validity flag
 
 function beginSaveOperation() {
     if (saveOperationInProgress) {
@@ -223,6 +228,9 @@ const calculateSharing = (packagedData) => {
             sharingRatio = (1 / (packagedData['overallPeak']/100)).toFixed(2)
             document.getElementById("sharingExplainer").innerText = `${sharingRatio} people for every 1 individual seat`
             document.getElementById("sharingRatio").innerText = `${sharingRatio} : 1.00`
+            document.getElementById("planningShowUpRate").innerText = `${Math.round(packagedData['overallPeak'])}%`
+
+            planningShowUpRate = Math.round(packagedData['overallPeak']);
             showSharingInfo(true)
         } else {
             showSharingInfo(false)
@@ -248,6 +256,10 @@ const calculateSharing = (packagedData) => {
             document.getElementById("sharingExplainer").innerText = `${sharingRatio} people for every 1 individual seat`
             document.getElementById("planningShowUp").innerText = `AVG: ${planningShowUp}%`
             document.getElementById("sharingRatio").innerText = `${sharingRatio} : 1.00`
+            
+            document.getElementById("planningShowUpRate").innerText = `${planningShowUp}%`
+            planningShowUpRate = planningShowUp;
+
             showSharingInfo(true)
         } else {
             showSharingInfo(false)
@@ -412,3 +424,60 @@ const unlockInputs = () => {
     //   console.log("Input enabled: ", input);
     });
 }
+
+
+const savePlanningShowUp = async (planningShowUp) => {
+    try {
+        const response = await fetch(`/user/scenarios/${scenarioId}/occupancyPlanner/savePlanningShowUp`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({planningShowUp})
+        })
+
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+
+        const responseData = await response.json();
+        console.log("Response: ", responseData);
+        
+        const { projectId, isMasterProject, flow } = responseData;
+
+        console.log("Project ID:", projectId);
+        console.log("Is Master Project:", isMasterProject);
+        console.log("Flow:", flow);
+
+        // Redirection logic based on isMasterProject and flow
+        if (isMasterProject) {
+            window.location.href = `/user/assumptions/presets/${scenarioId}`;
+        } else {
+            if (flow === "Headcount") {
+                window.location.href = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`;
+            } else {
+                window.location.href = `/user/projects/${projectId}/scenarios/${scenarioId}/area`;
+            }
+        }
+    
+    } catch (error) {
+        console.log(error)
+        showAlert(`Error updating`, 'danger');
+    } 
+}
+
+const checkPlanningShowUpValidity = (planningShowUp) => {
+    if (planningShowUp && planningShowUp >= 1 && planningShowUp <= 100) {
+        planningShowUpRateIsValid = true;
+    } else {
+        planningShowUpRateIsValid = false;
+    }
+}
+
+const acceptPlanningShowUpButton = document.getElementById("acceptPlanningShowUp");
+acceptPlanningShowUpButton.addEventListener("click", async () => {
+    checkPlanningShowUpValidity(planningShowUpRate)
+    if (planningShowUpRateIsValid === true) {
+        await savePlanningShowUp(planningShowUpRate);
+    } else {
+        showAlert("Invalid sharing ratio", "danger")
+    }
+})
