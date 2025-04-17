@@ -2,6 +2,8 @@
  // Declare a debounce timer variable outside of the loop
  let debounceTimer;
 
+ const workpointActionNeededSpan = document.getElementById("workpointActionNeeded")
+
 document.addEventListener("DOMContentLoaded", () => {
 
     const disableSharingRatio = (disable = true) => {
@@ -290,10 +292,9 @@ document.addEventListener("DOMContentLoaded", () => {
       
     }
   
-    const disableAdvancedWorkpointInputs = () => {
+    const disableAdvancedWorkpointInputs = (disable = true) => {
       document.querySelectorAll(".workpointCategoryRow").forEach(cat => {
         const useCoverage = cat.querySelector(".useCoverage").checked
-  
         const category = cat.getAttribute("category");
         
         if (category !== 'Individual' && category !== 'Collaboration') {
@@ -306,8 +307,10 @@ document.addEventListener("DOMContentLoaded", () => {
             cat.querySelector(".workpointEfficiency").disabled = false
             cat.querySelector(".adjustedWorkpointCoverage").style.color = "black"
           }
+        } else {
+          cat.querySelector(".useCoverage").disabled = true
         }
-        
+
       })
     }
   
@@ -761,8 +764,11 @@ document.addEventListener("DOMContentLoaded", () => {
       // Highlight if not 100%
       if (total !== 100) {
         totalElement.classList.add('text-danger');
+        workpointActionNeededSpan.classList.remove("d-none")
+
       } else {
         totalElement.classList.remove('text-danger');
+        workpointActionNeededSpan.classList.add("d-none")
       }
     });
   }
@@ -811,3 +817,4 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+

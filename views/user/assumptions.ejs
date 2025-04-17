@@ -2,28 +2,7 @@
 
 
 
-<div 
-  id="data" 
-  style="display: none;" 
-  data-project-id="<%= projectId %>" 
-  data-scenario-id="<%= scenarioId %>" 
-  data-hightlight-space="<%= highlightSpace %>"
-  data-numMeetingRoomsOn="<%= numMeetingRoomsOn %>"
-  data-numOpenCollabsOn="<%= numOpenCollabsOn %>"
-  data-numWorkstationsOn="<%= numWorkstationsOn %>"
-  data-numOfficesOn="<%= numOfficesOn %>"
-  categoryColors="<%= JSON.stringify(categoryColors) %>"
-  scenarioId="<% scenarioId %>"
-  openCirculation="<%= openCirculation %>"
-  enclosedCirculation="<%= enclosedCirculation %>"
-  lossFactor="<%= lossFactor %>"
-  targetCollaborationRatio="<%= targetCollaborationRatio %>"
-  percentEnclosedCollaboration="<%= percentEnclosedCollaboration %>"
-  dsr="<%= dsr %>"
-  percentAssigned="<%= percentAssigned %>"
-  planningMethodology="<%= scenario.designAssumptions.planningMethodology %>"
-  >
-</div>
+
 
 
 <%
@@ -998,11 +977,9 @@
                 <tr id="collapseRow<%= index %>" class="collapse <%= category.useCoverage === true ? "show" : "" %>" category="<%= category.name %>" style="background-color: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important; --bs-table-bg: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important;">
                   <td colspan="6" class="pb-5" id="collapsedRowDetails<%= index %>">
                     <% if(category.name === 'Individual') { %>
-                      <% if (percentAssigned < 100) { %>
-                        <div class="text-bg-dark px-2 py-1 rounded-4 mb-2" id="individualCategoryWorkpointExplainer">
-                          
-                        </div>   
-                      <% } %>
+                      <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 <%= percentAssigned < 100 ? '' : 'd-none' %>" id="individualCategoryWorkpointExplainer">
+                        There will be <%= (adjustedCapacityIndex / 100).toFixed(2) %> individual workpoints for every person expected to show-up on a given day (<%= scenario.designAssumptions.planningShowUpRate %>% of the total population).
+                      </div>   
                         
                       <div class="text-bg-dark px-2 py-1 rounded-4" id="individualCategoryInfo">
                         
@@ -1028,7 +1005,7 @@
                             <% category.advancedSpaces.forEach(space => { %>
                               <% cumulativeComposition += space.composition; %>
 
-                              <li class="list-group-item">
+                              <li class="list-group-item" space-id="<%= space._id %>" category="<%= category.name %>>
                                 <div class="row align-items-center">
                                   <div class="col-auto pe-0">
                                     <div class="form-check form-switch">
@@ -1061,7 +1038,7 @@
                           </div>
                           <ul class="list-group standardContainer" category="<%= category.name %>">
                             <% category.standardSpaces.forEach(space => { %>
-                              <li class="list-group-item">
+                              <li class="list-group-item" space-id="<%= space._id %>" category="<%= category.name %>>
                                 <div class="row align-items-center">
                                   <div class="col-auto pe-0">
                                     <div class="form-check form-switch">
@@ -1955,11 +1932,37 @@
   </div>
 </div>
 
+
+<div 
+  id="data" 
+  style="display: none;" 
+  data-project-id="<%= projectId %>" 
+  data-scenario-id="<%= scenarioId %>" 
+  data-hightlight-space="<%= highlightSpace %>"
+  data-numMeetingRoomsOn="<%= numMeetingRoomsOn %>"
+  data-numOpenCollabsOn="<%= numOpenCollabsOn %>"
+  data-numWorkstationsOn="<%= numWorkstationsOn %>"
+  data-numOfficesOn="<%= numOfficesOn %>"
+  categoryColors="<%= JSON.stringify(categoryColors) %>"
+  scenarioId="<% scenarioId %>"
+  openCirculation="<%= openCirculation %>"
+  enclosedCirculation="<%= enclosedCirculation %>"
+  lossFactor="<%= lossFactor %>"
+  targetCollaborationRatio="<%= targetCollaborationRatio %>"
+  percentEnclosedCollaboration="<%= percentEnclosedCollaboration %>"
+  dsr="<%= dsr %>"
+  percentAssigned="<%= percentAssigned %>"
+  planningMethodology="<%= scenario.designAssumptions.planningMethodology %>"
+  >
+</div>
+
 <script src="/scripts/user/assumptions.js"></script>
 <script src="/scripts/searchLogic.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/js/preventNegativeNumber.js"></script>
+
+
 
 <style>
   .list-group-item:hover {

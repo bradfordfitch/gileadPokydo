@@ -421,6 +421,9 @@ const getInitialQty = async (scenario) => {
     const allocationUnitValues = getAllAllocationUnitValues(scenario);
     const individualSeats = allocationUnitValues['individual seats'];
 
+    const planningMethodology = scenario.designAssumptions.planningMethodology;
+    const planningPopulation = planningMethodology === "Advanced" ? Math.round(allocationUnitValues['headcount'] * scenario.designAssumptions.planningShowUpRate / 100) : 0;
+
     scenario.collaborationInfo.meetingRooms.targeting = Math.round(individualSeats * scenario.designAssumptions.targetCollaborationRatio * (scenario.designAssumptions.percentEnclosedCollaboration / 100));
     scenario.collaborationInfo.openCollaboration.targeting = Math.round(individualSeats * scenario.designAssumptions.targetCollaborationRatio * (1 - scenario.designAssumptions.percentEnclosedCollaboration / 100));
     scenario.collaborationInfo.total.targeting = scenario.collaborationInfo.meetingRooms.targeting + scenario.collaborationInfo.openCollaboration.targeting; 
@@ -463,12 +466,38 @@ const getInitialQty = async (scenario) => {
         }
     }) 
 
+    console.log("Workpoints: ", scenario.workpoints)
+
     for (const space of spaces) {
         space.qty = space.qty || {}; // Ensure that the qty object exists
         if (space.category !== "Individual" && space.category !== "Collaboration" && space.onByDefault) {
-            const allocation = currentAllocation(space); // Determine which allocation to use
-            const allocationUnitValue = getAllocationUnitValue(allocation, allocationUnitValues, scenario); 
-            space.qty.initialQty = calcRounding(allocation.multiplier * allocationUnitValue, allocation.round);
+            let useCoverage = false;
+            if (scenario.workpoints.get(space.category)) {
+                useCoverage = scenario.workpoints.get(space.category).useCoverage;
+            }
+
+            if (space.allocationMethod === "Advanced" && planningMethodology === "Advanced" && useCoverage) {
+                console.log("Space using advanced allocation: ", space.name)
+
+                const workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex / 100;
+                const efficiency = scenario.workpoints.get(space.category).efficiency / 100;
+                const adjustedWorkpointCoverage = workpointCoverageIndex / efficiency;
+
+                console.log("Planning Population: ", planningPopulation)
+                console.log("Adjusted Workpoint Coverage: ", adjustedWorkpointCoverage)
+                console.log("Space Composition: ", space.composition)
+
+                console.log("Space using advanced allocation: ", space.name, " - Qty: ", Math.max(1, Math.round(planningPopulation * adjustedWorkpointCoverage * space.composition / space.seats / 100)))
+              
+                // Need to consider number of seats in setting
+
+                space.qty.initialQty = Math.max(1, Math.round(planningPopulation * adjustedWorkpointCoverage * space.composition / space.seats / 100));
+            } else {
+                const allocation = currentAllocation(space); // Determine which allocation to use
+                const allocationUnitValue = getAllocationUnitValue(allocation, allocationUnitValues, scenario); 
+                space.qty.initialQty = calcRounding(allocation.multiplier * allocationUnitValue, allocation.round);
+            }
+            
         } else if (space.category !== "Individual" && space.category !== "Collaboration") {
             space.qty.initialQty = 0;
             space.qty.escalations = 0; 

@@ -35,6 +35,8 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   targetArea = "<%= targetArea %>"
   dsr = "<%= dsr %>"
   percentAssigned = "<%= percentAssigned %>"
+  planningMethodology = "<%= planningMethodology %>"
+  totalIndividualSeats = "<%= totalIndividualSeats %>"
   >
 </div>
 
@@ -131,7 +133,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
           <div class="col-12 col-xxl-3 ps-1 pe-md-2 mb-3 d-flex">
               <div class="card card-body">
                   <h4>Projected Headcount</h4>
-                  <h5 id="projectedHeadcountDisplay"><%= dynamicHeadcount ? dynamicHeadcount : 0 %> people | <%= totalSeats %> Seats</h5>
+                  <h5 id="projectedHeadcountDisplay"><%= dynamicHeadcount ? dynamicHeadcount : 0 %> people | <%= totalIndividualSeats %> Seats</h5>
               </div>
           </div>
       </div>
@@ -155,7 +157,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
           id="workpoints-tab"
           data-bs-toggle="tab"
           href="#workpoints"
-          >Workpoints</a
+          >Workpoints <span class="text-bg-danger px-2 py-1 rounded-5 d-none" id="workpointActionNeeded">Action Needed</span></a
         >
       </li>
       <li class="nav-item">
@@ -380,12 +382,13 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         <a class="btn btn-sm btn-outline-success mt-1" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">Occupancy Planner</a>
                       </div>
                     </div>
+                    <div class="halfP ms-2">Planning around <%= Math.round(planningShowUpRate / 100 * dynamicHeadcount) %> people showing up</div>
                   </div>
             
                   <div class="table-responsive">
-                    <table class="table mt-3">
+                    <table class="table mt-3 rounded-table">
                       <thead>
-                        <tr>
+                        <tr class="rounded-5">
                           <th scope="col"></th>
                           <th scope="col">Space Category</th>
                           <th scope="col">
@@ -427,14 +430,14 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
             
                             <td class="text-center">
                               <div class="form-check form-switch">
-                                <input class="form-check-input advancedWorkpoints useCoverage" type="checkbox" role="switch" id="useCoverage-<%= index %>" <%= category.useCoverage ? 'checked' : '' %> <%= category.name === "Individual" || category.name === "Collaboration" ? "disabled" : "" %>>
+                                <input class="form-check-input advancedWorkpoints useCoverage" type="checkbox" role="switch" id="useCoverage-<%= index %>" category="<%= category.name %>" <%= category.useCoverage ? 'checked' : '' %> <%= category.name === "Individual" || category.name === "Collaboration" ? "disabled" : "" %>>
                               </div>
                             </td>
                   
                             <!-- Workpoint Coverage Index Input -->
                             <td class="text-center" category="<%= category.name %>">
                               <div class="input-group mx-auto" style="width: 120px;">
-                                <input min="0" max="100" step="1" type="number" 
+                                <input min="1" max="100" step="1" type="number" 
                                        name="workpointCategories[<%= index %>][workpointCoverageIndex]"
                                        class="form-control text-end workpoint-input advancedWorkpoints workpointCoverage"
                                        id="workpointCoverage<%= index %>"
@@ -449,7 +452,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             <!-- Efficiency Input -->
                             <td class="text-center efficiency" category="<%= category.name %>">
                               <div class="input-group mx-auto" style="width: 120px;">
-                                <input min="0" max="100" step="1" type="number" 
+                                <input min="1" max="100" step="1" type="number" 
                                        name="workpointCategories[<%= index %>][efficiency]"
                                        class="form-control text-end efficiency-input advancedWorkpoints workpointEfficiency"
                                        id="efficiency<%= index %>"
@@ -476,28 +479,29 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                           <tr id="collapseRow<%= index %>" class="collapse <%= category.useCoverage === true ? "show" : "" %>" category="<%= category.name %>" style="background-color: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important; --bs-table-bg: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important;">
                             <td colspan="6" class="pb-5" id="collapsedRowDetails<%= index %>">
                               <% if(category.name === 'Individual') { %>
-                                <% if (percentAssigned < 100) { %>
-                                  <div class="text-bg-dark px-2 py-1 rounded-4 mb-2" id="individualCategoryWorkpointExplainer">
-                                    There will be <%= (adjustedCapacityIndex / 100).toFixed(2) %> individual workpoints for every person expected to show-up on a given day (<%= planningShowUpRate %>% of the total population).
-                                  </div>   
-                                <% } %>
+                                <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 <%= percentAssigned < 100 ? '' : 'd-none' %>" id="individualCategoryWorkpointExplainer">
+                                  There will be <%= (adjustedCapacityIndex / 100).toFixed(2) %> individual workpoints for every person expected to show-up on a given day (<%= planningShowUpRate %>% of the total population).
+                                </div>   
                                   
                                 <div class="text-bg-dark px-2 py-1 rounded-4" id="individualCategoryInfo">
                                   <%= percentAssigned < 100 ? 
                                     `Sharing Ratio (Sharing Population): ${dsr.toFixed(2)} | Sharing Ratio (Entire Population): ${(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr)).toFixed(2)}` 
                                     : 'Seating is 100% assigned so seats will be allocated on a 1:1 basis per employee.' 
                                   %>
-                                </div>                     
+                                </div>  
+                                
+                                <div class="text-bg-dark px-2 py-1 rounded-4"><%= totalIndividualSeats %> seats (<%= Math.round(totalIndividualSeats * category.efficiency / 100) %> expected workpoints, including assigned if applicable)</div>
                               <% } %>
                               
                               <% if(category.name === 'Collaboration') { %>
                                 <span class="text-bg-dark px-2 py-1 rounded-4" id="collaborationCategoryInfo">
                                     Collaboration Ratio: <%= targetCollaborationRatio.toFixed(2) %> 
                                 </span>
+                                <div class="text-bg-dark px-2 py-1 rounded-4"><%= totalCollabSeats %> seats (<%= Math.round(totalIndividualSeats * category.efficiency / 100) %> estimated available workpoints)</div>
                               <% } %>
           
                               <% if(category.name !== 'Individual' && category.name !== 'Collaboration') { %>
-                                <div class="row workpointCategoryCollapse <%= category.useCoverage === true ? '' : 'd-none' %>" category="<%= category.name %>">
+                                <div class="row workpointCategoryCollapse" category="<%= category.name %>">
                                   <div class="col-lg-6 col-xxl-4">
                                     <h6>Workpoint Allocated Spaces:</h6>
                                     <div class="d-flex justify-content-between mb-1">
@@ -509,7 +513,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                       <% category.advancedSpaces.forEach(space => { %>
                                         <% cumulativeComposition += space.composition; %>
           
-                                        <li class="list-group-item">
+                                        <li class="list-group-item" space-id="<%= space._id %>" category="<%= category.name %>" allocation-info="<%= space.primaryAllocationDescription %>">
                                           <div class="row align-items-center">
                                             <div class="col-auto pe-0">
                                               <div class="form-check form-switch">
@@ -542,11 +546,11 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                     </div>
                                     <ul class="list-group standardContainer" category="<%= category.name %>">
                                       <% category.standardSpaces.forEach(space => { %>
-                                        <li class="list-group-item">
+                                        <li class="list-group-item" space-id="<%= space._id %>" category="<%= category.name %>" allocation-info="<%= space.primaryAllocationDescription %>">
                                           <div class="row align-items-center">
                                             <div class="col-auto pe-0">
                                               <div class="form-check form-switch">
-                                                <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="standard" space-id="<%= space._id %>" category="<%= category.name %>">
+                                                <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="standard" space-id="<%= space._id %>" category="<%= category.name %>" <%= category.useCoverage ? '' : 'disabled' %>>
                                               </div>
                                             </div>
                                             <div class="col ps-2 my-auto twoThirdP"><%= space.name %></div>
@@ -578,7 +582,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                 <div class="card card-body pb-1 m-1 mb-3">
                   <div class="d-flex justify-content-between align-items-center">
                     <span class="h4 card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></span>
-                    <span id="triggerWorkpointModal" class="btn btn-sm btn-outline-secondary ms-auto outlineSecondary">Workpoint Utilization <i class="fas fa-info-circle" data-bs-toggle="tooltip" title='If you desire to plan around total workpoints, not just traditional individual seating, this is where you can define the utilization, or "efficiency," of workpoints.'></i></span>  
+                    
                   </div>
 
                   <div
@@ -950,7 +954,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             value="Allocation Ratio"
                             <%= collaborationAllocation === "Allocation Ratio" ? "checked" : "" %>
                             />
-                        <label class="btn btn-outline-primary flex-grow-1 px-5" for="btnradio1">
+                        <label class="btn btn-outline-primary flex-grow-1 px-5" for="allocationRatioRadio">
                             Allocation Ratio
                         </label>
                         <input
@@ -963,7 +967,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             value="Target Collaboration Ratio" 
                             <%= collaborationAllocation === "Target Collaboration Ratio" ? "checked" : "" %>
                             />
-                        <label class="btn btn-outline-primary flex-grow-1" for="btnradio2">
+                        <label class="btn btn-outline-primary flex-grow-1" for="targetCollaborationRatioRadio">
                             Target Collaboration Ratio
                         </label>
                       </div>

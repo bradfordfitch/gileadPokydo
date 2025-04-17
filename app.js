@@ -190,7 +190,7 @@ const sessionConfig = {
   saveUninitialized: true,
   cookie: {
     httpOnly: true,
-    // secure: true,
+    secure: true,
     expires: Date.now() + 1000 * 60 * 60 * 24 * 7,
     maxAge: 1000 * 60 * 60 * 24 * 7
   }
@@ -5383,6 +5383,9 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
 
   const unitOfMeasurement = scenario.designAssumptions.unitOfMeasurement
   req.body.scenario.designAssumptions.unitOfMeasurement = unitOfMeasurement
+
+  const planningMethodology = scenario.designAssumptions.planningMethodology
+  req.body.scenario.designAssumptions.planningMethodology = planningMethodology
   
   if (req.body.scenario.designAssumptions.numFloors === undefined) {
     req.body.scenario.designAssumptions.numFloors = 1;
@@ -7782,6 +7785,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
     })
   }
 
+  // console.log("Workpoint Categories:")
+  // console.log(workpointCategories)
+
   // console.log("Category Order:")
   // console.log(scenario.categoryOrder)
 
@@ -7815,7 +7821,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
     scenarioId,
     spaces,
     turnedOffSpaces,
-    totalSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    totalIndividualSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    totalCollabSeats: scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats,
     meetingRooms, 
     openCollab,
     categoriesWithAllOff, 
@@ -9082,7 +9089,7 @@ app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, v
   try {
       const { scenarioId } = req.params;
 
-      const scenario = await Scenario.findById(scenarioId);
+      let scenario = await Scenario.findById(scenarioId);
       if (!scenario) {
           return res.status(404).json({ success: false, message: "Scenario not found." });
       }
@@ -9110,6 +9117,55 @@ app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, v
       }
 
       await scenario.save();
+
+      // Recalculate Scenario
+      const userId = req.user._id;
+      const user = await User.findById(userId).populate("account")
+      // Get account via account id and populate scenarios WITHIN assumptions project
+      const account = await Company.findById(user.account._id).populate({
+                                                                path: 'assumptions',
+                                                                populate: {
+                                                                  path: 'scenarios'
+                                                                }
+                                                              });
+
+      const presets = account.assumptions.scenarios     
+      const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+      if (!isAssumptionPreset) {
+        if (scenario.flow === "Area") {
+        
+
+          scenario = await Scenario.findById(scenarioId)
+
+          const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+          const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+          scenario = await Scenario.findById(scenarioId)
+
+          scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+          scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+          scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+          scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+          scenario.summaryStats.offices.shared = offices.shared.totalQty;
+          scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+          scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+          scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+          scenario.summaryStats.openCollabs.settings = openCollab.qty
+          scenario.summaryStats.openCollabs.seats = openCollab.seats
+          
+          scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+          await scenario.save();
+        } else {
+          await calculator.calcProgramFromSeats(scenarioId);
+        }
+      } else {
+        console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+      }
 
       res.json({ success: true, message: "Assumptions updated successfully." });
 
@@ -14987,8 +15043,8 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
     return res.json({ status: "error", message: "Scenario not found" });
   }
 
-  console.log("Hit update workpoint coverages:")
-  console.log(categories)
+  // console.log("Hit update workpoint coverages:")
+  // console.log(scenario.workpoints )
 
   if (!scenario.workpoints) {
     scenario.workpoints = new Map();
@@ -15004,6 +15060,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
     const { category, useCoverage, workpointCoverage, workpointEfficiency } = cat
 
     if (!scenario.workpoints.has(category)) {
+      console.log("New Category")
       scenario.workpoints.set(category, {
           totalSeats: 0,
           efficiency: Number(workpointEfficiency), 
@@ -15011,39 +15068,105 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
           workpointCoverageIndex: Number(workpointCoverage)
       });
     } else {
+      console.log("Existing Category")
       scenario.workpoints.get(category).efficiency = Number(workpointEfficiency)
       scenario.workpoints.get(category).useCoverage = useCoverage
       scenario.workpoints.get(category).workpointCoverageIndex = Number(workpointCoverage)
     }
+
+    if (useCoverage === false) {
+      const categorySpaces = scenario.spaces.filter(space => space.category === category);
+      
+      categorySpaces.forEach(space => {
+        space.allocationMethod = "Standard"
+      })
+    }
   })
+
+  console.log("scenario.workpoints:")
+
+  console.log(scenario.workpoints)
 
   console.log("Planning Show-up: ", planningShowUp)
 
-  if (scenario.workpoints.get("Individual").useCoverage === true) {
-    console.log("Individual:")
-    console.log(((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)))
-    dsr = Math.round(1 / (((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (Number(planningShowUp) / 100)) * 100) / 100
-    // scenario.defaultSeating.dsr = dsr
-    
-    // dsrTotalPop = Math.round(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr) * 100) / 100;
-  } else {
-    console.log("Not using coverage for individual")
-  }
+  dsr = Math.round(1 / (((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (Number(planningShowUp) / 100)) * 100) / 100
 
-  if (scenario.workpoints.get("Collaboration").useCoverage === true) {
-    collaborationRatio = Math.round((((scenario.workpoints.get("Collaboration").workpointCoverageIndex / 100) / (scenario.workpoints.get("Collaboration").efficiency / 100)) * (Number(planningShowUp) / 100)) / ((percentAssigned / 100) + ((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (1 - (percentAssigned / 100)) * (Number(planningShowUp) / 100)) * 100) / 100
-  } else {
-    console.log("Not using workpoint coverage for collab")
-  }
+  // if (scenario.workpoints.get("Individual").useCoverage === true) {
+  //   // console.log("Individual:")
+  //   // console.log(((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)))
+    
+  //   // scenario.defaultSeating.dsr = dsr
+    
+  //   // dsrTotalPop = Math.round(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr) * 100) / 100;
+  // } else {
+  //   console.log("Not using coverage for individual")
+  // }
+
+  collaborationRatio = Math.round((((scenario.workpoints.get("Collaboration").workpointCoverageIndex / 100) / (scenario.workpoints.get("Collaboration").efficiency / 100)) * (Number(planningShowUp) / 100)) / ((percentAssigned / 100) + ((scenario.workpoints.get("Individual").workpointCoverageIndex / 100) / (scenario.workpoints.get("Individual").efficiency / 100)) * (1 - (percentAssigned / 100)) * (Number(planningShowUp) / 100)) * 100) / 100
+
+  // if (scenario.workpoints.get("Collaboration").useCoverage === true) {
+    
+  // } else {
+  //   console.log("Not using workpoint coverage for collab")
+  // }
   
   scenario.defaultSeating.dsr = dsr;
   scenario.designAssumptions.collaborationAllocation = "Target Collaboration Ratio";
   scenario.designAssumptions.targetCollaborationRatio = collaborationRatio;
-  // console.log("DSR: ", dsr)
-  // console.log("DSR Total Pop: ", dsrTotalPop)
-  // console.log("Collaboration Ratio: ", collaborationRatio)
 
   await scenario.save();
+
+  //////////////////////// 
+  // Recalculate Scenario
+  ////////////////////////
+  const userId = req.user._id;
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
+
+  const presets = account.assumptions.scenarios     
+  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+  if (!isAssumptionPreset) {
+    if (scenario.flow === "Area") {
+      scenario = await Scenario.findById(scenarioId)
+
+      console.log("Scenario Workpoints: ")
+      console.log(scenario.workpoints)
+
+      const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+      const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+      scenario = await Scenario.findById(scenarioId)
+
+      scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+      scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+      scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+      scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+      scenario.summaryStats.offices.shared = offices.shared.totalQty;
+      scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+      scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+      scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+      scenario.summaryStats.openCollabs.settings = openCollab.qty
+      scenario.summaryStats.openCollabs.seats = openCollab.seats
+      
+      scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+      await scenario.save();
+    } else {
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
+  } else {
+    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+  }
 
   // Do we need to recalcculate workpoints at this point???
   // await calculator.exportCalculateWorkpoints(scenarioId);
@@ -15060,7 +15183,7 @@ app.put('/api/scenarios/:scenarioId/updateAllocationTypes', checkSession, isLogg
     }
     
     // Find the scenario
-    const scenario = await Scenario.findById(scenarioId);
+    let scenario = await Scenario.findById(scenarioId);
     if (!scenario) {
       return res.status(404).json({ success: false, message: 'Scenario not found' });
     }
@@ -15077,6 +15200,56 @@ app.put('/api/scenarios/:scenarioId/updateAllocationTypes', checkSession, isLogg
     
     // Save the updated scenario
     await scenario.save();
+
+    ///////////////////////
+    // Recalculate Program
+    const userId = req.user._id;
+    const user = await User.findById(userId).populate("account")
+    // Get account via account id and populate scenarios WITHIN assumptions project
+    const account = await Company.findById(user.account._id).populate({
+                                                              path: 'assumptions',
+                                                              populate: {
+                                                                path: 'scenarios'
+                                                              }
+                                                            });
+
+    const presets = account.assumptions.scenarios     
+    const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+    if (!isAssumptionPreset) {
+      if (scenario.flow === "Area") {
+      
+
+        scenario = await Scenario.findById(scenarioId)
+
+        const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+        const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+        scenario = await Scenario.findById(scenarioId)
+
+        scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+        scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+        scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+        scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+        scenario.summaryStats.offices.shared = offices.shared.totalQty;
+        scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+        scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+        scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+        scenario.summaryStats.openCollabs.settings = openCollab.qty
+        scenario.summaryStats.openCollabs.seats = openCollab.seats
+        
+        scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+        await scenario.save();
+      } else {
+        await calculator.calcProgramFromSeats(scenarioId);
+      }
+    } else {
+      console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+    }
     
     res.json({ success: true, message: 'Allocation types updated successfully' });
   })
@@ -15092,7 +15265,7 @@ app.put('/api/scenarios/:scenarioId/updateCompositions', checkSession, isLoggedI
     }
     
     // Find the scenario
-    const scenario = await Scenario.findById(scenarioId);
+    let scenario = await Scenario.findById(scenarioId);
     if (!scenario) {
       return res.status(404).json({ success: false, message: 'Scenario not found' });
     }
@@ -15109,6 +15282,56 @@ app.put('/api/scenarios/:scenarioId/updateCompositions', checkSession, isLoggedI
     
     // Save the updated scenario
     await scenario.save();
+
+    ///////////////////////
+    // Recalculate Program
+    const userId = req.user._id;
+    const user = await User.findById(userId).populate("account")
+    // Get account via account id and populate scenarios WITHIN assumptions project
+    const account = await Company.findById(user.account._id).populate({
+                                                              path: 'assumptions',
+                                                              populate: {
+                                                                path: 'scenarios'
+                                                              }
+                                                            });
+
+    const presets = account.assumptions.scenarios     
+    const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+
+    if (!isAssumptionPreset) {
+      if (scenario.flow === "Area") {
+      
+
+        scenario = await Scenario.findById(scenarioId)
+
+        const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
+
+        const { workstations, offices, meetingRooms, openCollab } = comboMombo;
+
+        scenario = await Scenario.findById(scenarioId)
+
+        scenario.summaryStats.workstations.assigned = workstations.assigned.totalQty;
+        scenario.summaryStats.workstations.shared = workstations.shared.totalQty;
+        scenario.summaryStats.workstations.all = (workstations.assigned.totalQty + workstations.shared.totalQty);
+
+        scenario.summaryStats.offices.assigned = offices.assigned.totalQty;
+        scenario.summaryStats.offices.shared = offices.shared.totalQty;
+        scenario.summaryStats.offices.all = (offices.assigned.totalQty + offices.shared.totalQty);
+
+        scenario.summaryStats.meetingRooms.settings = meetingRooms.qty
+        scenario.summaryStats.meetingRooms.seats = meetingRooms.seats
+
+        scenario.summaryStats.openCollabs.settings = openCollab.qty
+        scenario.summaryStats.openCollabs.seats = openCollab.seats
+        
+        scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
+        await scenario.save();
+      } else {
+        await calculator.calcProgramFromSeats(scenarioId);
+      }
+    } else {
+      console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+    }
     
     res.json({ 
       success: true, 

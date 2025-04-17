@@ -1,4 +1,5 @@
-
+const workpointActionNeededSpan = document.getElementById("workpointActionNeeded")
+let planningMethodology = document.getElementById("data").getAttribute("planningMethodology");
 
 document.addEventListener("DOMContentLoaded", () => {
     const disableSharingAndCollabRatio = (disable = true) => {
@@ -125,6 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
         planningMethodology = methodology;
   
         if (methodology === 'Standard'){
+          planningMethodology = 'Standard'
           console.log("Methodology standard")
           newCard = document.getElementById("standardMethodologyCard")
           oldCard = document.getElementById("advancedMethodologyCard")
@@ -132,6 +134,7 @@ document.addEventListener("DOMContentLoaded", () => {
           document.getElementById("advancedWorkpointSection").classList.add("d-none");
           document.getElementById("standardWorkpointSection").classList.remove("d-none");
         } else {
+          planningMethodology = 'Advanced'
           console.log("Methodology Advanced")
           newCard = document.getElementById("advancedMethodologyCard")
           oldCard = document.getElementById("standardMethodologyCard")
@@ -186,6 +189,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 throw new Error(data.message || "Something went wrong.");
             } else {
                 showAlert('Planning methodology updated', 'success');
+              
+                // Add setTimeout to call updateQuantitiesAndTotals after PUT request
+                setTimeout(() => {
+                    updateQuantitiesAndTotals(areaPerFloor);
+                }, 500);
             }
         } catch (error) {
             showAlert('Something went wrong updating planning methodology', 'danger');
@@ -196,6 +204,7 @@ document.addEventListener("DOMContentLoaded", () => {
           document.querySelectorAll(".planningMethodologyButton").forEach(b => {
             b.disabled = false
           })
+          location.reload();
         }
       });
     });
@@ -289,17 +298,37 @@ document.addEventListener("DOMContentLoaded", () => {
           const planningShowUp = document.getElementById("planningShowUpRateInput").value;
           
           let workpointCategories = [];
+          let turnedOffWorkpointCategories = [];
           document.querySelectorAll(".workpointCategoryRow").forEach(cat => {
             const category = cat.getAttribute("category");
             const useCoverage = cat.querySelector(".useCoverage").checked;
+            if (useCoverage === false) {
+              turnedOffWorkpointCategories.push(category)
+            } else {
+              showCollapse(category)
+            }
             const workpointCoverage = cat.querySelector(".workpointCoverage").value;
             const workpointEfficiency = cat.querySelector(".workpointEfficiency").value;
       
             workpointCategories.push({ category, useCoverage, workpointCoverage, workpointEfficiency });
           });
+
+          if (turnedOffWorkpointCategories.length > 0) {
+            turnedOffWorkpointCategories.forEach(cat => {
+              makeAllStandard(cat)
+              showCollapse(cat, false)
+            })
+          }
           
-          await saveAdvancedWorkpoints(workpointCategories, planningShowUp);
-          disableAdvancedWorkpointInputs();
+          if (!validateInputs("advancedWorkpoints")) {
+            console.log("Invalid inputs, not saving workpoints")
+            unlockInputs("advancedWorkpoints")
+            disableAdvancedWorkpointInputs();
+            return
+          } else {
+            await saveAdvancedWorkpoints(workpointCategories, planningShowUp);
+            disableAdvancedWorkpointInputs();
+          }
         }, 3000);
       });
     });
@@ -320,6 +349,34 @@ document.addEventListener("DOMContentLoaded", () => {
         if (data.status === "error") {
           throw new Error(data.message || "Something went wrong.");
         }
+
+        // Add setTimeout to call updateQuantitiesAndTotals after PUT request
+        setTimeout(() => {
+          updateQuantitiesAndTotals(areaPerFloor);
+        }, 500);
+
+        updateCompositionTotals();
+
+        // Enable the allocation type switches in standard, if necessary
+        categories.forEach(cat => {
+          const category = cat.category;
+          const useCoverage = cat.useCoverage;
+
+          if (useCoverage === true) {
+            const standardContainer = document.querySelector(`.standardContainer[category="${category}"]`);
+      
+            if (standardContainer) {
+              standardContainer.querySelectorAll('li').forEach(listItem => {
+                const switchInput = listItem.querySelector('.allocationTypeSwitch');
+                switchInput.disabled = false;
+              })
+            }
+
+            if (category !== "Individual" && category !== "Collaboration") {
+              document.querySelector(`.cumulativeComposition[category="${category}"]`).classList.remove("d-none")
+            }
+          }
+        })
   
         // const { dsr, dsrTotalPop, collaborationRatio } = data;
   
@@ -339,15 +396,15 @@ document.addEventListener("DOMContentLoaded", () => {
         console.error('Error:', error);
         showAlert('Error saving advanced workpoint assumptions', 'danger');
       } finally {
+        // unlockInputs("advancedWorkpoints")
         unlockInputs("advancedWorkpoints")
       }
       
     }
   
-    const disableAdvancedWorkpointInputs = () => {
+    const disableAdvancedWorkpointInputs = (disable = true) => {
       document.querySelectorAll(".workpointCategoryRow").forEach(cat => {
         const useCoverage = cat.querySelector(".useCoverage").checked
-  
         const category = cat.getAttribute("category");
         
         if (category !== 'Individual' && category !== 'Collaboration') {
@@ -360,8 +417,10 @@ document.addEventListener("DOMContentLoaded", () => {
             cat.querySelector(".workpointEfficiency").disabled = false
             cat.querySelector(".adjustedWorkpointCoverage").style.color = "black"
           }
+        } else {
+          cat.querySelector(".useCoverage").disabled = true
         }
-        
+
       })
     }
   
@@ -452,6 +511,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Initialize the UI state
     updateCompositionTotals();
     checkEmptyContainers();
+
   });
   
   function setupAllocationSwitchListeners() {
@@ -538,9 +598,9 @@ document.addEventListener("DOMContentLoaded", () => {
       
       // Transform the list item structure
       if (newStatus === 'advanced') {
-        transformToAdvancedListItem(listItem, switchInput);
+        transformToAdvancedListItem(listItem);
       } else {
-        transformToStandardListItem(listItem, switchInput);
+        transformToStandardListItem(listItem);
       }
       
       // Add to target container
@@ -655,6 +715,11 @@ document.addEventListener("DOMContentLoaded", () => {
       
       if (result.success) {
         showAlert('Allocation types updated successfully', 'success');
+        
+        // Add setTimeout to call updateQuantitiesAndTotals after PUT request
+        setTimeout(() => {
+          updateQuantitiesAndTotals(areaPerFloor);
+        }, 500);
       } else {
         throw new Error(result.message || 'Unknown error');
       }
@@ -670,11 +735,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   
-  function transformToAdvancedListItem(listItem, switchInput) {
+  function transformToAdvancedListItem(listItem) {
     // Get necessary attributes
     const spaceName = listItem.querySelector('.twoThirdP').textContent.trim();
-    const spaceId = switchInput.getAttribute('space-id');
-    const category = switchInput.getAttribute('category');
+    const spaceId = listItem.getAttribute('space-id');
+    const category = listItem.getAttribute('category');
     
     // Get the current structure of the allocation display element
     const allocationDisplay = listItem.querySelector('.row.halfP, .col-6');
@@ -723,11 +788,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   
-  function transformToStandardListItem(listItem, switchInput) {
+  function transformToStandardListItem(listItem) {
     // Get necessary attributes
     const spaceName = listItem.querySelector('.twoThirdP').textContent.trim();
-    const spaceId = switchInput.getAttribute('space-id');
-    const category = switchInput.getAttribute('category');
+    const spaceId = listItem.getAttribute('space-id');
+    const category = listItem.getAttribute('category');
+    const allocationInfo = listItem.getAttribute('allocation-info') || "Missing allocation info";
     
     // Get the composition input column
     const compositionColumn = listItem.querySelector('.col-xxl-3, .col-lg-4, .col-5');
@@ -735,11 +801,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Create allocation description display
     const allocationDisplay = document.createElement('div');
     allocationDisplay.className = 'col-6';
-    // Get allocation data (you might need to fetch this from your data store or API)
-    const primaryAllocation = "1 for every 100 individual seats"; // Example, replace with actual data
     allocationDisplay.innerHTML = `
       <div class="row halfP text-end me-1">
-        <div class="px-0"><strong>Primary:</strong> ${primaryAllocation}</div>
+        <div class="px-0"><strong>Primary:</strong> ${allocationInfo}</div>
       </div>
     `;
     
@@ -769,6 +833,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   
   async function processCompositionChanges() {
+    // Validate composition inputs before processing
+    if (!validateInputs('composition-input')) {
+      // If validation fails, don't proceed with the PUT request
+      compositionChangeQueue = []; // Clear the queue anyway
+      unlockInputs("composition-input");
+      return; // Exit the function early
+    }
+
     const compositionsToProcess = [...compositionChangeQueue];
     compositionChangeQueue = []; // Clear the queue
     
@@ -811,6 +883,11 @@ document.addEventListener("DOMContentLoaded", () => {
         
         if (!result.success) {
           throw new Error(result.message || 'Unknown error');
+        } else {
+          // Add setTimeout to call updateQuantitiesAndTotals after PUT request
+          setTimeout(() => {
+            updateQuantitiesAndTotals(areaPerFloor);
+          }, 500);
         }
       }
       
@@ -826,11 +903,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   
   function updateCompositionTotals() {
+    const warning = document.getElementById("workpointActionNeeded")
+    let needsWarning = false;
+    
     // For each category, recalculate the cumulative composition total
     document.querySelectorAll('.cumulativeComposition').forEach(totalElement => {
       const category = totalElement.getAttribute('category');
       const inputs = document.querySelectorAll(`.composition-input[category="${category}"]`);
       
+      const numInputs = inputs.length;
+
       let total = 0;
       inputs.forEach(input => {
         total += parseInt(input.value) || 0;
@@ -838,13 +920,25 @@ document.addEventListener("DOMContentLoaded", () => {
       
       totalElement.textContent = `Total: ${total}%`;
       
+
+
       // Highlight if not 100%
-      if (total !== 100) {
+      if (total !== 100 && planningMethodology === 'Advanced' && numInputs > 0) {
+        console.log("Action needed!")
         totalElement.classList.add('text-danger');
+
+        needsWarning = true;
       } else {
         totalElement.classList.remove('text-danger');
+        warning.classList.add("d-none")
       }
     });
+
+    if (needsWarning) {
+      warning.classList.remove("d-none")
+    } else {
+      warning.classList.add("d-none")
+    }
   }
   
   function checkEmptyContainers() {
@@ -873,7 +967,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const allocationInfoSection = spaceCard.querySelector(".allocationDescription")
   
     if (allocationMethod === 'Advanced') {
-      allocationInfoSection.innerText = `${space.composition}%</u> of ${space.category} workpoints will be a ${space.name}`
+      allocationInfoSection.innerText = `${space.composition}% of ${space.category} workpoints will be a ${space.name}`
     } else {
       if (space.usePrimary === true) {
         allocationInfoSection.innerHTML = `${space.primaryAllocationDescription}`
@@ -898,3 +992,82 @@ document.addEventListener("DOMContentLoaded", () => {
     updateAllocationInfo(space);
   }
   
+  // Function to validate numeric input fields and set defaults if blank
+  function validateInputs(inputSelector) {
+    let isValid = true;
+    const inputs = document.querySelectorAll(`.${inputSelector}`);
+    
+    inputs.forEach(input => {
+      // Check if input is empty or NaN
+      if (input.type === "number") {
+        if (input.value.trim() === '' || isNaN(parseFloat(input.value))) {
+          // Set default value to 100
+          input.style.backgroundColor = "#ED4337"
+          input.style.color = "white"
+          isValid = false;
+        } else {
+          // Set default value to 100
+          input.style.backgroundColor = "white"
+          input.style.color = "black"
+        }
+      }       
+    });
+    
+    // Show alert if any inputs were invalid
+    if (!isValid) {
+      showAlert("Empty inputs were set to default value (100).", "warning");
+    }
+    
+    return isValid;
+  }
+
+  // Make all spaces for a category standard
+  function makeAllStandard(category) {
+    const advancedContainer = document.querySelector(`.advancedContainer[category="${category}"]`);
+    const standardContainer = document.querySelector(`.standardContainer[category="${category}"]`);
+
+    advancedContainer.querySelectorAll('li').forEach(listItem => {
+      const switchInput = listItem.querySelector('.allocationTypeSwitch');
+     
+      // Change Switch Itself
+      switchInput.checked = false;
+      
+      // Set status of switch
+      switchInput.setAttribute('status', 'standard');
+
+      // Disable
+      switchInput.disabled = true
+
+      advancedContainer.removeChild(listItem);      
+       
+      // Transform the list item structure to standard
+      transformToStandardListItem(listItem);      
+
+      standardContainer.appendChild(listItem); 
+    })
+
+    document.querySelector(`.cumulativeComposition[category="${category}"]`).classList.add("d-none")
+  }
+  
+  function showCollapse(category, show = true) {
+    console.log("Hit show collapse")
+
+    const toggles = document.querySelector(`.toggles[space-category="${category}"]`);
+    const collapse = document.querySelector(`.collapse[category="${category}"]`)
+    const icon = toggles.querySelector(".toggle-icon")
+
+    if (show === true) {
+      toggles.setAttribute("status", "open");
+      toggles.setAttribute("area-expanded", "true");
+      toggles.classList.remove("collapsed");
+      collapse.classList.add("show");
+      icon.classList.add("rotated-90")
+    } else {
+      toggles.setAttribute("status", "closed");
+      toggles.setAttribute("area-expanded", "false");
+      toggles.classList.add("collapsed");
+      collapse.classList.remove("show");
+      icon.classList.remove("rotated-90")
+    }
+  }
+ 

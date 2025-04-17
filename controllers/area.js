@@ -867,7 +867,9 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
   const { percentAssigned, dsr, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating;
   const { designAssumptions } = scenario;
 
-  console.log("Workpoints Map:", scenario.workpoints)
+  // console.log("Workpoints Map:", scenario.workpoints)
+  const planningMethodology = scenario.designAssumptions.planningMethodology;
+  let planningPopulation = planningMethodology === "Advanced" ? Math.round(dynamicHeadcount * scenario.designAssumptions.planningShowUpRate / 100) : 0;
 
   // Added this fairly last minute to make ejs work like the other assumptions page
       // Doing this to display categories with spaces that are all off.
@@ -1126,7 +1128,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       
       // Then Solve for Other Spaces
       allOtherSpaces.forEach(space => {
-          getQuantity(space, allocationUnits)
+          getQuantity(space, allocationUnits, true, scenario, planningPopulation)
           const finalQty = space.qty.initialQty + space.qty.escalations;
           const size = getSize(space, allocationUnits);
           restOfSpace += (finalQty * size / (1 - (space.openEnclosed === 'Enclosed' ? designAssumptions.enclosedCirculation : designAssumptions.openCirculation) / 100) * (1 + designAssumptions.lossFactor / 100))
@@ -1144,14 +1146,16 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       // Increment headcount at the end
       dynamicHeadcount += 1;
       allocationUnits['headcount'] = dynamicHeadcount;
+      planningPopulation = planningMethodology === "Advanced" ? Math.round(dynamicHeadcount * scenario.designAssumptions.planningShowUpRate / 100) : 0;
 
   }
   // console.log("*******************")
   // console.log("OUT of While Loop")
   // Reduce Headcount By 2 Person So that you're not over your target because dynamicHeadcount is incremented by 1 even after you go over target.
   dynamicHeadcount -= 2;
+  planningPopulation = planningMethodology === "Advanced" ? Math.round(dynamicHeadcount * scenario.designAssumptions.planningShowUpRate / 100) : 0;
   
-  console.log("Dynamic Headcount: ", dynamicHeadcount)
+  // console.log("Dynamic Headcount: ", dynamicHeadcount)
 
   // Then recalculate everything
   // Reset Space Totals
@@ -1404,15 +1408,17 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
   // Calculate and set 'Individual' workpoints
   const individualEfficiency = scenario.workpoints.get("Individual")?.efficiency || 100;
 
-  console.log("Individual Efficiency: ", individualEfficiency, " type: ", typeof individualEfficiency)
-  console.log("Individual Seats: ", individualSeats)
+  // console.log("Individual Efficiency: ", individualEfficiency, " type: ", typeof individualEfficiency)
+  // console.log("Individual Seats: ", individualSeats)
 
   newWorkpoints.set("Individual", {
     totalSeats: individualSeats,
-    efficiency: individualEfficiency
+    efficiency: individualEfficiency,
+    useCoverage: true,
+    workpointCoverageIndex: scenario.workpoints.get("Individual")?.workpointCoverageIndex || 100
   });
 
-  console.log("What is being added to scenario.totalWorkpoints: ", Math.round(individualSeats * individualEfficiency / 100))
+  // console.log("What is being added to scenario.totalWorkpoints: ", Math.round(individualSeats * individualEfficiency / 100))
   scenario.totalWorkpoints = 0;
   scenario.totalWorkpoints += Math.round(individualSeats * individualEfficiency / 100);
 
@@ -1427,12 +1433,14 @@ const collaborationEfficiency = scenario.workpoints.get("Collaboration")?.effici
 
 newWorkpoints.set("Collaboration", {
   totalSeats: collaborationTotalSeats,
-  efficiency: collaborationEfficiency
+  efficiency: collaborationEfficiency,
+  useCoverage: true,
+  workpointCoverageIndex: scenario.workpoints.get("Collaboration")?.workpointCoverageIndex || 100
 });
 
-console.log("Collaboration Total Seats: ", collaborationTotalSeats)
-console.log("Collaboration Efficiency: ", collaborationEfficiency)
-console.log("What is being added to scenario.totalWorkpoints: ", Math.round(collaborationTotalSeats * collaborationEfficiency / 100))
+// console.log("Collaboration Total Seats: ", collaborationTotalSeats)
+// console.log("Collaboration Efficiency: ", collaborationEfficiency)
+// console.log("What is being added to scenario.totalWorkpoints: ", Math.round(collaborationTotalSeats * collaborationEfficiency / 100))
 
 scenario.totalWorkpoints += Math.round(collaborationTotalSeats * collaborationEfficiency / 100);
 
@@ -1449,7 +1457,7 @@ const categorySeatTotals = new Map();
 
 // Process allOtherSpaces to calculate area and seat totals
 allOtherSpaces.forEach(space => {
-    getQuantity(space, allocationUnits);
+    getQuantity(space, allocationUnits, true, scenario, planningPopulation);
     const finalQty = space.qty.initialQty + space.qty.escalations;
     const size = getSize(space, allocationUnits);
 
@@ -1473,15 +1481,28 @@ allOtherSpaces.forEach(space => {
 
 // Step 3: Update newWorkpoints after processing all spaces
 categorySeatTotals.forEach((totalSeats, category) => {
+  console.log("Category: ", category);
+
   const existingEfficiency = scenario.workpoints.get(category)?.efficiency || 100;
+  let useCoverage = true;
+
+  if (scenario.workpoints.get(category)) {
+    useCoverage = scenario.workpoints.get(category).useCoverage;
+  }
+
+  console.log("Use Coverage: ", useCoverage)
 
   // Use .set() to overwrite the entire object
   newWorkpoints.set(category, {
       totalSeats: totalSeats,
-      efficiency: existingEfficiency
+      efficiency: existingEfficiency,
+      useCoverage: useCoverage,
+      workpointCoverageIndex: scenario.workpoints.get(category)?.workpointCoverageIndex || 100
   });
 
   console.log("Efficiency for ", category, ": ", existingEfficiency)
+  console.log("Workpoint Coverage Index: ", scenario.workpoints.get(category)?.workpointCoverageIndex || 100)
+
   console.log("Total Seats for ", category, ": ", totalSeats)
   console.log("What's being added to totalworkpoints ", Math.round(totalSeats * existingEfficiency / 100))
 
@@ -1762,16 +1783,49 @@ const getTurnedOffSpaces = (spaces) => {
 } 
 
 
-const getQuantity = async (space, allocationUnits) => {
-    const allocation = currentAllocation(space); // Determine which allocation to use
-    const allocationUnit = allocation.allocationUnit;   
-    const allocationUnitValue = allocationUnits[allocationUnit];
-    space.qty.initialQty = calcRounding(allocation.multiplier * allocationUnitValue, allocation.round) || 0;
-    // console.log(space.name,":   ","Allocation: ",allocation,"Multiplier: ",allocation.multiplier,"   Allocation Unit Value: ", allocationUnitValue,"   Round: ", allocation.round)
+const getQuantity = async (space, allocationUnits, checkForAdvancedWorkpoints = false, scenario = null, planningPopulation = 0) => {
+  if (checkForAdvancedWorkpoints === true) {
+      let useCoverage = false;
+      if (scenario.workpoints.get(space.category)) {
+          useCoverage = scenario.workpoints.get(space.category).useCoverage;
+      }
+
+      if (space.allocationMethod === "Advanced" && scenario.designAssumptions.planningMethodology === "Advanced" && useCoverage === true) {
+          // console.log("Space using advanced allocation: ", space.name)
+
+          const workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex / 100;
+          const efficiency = scenario.workpoints.get(space.category).efficiency / 100;
+          const adjustedWorkpointCoverage = workpointCoverageIndex / efficiency;
+
+          // console.log("Planning Population: ", planningPopulation)
+          // console.log("Adjusted Workpoint Coverage: ", adjustedWorkpointCoverage)
+          // console.log("Space Composition: ", space.composition)
+
+          // console.log("Space using advanced allocation: ", space.name, " - Qty: ", Math.max(1, Math.round(planningPopulation * adjustedWorkpointCoverage * space.composition / space.seats / 100)))
+        
+          // Need to consider number of seats in setting
+
+          space.qty.initialQty = Math.max(1, Math.round(planningPopulation * adjustedWorkpointCoverage * space.composition / space.seats / 100));
+      } else {
+          const allocation = currentAllocation(space); // Determine which allocation to use
+          const allocationUnit = allocation.allocationUnit;   
+          const allocationUnitValue = allocationUnits[allocationUnit];
+          space.qty.initialQty = calcRounding(allocation.multiplier * allocationUnitValue, allocation.round) || 0;
+      }
+  } else {
+      const allocation = currentAllocation(space); // Determine which allocation to use
+      const allocationUnit = allocation.allocationUnit;   
+      const allocationUnitValue = allocationUnits[allocationUnit];
+      space.qty.initialQty = calcRounding(allocation.multiplier * allocationUnitValue, allocation.round) || 0;
+      // console.log(space.name,":   ","Allocation: ",allocation,"Multiplier: ",allocation.multiplier,"   Allocation Unit Value: ", allocationUnitValue,"   Round: ", allocation.round)
+  }
 }
 
 
 const calcCollabSpaces = (spaces, individualSeats, designAssumptions, allocationUnits, scenario) => {
+    console.log("********************")
+    console.log("Calc Collab Spaces")
+    console.log("Individual Seats: ", individualSeats)
     const { targetCollaborationRatio, percentEnclosedCollaboration, collaborationAllocation } = designAssumptions;
     const meetingRooms = spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Enclosed")
     const missingMeetingRoomComposition = meetingRooms.some(space => {
@@ -1793,6 +1847,7 @@ const calcCollabSpaces = (spaces, individualSeats, designAssumptions, allocation
     let net = 0;
 
     if (collaborationAllocation === "Target Collaboration Ratio") {
+        console.log("Using Target Collaboration Ratio: ", targetCollaborationRatio)
         // Calc Meeting Rooms
         meetingRooms.forEach(space => {
             let composition = 0;
@@ -1832,6 +1887,7 @@ const calcCollabSpaces = (spaces, individualSeats, designAssumptions, allocation
             collaborationSpace += ((space.qty.initialQty + space.qty.escalations) * size / (1 - designAssumptions.openCirculation / 100) * (1 + designAssumptions.lossFactor / 100))
         })
     } else {
+        console.log("Using Standard Allocation")
         // If collaboration space is allocated by allocation ratio, calc collab space like any other space
         meetingRooms.forEach(space => {
             getQuantity(space, allocationUnits)
@@ -1857,6 +1913,8 @@ const calcCollabSpaces = (spaces, individualSeats, designAssumptions, allocation
     scenario.summaryStats.meetingRooms.seats = meetingRoomSeats
     scenario.summaryStats.openCollabs.settings = openCollabCount
     scenario.summaryStats.openCollabs.seats = openCollabSeats
+
+    console.log("Collab Seats: ", meetingRoomSeats + openCollabSeats)
 
     return {"collaborationSpace": collaborationSpace, "meetingRooms": {"qty": meetingRoomCount, "seats": meetingRoomSeats}, "openCollabs": {"qty": openCollabCount, "seats": openCollabSeats}, "net": net, "usable": usable};
 }

@@ -251,103 +251,15 @@ document.addEventListener('DOMContentLoaded', () => {
 const specialtySpaceModal = new bootstrap.Modal(document.getElementById('specialtySpaceModal'));
 // CUSTOMIZE COLOR MODAL
 const myCustomizeColorModal = new bootstrap.Modal(document.getElementById('customizeColorModal'));
-// WORKPOINT MODAL
-const myWorkpointModal = new bootstrap.Modal(document.getElementById('workpointModal'));
+
 // AI Modal
 const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
 
 
-// Workpoint Utilization/Efficiency Stuff:
 
-document.addEventListener('DOMContentLoaded', () => {
-  const triggerWorkpointModalButton = document.getElementById("triggerWorkpointModal");
 
-  triggerWorkpointModalButton.addEventListener("click", async () => {
-    await getWorkpointCategories();
-  })
 
-  // Add Event listener 
-  const saveWorkpointsButton = document.getElementById("saveWorkpoints");
-  saveWorkpointsButton.addEventListener("click", async () => {
-    await saveWorkpoints();
-  })
 
-})
-
-const populateWorkpointInputs = (categories) => {
-  const insertModalInputs = document.getElementById("insertModalInputs")
-  insertModalInputs.innerHTML = ''
-  if (categories.length > 0) {
-    categories.forEach(category => {
-      const workpointInput = document.createElement('div');
-      workpointInput.classList = 'col-xxl-4 col-sm-6 col-12 mb-2'
-      workpointInput.innerHTML = `
-        <strong>${category.name}: </strong>
-        
-        <div class="input-group">
-          <input type="number" class="form-control workpoint" value="${category.efficiency}" min="0" max="100" step="1" category-name="${category.name}">
-          <span class="input-group-text">%</span>
-        </div>
-      `
-
-      insertModalInputs.appendChild(workpointInput)
-    })
-
-    myWorkpointModal.show();
-  }
-}
-
-const getWorkpointCategories = async () => {
-  try {
-    const response = await fetch(`/users/scenarios/${scenarioId}/grabWorkpointCategories`, {
-      method: 'GET'
-    });
-
-    if (!response.ok) {
-      throw new Error('Network response was not ok');
-    }
-
-    const data = await response.json();
-    populateWorkpointInputs(data.categories);
-
-  } catch (error) {
-    console.error('Error:', error);
-    showAlert('Error grabbing categories', 'danger');
-  }
-};
-
-const saveWorkpoints = async () => {
-  console.log("New approach")
-  myWorkpointModal.hide();
-  
-  const data = []
-  document.querySelectorAll(".workpoint").forEach(category => {
-    const name = category.getAttribute("category-name")
-    data.push({ name, efficiency: category.value ? category.value : 0 })
-  })
-
-  showAlert("Saving workpoint data...", "primary", true);
-
-  try {
-    const response = await fetch(`/users/scenarios/${scenarioId}/saveWorkpointEfficiencies`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ data })
-    });
-
-    if (!response.ok) {
-      throw new Error('Network response was not ok');
-    }
-
-    showAlert("Saved", 'success');
-
-  } catch (error) {
-    console.error('Error:', error);
-    showAlert('Error saving workpoint efficiencies', 'danger');
-  }
-}
 
 // Code to make the bootstrap navs look good. Otherwise, the nav doesn't move to where you're hovering before click
 document.addEventListener('DOMContentLoaded', function () {
@@ -4333,3 +4245,180 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
+
+
+
+// 4/10/25 - Starting to compartmentalize better key parts of functions
+async function updateQuantitiesAndTotals(areaPerFloor) {
+  try {
+    // First fetch (preserving the first fetch that was in the original code)
+    const response = await fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/area`, {
+      method: 'GET',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    
+    const areaData = await response.json();
+    console.log("AREA DATA RECEIVED", areaData);
+    
+    // Update area display
+    document.getElementById('actualAreaDisplay').textContent = 
+      `${Math.round(areaData.dynamicArea).toLocaleString("en-US")} ${areaData.unitOfMeasurement === "Square Feet" ? 'RSF' : 'RSqM'}`;
+    
+    // Calculate and update estimated floors
+    let estimatedFloors;
+    if (Math.ceil(areaData.dynamicArea / areaPerFloor) > Math.floor(areaData.dynamicArea / areaPerFloor)) {
+      if (Math.floor(areaData.dynamicArea / areaPerFloor) === 0) {
+        estimatedFloors = "Estimated Number of Floors: 1";
+      } else {
+        estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)} - ${Math.ceil(areaData.dynamicArea / areaPerFloor)}`;
+      }
+    } else {
+      estimatedFloors = `Estimated Number of Floors: ${Math.floor(areaData.dynamicArea / areaPerFloor)}`;
+    }
+    document.getElementById("estNumFloors").textContent = estimatedFloors;
+    
+    // Update headcount and seat displays
+    document.getElementById('projectedHeadcountDisplay').textContent = 
+      `${areaData.dynamicHeadcount} people | ${areaData.totalSeats} Seats`;
+    document.getElementById('meetingRoomSeatTarget').textContent = 
+      `Targeting ${areaData.meetingRooms.seatTarget} seats`;
+    document.getElementById('openCollabSeatsTarget').textContent = 
+      `Targeting ${areaData.openCollab.seatTarget} seats`;
+    
+    const collaborationAllocation = areaData.collaborationAllocation;
+    
+    if (collaborationAllocation === "Target Collaboration Ratio") {
+      let meetingRoomCompTotal = 0;
+      let openCollabCompTotal = 0;
+      
+      // Meeting Rooms
+      let allMeetingHasComposition = true;
+      areaData.meetingRooms.array.forEach((meetingRoom, index) => {
+        meetingRoomCompTotal += meetingRoom.composition;
+        const explainerElement = document.getElementById(`meetingRoomExplainer${index}`);
+        const qtyElement = document.getElementById(`meetingRoomQty${index}`);
+        
+        if (meetingRoom.composition != null) {
+          if (explainerElement && qtyElement) {
+            explainerElement.textContent = `${meetingRoom.composition}% of meeting room seats will be a ${meetingRoom.fullName}`;
+            qtyElement.textContent = `${Math.max(1, meetingRoom.qty.initialQty)} room${meetingRoom.qty.initialQty === 1 ? '' : 's'} ${(meetingRoom.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+meetingRoom.qty.escalations+' escalation' : ''}`;
+          }
+        } else {
+          allMeetingHasComposition = false;
+        }
+      });
+      
+      // Update warning for meeting room composition
+      const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal');
+      if (meetingRoomCompTotal != 100) {
+        warningMeetingRoomCompTotal.classList.add('d-block');
+        warningMeetingRoomCompTotal.classList.remove('d-none');
+        warningMeetingRoomCompTotal.textContent = `Composition of meeting rooms does not add up to 100%. Currently: ${meetingRoomCompTotal}%`;
+      } else {
+        warningMeetingRoomCompTotal.classList.remove('d-block');
+        warningMeetingRoomCompTotal.classList.add('d-none');
+      }
+      
+      // Update warning for meeting room composition missing
+      const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps');
+      if (allMeetingHasComposition === false) {
+        warningMeetingRoomComps.classList.add('d-block');
+        warningMeetingRoomComps.classList.remove('d-none');
+      } else {
+        warningMeetingRoomComps.classList.add('d-none');
+        warningMeetingRoomComps.classList.remove('d-block');
+      }
+      
+      // Open Collaboration
+      let allOpenHasComposition = true;
+      areaData.openCollab.array.forEach((openCollab, index) => {
+        openCollabCompTotal += openCollab.composition;
+        const explainerElement = document.getElementById(`openCollabExplainer${index}`);
+        const qtyElement = document.getElementById(`openCollabQty${index}`);
+        
+        if (openCollab.composition != null) {
+          if (explainerElement && qtyElement) {
+            explainerElement.textContent = `${openCollab.composition}% of open collaboration seats will be a ${openCollab.fullName}`;
+            qtyElement.textContent = `${Math.max(1, openCollab.qty.initialQty)} room${openCollab.qty.initialQty === 1 ? '' : 's'} ${(openCollab.qty.escalations && openCollab.qty.escalations > 0) ? '+ '+openCollab.qty.escalations+' escalation' : ''}`;
+          }
+        } else {
+          allOpenHasComposition = false;
+        }
+      });
+      
+      // Update warning for open collab composition
+      const warningOpenCollabCompTotal = document.getElementById('warningOpenCollabCompTotal');
+      if (openCollabCompTotal != 100) {
+        warningOpenCollabCompTotal.classList.add('d-block');
+        warningOpenCollabCompTotal.classList.remove('d-none');
+        warningOpenCollabCompTotal.textContent = `Composition of open collaboration does not add up to 100%. Currently: ${openCollabCompTotal}%`;
+      } else {
+        warningOpenCollabCompTotal.classList.remove('d-block');
+        warningOpenCollabCompTotal.classList.add('d-none');
+      }
+      
+      // Update warning for open collab composition missing
+      const warningOpenCollabComps = document.getElementById('warningOpenCollabComps');
+      if (allOpenHasComposition === false) {
+        warningOpenCollabComps.classList.add('d-block');
+        warningOpenCollabComps.classList.remove('d-none');
+      } else {
+        warningOpenCollabComps.classList.add('d-none');
+        warningOpenCollabComps.classList.remove('d-block');
+      }
+    }
+    
+    // Update space quantities and totals
+    let selector;
+    let categoryTotals = {};
+    
+    areaData.spaces.forEach(s => {
+      if (s.onByDefault === true) {
+        selector = `#space-${s._id} .qty-badge`;
+        let qtyBadgeElement = document.querySelector(selector);
+        if (qtyBadgeElement) {
+          qtyBadgeElement.textContent = `Qty: ${s.finalQty}`;
+        }
+        
+        selector = `#space-${s._id} .rsf-badge`;
+        let rsfBadgeElement = document.querySelector(selector);
+        if (rsfBadgeElement) {
+          rsfBadgeElement.textContent = `${s.rentableArea.toLocaleString("en-us")} ${s.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}`;
+        }
+        
+        // For categoryTotals
+        if (!categoryTotals[s.category]) {
+          categoryTotals[s.category] = s.rentableArea;
+        } else {
+          categoryTotals[s.category] += s.rentableArea;
+        }
+      }
+    });
+    
+    // Update category totals
+    for (let category in categoryTotals) {
+      if (category !== "Individual") {
+        let categoryTotalId = `categoryTotal-${category.replace(/\s+/g, '-')}`;
+        let categoryTotalElement = document.getElementById(categoryTotalId);
+        if (categoryTotalElement) {
+          categoryTotalElement.innerText = categoryTotals[category].toLocaleString("en-us");
+        }
+      }
+    }
+    
+    // Initialize tooltips
+    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+    
+    return areaData; // Return the data for any additional processing if needed
+  } catch (error) {
+    console.error('Error updating quantities and totals:', error);
+    throw error; // Re-throw to allow calling code to handle the error
+  }
+}

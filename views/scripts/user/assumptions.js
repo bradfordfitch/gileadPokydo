@@ -30,6 +30,8 @@ let currentUpdateFunction = null; // Store the current update function
 
 let planningMethodology = document.getElementById("data").getAttribute("planningMethodology")
 
+const workpointActionNeededSpan = document.getElementById("workpointActionNeeded")
+
 let operationInProgress = false;
 
 function beginOperation() {
@@ -2582,10 +2584,9 @@ document.addEventListener("DOMContentLoaded", () => {
     
   }
 
-  const disableAdvancedWorkpointInputs = () => {
+  const disableAdvancedWorkpointInputs = (disable = true) => {
     document.querySelectorAll(".workpointCategoryRow").forEach(cat => {
       const useCoverage = cat.querySelector(".useCoverage").checked
-
       const category = cat.getAttribute("category");
       
       if (category !== 'Individual' && category !== 'Collaboration') {
@@ -2598,8 +2599,10 @@ document.addEventListener("DOMContentLoaded", () => {
           cat.querySelector(".workpointEfficiency").disabled = false
           cat.querySelector(".adjustedWorkpointCoverage").style.color = "black"
         }
+      } else {
+        cat.querySelector(".useCoverage").disabled = true
       }
-      
+
     })
   }
 
@@ -3080,8 +3083,11 @@ function updateCompositionTotals() {
     // Highlight if not 100%
     if (total !== 100) {
       totalElement.classList.add('text-danger');
+      workpointActionNeededSpan.classList.remove("d-none")
+
     } else {
       totalElement.classList.remove('text-danger');
+      workpointActionNeededSpan.classList.add("d-none")
     }
   });
 }
