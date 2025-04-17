@@ -363,8 +363,8 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                       <% }) %>
                     <% } %>
                   </div>
-                  
                 </div>
+
                 <div id="advancedWorkpointSection" class="<%= planningMethodology === 'Advanced' ? '' : 'd-none' %>">
                   <div class="col-12 col-lg-6">
                     <h5 class="mb-0 mt-2">Planning Show-Up Rate</h5>
@@ -382,7 +382,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                         <a class="btn btn-sm btn-outline-success mt-1" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">Occupancy Planner</a>
                       </div>
                     </div>
-                    <div class="halfP ms-2">Planning around <%= Math.round(planningShowUpRate / 100 * dynamicHeadcount) %> people showing up</div>
+                    <div class="halfP ms-2">Planning for <span class="planningPop"><%= Math.round(planningShowUpRate / 100 * dynamicHeadcount) %></span> people showing up</div>
                   </div>
             
                   <div class="table-responsive">
@@ -417,10 +417,54 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                           </th>
                         </tr>
                       </thead>
+                      <%
+                        function getBrightness(colorHex) {
+                          // Handle case when color might be undefined
+                          if (!colorHex || typeof colorHex !== 'string') return 0;
+                          
+                          // Remove the hash at the start if it's there
+                          colorHex = colorHex.replace('#', '');
+                          
+                          // Ensure we have a valid hex color
+                          if (!/^[0-9A-Fa-f]{6}$/.test(colorHex)) return 0;
+
+                          // Parse the r, g, b values
+                          const r = parseInt(colorHex.substr(0, 2), 16);
+                          const g = parseInt(colorHex.substr(2, 2), 16);
+                          const b = parseInt(colorHex.substr(4, 2), 16);
+
+                          // Calculate brightness using YIQ equation
+                          return ((r * 299) + (g * 587) + (b * 114)) / 1000;
+                        }
+
+                        function fontColorBasedOnBrightness(colorHex) {
+                          // Default to black if no color provided
+                          if (!colorHex || typeof colorHex !== 'string') return '#000000';
+                          // Dark background, return white; light background, return black
+
+                          return getBrightness(colorHex) > 128 ? '#000000' : '#FFFFFF';
+                        }
+
+                        // Helper function to get category color
+                        function getCategoryColor(categoryName) {
+                          const categoryColorObj = categoryColors.find(item => item.category === categoryName);
+                          return categoryColorObj ? categoryColorObj.color : '#DDDDDD'; // Default to light gray instead of 'default'
+                        }
+                      %>
+                      
                       <tbody>
-                        <% workpointCategories.forEach((category, index) => { %>
+                        <% workpointCategories.forEach((category, index) => { 
+                          const bgColor = getCategoryColor(category.name);
+                          const collapseColor = bgColor + '15'
+                          const textColor = fontColorBasedOnBrightness(bgColor);
+                        %>
                           <!-- Row -->
-                          <tr class="workpointCategoryRow" category="<%= category.name %>" style="background-color: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color : 'default' %> !important; --bs-table-bg: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color : 'default' %> !important;">
+                          <tr 
+                            class="workpointCategoryRow" 
+                            category="<%= category.name %>" 
+                            style="color: <%= textColor %> !important; 
+                                  background-color: <%= bgColor %> !important; 
+                                  --bs-table-bg: <%= bgColor %> !important;">
                             <!-- Arrow Icon (Collapse Trigger) -->
                             <td class="toggles text-center" status="closed" space-category="<%= category.name %>" data-index="<%= index %>" data-bs-toggle="collapse" data-bs-target="#collapseRow<%= index %>" style="cursor: pointer;">
                               <i class="bi bi-caret-right toggle-icon <%= category.useCoverage === true ? "rotated-90" : "" %>" data-bs-toggle="tooltip" title="Click to expand for more details"></i>
@@ -476,28 +520,73 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                           </tr>
                   
                           <!-- Collapsible Row -->
-                          <tr id="collapseRow<%= index %>" class="collapse <%= category.useCoverage === true ? "show" : "" %>" category="<%= category.name %>" style="background-color: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important; --bs-table-bg: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important;">
-                            <td colspan="6" class="pb-5" id="collapsedRowDetails<%= index %>">
+                          <tr id="collapseRow<%= index %>" class="collapse <%= category.useCoverage === true ? "show" : "" %>" category="<%= category.name %>" style="background-color: <%= collapseColor %> !important; --bs-table-bg: <%= collapseColor %> !important;">
+                            <td colspan="6" class="pb-3" id="collapsedRowDetails<%= index %>">
                               <% if(category.name === 'Individual') { %>
-                                <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 <%= percentAssigned < 100 ? '' : 'd-none' %>" id="individualCategoryWorkpointExplainer">
-                                  There will be <%= (adjustedCapacityIndex / 100).toFixed(2) %> individual workpoints for every person expected to show-up on a given day (<%= planningShowUpRate %>% of the total population).
+
+                                <h6 class="mb-2 fw-bold">What this all means:</h6>
+
+                                <% if (percentAssigned > 0) { %>
+                                  <div class="fw-bold"><span class="percentAssigned"><%= percentAssigned %></span>% of the total population is assigned a seat</div>
+                                  <div class="twoThirdP">
+                                    <% if (percentAssigned === 100) { %>  
+                                      Since the entire population is assigned, everyone is always guaranteed a seat and are excluded from the workpoint calculations. 
+                                    <% } else { %>
+                                      Since <span class="percentAssigned"><%= percentAssigned %></span>% of the total office population (<span class="assignedIndividualSeats"><%= assignedIndividualSeats %></span> people/seats) is assigned, these people are always guaranteed a seat and are excluded from the workpoint calculations. 
+                                    <% } %>
+                                  </div>  
+                                <% } %>
+
+                                <% if (percentAssigned < 100) { %>
+                                  <div class="fw-bold mt-2"><span class="percentShared"><%= 100 - percentAssigned %></span>% of the total population (<span class="sharingPopulation"><%= dynamicHeadcount - assignedIndividualSeats %></span> people) is sharing individual seats (aka 'sharing population') and being used for individual workpoint allocation.</div>
+                                  
+                                  <div class="twoThirdP">
+                                    We are expecting <span class="planningShowUpRate"><%= planningShowUpRate %></span>% of them (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * (dynamicHeadcount - assignedIndividualSeats)) %></span> people) to show-up on a given day. 
+                                  </div>
+                                <% } %>
+
+                                <% if (percentAssigned > 0) { %>
+                                  <hr>
+                                  <div class="mt-2 halfP">
+                                    <strong>Note:</strong> Since there are assigned seats in this program, workpoint calculations are a bit different from other categories of space in terms of the "planning population" (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * (dynamicHeadcount - assignedIndividualSeats)) %></span> vs. <span class="planningPop"><%= Math.round(planningShowUpRate / 100 * dynamicHeadcount) %></span>). This is reflective of the fact that only the sharing population (vs. the assigned population) need to be considered for allocating shared seating.
+                                  </div>
+                                  <hr>
+                                <% } %>
+
+                                <% if (percentAssigned < 100) { %>
+                                  <div class="fw-bold mt-2">
+                                    Calculating Individual Workpoints:
+                                  </div>
+                                  
+                                  <div class="twoThirdP">
+                                    There will be <span class="individualAdjustedCapacityIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> individual workpoints for every person in the <u>sharing population</u> expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="sharedIndividualSeats"><%= sharedIndividualSeats %></span> shared individual seats</span> <%= percentAssigned > 0 ? `(${totalIndividualSeats} seats including assigned seats)` : '' %> and a <span class="sharingPopSharingRatio"><%= dsr.toFixed(2) %></span> : 1.00 sharing ratio.
+                                  </div>
+                                <% } %>
+
+
+                                
+                                <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 d-none <%= percentAssigned < 100 ? '' : 'd-none' %>" id="individualCategoryWorkpointExplainer">
+                                  
                                 </div>   
                                   
-                                <div class="text-bg-dark px-2 py-1 rounded-4" id="individualCategoryInfo">
-                                  <%= percentAssigned < 100 ? 
-                                    `Sharing Ratio (Sharing Population): ${dsr.toFixed(2)} | Sharing Ratio (Entire Population): ${(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / dsr)).toFixed(2)}` 
-                                    : 'Seating is 100% assigned so seats will be allocated on a 1:1 basis per employee.' 
-                                  %>
+                                <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 d-none" id="individualCategoryInfo">
+                                  
                                 </div>  
                                 
-                                <div class="text-bg-dark px-2 py-1 rounded-4"><%= totalIndividualSeats %> seats (<%= Math.round(totalIndividualSeats * category.efficiency / 100) %> expected workpoints, including assigned if applicable)</div>
+                                <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 d-none">
+                                  <%= totalIndividualSeats %> seats (<%= Math.round(totalIndividualSeats * category.efficiency / 100) %> expected workpoints, including assigned if applicable)
+                                </div>
                               <% } %>
                               
                               <% if(category.name === 'Collaboration') { %>
-                                <span class="text-bg-dark px-2 py-1 rounded-4" id="collaborationCategoryInfo">
+                                <div class="twoThirdP">
+                                    There will be <span class="collaborationAdjustedCapacityIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> collaborative seats for every person in the <u>planning population</u> (<span class="planningPop"><%= Math.round(planningShowUpRate / 100 * dynamicHeadcount) %></span> people) expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="totalCollabSeats"><%= totalCollabSeats %></span> collaboration seats</span> and a <span class="collaborationRatio"><%= targetCollaborationRatio.toFixed(2) %></span> : 1.00 collaboration ratio.
+                                </div>
+                                
+                                <span class="text-bg-dark px-2 py-1 rounded-4 d-none" id="collaborationCategoryInfo">
                                     Collaboration Ratio: <%= targetCollaborationRatio.toFixed(2) %> 
                                 </span>
-                                <div class="text-bg-dark px-2 py-1 rounded-4"><%= totalCollabSeats %> seats (<%= Math.round(totalIndividualSeats * category.efficiency / 100) %> estimated available workpoints)</div>
+                                <div class="text-bg-dark px-2 py-1 rounded-4 d-none"><%= totalCollabSeats %> seats (<%= Math.round(totalIndividualSeats * category.efficiency / 100) %> estimated available workpoints)</div>
                               <% } %>
           
                               <% if(category.name !== 'Individual' && category.name !== 'Collaboration') { %>
@@ -1797,6 +1886,16 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   .menu.nav-link.active.nav-link-inactive {
     background-color: transparent !important; /* Non-active background color */
     color: white !important; /* Non-active text color */
+  }
+
+  /* Use !important to override any other styles */
+  .workpointCategoryRow {
+    color: attr(data-text-color) !important;
+  }
+  
+  /* Target all children elements within the row to ensure text color inheritance */
+  .workpointCategoryRow :not(.input-group, .input-group *) {
+    color: inherit !important;
   }
 </style>
 

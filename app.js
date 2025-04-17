@@ -7822,6 +7822,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
     spaces,
     turnedOffSpaces,
     totalIndividualSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    assignedIndividualSeats: scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned,
+    sharedIndividualSeats: scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared,
     totalCollabSeats: scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats,
     meetingRooms, 
     openCollab,
