@@ -481,7 +481,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             <!-- Workpoint Coverage Index Input -->
                             <td class="text-center" category="<%= category.name %>">
                               <div class="input-group mx-auto" style="width: 120px;">
-                                <input min="1" max="100" step="1" type="number" 
+                                <input min="1" max="200" step="1" type="number" 
                                        name="workpointCategories[<%= index %>][workpointCoverageIndex]"
                                        class="form-control text-end workpoint-input advancedWorkpoints workpointCoverage"
                                        id="workpointCoverage<%= index %>"
@@ -515,7 +515,15 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                   ? Math.round(category.workpointCoverageIndex / 100 / (category.efficiency / 100) * 100)
                                   : "N/A"; 
                               %>
-                              <%= adjustedCapacityIndex %>%  
+                              <%= adjustedCapacityIndex %>%
+                              <br>
+                              <div class="halfP">
+                                <% if (category.name === 'Individual') { %>
+                                  <span class="sharedIndividualSeats">~ <%= sharedIndividualSeats %> seats</span>
+                                <% } else { %>
+                                  <span class="targetSeats-<%= category.name %>">~<%= Math.round(adjustedCapacityIndex / 100 * Math.round(planningShowUpRate / 100 * dynamicHeadcount)) %> seats</span>
+                                <% } %>
+                              </div>
                             </td>
                           </tr>
                   
@@ -559,12 +567,10 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                   </div>
                                   
                                   <div class="twoThirdP">
-                                    There will be <span class="individualAdjustedCapacityIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> individual workpoints for every person in the <u>sharing population</u> expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="sharedIndividualSeats"><%= sharedIndividualSeats %></span> shared individual seats</span> <%= percentAssigned > 0 ? `(${totalIndividualSeats} seats including assigned seats)` : '' %> and a <span class="sharingPopSharingRatio"><%= dsr.toFixed(2) %></span> : 1.00 sharing ratio.
+                                    There will be <span class="individualAdjustedCapacityIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> individual workpoints for every person in the <u>sharing population</u> expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="sharedIndividualSeats"><%= sharedIndividualSeats %></span> shared individual seats</span> <%= percentAssigned > 0 ? `(${totalIndividualSeats} seats including assigned seats)` : '' %> and a <span class="sharingPopSharingRatio fw-bold"><%= dsr.toFixed(2) %></span> <span class="fw-bold">: 1.00 sharing ratio</span>.
                                   </div>
                                 <% } %>
 
-
-                                
                                 <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 d-none <%= percentAssigned < 100 ? '' : 'd-none' %>" id="individualCategoryWorkpointExplainer">
                                   
                                 </div>   
@@ -580,7 +586,12 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               
                               <% if(category.name === 'Collaboration') { %>
                                 <div class="twoThirdP">
-                                    There will be <span class="collaborationAdjustedCapacityIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> collaborative seats for every person in the <u>planning population</u> (<span class="planningPop"><%= Math.round(planningShowUpRate / 100 * dynamicHeadcount) %></span> people) expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="totalCollabSeats"><%= totalCollabSeats %></span> collaboration seats</span> and a <span class="collaborationRatio"><%= targetCollaborationRatio.toFixed(2) %></span> : 1.00 collaboration ratio.
+                                    There will be <span class="collaborationAdjustedCapacityIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> collaborative seats for every person in the <u>planning population</u> (<span class="planningPop"><%= Math.round(planningShowUpRate / 100 * dynamicHeadcount) %></span> people) expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="totalCollabSeats"><%= meetingRooms.seatTarget + openCollab.seatTarget %></span> collaboration seats</span> and a <span class="collaborationRatio fw-bold"><%= targetCollaborationRatio.toFixed(2) %></span> <span class="fw-bold">: 1.00 collaboration ratio</span>. 
+                                </div>
+
+                                <hr>
+                                <div class="mt-2 halfP">
+                                  <strong>Note:</strong> Actual collaboration seats may deviate slightly from the number of collaborations seats being targeted, due to rounding and the fact collaborations settings contain more than one seat.
                                 </div>
                                 
                                 <span class="text-bg-dark px-2 py-1 rounded-4 d-none" id="collaborationCategoryInfo">
@@ -1603,7 +1614,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                   </div>  
               </div>
               <div class="tab-pane fade" id="factors">
-                    <!-- Mini Cards for Circ and Loss -->
+                <!-- Mini Cards for Circ and Loss -->
                 <div class="row my-1">
                   <!-- Open Circulation -->
                   <div class="col-lg-4">
