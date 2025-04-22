@@ -1,12 +1,8 @@
-// Stuff Relating to New Programming Methodologies
- // Declare a debounce timer variable outside of the loop
- let debounceTimer;
-
- const workpointActionNeededSpan = document.getElementById("workpointActionNeeded")
+const workpointActionNeededSpan = document.getElementById("workpointActionNeeded")
+let planningMethodology = document.getElementById("data").getAttribute("planningMethodology");
 
 document.addEventListener("DOMContentLoaded", () => {
-
-    const disableSharingRatio = (disable = true) => {
+    const disableSharing = (disable = true) => {
         const sharingRatioInput = document.getElementById("levelOfSharingInput")
       
         if (disable) {
@@ -19,7 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
           document.getElementById("iWantToAdjustDeskSharing").classList.add("d-none")
         }
     }
-    
+
     function rotateIcon(element) {
       const icon = element.querySelector("i");
       console.log(icon)
@@ -33,11 +29,11 @@ document.addEventListener("DOMContentLoaded", () => {
       console.log("Category: ", category);
       element.setAttribute("status", newStatus);
   
-    //   if (oldStatus === "open") {
-    //     document.querySelector(`.workpointCategoryCollapse[category="${category}"]`).classList.add("d-none");
-    //   } else {
-    //     document.querySelector(`.workpointCategoryCollapse[category="${category}"]`).classList.remove("d-none");
-    //   }
+      // if (oldStatus === "open") {
+      //   document.querySelector(`.workpointCategoryCollapse[category="${category}"]`).classList.add("d-none");
+      // } else {
+      //   document.querySelector(`.workpointCategoryCollapse[category="${category}"]`).classList.remove("d-none");
+      // }
     }
   
     document.querySelectorAll(".toggles").forEach(toggle => {
@@ -52,44 +48,84 @@ document.addEventListener("DOMContentLoaded", () => {
       const workpointCoverageIndividual = document.querySelector(".workpointCoverage[category='Individual']").value / 100
       const efficiencyIndividual = document.querySelector(".workpointEfficiency[category='Individual']").value / 100
       const adjustedWorkpointCoverageIndividual = workpointCoverageIndividual / efficiencyIndividual
+      document.querySelector(".individualAdjustedCoverageIndex").innerText = `${(adjustedWorkpointCoverageIndividual).toFixed(2)}` // Update the adjusted workpoint coverage in the UI
       
       const workpointCoverageCollaboration = document.querySelector(".workpointCoverage[category='Collaboration']").value / 100
       const efficiencyCollaboration = document.querySelector(".workpointEfficiency[category='Collaboration']").value / 100
       const adjustedWorkpointCoverageCollaboration = workpointCoverageCollaboration / efficiencyCollaboration
   
-      const planningShowUpRate = document.getElementById("planningShowUpRateInput").value / 100
       const percentAssigned = document.getElementById("seatAssignmentInput").value / 100
-  
+      document.querySelector(".percentShared").innerText = `${Math.round((1 - percentAssigned) * 100)}` // Update the percent assigned in the UI
+
+      const assignedIndividualSeatExplainer = document.getElementById("assignedIndividualSeatExplainer")
+
+      const planningShowUpRate = document.getElementById("planningShowUpRateInput").value / 100
+
+      if (percentAssigned > 0) {
+        document.querySelectorAll(".unhideIfAnyAssigned").forEach(el => {
+          el.classList.remove("d-none")
+        })
+
+        if (percentAssigned === 1) {
+          assignedIndividualSeatExplainer.innerText = "Since the entire population is assigned, everyone is always guaranteed a seat and are excluded from the workpoint calculations."
+        } else {
+          assignedIndividualSeatExplainer.innerHTML = `Since <span class="percentAssigned"></span>% of the total office population (<span class="assignedIndividualSeats"></span> people/seats) is assigned, these people are always guaranteed a seat and are excluded from the workpoint calculations.`
+        }
+      } else {
+        document.querySelectorAll(".unhideIfAnyAssigned").forEach(el => {
+          el.classList.add("d-none")
+        })
+      }
+
+      if (percentAssigned < 1) {
+        document.querySelectorAll('.unhideIfAnySharing').forEach(el => {
+          el.classList.remove('d-none');
+        })
+      } else {
+        document.querySelectorAll('.unhideIfAnySharing').forEach(el => {
+          el.classList.add('d-none');
+        })
+      }
+
+      if (percentAssigned === 1) {
+        document.querySelectorAll('.hideIfFullyAssigned').forEach(el => {
+          el.classList.add('d-none');
+        })
+      } else {
+        document.querySelectorAll('.hideIfFullyAssigned').forEach(el => {
+          el.classList.remove('d-none');
+        })
+      }
+
+      
+      document.querySelectorAll(".planningShowUpRate").forEach(el => {
+        el.innerText = `${Math.round(planningShowUpRate * 100)}` // Update the planning show-up rate in the UI
+      })
+
+      
+      document.querySelectorAll(".percentAssigned").forEach(el => {
+        el.innerText = `${Math.round(percentAssigned * 100)}` // Update the percent assigned in the UI
+      })
+
+      const sharingRatioSharingPop = (1 / (adjustedWorkpointCoverageIndividual * planningShowUpRate)).toFixed(2);
+
+      const collaborationRatio = ((adjustedWorkpointCoverageCollaboration * planningShowUpRate) / (percentAssigned + adjustedWorkpointCoverageIndividual * (1 - percentAssigned) * planningShowUpRate)).toFixed(2)
+
+      
       // console.log("Adjusted Workpoint Coverage Individual: ", adjustedWorkpointCoverageIndividual)
       // console.log("Adjusted Workpoint Coverage Collaboration: ", adjustedWorkpointCoverageCollaboration)
   
-      const sharingRatioSharingPop = (1 / (adjustedWorkpointCoverageIndividual * planningShowUpRate)).toFixed(2);
-      const sharingRatioEntirePop = (1 / (percentAssigned + (1 - percentAssigned) / sharingRatioSharingPop)).toFixed(2);
-  
-      const collaborationRatio = ((adjustedWorkpointCoverageCollaboration * planningShowUpRate) / (percentAssigned + adjustedWorkpointCoverageIndividual * (1 - percentAssigned) * planningShowUpRate)).toFixed(2)
+      document.querySelectorAll(".sharingPopSharingRatio").forEach(el => {
+        el.innerText = `${sharingRatioSharingPop}` // Update the sharing ratio in the UI
+      })
+
+      document.querySelectorAll(".collaborationRatio").forEach(el => {
+        el.innerText = `${collaborationRatio}` // Update the sharing ratio in the UI
+      })
   
       document.getElementById("levelOfSharingInput").value = parseFloat(sharingRatioSharingPop);
       document.getElementById("levelOfSharingSlider").value = parseFloat(sharingRatioSharingPop);
       document.getElementById("sharingRatioText").innerText = `${sharingRatioSharingPop} people for every 1 individual seat (workstations + offices)`;
-  
-      // console.log("Sharing Ratio Sharing Pop: ", sharingRatioSharingPop);
-      // console.log("Sharing Ratio Entire Pop: ", sharingRatioEntirePop);
-      // console.log("Collaboration Ratio: ", collaborationRatio);
-  
-      let individualText;
-  
-      if (percentAssigned < 1) {
-        individualText = `Sharing Ratio (Sharing Population): ${sharingRatioSharingPop} | Sharing Ratio (Entire Population): ${sharingRatioEntirePop}` 
-        document.getElementById("individualCategoryWorkpointExplainer").classList.remove("d-none"); // Hide the explainer for individual workpoints when 100% assigned
-        document.getElementById("individualCategoryWorkpointExplainer").innerText = `There will be ${(adjustedWorkpointCoverageIndividual).toFixed(2)} individual workpoints for every person expected to show-up on a given day (${Math.round(planningShowUpRate * 100)}% of the total population).`
-      } else {
-        individualText = 'Seating is 100% assigned so seats will be allocated on a 1:1 basis per employee.'
-        document.getElementById("individualCategoryWorkpointExplainer").classList.add("d-none"); // Hide the explainer for individual workpoints when 100% assigned
-      }
-  
-      document.getElementById("individualCategoryInfo").innerText = individualText
-
-      document.getElementById("collaborationCategoryInfo").innerText = `Collaboration Ratio: ${collaborationRatio} : 1.00`
   
       return {sharingRatioSharingPop, collaborationRatio};
     }
@@ -122,17 +158,19 @@ document.addEventListener("DOMContentLoaded", () => {
         planningMethodology = methodology;
   
         if (methodology === 'Standard'){
+          planningMethodology = 'Standard'
           console.log("Methodology standard")
           newCard = document.getElementById("standardMethodologyCard")
           oldCard = document.getElementById("advancedMethodologyCard")
-          disableSharingRatio(false)
+          disableSharing(false)
           document.getElementById("advancedWorkpointSection").classList.add("d-none");
           document.getElementById("standardWorkpointSection").classList.remove("d-none");
         } else {
+          planningMethodology = 'Advanced'
           console.log("Methodology Advanced")
           newCard = document.getElementById("advancedMethodologyCard")
           oldCard = document.getElementById("standardMethodologyCard")
-          disableSharingRatio(true)
+          disableSharing(true)
           document.getElementById("standardWorkpointSection").classList.add("d-none");
           document.getElementById("advancedWorkpointSection").classList.remove("d-none");
   
@@ -181,6 +219,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 throw new Error(data.message || "Something went wrong.");
             } else {
                 showAlert('Planning methodology updated', 'success');
+              
+                // Add setTimeout to call updateQuantitiesAndTotals after PUT request
+                setTimeout(() => {
+                    updateQuantitiesAndTotals(areaPerFloor);
+                }, 500);
             }
         } catch (error) {
             showAlert('Something went wrong updating planning methodology', 'danger');
@@ -191,20 +234,45 @@ document.addEventListener("DOMContentLoaded", () => {
           document.querySelectorAll(".planningMethodologyButton").forEach(b => {
             b.disabled = false
           })
+          location.reload();
         }
       });
     });
   
     document.getElementById("seatAssignmentInput").addEventListener("input", function() {
       getNewSharingAndCollabRatios();
+
+      setTimeout(async () => {
+        console.log("Updating quantities and totals after seat assignment input change")
+        const results = await updateQuantitiesAndTotals(areaPerFloor);
+      
+        populateTargetSeatsAndPopulations();
+        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
+      }, 5000)
     })
   
     document.getElementById("seatAssignmentSlider").addEventListener("input", function() {
       getNewSharingAndCollabRatios();
+
+      setTimeout(async () => {
+        console.log("Updating quantities and totals after seat assignment input change")
+        const results = await updateQuantitiesAndTotals(areaPerFloor);
+      
+        populateTargetSeatsAndPopulations();
+        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
+      }, 5000)
     })
   
     document.getElementById("planningShowUpRateInput").addEventListener("input", function() {
       getNewSharingAndCollabRatios();
+
+      setTimeout(async () => {
+        console.log("Updating quantities and totals after seat assignment input change")
+        const results = await updateQuantitiesAndTotals(areaPerFloor);
+      
+        populateTargetSeatsAndPopulations();
+        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
+      }, 5000)
     })
   
   // Update Adjusted Workpoing Coverage in Real Time 
@@ -212,7 +280,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function updateAdjustedCoverage(index) {
       let workpointCoverageInput = document.getElementById(`workpointCoverage${index}`);
       let efficiencyInput = document.getElementById(`efficiency${index}`);
-      let adjustedWorkpointCoverageInput = document.getElementById(`adjustedWorkpointCoverage${index}`);
+      let adjustedWorkpointCoverageInput = document.getElementById(`adjustedWorkpointCoverage${index}`).querySelector(".coverage");
   
       let workpointCoverage = parseFloat(workpointCoverageInput.value) || 0;
       let efficiency = parseFloat(efficiencyInput.value) || 0;
@@ -221,7 +289,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ? Math.round((workpointCoverage / 100) / (efficiency / 100) * 100) 
         : "N/A";
   
-        adjustedWorkpointCoverageInput.textContent = adjustedCoverage + "%";
+      adjustedWorkpointCoverageInput.innerHTML = `${adjustedCoverage}` + "%";
     }
   
     // Attach event listeners to all input fields
@@ -237,7 +305,41 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
   
-   
+    // document.querySelectorAll(".workpointCategoryCollapses").forEach(cat => {
+    //   cat.addEventListener("click", () => {
+    //     const status = cat.getAttribute("status")
+    //     console.log("Status: ", status)
+  
+    //     if (status === 'closed') {
+    //       console.log("Now opening")
+    //       const category = cat.getAttribute("space-category")
+    //       const index = cat.getAttribute("data-index")
+    //       console.log("Index: ", index)
+      
+    //       if (category === 'Individual') {
+    //         const planningShowUprate = parseFloat(document.getElementById("planningShowUpRateInput").value) / 100
+    //         console.log("planningShowUpRate: ", planningShowUprate)
+    //         const workpointCoverage = parseFloat(document.getElementById(`workpointCoverage${index}`).value) / 100
+    //         const efficiency = parseFloat(document.getElementById(`efficiency${index}`).value) / 100
+    //         const adjustedWorkpointCoverage = workpointCoverage / efficiency
+    //         console.log("Workpoint Coverage: ", adjustedWorkpointCoverage)
+    //         const sharingRatio = (1 / (planningShowUprate * adjustedWorkpointCoverage)).toFixed(2)
+    //         document.getElementById(`collapsedRowDetails${index}`).innerHTML = `<strong>Sharing Ratio (Sharing Population Only): </strong>${sharingRatio} : 1.00`
+    //       }
+  
+    //       if (category === 'Collaboration') {
+    //         // Look at chatgpt thread...it's complicated
+    //       }
+  
+    //       cat.setAttribute("status", "open")
+    //     } else {
+    //       cat.setAttribute("status", "closed")
+    //     }   
+    //   })
+    // })
+  
+    // Declare a debounce timer variable outside of the loop
+    let debounceTimer;
   
     document.querySelectorAll(".advancedWorkpoints").forEach(input => {
       input.addEventListener("input", () => {
@@ -250,17 +352,44 @@ document.addEventListener("DOMContentLoaded", () => {
           const planningShowUp = document.getElementById("planningShowUpRateInput").value;
           
           let workpointCategories = [];
+          let turnedOffWorkpointCategories = [];
           document.querySelectorAll(".workpointCategoryRow").forEach(cat => {
             const category = cat.getAttribute("category");
             const useCoverage = cat.querySelector(".useCoverage").checked;
+            const targetSeatsSection = cat.querySelector(".targetSeats")
+            if (useCoverage === false) {
+              turnedOffWorkpointCategories.push(category)
+              targetSeatsSection.setAttribute("use-coverage", "false")
+              targetSeatsSection.classList.add("d-none")
+              showCategoryInputs(cat, false)
+            } else {
+              showCollapse(category)
+              targetSeatsSection.setAttribute("use-coverage", "true")
+              targetSeatsSection.classList.remove("d-none")
+              showCategoryInputs(cat, true)
+            }
             const workpointCoverage = cat.querySelector(".workpointCoverage").value;
             const workpointEfficiency = cat.querySelector(".workpointEfficiency").value;
       
             workpointCategories.push({ category, useCoverage, workpointCoverage, workpointEfficiency });
           });
+
+          if (turnedOffWorkpointCategories.length > 0) {
+            turnedOffWorkpointCategories.forEach(cat => {
+              makeAllStandard(cat)
+              showCollapse(cat, false)
+            })
+          }
           
-          await saveAdvancedWorkpoints(workpointCategories, planningShowUp);
-          disableAdvancedWorkpointInputs();
+          if (!validateInputs("advancedWorkpoints")) {
+            console.log("Invalid inputs, not saving workpoints")
+            unlockInputs("advancedWorkpoints")
+            disableAdvancedWorkpointInputs();
+            return
+          } else {
+            await saveAdvancedWorkpoints(workpointCategories, planningShowUp);
+            disableAdvancedWorkpointInputs();
+          }
         }, 3000);
       });
     });
@@ -268,7 +397,8 @@ document.addEventListener("DOMContentLoaded", () => {
   
     const saveAdvancedWorkpoints = async (categories, planningShowUp) => {
       showAlert("Saving advanced workpoint assumptions...", "primary", true);
-    
+      let results;
+
       try {
         const response = await fetch(`/api/scenarios/${scenarioId}/updateWorkpointCoverages`, {
           method: 'PUT',
@@ -280,14 +410,44 @@ document.addEventListener("DOMContentLoaded", () => {
   
         if (data.status === "error") {
           throw new Error(data.message || "Something went wrong.");
-        }        
+        }
+
+        // Add setTimeout to call updateQuantitiesAndTotals after PUT request
+        
+        results = await updateQuantitiesAndTotals(areaPerFloor);
+
+        updateCompositionTotals();
+
+        // Enable the allocation type switches in standard, if necessary
+        categories.forEach(cat => {
+          const category = cat.category;
+          const useCoverage = cat.useCoverage;
+
+          if (useCoverage === true) {
+            const standardContainer = document.querySelector(`.standardContainer[category="${category}"]`);
+      
+            if (standardContainer) {
+              standardContainer.querySelectorAll('li').forEach(listItem => {
+                const switchInput = listItem.querySelector('.allocationTypeSwitch');
+                switchInput.disabled = false;
+              })
+            }
+
+            if (category !== "Individual" && category !== "Collaboration") {
+              document.querySelector(`.cumulativeComposition[category="${category}"]`).classList.remove("d-none")
+            }
+          }
+        })
   
         showAlert("Advanced workpoints assumptions saved", "success")
       } catch (error) {
         console.error('Error:', error);
         showAlert('Error saving advanced workpoint assumptions', 'danger');
       } finally {
+        // unlockInputs("advancedWorkpoints")
         unlockInputs("advancedWorkpoints")
+        populateTargetSeatsAndPopulations();
+        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
       }
       
     }
@@ -319,11 +479,11 @@ document.addEventListener("DOMContentLoaded", () => {
     // Correct way to trigger a Bootstrap tab
     // Trigger the workpoints tab
     const workpointsTab = document.getElementById('workpoints-tab');
-
+  
     document.getElementById("iWantToAdjustDeskSharing").addEventListener("click", () => {
-        // Use the show() method to activate the tab
-        new bootstrap.Tab(workpointsTab).show();
-        showAlert("Adjust the workpoint coverage index and/or efficiency % for individual space and the sharing ratio will adjust accordingly. If you would prefer the sharing ratio to be an input, go to the 'Methodology' tab and select 'Standard.'", "primary", false, true)
+      // Use the show() method to activate the tab
+      new bootstrap.Tab(workpointsTab).show();
+      showAlert("Adjust the workpoint coverage index and/or efficiency % for individual space and the sharing ratio will adjust accordingly. If you would prefer the sharing ratio to be an input, go to the 'Methodology' tab and select 'Standard.'", "primary", false, true)
     });
   
     const saveWorkpoints = async () => {
@@ -395,6 +555,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Initialize the UI state
     updateCompositionTotals();
     checkEmptyContainers();
+
   });
   
   function setupAllocationSwitchListeners() {
@@ -481,9 +642,9 @@ document.addEventListener("DOMContentLoaded", () => {
       
       // Transform the list item structure
       if (newStatus === 'advanced') {
-        transformToAdvancedListItem(listItem, switchInput);
+        transformToAdvancedListItem(listItem);
       } else {
-        transformToStandardListItem(listItem, switchInput);
+        transformToStandardListItem(listItem);
       }
       
       // Add to target container
@@ -517,20 +678,40 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     
     isProcessingQueue = true;
+    const updatedSpaceIds = new Set(); // Track which spaces were updated
     
     try {
       // Process allocation switches first if any
       if (allocationSwitchQueue.length > 0) {
+        // Keep track of spaces that will be updated
+        allocationSwitchQueue.forEach(item => {
+          updatedSpaceIds.add(item.spaceId);
+        });
+        
         await processAllocationSwitches();
       }
       
       // Process composition changes if any
       if (compositionChangeQueue.length > 0) {
+        // Keep track of spaces that will be updated
+        compositionChangeQueue.forEach(item => {
+          updatedSpaceIds.add(item.spaceId);
+        });
+        
         // Lock composition inputs while processing
         lockInputs('composition-input');
         await processCompositionChanges();
         unlockInputs('composition-input');
       }
+      
+      // Now that all updates are complete, update the space cards
+      // Add a small delay to ensure the server has processed everything
+      setTimeout(async () => {
+        for (const spaceId of updatedSpaceIds) {
+          await updateSpaceCardAllocationInfo(spaceId);
+        }
+      }, 500); // 500ms delay should be enough for server-side processing
+      
     } catch (error) {
       console.error('Error processing changes:', error);
       showAlert('Error updating allocation settings', 'danger');
@@ -578,6 +759,11 @@ document.addEventListener("DOMContentLoaded", () => {
       
       if (result.success) {
         showAlert('Allocation types updated successfully', 'success');
+        
+        // Add setTimeout to call updateQuantitiesAndTotals after PUT request
+        setTimeout(() => {
+          updateQuantitiesAndTotals(areaPerFloor);
+        }, 500);
       } else {
         throw new Error(result.message || 'Unknown error');
       }
@@ -593,11 +779,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   
-  function transformToAdvancedListItem(listItem, switchInput) {
+  function transformToAdvancedListItem(listItem) {
     // Get necessary attributes
     const spaceName = listItem.querySelector('.twoThirdP').textContent.trim();
-    const spaceId = switchInput.getAttribute('space-id');
-    const category = switchInput.getAttribute('category');
+    const spaceId = listItem.getAttribute('space-id');
+    const category = listItem.getAttribute('category');
     
     // Get the current structure of the allocation display element
     const allocationDisplay = listItem.querySelector('.row.halfP, .col-6');
@@ -646,11 +832,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   
-  function transformToStandardListItem(listItem, switchInput) {
+  function transformToStandardListItem(listItem) {
     // Get necessary attributes
     const spaceName = listItem.querySelector('.twoThirdP').textContent.trim();
-    const spaceId = switchInput.getAttribute('space-id');
-    const category = switchInput.getAttribute('category');
+    const spaceId = listItem.getAttribute('space-id');
+    const category = listItem.getAttribute('category');
+    const allocationInfo = listItem.getAttribute('allocation-info') || "Missing allocation info";
     
     // Get the composition input column
     const compositionColumn = listItem.querySelector('.col-xxl-3, .col-lg-4, .col-5');
@@ -658,11 +845,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Create allocation description display
     const allocationDisplay = document.createElement('div');
     allocationDisplay.className = 'col-6';
-    // Get allocation data (you might need to fetch this from your data store or API)
-    const primaryAllocation = "1 for every 100 individual seats"; // Example, replace with actual data
     allocationDisplay.innerHTML = `
       <div class="row halfP text-end me-1">
-        <div class="px-0"><strong>Primary:</strong> ${primaryAllocation}</div>
+        <div class="px-0"><strong>Primary:</strong> ${allocationInfo}</div>
       </div>
     `;
     
@@ -692,6 +877,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   
   async function processCompositionChanges() {
+    // Validate composition inputs before processing
+    if (!validateInputs('composition-input')) {
+      // If validation fails, don't proceed with the PUT request
+      compositionChangeQueue = []; // Clear the queue anyway
+      unlockInputs("composition-input");
+      return; // Exit the function early
+    }
+
     const compositionsToProcess = [...compositionChangeQueue];
     compositionChangeQueue = []; // Clear the queue
     
@@ -734,6 +927,11 @@ document.addEventListener("DOMContentLoaded", () => {
         
         if (!result.success) {
           throw new Error(result.message || 'Unknown error');
+        } else {
+          // Add setTimeout to call updateQuantitiesAndTotals after PUT request
+          setTimeout(() => {
+            updateQuantitiesAndTotals(areaPerFloor);
+          }, 500);
         }
       }
       
@@ -749,11 +947,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   
   function updateCompositionTotals() {
+    const warning = document.getElementById("workpointActionNeeded")
+    let needsWarning = false;
+    
     // For each category, recalculate the cumulative composition total
     document.querySelectorAll('.cumulativeComposition').forEach(totalElement => {
       const category = totalElement.getAttribute('category');
       const inputs = document.querySelectorAll(`.composition-input[category="${category}"]`);
       
+      const numInputs = inputs.length;
+
       let total = 0;
       inputs.forEach(input => {
         total += parseInt(input.value) || 0;
@@ -761,16 +964,25 @@ document.addEventListener("DOMContentLoaded", () => {
       
       totalElement.textContent = `Total: ${total}%`;
       
-      // Highlight if not 100%
-      if (total !== 100) {
-        totalElement.classList.add('text-danger');
-        workpointActionNeededSpan.classList.remove("d-none")
 
+
+      // Highlight if not 100%
+      if (total !== 100 && planningMethodology === 'Advanced' && numInputs > 0) {
+        console.log("Action needed!")
+        totalElement.classList.add('text-danger');
+
+        needsWarning = true;
       } else {
         totalElement.classList.remove('text-danger');
-        workpointActionNeededSpan.classList.add("d-none")
+        warning.classList.add("d-none")
       }
     });
+
+    if (needsWarning) {
+      warning.classList.remove("d-none")
+    } else {
+      warning.classList.add("d-none")
+    }
   }
   
   function checkEmptyContainers() {
@@ -792,29 +1004,219 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-
-  // This adds the query string or whatever
-document.querySelectorAll('.menu').forEach(tab => {
-    tab.addEventListener('click', function() {
-      const selectedTab = this.getAttribute('href').substring(1); // Get the tab name from href attribute
-      window.history.pushState({}, '', `#${selectedTab}`);
-    });
-});
-    
+  const updateAllocationInfo = (space) => {
+    const spaceCard = document.getElementById(`space-${space._id}`);
   
-document.addEventListener('DOMContentLoaded', () => {
-    const tabs = document.querySelectorAll('.nav-link');
-    let currentTab = window.location.hash.substring(1); // Get the current tab from the URL
-    currentTab = '#'+ currentTab
-
-    if (currentTab) {
-        tabs.forEach(tab => {
-        if (tab.getAttribute('href') === currentTab) {
-            console.log("Found it")
-            // Activate this tab
-            new bootstrap.Tab(tab).show(); // Using Bootstrap's Tab component
-        }
-        });
+    const allocationMethod = space.allocationMethod
+    const allocationInfoSection = spaceCard.querySelector(".allocationDescription")
+  
+    if (allocationMethod === 'Advanced') {
+      allocationInfoSection.innerText = `${space.composition}% of ${space.category} workpoints will be a ${space.name}`
+    } else {
+      if (space.usePrimary === true) {
+        allocationInfoSection.innerHTML = `${space.primaryAllocationDescription}`
+      } else {
+        allocationInfoSection.innerHTML = `${space.alternativeAllocationDescription}`
+      }
     }
-});
+  
+    // console.log("Allocation Type: ", space.allocationMethod)
+  
+    // console.log("Space Card: ", spaceCard);
+  }
+  
+  const grabSpace = async (spaceId) => {
+    const response = await fetch(`/api/${scenarioId}/spaces/${spaceId}`);
+    const space = await response.json();
+    return space;
+  }
+  
+  const updateSpaceCardAllocationInfo = async (spaceId) => {
+    const space = await grabSpace(spaceId);
+    updateAllocationInfo(space);
+  }
+  
+  // Function to validate numeric input fields and set defaults if blank
+  function validateInputs(inputSelector) {
+    let isValid = true;
+    const inputs = document.querySelectorAll(`.${inputSelector}`);
+    
+    inputs.forEach(input => {
+      // Check if input is empty or NaN
+      if (input.type === "number") {
+        if (input.value.trim() === '' || isNaN(parseFloat(input.value))) {
+          // Set default value to 100
+          input.style.backgroundColor = "#ED4337"
+          input.style.color = "white"
+          isValid = false;
+        } else {
+          // Set default value to 100
+          input.style.backgroundColor = "white"
+          input.style.color = "black"
+        }
+      }       
+    });
+    
+    // Show alert if any inputs were invalid
+    if (!isValid) {
+      showAlert("Inputs can't be blank", "warning");
+    }
+    
+    return isValid;
+  }
 
+  // Make all spaces for a category standard
+  function makeAllStandard(category) {
+    const advancedContainer = document.querySelector(`.advancedContainer[category="${category}"]`);
+    const standardContainer = document.querySelector(`.standardContainer[category="${category}"]`);
+
+    advancedContainer.querySelectorAll('li').forEach(listItem => {
+      const switchInput = listItem.querySelector('.allocationTypeSwitch');
+     
+      // Change Switch Itself
+      switchInput.checked = false;
+      
+      // Set status of switch
+      switchInput.setAttribute('status', 'standard');
+
+      // Disable
+      switchInput.disabled = true
+
+      advancedContainer.removeChild(listItem);      
+       
+      // Transform the list item structure to standard
+      transformToStandardListItem(listItem);      
+
+      standardContainer.appendChild(listItem); 
+    })
+
+    document.querySelector(`.cumulativeComposition[category="${category}"]`).classList.add("d-none")
+  }
+  
+  function showCollapse(category, show = true) {
+    console.log("Hit show collapse")
+
+    const toggles = document.querySelector(`.toggles[space-category="${category}"]`);
+    const collapse = document.querySelector(`.collapse[category="${category}"]`)
+    const icon = toggles.querySelector(".toggle-icon")
+
+    if (show === true) {
+      toggles.setAttribute("status", "open");
+      toggles.setAttribute("area-expanded", "true");
+      toggles.classList.remove("collapsed");
+      collapse.classList.add("show");
+      icon.classList.add("rotated-90")
+    } else {
+      toggles.setAttribute("status", "closed");
+      toggles.setAttribute("area-expanded", "false");
+      toggles.classList.add("collapsed");
+      collapse.classList.remove("show");
+      icon.classList.remove("rotated-90")
+    }
+  }
+ 
+  function getHeadcount() {
+    // Get the element by its ID
+    const headcountElement = document.getElementById("projectedHeadcountDisplay");
+    
+    // Extract the text content from the element
+    const textContent = headcountElement.textContent;
+    
+    // Use a regular expression to find the number before "people"
+    const match = textContent.match(/(\d+)\s+people/);
+    
+    // If there's a match, return the number as an integer
+    if (match && match[1]) {
+      return parseInt(match[1], 10);
+    }
+    
+    // Return 0 or null if no match is found
+    return 0;
+  }
+
+  function calcPlanningPopulations() {
+    const totalPopulation = getHeadcount();
+    const planningShowUpRate = parseFloat(document.getElementById("planningShowUpRateInput").value) / 100;
+    const planningPop = Math.round(totalPopulation * planningShowUpRate);
+    
+    const percentAssigned = document.getElementById("seatAssignmentInput").value / 100
+    
+    const assignedPop = Math.ceil(totalPopulation * percentAssigned);
+    const sharingPop = totalPopulation - assignedPop;
+
+    const sharingPlanningPop = Math.round(sharingPop * planningShowUpRate);
+
+    console.log("Planning Population: ", planningPop)
+    console.log("Sharing Planning Population: ", sharingPlanningPop)
+
+    return {planningPop, sharingPlanningPop, sharingPop, assignedPop};
+  }
+
+  function populateTargetSeatsAndPopulations() {
+    console.log("Populating target seats...");
+    const { planningPop, sharingPlanningPop, sharingPop, assignedPop } = calcPlanningPopulations();
+
+    const workpointCoverageIndividual = document.querySelector(".workpointCoverage[category='Individual']").value / 100
+    const efficiencyIndividual = document.querySelector(".workpointEfficiency[category='Individual']").value / 100
+    const adjustedWorkpointCoverageIndividual = workpointCoverageIndividual / efficiencyIndividual
+
+    // document.querySelector(".sharedIndividualSeats").innerText = `~${Math.round(sharingPlanningPop * adjustedWorkpointCoverageIndividual)} seats` // Update the number of assigned individual seats in the UI
+    // document.querySelector(".targetSeats-Collaboration").innerText = `~${Math.round(planningPop * adjustedWorkpointCoverageCollaboration)} seats`
+
+
+    document.querySelectorAll(".assignedIndividualSeats").forEach(el => {
+      el.innerText = `${assignedPop}`
+    })
+
+    document.querySelectorAll(".planningPop").forEach(el => {
+      el.innerText = `${planningPop}`
+    })
+
+    document.querySelectorAll(".individualPlanningPop").forEach(el => {
+      el.innerText = `${sharingPlanningPop}`
+    })
+
+    document.querySelectorAll(".sharingPopulation").forEach(el => {
+      el.innerText = `${Math.round(sharingPop)}`
+    })
+
+    document.querySelectorAll(".adjustedWorkpointCoverage").forEach(el => {
+      const category = el.getAttribute("category");
+
+      const workpointCoverage = document.querySelector(`.workpointCoverage[category='${category}']`).value / 100
+      const efficiency = document.querySelector(`.workpointEfficiency[category='${category}']`).value / 100
+      const adjustedWorkpointCoverage = workpointCoverage / efficiency
+
+      const targetSeats = el.querySelector(`.targetSeats-${category}`)
+
+      if (category === "Individual") {
+        targetSeats.innerText = `~${Math.round(sharingPlanningPop * adjustedWorkpointCoverageIndividual)}`
+      } else {
+        targetSeats.innerText = `~${Math.round(planningPop * adjustedWorkpointCoverage)}`
+      }
+    })
+  }
+
+
+  function populateSeatInfo(sharedIndividualSeats, totalIndividualSeats, collaborationSeats) {
+    // Populate the seat info in the UI
+    document.querySelector(".sharedIndividualSeats").innerText = `${sharedIndividualSeats}`;
+    document.querySelector(".totalIndividualSeats").innerText = `${totalIndividualSeats}`;
+    document.querySelector(".totalCollabSeats").innerText = `${collaborationSeats}`;
+  }
+
+  function showCategoryInputs(workpointCategoryRow, show = true) {
+    const workpointCoverageInput = workpointCategoryRow.querySelector(".workpointCoverageInputGroup");
+    const workpointEfficiencyInput = workpointCategoryRow.querySelector(".efficiencyInputGroup");
+    const adjustedWorkpointCoverage = workpointCategoryRow.querySelector(".coverage");
+
+    if (show === true) {
+      workpointCoverageInput.classList.remove("d-none");
+      workpointEfficiencyInput.classList.remove("d-none");
+      adjustedWorkpointCoverage.classList.remove("d-none");
+    } else {
+      workpointCoverageInput.classList.add("d-none");
+      workpointEfficiencyInput.classList.add("d-none");
+      adjustedWorkpointCoverage.classList.add("d-none");
+    }
+  }

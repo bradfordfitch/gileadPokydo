@@ -12,7 +12,7 @@
   dsr = "<%= scenario.defaultSeating.dsr %>"
   assignedPercentEnclosed = "<%= scenario.defaultSeating.assignedPercentEnclosed %>"
   sharedPercentEnclosed = "<%= scenario.defaultSeating.sharedPercentEnclosed %>"
-  planningMethodology = "<%= scenario.designAssumptions.planningMethodology %>"
+  planningMethodology = "<%= planningMethodology %>"
   >
 </div>
 
@@ -37,11 +37,11 @@
     <ul class="nav nav-pills nav-fill gap-2 p-1 small bg-primary rounded-5 shadow-sm" id="myTabs" role="tablist" style="--bs-nav-link-color: var(--bs-white); --bs-nav-pills-link-active-color: var(--bs-primary); --bs-nav-pills-link-active-bg: var(--bs-white);">
       <li class="nav-item">
         <a
-          class="menu nav-link rounded-5"
-          id="methodology-tab"
-          data-bs-toggle="tab"
-          href="#methodology"
-          >Methodology</a
+        class="menu nav-link rounded-5"
+        id="planningMethodology-tab"
+        data-bs-toggle="tab"
+        href="#planningMethodology"
+        >Methodology</a
         >
       </li>
 
@@ -51,7 +51,7 @@
           id="workpoints-tab"
           data-bs-toggle="tab"
           href="#workpoints"
-          >Workpoints</a
+          >Workpoints <span class="text-bg-danger px-2 py-1 rounded-5 d-none" id="workpointActionNeeded">Action Needed</span></a
         >
       </li>
       
@@ -67,7 +67,8 @@
     </ul>
 
     <div class="card-body tab-content" style="overflow-x: hidden;">
-      <div class="tab-pane" id="methodology">
+      
+      <div class="tab-pane fade show" id="planningMethodology">
         <header>
           <div class="p-3 pb-md-4 mx-auto text-center">
             <h4>Planning Methodology</h4>
@@ -212,6 +213,328 @@
   
           </div>
         </main>
+      </div>
+  
+      <div class="tab-pane fade show" id="workpoints">
+        <div id="standardWorkpointSection" class="<%= planningMethodology === 'Standard' ? '' : 'd-none' %>">
+          <h2>Workpoint Efficiency</h2>
+          <div class="row">
+            <% if (workpointCategories.length > 0) { %>
+              <% workpointCategories.forEach((category, index) => { %>
+                <div class="col-xxl-2 col-md-4 col-12 mb-2">
+                  <label class="h6" for="workpointEfficiency-<%= index %>"><%= category.name %></label>
+                  <div class="input-group">
+                    <input type="number" id="workpointEfficiency-<%= index %>" class="form-control workpoint" value="<%= category.efficiency %>" min="0" max="100" step="1" category-name="<%= category.name %>">
+                    <span class="input-group-text">%</span>
+                  </div>
+                </div>
+              <% }) %>
+            <% } %>
+          </div>
+        </div>
+
+        <div id="advancedWorkpointSection" class="<%= planningMethodology === 'Advanced' ? '' : 'd-none' %>">
+          <div class="col-12 col-lg-6">
+            <h5 class="mb-0 mt-2">Planning Show-Up Rate</h5>
+            <p class="lead d-flex align-items-center mt-2">
+              What office show-up rate should we use for planning?
+            </p>
+            <div class="row">
+              <div class="col-xxl-4 col-md-6 col-8">
+                <div class="input-group">
+                  <input min="0" max="100" step="1" type="number" class="form-control text-end advancedWorkpoints" id="planningShowUpRateInput" value="<%= planningShowUpRate %>" aria-label="Planning show-up rate percentage">
+                  <span class="input-group-text px-2" id="planningShowUpRateLabel">%</span>
+                </div>
+              </div>
+              <div class="col">
+                <a class="btn btn-sm btn-outline-success mt-1" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">Occupancy Planner</a>
+              </div>
+            </div>
+            <div class="halfP ms-2">Planning for <span class="planningPop"><%= Math.round(planningShowUpRate / 100 * scenario.planningPopulation) %></span> people showing up</div>
+          </div>
+    
+          <div class="table-responsive">
+            <table class="table mt-3 rounded-table">
+              <thead>
+                <tr class="rounded-5">
+                  <th scope="col"></th>
+                  <th scope="col">Space Category</th>
+                  <th scope="col">
+                    Use Workpoint Coverage?
+                    <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
+                       title="Decide whether a space category's spaces should use workpoint coverage to determine space quantities. You can pick and choose. For example, it wouldn't make much sense for amenities to use workpoint coverage, even if there are workpoints associated with certain amenities, because there tend to only be 1 of a certain amenity space.">
+                    </i>
+                  </th>
+                  <th scope="col" class="text-center">
+                    Workpoint Coverage Index (%) 
+                    <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
+                       title="The percentage of the planning population (NOT total population) that should have a workpoint in this category. This represents the desired coverage of workpoints for a space category before accounting for efficiency.">
+                    </i>
+                  </th>
+                  <th scope="col" class="text-center">
+                    Efficiency (%) 
+                    <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
+                       title="The percentage of workpoints in this category that are effectively usable, accounting for vacant seats, design inefficiencies, or unutilized space.">
+                    </i>
+                  </th>
+                  <th scope="col" class="text-center">
+                    Adjusted Workpoint Coverage Index (%) 
+                    <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
+                       title="The final workpoint requirement after adjusting for efficiency. Calculated as Workpoint Coverage Index divided by Efficiency Factor.">
+                    </i>
+                  </th>
+                </tr>
+              </thead>
+              <%
+                function getBrightness(colorHex) {
+                  // Handle case when color might be undefined
+                  if (!colorHex || typeof colorHex !== 'string') return 0;
+                  
+                  // Remove the hash at the start if it's there
+                  colorHex = colorHex.replace('#', '');
+                  
+                  // Ensure we have a valid hex color
+                  if (!/^[0-9A-Fa-f]{6}$/.test(colorHex)) return 0;
+
+                  // Parse the r, g, b values
+                  const r = parseInt(colorHex.substr(0, 2), 16);
+                  const g = parseInt(colorHex.substr(2, 2), 16);
+                  const b = parseInt(colorHex.substr(4, 2), 16);
+
+                  // Calculate brightness using YIQ equation
+                  return ((r * 299) + (g * 587) + (b * 114)) / 1000;
+                }
+
+                function fontColorBasedOnBrightness(colorHex) {
+                  // Default to black if no color provided
+                  if (!colorHex || typeof colorHex !== 'string') return '#000000';
+                  // Dark background, return white; light background, return black
+
+                  return getBrightness(colorHex) > 128 ? '#000000' : '#FFFFFF';
+                }
+
+                // Helper function to get category color
+                function getCategoryColor(categoryName) {
+                  const categoryColorObj = categoryColors.find(item => item.category === categoryName);
+                  return categoryColorObj ? categoryColorObj.color : '#DDDDDD'; // Default to light gray instead of 'default'
+                }
+              %>
+              
+              <tbody>
+                <% workpointCategories.forEach((category, index) => { 
+                  const bgColor = getCategoryColor(category.name);
+                  const collapseColor = bgColor + '15'
+                  const textColor = fontColorBasedOnBrightness(bgColor);
+                %>
+                  <!-- Row -->
+                  <tr 
+                    class="workpointCategoryRow" 
+                    category="<%= category.name %>" 
+                    style="color: <%= textColor %> !important; 
+                          background-color: <%= bgColor %> !important; 
+                          --bs-table-bg: <%= bgColor %> !important;">
+                    <!-- Arrow Icon (Collapse Trigger) -->
+                    <td class="toggles text-center" status="closed" space-category="<%= category.name %>" data-index="<%= index %>" data-bs-toggle="collapse" data-bs-target="#collapseRow<%= index %>" style="cursor: pointer;">
+                      <i class="bi bi-caret-right toggle-icon <%= category.useCoverage === true ? "rotated-90" : "" %>" data-bs-toggle="tooltip" title="Click to expand for more details"></i>
+                    </td>
+          
+                    <td><%= category.name %></td>
+    
+                    <td class="text-center">
+                      <div class="form-check form-switch">
+                        <input class="form-check-input advancedWorkpoints useCoverage" type="checkbox" role="switch" id="useCoverage-<%= index %>" category="<%= category.name %>" <%= category.useCoverage ? 'checked' : '' %> <%= category.name === "Individual" || category.name === "Collaboration" ? "disabled" : "" %>>
+                      </div>
+                    </td>
+          
+                    <!-- Workpoint Coverage Index Input -->
+                    <td class="text-center" category="<%= category.name %>">
+                      <div class="input-group mx-auto workpointCoverageInputGroup <%= category.useCoverage ? '' : 'd-none' %>" style="width: 120px;">
+                        <input min="1" max="200" step="1" type="number" 
+                               name="workpointCategories[<%= index %>][workpointCoverageIndex]"
+                               class="form-control text-end workpoint-input advancedWorkpoints workpointCoverage"
+                               id="workpointCoverage<%= index %>"
+                               value="<%= category.workpointCoverageIndex %>"
+                               aria-label="Workpoint coverage percentage"
+                               data-index="<%= index %>"
+                               category="<%= category.name %>">
+                        <span class="input-group-text px-2">%</span>
+                      </div>
+                    </td>
+          
+                    <!-- Efficiency Input -->
+                    <td class="text-center efficiency" category="<%= category.name %>">
+                      <div class="input-group mx-auto efficiencyInputGroup <%= category.useCoverage ? '' : 'd-none' %>" style="width: 120px;">
+                        <input min="1" max="100" step="1" type="number" 
+                               name="workpointCategories[<%= index %>][efficiency]"
+                               class="form-control text-end efficiency-input advancedWorkpoints workpointEfficiency"
+                               id="efficiency<%= index %>"
+                               value="<%= category.efficiency %>"
+                               aria-label="Efficiency percentage"
+                               data-index="<%= index %>"
+                               category="<%= category.name %>">
+                        <span class="input-group-text px-2">%</span>
+                      </div>
+                    </td>
+          
+                    <!-- Adjusted Workpoint Capacity Index (Auto-Calculated) -->
+                    <td class="text-center adjustedWorkpointCoverage" id="adjustedWorkpointCoverage<%= index %>" category="<%= category.name %>">
+                      <% 
+                        const adjustedCapacityIndex = category.efficiency !== 0 
+                          ? (category.workpointCoverageIndex / 100) / (category.efficiency / 100) * 100
+                          : "N/A"; 
+                      %>
+                      
+                      <span class="coverage <%= category.useCoverage ? '' : 'd-none' %>">
+                        <%= Math.round(adjustedCapacityIndex) %>%
+                      </span>
+                      <br>
+                      <div class="halfP targetSeats <%= category.useCoverage ? '' : 'd-none' %>" useCoverage="<%= category.useCoverage ? 'true' : 'false' %>" category="<%= category.name %>">
+                        <% if (category.name === 'Individual') { %>
+                          <span class="targetSeats-<%= category.name %>">~<%= sharedIndividualSeats %></span> seats
+                        <% } else { %>
+                          <span class="targetSeats-<%= category.name %>">~<%= Math.round(adjustedCapacityIndex / 100 * Math.round(planningShowUpRate / 100 * scenario.planningPopulation)) %></span> seats
+                        <% } %>
+                      </div>
+                    </td>
+                  </tr>
+          
+                  <!-- Collapsible Row -->
+                  <tr id="collapseRow<%= index %>" class="collapse <%= category.useCoverage === true ? "show" : "" %>" category="<%= category.name %>" style="background-color: <%= collapseColor %> !important; --bs-table-bg: <%= collapseColor %> !important;">
+                    <td colspan="6" class="pb-3" id="collapsedRowDetails<%= index %>">
+                      <% if(category.name === 'Individual') { %>
+
+                        <h6 class="mb-2 fw-bold">What this all means:</h6>
+
+                        <div class="<%= percentAssigned > 0 ? '' : 'd-none' %> unhideIfAnyAssigned">
+                          <div class="fw-bold"><span class="percentAssigned"><%= percentAssigned %></span>% of the total population is assigned a seat</div>
+                          <div class="twoThirdP" id="assignedIndividualSeatExplainer">
+                            <% if (percentAssigned === 100) { %>  
+                              Since the entire population is assigned, everyone is always guaranteed a seat and are excluded from the workpoint calculations. 
+                            <% } else { %>
+                              Since <span class="percentAssigned"><%= percentAssigned %></span>% of the total office population (<span class="assignedIndividualSeats"><%= assignedIndividualSeats %></span> people/seats) is assigned, these people are always guaranteed a seat and are excluded from the workpoint calculations. 
+                            <% } %>
+                          </div>  
+                        </div>
+                          
+                        <div class="<%= percentAssigned < 100 ? '' : 'd-none' %> unhideIfAnySharing">
+                          <div class="fw-bold mt-2 "><span class="percentShared"><%= 100 - percentAssigned %></span>% of the total population (<span class="sharingPopulation"><%= scenario.planningPopulation - assignedIndividualSeats %></span> people) is sharing individual seats (aka 'sharing population') and being used for individual workpoint allocation.</div>
+                        
+                          <div class="twoThirdP">
+                            We are expecting <span class="planningShowUpRate"><%= planningShowUpRate %></span>% of them (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * (scenario.planningPopulation - assignedIndividualSeats)) %></span> people) to show-up on a given day. 
+                          </div>  
+                        </div>
+
+                        <div class="<%= percentAssigned > 0 ? '' : 'd-none' %> <%= percentAssigned === 100 ? 'd-none' : '' %> unhideIfAnyAssigned hideIfFullyAssigned">
+                          <hr>
+                          <div class="mt-2 halfP">
+                            <strong>Note:</strong> Since there are assigned seats in this program, workpoint calculations are a bit different from other categories of space in terms of the "planning population" (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * (scenario.planningPopulation - assignedIndividualSeats)) %></span> vs. <span class="planningPop"><%= Math.round(planningShowUpRate / 100 * scenario.planningPopulation) %></span>). This is reflective of the fact that only the sharing population (vs. the assigned population) need to be considered for allocating shared seating.
+                          </div>
+                          <hr>
+                        </div>
+
+
+                        <div class="<%= percentAssigned < 100 ? '' : 'd-none' %> unhideIfAnySharing">
+                          <div class="fw-bold mt-2 ">
+                            Calculating Individual Workpoints:
+                          </div>
+                          
+                          <div class="twoThirdP">
+                            There will be <span class="individualAdjustedCoverageIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> individual workpoints for every person in the <u>sharing population</u> expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="sharedIndividualSeats"><%= sharedIndividualSeats %></span> shared individual seats</span> (<span class="totalIndividualSeats"><%= totalIndividualSeats %></span> seats including assigned seats) and a <span class="sharingPopSharingRatio fw-bold"><%= dsr.toFixed(2) %></span> <span class="fw-bold">: 1.00 sharing ratio</span>.
+                          </div>
+                        </div>
+                        
+                        <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 d-none">
+                          <%= totalIndividualSeats %> seats (<%= Math.round(totalIndividualSeats * category.efficiency / 100) %> expected workpoints, including assigned if applicable)
+                        </div>
+                      <% } %>
+                      
+                      <% if(category.name === 'Collaboration') { %>
+                        <div class="twoThirdP">
+                            There will be <span class="collaborationAdjustedCapacityIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> collaborative seats for every person in the <u>planning population</u> (<span class="planningPop"><%= Math.round(planningShowUpRate / 100 * scenario.planningPopulation) %></span> people) expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="totalCollabSeats"><%= Math.round((scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all) * scenario.designAssumptions.targetCollaborationRatio) %></span> collaboration seats</span> and a <span class="collaborationRatio fw-bold"><%= scenario.designAssumptions.targetCollaborationRatio.toFixed(2) %></span> <span class="fw-bold">: 1.00 collaboration ratio</span>. 
+                        </div>
+
+                        <hr>
+                        <div class="mt-2 halfP">
+                          <strong>Note:</strong> Actual collaboration seats may deviate slightly from the number of collaborations seats being targeted, due to rounding and the fact collaborations settings contain more than one seat.
+                        </div>
+                      <% } %>
+  
+                      <% if(category.name !== 'Individual' && category.name !== 'Collaboration') { %>
+                        <div class="row workpointCategoryCollapse" category="<%= category.name %>">
+                          <div class="col-lg-6 col-xxl-4">
+                            <h6>Workpoint Allocated Spaces:</h6>
+                            <div class="d-flex justify-content-between mb-1">
+                              <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
+                              <span class="halfP col-4 text-end me-4"><u>Composition %</u></span>
+                            </div>
+                            <ul class="list-group advancedContainer" category="<%= category.name %>">
+                              <% let cumulativeComposition = 0; %>
+                              <% category.advancedSpaces.forEach(space => { %>
+                                <% cumulativeComposition += space.composition; %>
+  
+                                <li class="list-group-item" space-id="<%= space._id %>" category="<%= category.name %>" allocation-info="<%= space.primaryAllocationDescription %>">
+                                  <div class="row align-items-center">
+                                    <div class="col-auto pe-0">
+                                      <div class="form-check form-switch">
+                                        <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="advanced" space-id="<%= space._id %>" category="<%= category.name %>" checked>
+                                      </div>
+                                    </div>
+                                    <div class="col ps-2 my-auto twoThirdP"><%= space.name %></div>
+                                    <div class="col-xxl-3 col-lg-4 col-5">
+                                      <div class="input-group mx-auto">
+                                        <input min="0" max="100" step="1" type="number" 
+                                               class="form-control text-end composition-input"
+                                               id=""
+                                               value="<%= space.composition %>"
+                                               aria-label="Composition Percentage"
+                                               category="<%= category.name %>">
+                                        <span class="input-group-text px-2">%</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </li>
+                              <% }) %>
+                            </ul>
+                            <div class="text-end me-4 fw-bold cumulativeComposition" category="<%= category.name %>">Total: <%= cumulativeComposition %>%</div>
+                          </div>
+                          <div class="col-lg-6 col-xxl-4">
+                            <h6>Standard Allocation Spaces:</h6>
+                            <div class="d-flex justify-content-between mb-1">
+                              <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
+                              <span class="halfP col-4 text-end me-4"><u>Allocation Ratio</u></span>
+                            </div>
+                            <ul class="list-group standardContainer" category="<%= category.name %>">
+                              <% category.standardSpaces.forEach(space => { %>
+                                <li class="list-group-item" space-id="<%= space._id %>" category="<%= category.name %>" allocation-info="<%= space.primaryAllocationDescription %>">
+                                  <div class="row align-items-center">
+                                    <div class="col-auto pe-0">
+                                      <div class="form-check form-switch">
+                                        <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="standard" space-id="<%= space._id %>" category="<%= category.name %>" <%= category.useCoverage ? '' : 'disabled' %>>
+                                      </div>
+                                    </div>
+                                    <div class="col ps-2 my-auto twoThirdP"><%= space.name %></div>
+                                    <div class="col-6">
+                                      <div class="row halfP text-end me-1">
+                                        <div class="px-0"><strong>Primary:</strong> <%= space.primaryAllocationDescription %></div>
+                                        <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
+                                          <div class="px-0"><strong>Alt:</strong> <%= space.alternativeAllocationDescription %></div>
+                                        <% } %>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </li>
+                              <% }) %>
+                            </ul>
+                          </div>
+                        </div>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <div class="tab-pane fade show active" id="individualSeats">
@@ -707,234 +1030,7 @@
         </div>
       </div>
 
-      <div class="tab-pane" id="workpoints">
-        <div id="standardWorkpointSection" class="<%= scenario.designAssumptions.planningMethodology === 'Standard' ? '' : 'd-none' %>">
-          <h2>Workpoint Efficiency</h2>
-          <div class="row">
-            <% if (workpointCategories.length > 0) { %>
-              <% workpointCategories.forEach((category, index) => { %>
-                <div class="col-xxl-2 col-md-4 col-12 mb-2">
-                  <label class="h6" for="workpointEfficiency-<%= index %>"><%= category.name %></label>
-                  <div class="input-group">
-                    <input type="number" id="workpointEfficiency-<%= index %>" class="form-control workpoint" value="<%= category.efficiency %>" min="0" max="100" step="1" category-name="<%= category.name %>">
-                    <span class="input-group-text">%</span>
-                  </div>
-                </div>
-              <% }) %>
-            <% } %>
-          </div>
-        
-        </div>
-        <div id="advancedWorkpointSection" class="<%= scenario.designAssumptions.planningMethodology === 'Advanced' ? '' : 'd-none' %>">
-          <div class="col-12 col-lg-6">
-            <h5 class="mb-0 mt-2">Planning Show-Up Rate</h5>
-            <p class="lead d-flex align-items-center mt-2">
-              What office show-up rate should we use for planning?
-            </p>
-            <div class="row">
-              <div class="col-xxl-4 col-md-6 col-8">
-                <div class="input-group">
-                  <input min="0" max="100" step="1" type="number" class="form-control text-end advancedWorkpoints" id="planningShowUpRateInput" value="<%= scenario.designAssumptions.planningShowUpRate %>" aria-label="Planning show-up rate percentage">
-                  <span class="input-group-text px-2" id="planningShowUpRateLabel">%</span>
-                </div>
-              </div>
-              <div class="col">
-                <a class="btn btn-sm btn-outline-success mt-1" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">Occupancy Planner</a>
-              </div>
-            </div>
-          </div>
-    
-          <div class="table-responsive">
-            <table class="table mt-3">
-              <thead>
-                <tr>
-                  <th scope="col"></th>
-                  <th scope="col">Space Category</th>
-                  <th scope="col">
-                    Use Workpoint Coverage?
-                    <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
-                      title="Decide whether a space category's spaces should use workpoint coverage to determine space quantities. You can pick and choose. For example, it wouldn't make much sense for amenities to use workpoint coverage, even if there are workpoints associated with certain amenities, because there tend to only be 1 of a certain amenity space.">
-                    </i>
-                  </th>
-                  <th scope="col" class="text-center">
-                    Workpoint Coverage Index (%) 
-                    <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
-                      title="The percentage of the planning population (NOT total population) that should have a workpoint in this category. This represents the desired coverage of workpoints for a space category before accounting for efficiency.">
-                    </i>
-                  </th>
-                  <th scope="col" class="text-center">
-                    Efficiency (%) 
-                    <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
-                      title="The percentage of workpoints in this category that are effectively usable, accounting for vacant seats, design inefficiencies, or unutilized space.">
-                    </i>
-                  </th>
-                  <th scope="col" class="text-center">
-                    Adjusted Workpoint Coverage Index (%) 
-                    <i class="fas fa-info-circle" data-bs-toggle="tooltip" 
-                      title="The final workpoint requirement after adjusting for efficiency. Calculated as Workpoint Coverage Index divided by Efficiency Factor.">
-                    </i>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <% workpointCategories.forEach((category, index) => { %>
-                  <!-- Row -->
-                  <tr class="workpointCategoryRow" category="<%= category.name %>" style="background-color: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color : 'default' %> !important; --bs-table-bg: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color : 'default' %> !important;">
-                    <!-- Arrow Icon (Collapse Trigger) -->
-                    <td class="toggles text-center" status="closed" space-category="<%= category.name %>" data-index="<%= index %>" data-bs-toggle="collapse" data-bs-target="#collapseRow<%= index %>" style="cursor: pointer;">
-                      <i class="bi bi-caret-right toggle-icon <%= category.useCoverage === true ? "rotated-90" : "" %>" data-bs-toggle="tooltip" title="Click to expand for more details"></i>
-                    </td>
-          
-                    <td><%= category.name %></td>
-    
-                    <td class="text-center">
-                      <div class="form-check form-switch">
-                        <input class="form-check-input advancedWorkpoints useCoverage" type="checkbox" role="switch" id="useCoverage-<%= index %>" <%= category.useCoverage ? 'checked' : '' %> <%= category.name === "Individual" || category.name === "Collaboration" ? "disabled" : "" %>>
-                      </div>
-                    </td>
-          
-                    <!-- Workpoint Coverage Index Input -->
-                    <td class="text-center" category="<%= category.name %>">
-                      <div class="input-group mx-auto" style="width: 120px;">
-                        <input min="0" max="100" step="1" type="number" 
-                              name="workpointCategories[<%= index %>][workpointCoverageIndex]"
-                              class="form-control text-end workpoint-input advancedWorkpoints workpointCoverage"
-                              id="workpointCoverage<%= index %>"
-                              value="<%= category.workpointCoverageIndex %>"
-                              aria-label="Workpoint coverage percentage"
-                              data-index="<%= index %>"
-                              category="<%= category.name %>">
-                        <span class="input-group-text px-2">%</span>
-                      </div>
-                    </td>
-          
-                    <!-- Efficiency Input -->
-                    <td class="text-center efficiency" category="<%= category.name %>">
-                      <div class="input-group mx-auto" style="width: 120px;">
-                        <input min="0" max="100" step="1" type="number" 
-                              name="workpointCategories[<%= index %>][efficiency]"
-                              class="form-control text-end efficiency-input advancedWorkpoints workpointEfficiency"
-                              id="efficiency<%= index %>"
-                              value="<%= category.efficiency %>"
-                              aria-label="Efficiency percentage"
-                              data-index="<%= index %>"
-                              category="<%= category.name %>">
-                        <span class="input-group-text px-2">%</span>
-                      </div>
-                    </td>
-          
-                    <!-- Adjusted Workpoint Capacity Index (Auto-Calculated) -->
-                    <td class="text-center adjustedWorkpointCoverage" id="adjustedWorkpointCoverage<%= index %>" category="<%= category.name %>">
-                      <% 
-                        const adjustedCapacityIndex = category.efficiency !== 0 
-                          ? Math.round(category.workpointCoverageIndex / 100 / (category.efficiency / 100) * 100)
-                          : "N/A"; 
-                      %>
-                      <%= adjustedCapacityIndex %>%  
-                    </td>
-                  </tr>
-          
-                  <!-- Collapsible Row -->
-                  <tr id="collapseRow<%= index %>" class="collapse <%= category.useCoverage === true ? "show" : "" %>" category="<%= category.name %>" style="background-color: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important; --bs-table-bg: <%= categoryColors.find(item => item.category === category.name) ? categoryColors.find(item => item.category === category.name).color + '80' : 'default' %> !important;">
-                    <td colspan="6" class="pb-5" id="collapsedRowDetails<%= index %>">
-                      <% if(category.name === 'Individual') { %>
-                        
-                        <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 <%= percentAssigned < 100 ? '' : 'd-none' %>" id="individualCategoryWorkpointExplainer">
-                          There will be <%= (adjustedCapacityIndex / 100).toFixed(2) %> individual workpoints for every person expected to show-up on a given day (<%= scenario.designAssumptions.planningShowUpRate %>% of the total population).
-                        </div>   
-                        
-                          
-                        <div class="text-bg-dark px-2 py-1 rounded-4" id="individualCategoryInfo">
-                          <%= percentAssigned < 100 ? 
-                            `Sharing Ratio (Sharing Population): ${scenario.defaultSeating.dsr.toFixed(2)} | Sharing Ratio (Entire Population): ${(1 / ((percentAssigned / 100) + (1 - (percentAssigned / 100)) / scenario.defaultSeating.dsr)).toFixed(2)}` 
-                            : 'Seating is 100% assigned so seats will be allocated on a 1:1 basis per employee.' 
-                          %>
-                        </div>                     
-                      <% } %>
-                      
-                      <% if(category.name === 'Collaboration') { %>
-                        <span class="text-bg-dark px-2 py-1 rounded-4" id="collaborationCategoryInfo">
-                            Collaboration Ratio: <%= scenario.designAssumptions.targetCollaborationRatio.toFixed(2) %> 
-                        </span>
-                      <% } %>
-
-                      <% if(category.name !== 'Individual' && category.name !== 'Collaboration') { %>
-                        <div class="row workpointCategoryCollapse" category="<%= category.name %>">
-                          <div class="col-lg-6 col-xxl-4">
-                            <h6>Workpoint Allocated Spaces:</h6>
-                            <div class="d-flex justify-content-between mb-1">
-                              <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
-                              <span class="halfP col-4 text-end me-4"><u>Composition %</u></span>
-                            </div>
-                            <ul class="list-group advancedContainer" category="<%= category.name %>">
-                              <% let cumulativeComposition = 0; %>
-                              <% category.advancedSpaces.forEach(space => { %>
-                                <% cumulativeComposition += space.composition; %>
-
-                                <li class="list-group-item" space-id="<%= space._id %>" category="<%= category.name %>">  
-                                  <div class="row align-items-center">
-                                    <div class="col-auto pe-0">
-                                      <div class="form-check form-switch">
-                                        <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="advanced" space-id="<%= space._id %>" category="<%= category.name %>" checked>
-                                      </div>
-                                    </div>
-                                    <div class="col ps-2 my-auto twoThirdP"><%= space.name %></div>
-                                    <div class="col-xxl-3 col-lg-4 col-5">
-                                      <div class="input-group mx-auto">
-                                        <input min="0" max="100" step="1" type="number" 
-                                              class="form-control text-end composition-input"
-                                              id=""
-                                              value="<%= space.composition %>"
-                                              aria-label="Composition Percentage"
-                                              category="<%= category.name %>">
-                                        <span class="input-group-text px-2">%</span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </li>
-                              <% }) %>
-                            </ul>
-                            <div class="text-end me-4 fw-bold cumulativeComposition" category="<%= category.name %>">Total: <%= cumulativeComposition %>%</div>
-                          </div>
-                          <div class="col-lg-6 col-xxl-4">
-                            <h6>Standard Allocation Spaces:</h6>
-                            <div class="d-flex justify-content-between mb-1">
-                              <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
-                              <span class="halfP col-4 text-end me-4"><u>Allocation Ratio</u></span>
-                            </div>
-                            <ul class="list-group standardContainer" category="<%= category.name %>">
-                              <% category.standardSpaces.forEach(space => { %>
-                                <li class="list-group-item" space-id="<%= space._id %>" category="<%= category.name %>">
-                                  <div class="row align-items-center">
-                                    <div class="col-auto pe-0">
-                                      <div class="form-check form-switch">
-                                        <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="standard" space-id="<%= space._id %>" category="<%= category.name %>">
-                                      </div>
-                                    </div>
-                                    <div class="col ps-2 my-auto twoThirdP"><%= space.name %></div>
-                                    <div class="col-6">
-                                      <div class="row halfP text-end me-1">
-                                        <div class="px-0"><strong>Primary:</strong> <%= space.primaryAllocationDescription %></div>
-                                        <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
-                                          <div class="px-0"><strong>Alt:</strong> <%= space.alternativeAllocationDescription %></div>
-                                        <% } %>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </li>
-                              <% }) %>
-                            </ul>
-                          </div>
-                        </div>
-                      <% } %>
-                    </td>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      
 
     </div>
   </div>

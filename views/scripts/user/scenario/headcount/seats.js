@@ -1116,3 +1116,28 @@ document.addEventListener('DOMContentLoaded', function () {
   // Update original active link on tab change
   document.querySelector('.nav').addEventListener('shown.bs.tab', updateOriginalActiveLink);
 });
+
+// Track what tab you were on last
+document.querySelectorAll('.nav-link').forEach(tab => {
+  tab.addEventListener('click', function() {
+    const selectedTab = this.getAttribute('href').substring(1); // Get the tab name from href attribute
+    window.history.pushState({}, '', `#${selectedTab}`);
+  });
+});
+  
+// Load page on that tab
+document.addEventListener('DOMContentLoaded', () => {
+  const tabs = document.querySelectorAll('.nav-link');
+  let currentTab = window.location.hash.substring(1); // Get the current tab from the URL
+  currentTab = '#'+ currentTab
+
+  if (currentTab) {
+    tabs.forEach(tab => {
+      if (tab.getAttribute('href') === currentTab) {
+        console.log("Found it")
+        // Activate this tab
+        new bootstrap.Tab(tab).show(); // Using Bootstrap's Tab component
+      }
+    });
+  }
+});

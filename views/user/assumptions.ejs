@@ -978,7 +978,7 @@
         
                   <!-- Workpoint Coverage Index Input -->
                   <td class="text-center" category="<%= category.name %>">
-                    <div class="input-group mx-auto" style="width: 120px;">
+                    <div class="input-group mx-auto workpointCoverageInputGroup <%= category.useCoverage ? '' : 'd-none' %>" style="width: 120px;">
                       <input min="1" max="200" step="1" type="number" 
                              name="workpointCategories[<%= index %>][workpointCoverageIndex]"
                              class="form-control text-end workpoint-input advancedWorkpoints workpointCoverage"
@@ -993,7 +993,7 @@
         
                   <!-- Efficiency Input -->
                   <td class="text-center efficiency" category="<%= category.name %>">
-                    <div class="input-group mx-auto" style="width: 120px;">
+                    <div class="input-group mx-auto efficiencyInputGroup <%= category.useCoverage ? '' : 'd-none' %>" style="width: 120px;">
                       <input min="1" max="100" step="1" type="number" 
                              name="workpointCategories[<%= index %>][efficiency]"
                              class="form-control text-end efficiency-input advancedWorkpoints workpointEfficiency"
@@ -1014,7 +1014,7 @@
                         : "N/A"; 
                     %>
                     
-                    <span class="coverage">
+                    <span class="coverage <%= category.useCoverage ? '' : 'd-none' %>">
                       <%= Math.round(adjustedCapacityIndex) %>%
                     </span>
                     <br>

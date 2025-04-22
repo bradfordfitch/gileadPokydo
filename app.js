@@ -4485,6 +4485,12 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
       categoryColors: scenario.categoryColors,
       workpointCategories,
       percentAssigned: scenario.defaultSeating.percentAssigned,
+      planningMethodology: scenario.designAssumptions.planningMethodology,
+      planningShowUpRate: scenario.designAssumptions.planningShowUpRate,
+      sharedIndividualSeats: scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared,
+      assignedIndividualSeats: scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned,
+      totalIndividualSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+      dsr: scenario.defaultSeating.dsr,
     });
 }));
 

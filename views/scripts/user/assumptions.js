@@ -2541,8 +2541,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const useCoverage = cat.querySelector(".useCoverage").checked;
             if (useCoverage === false) {
               turnedOffWorkpointCategories.push(category)
+              showCategoryInputs(cat, false)
             } else {
               showCollapse(category)
+              showCategoryInputs(cat, true)
             }
             const workpointCoverage = cat.querySelector(".workpointCoverage").value;
             const workpointEfficiency = cat.querySelector(".workpointEfficiency").value;
@@ -3274,6 +3276,22 @@ document.addEventListener("DOMContentLoaded", () => {
       toggles.classList.add("collapsed");
       collapse.classList.remove("show");
       icon.classList.remove("rotated-90")
+    }
+  }
+
+  function showCategoryInputs(workpointCategoryRow, show = true) {
+    const workpointCoverageInput = workpointCategoryRow.querySelector(".workpointCoverageInputGroup");
+    const workpointEfficiencyInput = workpointCategoryRow.querySelector(".efficiencyInputGroup");
+    const adjustedWorkpointCoverage = workpointCategoryRow.querySelector(".coverage");
+
+    if (show === true) {
+      workpointCoverageInput.classList.remove("d-none");
+      workpointEfficiencyInput.classList.remove("d-none");
+      adjustedWorkpointCoverage.classList.remove("d-none");
+    } else {
+      workpointCoverageInput.classList.add("d-none");
+      workpointEfficiencyInput.classList.add("d-none");
+      adjustedWorkpointCoverage.classList.add("d-none");
     }
   }
  

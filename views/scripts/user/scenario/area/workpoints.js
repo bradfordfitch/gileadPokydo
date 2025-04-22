@@ -92,6 +92,16 @@ document.addEventListener("DOMContentLoaded", () => {
         })
       }
 
+      if (percentAssigned === 1) {
+        document.querySelectorAll('.hideIfFullyAssigned').forEach(el => {
+          el.classList.add('d-none');
+        })
+      } else {
+        document.querySelectorAll('.hideIfFullyAssigned').forEach(el => {
+          el.classList.remove('d-none');
+        })
+      }
+
       
       document.querySelectorAll(".planningShowUpRate").forEach(el => {
         el.innerText = `${Math.round(planningShowUpRate * 100)}` // Update the planning show-up rate in the UI
@@ -361,10 +371,12 @@ document.addEventListener("DOMContentLoaded", () => {
               turnedOffWorkpointCategories.push(category)
               targetSeatsSection.setAttribute("use-coverage", "false")
               targetSeatsSection.classList.add("d-none")
+              showCategoryInputs(cat, false)
             } else {
               showCollapse(category)
               targetSeatsSection.setAttribute("use-coverage", "true")
               targetSeatsSection.classList.remove("d-none")
+              showCategoryInputs(cat, true)
             }
             const workpointCoverage = cat.querySelector(".workpointCoverage").value;
             const workpointEfficiency = cat.querySelector(".workpointEfficiency").value;
@@ -1063,7 +1075,7 @@ document.addEventListener("DOMContentLoaded", () => {
     
     // Show alert if any inputs were invalid
     if (!isValid) {
-      showAlert("Empty inputs were set to default value (100).", "warning");
+      showAlert("Inputs can't be blank", "warning");
     }
     
     return isValid;
@@ -1145,7 +1157,7 @@ document.addEventListener("DOMContentLoaded", () => {
     
     const percentAssigned = document.getElementById("seatAssignmentInput").value / 100
     
-    const assignedPop = totalPopulation * percentAssigned;
+    const assignedPop = Math.ceil(totalPopulation * percentAssigned);
     const sharingPop = totalPopulation - assignedPop;
 
     const sharingPlanningPop = Math.round(sharingPop * planningShowUpRate);
@@ -1153,12 +1165,12 @@ document.addEventListener("DOMContentLoaded", () => {
     console.log("Planning Population: ", planningPop)
     console.log("Sharing Planning Population: ", sharingPlanningPop)
 
-    return {planningPop, sharingPlanningPop, sharingPop};
+    return {planningPop, sharingPlanningPop, sharingPop, assignedPop};
   }
 
   function populateTargetSeatsAndPopulations() {
     console.log("Populating target seats...");
-    const { planningPop, sharingPlanningPop, sharingPop } = calcPlanningPopulations();
+    const { planningPop, sharingPlanningPop, sharingPop, assignedPop } = calcPlanningPopulations();
 
     const workpointCoverageIndividual = document.querySelector(".workpointCoverage[category='Individual']").value / 100
     const efficiencyIndividual = document.querySelector(".workpointEfficiency[category='Individual']").value / 100
@@ -1166,6 +1178,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // document.querySelector(".sharedIndividualSeats").innerText = `~${Math.round(sharingPlanningPop * adjustedWorkpointCoverageIndividual)} seats` // Update the number of assigned individual seats in the UI
     // document.querySelector(".targetSeats-Collaboration").innerText = `~${Math.round(planningPop * adjustedWorkpointCoverageCollaboration)} seats`
+
+
+    document.querySelectorAll(".assignedIndividualSeats").forEach(el => {
+      el.innerText = `${assignedPop}`
+    })
 
     document.querySelectorAll(".planningPop").forEach(el => {
       el.innerText = `${planningPop}`
@@ -1202,4 +1219,20 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelector(".sharedIndividualSeats").innerText = `${sharedIndividualSeats}`;
     document.querySelector(".totalIndividualSeats").innerText = `${totalIndividualSeats}`;
     document.querySelector(".totalCollabSeats").innerText = `${collaborationSeats}`;
+  }
+
+  function showCategoryInputs(workpointCategoryRow, show = true) {
+    const workpointCoverageInput = workpointCategoryRow.querySelector(".workpointCoverageInputGroup");
+    const workpointEfficiencyInput = workpointCategoryRow.querySelector(".efficiencyInputGroup");
+    const adjustedWorkpointCoverage = workpointCategoryRow.querySelector(".coverage");
+
+    if (show === true) {
+      workpointCoverageInput.classList.remove("d-none");
+      workpointEfficiencyInput.classList.remove("d-none");
+      adjustedWorkpointCoverage.classList.remove("d-none");
+    } else {
+      workpointCoverageInput.classList.add("d-none");
+      workpointEfficiencyInput.classList.add("d-none");
+      adjustedWorkpointCoverage.classList.add("d-none");
+    }
   }
