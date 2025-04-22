@@ -8914,7 +8914,9 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
     percentAssigned: masterScenario.defaultSeating.percentAssigned,
     targetCollaborationRatio: masterScenario.designAssumptions.targetCollaborationRatio,
     percentEnclosedCollaboration: masterScenario.designAssumptions.percentEnclosedCollaboration,
-    workpointCategories
+    workpointCategories,
+    planningMethodology: masterScenario.designAssumptions.planningMethodology,
+    planningShowUpRate: masterScenario.designAssumptions.planningShowUpRate
   });
 }));
 
@@ -9660,7 +9662,9 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verif
     lossFactor: scenario.designAssumptions.lossFactor,
     dsr: scenario.defaultSeating.dsr,
     percentAssigned: scenario.defaultSeating.percentAssigned,
-    workpointCategories
+    workpointCategories,
+    planningMethodology: scenario.designAssumptions.planningMethodology,
+    planningShowUpRate: scenario.designAssumptions.planningShowUpRate
   });
 
 }));
