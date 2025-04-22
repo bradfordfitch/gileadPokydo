@@ -53,21 +53,70 @@ document.addEventListener("DOMContentLoaded", () => {
       const workpointCoverageIndividual = document.querySelector(".workpointCoverage[category='Individual']").value / 100
       const efficiencyIndividual = document.querySelector(".workpointEfficiency[category='Individual']").value / 100
       const adjustedWorkpointCoverageIndividual = workpointCoverageIndividual / efficiencyIndividual
+      document.querySelector(".individualAdjustedCoverageIndex").innerText = `${(adjustedWorkpointCoverageIndividual).toFixed(2)}` // Update the adjusted workpoint coverage in the UI
       
       const workpointCoverageCollaboration = document.querySelector(".workpointCoverage[category='Collaboration']").value / 100
       const efficiencyCollaboration = document.querySelector(".workpointEfficiency[category='Collaboration']").value / 100
       const adjustedWorkpointCoverageCollaboration = workpointCoverageCollaboration / efficiencyCollaboration
   
-      const planningShowUpRate = document.getElementById("planningShowUpRateInput").value / 100
       const percentAssigned = document.getElementById("seatAssignmentInput").value / 100
-  
+      document.querySelector(".percentShared").innerText = `${Math.round((1 - percentAssigned) * 100)}` // Update the percent assigned in the UI
+
+      const assignedIndividualSeatExplainer = document.getElementById("assignedIndividualSeatExplainer")
+
+      const planningShowUpRate = document.getElementById("planningShowUpRateInput").value / 100
+
+      if (percentAssigned > 0) {
+        document.querySelectorAll(".unhideIfAnyAssigned").forEach(el => {
+          el.classList.remove("d-none")
+        })
+
+        if (percentAssigned === 1) {
+          assignedIndividualSeatExplainer.innerText = "Since the entire population is assigned, everyone is always guaranteed a seat and are excluded from the workpoint calculations."
+        } else {
+          assignedIndividualSeatExplainer.innerHTML = `Since <span class="percentAssigned"></span>% of the total office population (<span class="assignedIndividualSeats"></span> people/seats) is assigned, these people are always guaranteed a seat and are excluded from the workpoint calculations.`
+        }
+      } else {
+        document.querySelectorAll(".unhideIfAnyAssigned").forEach(el => {
+          el.classList.add("d-none")
+        })
+      }
+
+      if (percentAssigned < 1) {
+        document.querySelectorAll('.unhideIfAnySharing').forEach(el => {
+          el.classList.remove('d-none');
+        })
+      } else {
+        document.querySelectorAll('.unhideIfAnySharing').forEach(el => {
+          el.classList.add('d-none');
+        })
+      }
+
+      
+      document.querySelectorAll(".planningShowUpRate").forEach(el => {
+        el.innerText = `${Math.round(planningShowUpRate * 100)}` // Update the planning show-up rate in the UI
+      })
+
+      
+      document.querySelectorAll(".percentAssigned").forEach(el => {
+        el.innerText = `${Math.round(percentAssigned * 100)}` // Update the percent assigned in the UI
+      })
+
+      const sharingRatioSharingPop = (1 / (adjustedWorkpointCoverageIndividual * planningShowUpRate)).toFixed(2);
+
+      const collaborationRatio = ((adjustedWorkpointCoverageCollaboration * planningShowUpRate) / (percentAssigned + adjustedWorkpointCoverageIndividual * (1 - percentAssigned) * planningShowUpRate)).toFixed(2)
+
+      
       // console.log("Adjusted Workpoint Coverage Individual: ", adjustedWorkpointCoverageIndividual)
       // console.log("Adjusted Workpoint Coverage Collaboration: ", adjustedWorkpointCoverageCollaboration)
   
-      const sharingRatioSharingPop = (1 / (adjustedWorkpointCoverageIndividual * planningShowUpRate)).toFixed(2);
-      const sharingRatioEntirePop = (1 / (percentAssigned + (1 - percentAssigned) / sharingRatioSharingPop)).toFixed(2);
-  
-      const collaborationRatio = ((adjustedWorkpointCoverageCollaboration * planningShowUpRate) / (percentAssigned + adjustedWorkpointCoverageIndividual * (1 - percentAssigned) * planningShowUpRate)).toFixed(2)
+      document.querySelectorAll(".sharingPopSharingRatio").forEach(el => {
+        el.innerText = `${sharingRatioSharingPop}` // Update the sharing ratio in the UI
+      })
+
+      document.querySelectorAll(".collaborationRatio").forEach(el => {
+        el.innerText = `${collaborationRatio}` // Update the sharing ratio in the UI
+      })
   
       document.getElementById("levelOfSharingInput").value = parseFloat(sharingRatioSharingPop);
       document.getElementById("levelOfSharingSlider").value = parseFloat(sharingRatioSharingPop);
@@ -75,25 +124,6 @@ document.addEventListener("DOMContentLoaded", () => {
   
       document.getElementById("targetCollaborationRatioRadio").checked = true
       document.getElementById("targetCollaborationRatio").value = parseFloat(collaborationRatio); // Update the collaboration ratio input as well
-  
-      // console.log("Sharing Ratio Sharing Pop: ", sharingRatioSharingPop);
-      // console.log("Sharing Ratio Entire Pop: ", sharingRatioEntirePop);
-      // console.log("Collaboration Ratio: ", collaborationRatio);
-  
-      let individualText;
-  
-      if (percentAssigned < 1) {
-        individualText = `Sharing Ratio (Sharing Population): ${sharingRatioSharingPop} | Sharing Ratio (Entire Population): ${sharingRatioEntirePop}` 
-        document.getElementById("individualCategoryWorkpointExplainer").classList.remove("d-none"); // Hide the explainer for individual workpoints when 100% assigned
-        document.getElementById("individualCategoryWorkpointExplainer").innerText = `There will be ${(adjustedWorkpointCoverageIndividual).toFixed(2)} individual workpoints for every person expected to show-up on a given day (${Math.round(planningShowUpRate * 100)}% of the total population).`
-      } else {
-        individualText = 'Seating is 100% assigned so seats will be allocated on a 1:1 basis per employee.'
-        document.getElementById("individualCategoryWorkpointExplainer").classList.add("d-none"); // Hide the explainer for individual workpoints when 100% assigned
-      }
-  
-      document.getElementById("individualCategoryInfo").innerText = individualText
-  
-      document.getElementById("collaborationCategoryInfo").innerText = `Collaboration Ratio: ${collaborationRatio} : 1.00`
   
       return {sharingRatioSharingPop, collaborationRatio};
     }
@@ -211,14 +241,38 @@ document.addEventListener("DOMContentLoaded", () => {
   
     document.getElementById("seatAssignmentInput").addEventListener("input", function() {
       getNewSharingAndCollabRatios();
+
+      setTimeout(async () => {
+        console.log("Updating quantities and totals after seat assignment input change")
+        const results = await updateQuantitiesAndTotals(areaPerFloor);
+      
+        populateTargetSeatsAndPopulations();
+        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
+      }, 5000)
     })
   
     document.getElementById("seatAssignmentSlider").addEventListener("input", function() {
       getNewSharingAndCollabRatios();
+
+      setTimeout(async () => {
+        console.log("Updating quantities and totals after seat assignment input change")
+        const results = await updateQuantitiesAndTotals(areaPerFloor);
+      
+        populateTargetSeatsAndPopulations();
+        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
+      }, 5000)
     })
   
     document.getElementById("planningShowUpRateInput").addEventListener("input", function() {
       getNewSharingAndCollabRatios();
+
+      setTimeout(async () => {
+        console.log("Updating quantities and totals after seat assignment input change")
+        const results = await updateQuantitiesAndTotals(areaPerFloor);
+      
+        populateTargetSeatsAndPopulations();
+        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
+      }, 5000)
     })
   
   // Update Adjusted Workpoing Coverage in Real Time 
@@ -226,7 +280,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function updateAdjustedCoverage(index) {
       let workpointCoverageInput = document.getElementById(`workpointCoverage${index}`);
       let efficiencyInput = document.getElementById(`efficiency${index}`);
-      let adjustedWorkpointCoverageInput = document.getElementById(`adjustedWorkpointCoverage${index}`);
+      let adjustedWorkpointCoverageInput = document.getElementById(`adjustedWorkpointCoverage${index}`).querySelector(".coverage");
   
       let workpointCoverage = parseFloat(workpointCoverageInput.value) || 0;
       let efficiency = parseFloat(efficiencyInput.value) || 0;
@@ -235,7 +289,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ? Math.round((workpointCoverage / 100) / (efficiency / 100) * 100) 
         : "N/A";
   
-        adjustedWorkpointCoverageInput.textContent = adjustedCoverage + "%";
+      adjustedWorkpointCoverageInput.innerHTML = `${adjustedCoverage}` + "%";
     }
   
     // Attach event listeners to all input fields
@@ -302,10 +356,15 @@ document.addEventListener("DOMContentLoaded", () => {
           document.querySelectorAll(".workpointCategoryRow").forEach(cat => {
             const category = cat.getAttribute("category");
             const useCoverage = cat.querySelector(".useCoverage").checked;
+            const targetSeatsSection = cat.querySelector(".targetSeats")
             if (useCoverage === false) {
               turnedOffWorkpointCategories.push(category)
+              targetSeatsSection.setAttribute("use-coverage", "false")
+              targetSeatsSection.classList.add("d-none")
             } else {
               showCollapse(category)
+              targetSeatsSection.setAttribute("use-coverage", "true")
+              targetSeatsSection.classList.remove("d-none")
             }
             const workpointCoverage = cat.querySelector(".workpointCoverage").value;
             const workpointEfficiency = cat.querySelector(".workpointEfficiency").value;
@@ -336,7 +395,8 @@ document.addEventListener("DOMContentLoaded", () => {
   
     const saveAdvancedWorkpoints = async (categories, planningShowUp) => {
       showAlert("Saving advanced workpoint assumptions...", "primary", true);
-    
+      let results;
+
       try {
         const response = await fetch(`/api/scenarios/${scenarioId}/updateWorkpointCoverages`, {
           method: 'PUT',
@@ -351,9 +411,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         // Add setTimeout to call updateQuantitiesAndTotals after PUT request
-        setTimeout(() => {
-          updateQuantitiesAndTotals(areaPerFloor);
-        }, 500);
+        
+        results = await updateQuantitiesAndTotals(areaPerFloor);
 
         updateCompositionTotals();
 
@@ -378,19 +437,6 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         })
   
-        // const { dsr, dsrTotalPop, collaborationRatio } = data;
-  
-        // document.getElementById("levelOfSharingInput").value = dsr
-        // document.getElementById('sharingRatioText').innerText = `${dsr} people for every 1 individual seat (workstations + offices)`;
-        // document.getElementById("targetCollaborationRatioRadio").checked = true
-        // document.getElementById('contentToHide').style.display = 'block';
-        // document.getElementById("targetCollaborationRatio").value = collaborationRatio
-        // console.log("DSR: ", dsr)
-        // console.log("DSR Total Pop: ", dsrTotalPop)
-        // console.log("Collaboration Ratio: ", collaborationRatio)
-  
-        
-  
         showAlert("Advanced workpoints assumptions saved", "success")
       } catch (error) {
         console.error('Error:', error);
@@ -398,6 +444,8 @@ document.addEventListener("DOMContentLoaded", () => {
       } finally {
         // unlockInputs("advancedWorkpoints")
         unlockInputs("advancedWorkpoints")
+        populateTargetSeatsAndPopulations();
+        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
       }
       
     }
@@ -1071,3 +1119,87 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
  
+  function getHeadcount() {
+    // Get the element by its ID
+    const headcountElement = document.getElementById("projectedHeadcountDisplay");
+    
+    // Extract the text content from the element
+    const textContent = headcountElement.textContent;
+    
+    // Use a regular expression to find the number before "people"
+    const match = textContent.match(/(\d+)\s+people/);
+    
+    // If there's a match, return the number as an integer
+    if (match && match[1]) {
+      return parseInt(match[1], 10);
+    }
+    
+    // Return 0 or null if no match is found
+    return 0;
+  }
+
+  function calcPlanningPopulations() {
+    const totalPopulation = getHeadcount();
+    const planningShowUpRate = parseFloat(document.getElementById("planningShowUpRateInput").value) / 100;
+    const planningPop = Math.round(totalPopulation * planningShowUpRate);
+    
+    const percentAssigned = document.getElementById("seatAssignmentInput").value / 100
+    
+    const assignedPop = totalPopulation * percentAssigned;
+    const sharingPop = totalPopulation - assignedPop;
+
+    const sharingPlanningPop = Math.round(sharingPop * planningShowUpRate);
+
+    console.log("Planning Population: ", planningPop)
+    console.log("Sharing Planning Population: ", sharingPlanningPop)
+
+    return {planningPop, sharingPlanningPop, sharingPop};
+  }
+
+  function populateTargetSeatsAndPopulations() {
+    console.log("Populating target seats...");
+    const { planningPop, sharingPlanningPop, sharingPop } = calcPlanningPopulations();
+
+    const workpointCoverageIndividual = document.querySelector(".workpointCoverage[category='Individual']").value / 100
+    const efficiencyIndividual = document.querySelector(".workpointEfficiency[category='Individual']").value / 100
+    const adjustedWorkpointCoverageIndividual = workpointCoverageIndividual / efficiencyIndividual
+
+    // document.querySelector(".sharedIndividualSeats").innerText = `~${Math.round(sharingPlanningPop * adjustedWorkpointCoverageIndividual)} seats` // Update the number of assigned individual seats in the UI
+    // document.querySelector(".targetSeats-Collaboration").innerText = `~${Math.round(planningPop * adjustedWorkpointCoverageCollaboration)} seats`
+
+    document.querySelectorAll(".planningPop").forEach(el => {
+      el.innerText = `${planningPop}`
+    })
+
+    document.querySelectorAll(".individualPlanningPop").forEach(el => {
+      el.innerText = `${sharingPlanningPop}`
+    })
+
+    document.querySelectorAll(".sharingPopulation").forEach(el => {
+      el.innerText = `${Math.round(sharingPop)}`
+    })
+
+    document.querySelectorAll(".adjustedWorkpointCoverage").forEach(el => {
+      const category = el.getAttribute("category");
+
+      const workpointCoverage = document.querySelector(`.workpointCoverage[category='${category}']`).value / 100
+      const efficiency = document.querySelector(`.workpointEfficiency[category='${category}']`).value / 100
+      const adjustedWorkpointCoverage = workpointCoverage / efficiency
+
+      const targetSeats = el.querySelector(`.targetSeats-${category}`)
+
+      if (category === "Individual") {
+        targetSeats.innerText = `~${Math.round(sharingPlanningPop * adjustedWorkpointCoverageIndividual)}`
+      } else {
+        targetSeats.innerText = `~${Math.round(planningPop * adjustedWorkpointCoverage)}`
+      }
+    })
+  }
+
+
+  function populateSeatInfo(sharedIndividualSeats, totalIndividualSeats, collaborationSeats) {
+    // Populate the seat info in the UI
+    document.querySelector(".sharedIndividualSeats").innerText = `${sharedIndividualSeats}`;
+    document.querySelector(".totalIndividualSeats").innerText = `${totalIndividualSeats}`;
+    document.querySelector(".totalCollabSeats").innerText = `${collaborationSeats}`;
+  }

@@ -5397,6 +5397,10 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     req.body.scenario.designAssumptions.individualAllocation = scenario.designAssumptions.individualAllocation
   }
 
+  if (req.body.scenario.designAssumptions.collaborationAllocation === "Allocation Ratio") {
+    req.body.scenario.designAssumptions.planningMethodology = "Standard";
+  }
+
   scenario.designAssumptions = req.body.scenario.designAssumptions;
 
   // if (scenario.flow === "Headcount") {
@@ -7877,6 +7881,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, 
     dynamicArea: scenario.dynamicArea,
     dynamicHeadcount: scenario.dynamicHeadcount,
     totalSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    sharedSeats: scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared,
     unitOfMeasurement: project.unitOfMeasurement,
     collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
     meetingRooms: meetingRooms,
@@ -15115,6 +15120,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
   scenario.defaultSeating.dsr = dsr;
   scenario.designAssumptions.collaborationAllocation = "Target Collaboration Ratio";
   scenario.designAssumptions.targetCollaborationRatio = collaborationRatio;
+  scenario.designAssumptions.planningShowUpRate = Number(planningShowUp); 
 
   await scenario.save();
 

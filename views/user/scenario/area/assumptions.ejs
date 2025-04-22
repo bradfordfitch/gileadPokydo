@@ -512,16 +512,19 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             <td class="text-center adjustedWorkpointCoverage" id="adjustedWorkpointCoverage<%= index %>" category="<%= category.name %>">
                               <% 
                                 const adjustedCapacityIndex = category.efficiency !== 0 
-                                  ? Math.round(category.workpointCoverageIndex / 100 / (category.efficiency / 100) * 100)
+                                  ? (category.workpointCoverageIndex / 100) / (category.efficiency / 100) * 100
                                   : "N/A"; 
                               %>
-                              <%= adjustedCapacityIndex %>%
+                              
+                              <span class="coverage">
+                                <%= Math.round(adjustedCapacityIndex) %>%
+                              </span>
                               <br>
-                              <div class="halfP">
+                              <div class="halfP targetSeats <%= category.useCoverage ? '' : 'd-none' %>" useCoverage="<%= category.useCoverage ? 'true' : 'false' %>" category="<%= category.name %>">
                                 <% if (category.name === 'Individual') { %>
-                                  <span class="sharedIndividualSeats">~ <%= sharedIndividualSeats %> seats</span>
+                                  <span class="targetSeats-<%= category.name %>">~<%= sharedIndividualSeats %></span> seats
                                 <% } else { %>
-                                  <span class="targetSeats-<%= category.name %>">~<%= Math.round(adjustedCapacityIndex / 100 * Math.round(planningShowUpRate / 100 * dynamicHeadcount)) %> seats</span>
+                                  <span class="targetSeats-<%= category.name %>">~<%= Math.round(adjustedCapacityIndex / 100 * Math.round(planningShowUpRate / 100 * dynamicHeadcount)) %></span> seats
                                 <% } %>
                               </div>
                             </td>
@@ -534,50 +537,43 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 
                                 <h6 class="mb-2 fw-bold">What this all means:</h6>
 
-                                <% if (percentAssigned > 0) { %>
+                                <div class="<%= percentAssigned > 0 ? '' : 'd-none' %> unhideIfAnyAssigned">
                                   <div class="fw-bold"><span class="percentAssigned"><%= percentAssigned %></span>% of the total population is assigned a seat</div>
-                                  <div class="twoThirdP">
+                                  <div class="twoThirdP" id="assignedIndividualSeatExplainer">
                                     <% if (percentAssigned === 100) { %>  
                                       Since the entire population is assigned, everyone is always guaranteed a seat and are excluded from the workpoint calculations. 
                                     <% } else { %>
                                       Since <span class="percentAssigned"><%= percentAssigned %></span>% of the total office population (<span class="assignedIndividualSeats"><%= assignedIndividualSeats %></span> people/seats) is assigned, these people are always guaranteed a seat and are excluded from the workpoint calculations. 
                                     <% } %>
                                   </div>  
-                                <% } %>
-
-                                <% if (percentAssigned < 100) { %>
-                                  <div class="fw-bold mt-2"><span class="percentShared"><%= 100 - percentAssigned %></span>% of the total population (<span class="sharingPopulation"><%= dynamicHeadcount - assignedIndividualSeats %></span> people) is sharing individual seats (aka 'sharing population') and being used for individual workpoint allocation.</div>
+                                </div>
                                   
+                                <div class="<%= percentAssigned < 100 ? '' : 'd-none' %> unhideIfAnySharing">
+                                  <div class="fw-bold mt-2 "><span class="percentShared"><%= 100 - percentAssigned %></span>% of the total population (<span class="sharingPopulation"><%= dynamicHeadcount - assignedIndividualSeats %></span> people) is sharing individual seats (aka 'sharing population') and being used for individual workpoint allocation.</div>
+                                
                                   <div class="twoThirdP">
                                     We are expecting <span class="planningShowUpRate"><%= planningShowUpRate %></span>% of them (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * (dynamicHeadcount - assignedIndividualSeats)) %></span> people) to show-up on a given day. 
-                                  </div>
-                                <% } %>
+                                  </div>  
+                                </div>
 
-                                <% if (percentAssigned > 0) { %>
+                                <div class="<%= percentAssigned > 0 ? '' : 'd-none' %> unhideIfAnyAssigned">
                                   <hr>
                                   <div class="mt-2 halfP">
                                     <strong>Note:</strong> Since there are assigned seats in this program, workpoint calculations are a bit different from other categories of space in terms of the "planning population" (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * (dynamicHeadcount - assignedIndividualSeats)) %></span> vs. <span class="planningPop"><%= Math.round(planningShowUpRate / 100 * dynamicHeadcount) %></span>). This is reflective of the fact that only the sharing population (vs. the assigned population) need to be considered for allocating shared seating.
                                   </div>
                                   <hr>
-                                <% } %>
+                                </div>
 
-                                <% if (percentAssigned < 100) { %>
-                                  <div class="fw-bold mt-2">
+
+                                <div class="<%= percentAssigned < 100 ? '' : 'd-none' %> unhideIfAnySharing">
+                                  <div class="fw-bold mt-2 ">
                                     Calculating Individual Workpoints:
                                   </div>
                                   
                                   <div class="twoThirdP">
-                                    There will be <span class="individualAdjustedCapacityIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> individual workpoints for every person in the <u>sharing population</u> expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="sharedIndividualSeats"><%= sharedIndividualSeats %></span> shared individual seats</span> <%= percentAssigned > 0 ? `(${totalIndividualSeats} seats including assigned seats)` : '' %> and a <span class="sharingPopSharingRatio fw-bold"><%= dsr.toFixed(2) %></span> <span class="fw-bold">: 1.00 sharing ratio</span>.
+                                    There will be <span class="individualAdjustedCoverageIndex"><%= (adjustedCapacityIndex / 100).toFixed(2) %></span> individual workpoints for every person in the <u>sharing population</u> expected to show-up on a given day, which translates to roughly <span class="fw-bold"><span class="sharedIndividualSeats"><%= sharedIndividualSeats %></span> shared individual seats</span> (<span class="totalIndividualSeats"><%= totalIndividualSeats %></span> seats including assigned seats) and a <span class="sharingPopSharingRatio fw-bold"><%= dsr.toFixed(2) %></span> <span class="fw-bold">: 1.00 sharing ratio</span>.
                                   </div>
-                                <% } %>
-
-                                <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 d-none <%= percentAssigned < 100 ? '' : 'd-none' %>" id="individualCategoryWorkpointExplainer">
-                                  
-                                </div>   
-                                  
-                                <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 d-none" id="individualCategoryInfo">
-                                  
-                                </div>  
+                                </div>
                                 
                                 <div class="text-bg-dark px-2 py-1 rounded-4 mb-2 d-none">
                                   <%= totalIndividualSeats %> seats (<%= Math.round(totalIndividualSeats * category.efficiency / 100) %> expected workpoints, including assigned if applicable)
@@ -594,9 +590,6 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                   <strong>Note:</strong> Actual collaboration seats may deviate slightly from the number of collaborations seats being targeted, due to rounding and the fact collaborations settings contain more than one seat.
                                 </div>
                                 
-                                <span class="text-bg-dark px-2 py-1 rounded-4 d-none" id="collaborationCategoryInfo">
-                                    Collaboration Ratio: <%= targetCollaborationRatio.toFixed(2) %> 
-                                </span>
                                 <div class="text-bg-dark px-2 py-1 rounded-4 d-none"><%= totalCollabSeats %> seats (<%= Math.round(totalIndividualSeats * category.efficiency / 100) %> estimated available workpoints)</div>
                               <% } %>
           
@@ -799,7 +792,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               <div class="col-xxl-4 col-xl-4 col-lg-6 col-sm-3 col-12">
                                 <div class="btn btn-warning mb-3 <%= planningMethodology === 'Advanced' ? '' : 'd-none' %>" id="iWantToAdjustDeskSharing" >I want to adjust desk sharing</div>
                                 <div class="input-group">
-                                  <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= dsr %>" step="0.01" min="1" aria-label="Level of sharing">
+                                  <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= dsr %>" step="0.01" min="1" aria-label="Level of sharing" <%= planningMethodology === 'Advanced' ? 'disabled' : '' %> >
                                   <span class="input-group-text">: 1.00</span>
                                 </div>
                               </div>
@@ -813,7 +806,8 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               min="1"
                               max="3"
                               step="0.01"
-                              value="<%= dsr %>" />
+                              value="<%= dsr %>"
+                              <%= planningMethodology === 'Advanced' ? 'disabled' : '' %> />
                             <div class="row">
                               <div class="col-4" >
                                 <strong>No Sharing</strong>
@@ -1081,7 +1075,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                           <div class="col-4 col-xl-3">
                                               <div class="btn btn-warning mb-3 <%= planningMethodology === 'Advanced' ? '' : 'd-none' %>" id="iWantToAdjustCollaborationRatio" >I want to adjust the collaboration ratio</div>  
                                               <div class="input-group">
-                                                  <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".01" min="0" type="number" value="<%= targetCollaborationRatio %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting"  aria-label="compositionMeetingRoomS1" aria-describedby="targetCollaborationRatioLabel">
+                                                  <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".01" min="0" type="number" value="<%= targetCollaborationRatio %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting"  aria-label="compositionMeetingRoomS1" aria-describedby="targetCollaborationRatioLabel" <%= planningMethodology === 'Advanced' ? 'disabled' : '' %>>
                                                   <span class="input-group-text" id="targetCollaborationRatioLabel">: 1.00</span>
                                               </div>    
                                           </div>

@@ -2733,6 +2733,8 @@ function updateLevelOfSharing(value) {
 
     scenarioData.scenario.designAssumptions.individualAllocation = individualAllocation;
 
+    const newCollaborationAllocation = scenarioData.scenario.designAssumptions.collaborationAllocation;
+
     // Update individual allocation cards, if need be
     if (individualAllocation === "Standard") {
       document.querySelectorAll(".hideIfAdvanced").forEach(section => {
@@ -3141,6 +3143,10 @@ function updateLevelOfSharing(value) {
       unlockInputs('scenario-setting')
       unlockInputs('advancedIndividual')
       endOperation();
+
+      if (newCollaborationAllocation === "Allocation Ratio" && planningMethodology === "Advanced") {
+        location.reload();
+      }
     });
   }
 
@@ -3408,10 +3414,25 @@ function updateLevelOfSharing(value) {
     });
   }
   
+  // const unlockInputs = (specificClass) => {
+  //   console.log("Unlocking inputs");
+  //   document.querySelectorAll(`.${specificClass}`).forEach(input => {
+  //     input.disabled = false; // Enable the input
+  //     // console.log("Input enabled: ", input);
+  //   });
+  // }
+
   const unlockInputs = (specificClass) => {
     console.log("Unlocking inputs");
     document.querySelectorAll(`.${specificClass}`).forEach(input => {
-      input.disabled = false; // Enable the input
+      // Only enable the input if we're not in Advanced methodology
+      // OR if the input is not one of the specified IDs
+      if (!(planningMethodology === "Advanced" && 
+           (input.id === "levelOfSharingInput" || 
+            input.id === "levelOfSharingSlider" ||
+            input.id === "targetCollaborationRatio"))) {
+        input.disabled = false; // Enable the input
+      }
       // console.log("Input enabled: ", input);
     });
   }
