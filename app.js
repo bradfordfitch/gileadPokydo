@@ -4189,7 +4189,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
       originalAssumptions,
       needMoreInfo,
       spacesThatNeedMoreInfo,
-      categoryColors: scenario.categoryColors
+      categoryColors: scenario.categoryColors, 
+      planningMethodology: scenario.designAssumptions.planningMethodology,
     });
 }));
 
@@ -4410,6 +4411,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
     let hasRogueDepartments = false;
 
     let numRogueDepartments = 0
+    let popUsingDefault = 0
 
     let defaultDepartments = []
     let customDepartments = []
@@ -4428,6 +4430,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
         customDepartments.push(d);
       } else {
         defaultDepartments.push(name);
+
+        popUsingDefault += d.planningHeadcount;
       }
     })
 
@@ -4471,6 +4475,15 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
       })
     }
 
+    const percentAssigned = scenario.defaultSeating.percentAssigned
+    const assignedIndividualSeats = Math.ceil(popUsingDefault * percentAssigned / 100) 
+    const individualSharingPopulation = popUsingDefault - assignedIndividualSeats
+    const planningShowUpRate = scenario.designAssumptions.planningShowUpRate
+    // const individualSharingPlanningPop = Math.round(individualSharingPopulation * planningShowUpRate / 100)
+    // console.log("individualSharingPlanningPop: ", individualSharingPlanningPop)
+    const dsr = scenario.defaultSeating.dsr
+    const sharedIndividualSeats = Math.round(individualSharingPopulation / dsr)
+
     res.render("user/scenario/headcount/seats", {
       projectId,
       scenarioId,
@@ -4484,13 +4497,15 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
       customDepartments,
       categoryColors: scenario.categoryColors,
       workpointCategories,
-      percentAssigned: scenario.defaultSeating.percentAssigned,
+      percentAssigned,
       planningMethodology: scenario.designAssumptions.planningMethodology,
-      planningShowUpRate: scenario.designAssumptions.planningShowUpRate,
-      sharedIndividualSeats: scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared,
-      assignedIndividualSeats: scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned,
-      totalIndividualSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
-      dsr: scenario.defaultSeating.dsr,
+      planningShowUpRate,
+      assignedIndividualSeats,
+      sharedIndividualSeats,
+      totalIndividualSeats: assignedIndividualSeats + sharedIndividualSeats,
+      dsr,
+      popUsingDefault, 
+      individualSharingPopulation,
     });
 }));
 
@@ -6567,7 +6582,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", checkSess
       workstations: scenario.summaryStats.workstations.shared,
       offices: scenario.summaryStats.offices.shared,
       total: scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared
-    }
+    }, 
+    totalIndividualSeats: scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all,
+    totalCollabSeats: scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats 
   }
 
   res.json({ success: true, seats: seats });
@@ -15054,7 +15071,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
   const { scenarioId } = req.params;
   
   // Find the master scenario
-  let scenario = await Scenario.findById(scenarioId);
+  let scenario = await Scenario.findById(scenarioId).populate("departments");
 
   if (!scenario) {
     return res.json({ status: "error", message: "Scenario not found" });
@@ -15180,6 +15197,11 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
       scenario.dynamicSeats = workstations.assigned.totalQty + workstations.shared.totalQty + offices.assigned.totalQty + offices.shared.totalQty
       await scenario.save();
     } else {
+
+      await departments.setupDepartmentSeats(scenario.departments, scenario)
+
+      await scenario.save();
+
       await calculator.calcProgramFromSeats(scenarioId);
     }
   } else {

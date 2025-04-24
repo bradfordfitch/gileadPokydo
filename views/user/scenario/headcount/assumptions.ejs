@@ -566,6 +566,8 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                 <% } else { %>
                                                   <span class='btn btn-danger btn-sm m-0 p-1 missingCompInfo'>Missing Composition Info</span>
                                                 <% } %>
+                                              <% } else if (planningMethodology === "Advanced" && space.allocationMethod === "Advanced") {%>
+                                                <span class="allocationDescription"><%= space.composition %>% of <%= space.category %> workpoints will be a <%= space.name %></span>
                                               <% } else if (space.usePrimary) {%>
                                                 <span class="allocationDescription"><%= space.primaryAllocationDescription %></span>
                                               <% } else {%>
@@ -653,6 +655,8 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                 <% } else { %>
                                                   <span class='btn btn-danger btn-sm m-0 p-1 missingCompInfo'>Missing Composition Info</span>
                                                 <% } %>
+                                              <% } else if (planningMethodology === "Advanced" && space.allocationMethod === "Advanced") {%>
+                                                <span class="allocationDescription"><%= space.composition %>% of <%= space.category %> workpoints will be a <%= space.name %></span>
                                               <% } else if (space.usePrimary) {%>
                                                 <span class="allocationDescription"><%= space.primaryAllocationDescription %></span>
                                               <% } else {%>

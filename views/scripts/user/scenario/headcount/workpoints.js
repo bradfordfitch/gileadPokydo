@@ -1,6 +1,12 @@
 const workpointActionNeededSpan = document.getElementById("workpointActionNeeded")
 let planningMethodology = document.getElementById("data").getAttribute("planningMethodology");
 
+const totalPopulation = document.getElementById("data").getAttribute("totalPopulation");
+const popUsingDefault = document.getElementById("data").getAttribute("popUsingDefault");
+
+let debounceTimer;
+  
+
 document.addEventListener("DOMContentLoaded", () => {
     const disableSharing = (disable = true) => {
         const sharingRatioInput = document.getElementById("levelOfSharingInput")
@@ -53,6 +59,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const workpointCoverageCollaboration = document.querySelector(".workpointCoverage[category='Collaboration']").value / 100
       const efficiencyCollaboration = document.querySelector(".workpointEfficiency[category='Collaboration']").value / 100
       const adjustedWorkpointCoverageCollaboration = workpointCoverageCollaboration / efficiencyCollaboration
+      document.querySelector(".collaborationAdjustedCapacityIndex").innerText = `${(adjustedWorkpointCoverageCollaboration).toFixed(2)}` // Update the adjusted workpoint coverage in the UI
   
       const percentAssigned = document.getElementById("seatAssignmentInput").value / 100
       document.querySelector(".percentShared").innerText = `${Math.round((1 - percentAssigned) * 100)}` // Update the percent assigned in the UI
@@ -91,10 +98,6 @@ document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll('.hideIfFullyAssigned').forEach(el => {
           el.classList.add('d-none');
         })
-      } else {
-        document.querySelectorAll('.hideIfFullyAssigned').forEach(el => {
-          el.classList.remove('d-none');
-        })
       }
 
       
@@ -111,7 +114,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const collaborationRatio = ((adjustedWorkpointCoverageCollaboration * planningShowUpRate) / (percentAssigned + adjustedWorkpointCoverageIndividual * (1 - percentAssigned) * planningShowUpRate)).toFixed(2)
 
-      
       // console.log("Adjusted Workpoint Coverage Individual: ", adjustedWorkpointCoverageIndividual)
       // console.log("Adjusted Workpoint Coverage Collaboration: ", adjustedWorkpointCoverageCollaboration)
   
@@ -219,11 +221,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 throw new Error(data.message || "Something went wrong.");
             } else {
                 showAlert('Planning methodology updated', 'success');
-              
-                // Add setTimeout to call updateQuantitiesAndTotals after PUT request
-                setTimeout(() => {
-                    updateQuantitiesAndTotals(areaPerFloor);
-                }, 500);
             }
         } catch (error) {
             showAlert('Something went wrong updating planning methodology', 'danger');
@@ -243,36 +240,30 @@ document.addEventListener("DOMContentLoaded", () => {
       getNewSharingAndCollabRatios();
 
       setTimeout(async () => {
-        console.log("Updating quantities and totals after seat assignment input change")
-        const results = await updateQuantitiesAndTotals(areaPerFloor);
-      
-        populateTargetSeatsAndPopulations();
-        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
-      }, 5000)
+        const results = populateTargetSeatsAndPopulations();
+        console.log("Results: ", results)
+        populateSeatInfo(results.sharedIndividualSeats, results.totalIndividualSeats, results.collaborationSeats);
+      }, 500)
     })
   
     document.getElementById("seatAssignmentSlider").addEventListener("input", function() {
       getNewSharingAndCollabRatios();
 
       setTimeout(async () => {
-        console.log("Updating quantities and totals after seat assignment input change")
-        const results = await updateQuantitiesAndTotals(areaPerFloor);
-      
-        populateTargetSeatsAndPopulations();
-        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
-      }, 5000)
+        const results = populateTargetSeatsAndPopulations();
+        console.log("Results: ", results)
+        populateSeatInfo(results.sharedIndividualSeats, results.totalIndividualSeats, results.collaborationSeats);
+      }, 500)
     })
   
     document.getElementById("planningShowUpRateInput").addEventListener("input", function() {
       getNewSharingAndCollabRatios();
 
       setTimeout(async () => {
-        console.log("Updating quantities and totals after seat assignment input change")
-        const results = await updateQuantitiesAndTotals(areaPerFloor);
-      
-        populateTargetSeatsAndPopulations();
-        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
-      }, 5000)
+        const results = populateTargetSeatsAndPopulations();
+        console.log("Results: ", results)
+        populateSeatInfo(results.sharedIndividualSeats, results.totalIndividualSeats, results.collaborationSeats);
+      }, 500)
     })
   
   // Update Adjusted Workpoing Coverage in Real Time 
@@ -412,10 +403,6 @@ document.addEventListener("DOMContentLoaded", () => {
           throw new Error(data.message || "Something went wrong.");
         }
 
-        // Add setTimeout to call updateQuantitiesAndTotals after PUT request
-        
-        results = await updateQuantitiesAndTotals(areaPerFloor);
-
         updateCompositionTotals();
 
         // Enable the allocation type switches in standard, if necessary
@@ -446,8 +433,12 @@ document.addEventListener("DOMContentLoaded", () => {
       } finally {
         // unlockInputs("advancedWorkpoints")
         unlockInputs("advancedWorkpoints")
-        populateTargetSeatsAndPopulations();
-        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
+        setTimeout(async () => {
+          const results = populateTargetSeatsAndPopulations();
+          console.log("Results: ", results)
+          populateSeatInfo(results.sharedIndividualSeats, results.totalIndividualSeats, results.collaborationSeats);
+          grabDataAndUpdateSeatInfo();
+        }, 500)
       }
       
     }
@@ -486,6 +477,7 @@ document.addEventListener("DOMContentLoaded", () => {
       showAlert("Adjust the workpoint coverage index and/or efficiency % for individual space and the sharing ratio will adjust accordingly. If you would prefer the sharing ratio to be an input, go to the 'Methodology' tab and select 'Standard.'", "primary", false, true)
     });
   
+    // Save workpoint efficiencies when using standard methodology
     const saveWorkpoints = async () => {
       const data = []
       document.querySelectorAll(".workpoint").forEach(category => {
@@ -704,14 +696,6 @@ document.addEventListener("DOMContentLoaded", () => {
         unlockInputs('composition-input');
       }
       
-      // Now that all updates are complete, update the space cards
-      // Add a small delay to ensure the server has processed everything
-      setTimeout(async () => {
-        for (const spaceId of updatedSpaceIds) {
-          await updateSpaceCardAllocationInfo(spaceId);
-        }
-      }, 500); // 500ms delay should be enough for server-side processing
-      
     } catch (error) {
       console.error('Error processing changes:', error);
       showAlert('Error updating allocation settings', 'danger');
@@ -759,11 +743,6 @@ document.addEventListener("DOMContentLoaded", () => {
       
       if (result.success) {
         showAlert('Allocation types updated successfully', 'success');
-        
-        // Add setTimeout to call updateQuantitiesAndTotals after PUT request
-        setTimeout(() => {
-          updateQuantitiesAndTotals(areaPerFloor);
-        }, 500);
       } else {
         throw new Error(result.message || 'Unknown error');
       }
@@ -927,11 +906,6 @@ document.addEventListener("DOMContentLoaded", () => {
         
         if (!result.success) {
           throw new Error(result.message || 'Unknown error');
-        } else {
-          // Add setTimeout to call updateQuantitiesAndTotals after PUT request
-          setTimeout(() => {
-            updateQuantitiesAndTotals(areaPerFloor);
-          }, 500);
         }
       }
       
@@ -964,8 +938,6 @@ document.addEventListener("DOMContentLoaded", () => {
       
       totalElement.textContent = `Total: ${total}%`;
       
-
-
       // Highlight if not 100%
       if (total !== 100 && planningMethodology === 'Advanced' && numInputs > 0) {
         console.log("Action needed!")
@@ -1002,38 +974,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
     });
-  }
-
-  const updateAllocationInfo = (space) => {
-    const spaceCard = document.getElementById(`space-${space._id}`);
-  
-    const allocationMethod = space.allocationMethod
-    const allocationInfoSection = spaceCard.querySelector(".allocationDescription")
-  
-    if (allocationMethod === 'Advanced') {
-      allocationInfoSection.innerText = `${space.composition}% of ${space.category} workpoints will be a ${space.name}`
-    } else {
-      if (space.usePrimary === true) {
-        allocationInfoSection.innerHTML = `${space.primaryAllocationDescription}`
-      } else {
-        allocationInfoSection.innerHTML = `${space.alternativeAllocationDescription}`
-      }
-    }
-  
-    // console.log("Allocation Type: ", space.allocationMethod)
-  
-    // console.log("Space Card: ", spaceCard);
-  }
-  
-  const grabSpace = async (spaceId) => {
-    const response = await fetch(`/api/${scenarioId}/spaces/${spaceId}`);
-    const space = await response.json();
-    return space;
-  }
-  
-  const updateSpaceCardAllocationInfo = async (spaceId) => {
-    const space = await grabSpace(spaceId);
-    updateAllocationInfo(space);
   }
   
   // Function to validate numeric input fields and set defaults if blank
@@ -1115,34 +1055,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
  
-  function getHeadcount() {
-    // Get the element by its ID
-    const headcountElement = document.getElementById("projectedHeadcountDisplay");
-    
-    // Extract the text content from the element
-    const textContent = headcountElement.textContent;
-    
-    // Use a regular expression to find the number before "people"
-    const match = textContent.match(/(\d+)\s+people/);
-    
-    // If there's a match, return the number as an integer
-    if (match && match[1]) {
-      return parseInt(match[1], 10);
-    }
-    
-    // Return 0 or null if no match is found
-    return 0;
-  }
-
   function calcPlanningPopulations() {
-    const totalPopulation = getHeadcount();
     const planningShowUpRate = parseFloat(document.getElementById("planningShowUpRateInput").value) / 100;
     const planningPop = Math.round(totalPopulation * planningShowUpRate);
     
     const percentAssigned = document.getElementById("seatAssignmentInput").value / 100
     
-    const assignedPop = Math.ceil(totalPopulation * percentAssigned);
-    const sharingPop = totalPopulation - assignedPop;
+    const assignedPop = Math.ceil(popUsingDefault * percentAssigned);
+    const sharingPop = popUsingDefault - assignedPop;
 
     const sharingPlanningPop = Math.round(sharingPop * planningShowUpRate);
 
@@ -1156,13 +1076,22 @@ document.addEventListener("DOMContentLoaded", () => {
     console.log("Populating target seats...");
     const { planningPop, sharingPlanningPop, sharingPop, assignedPop } = calcPlanningPopulations();
 
-    const workpointCoverageIndividual = document.querySelector(".workpointCoverage[category='Individual']").value / 100
-    const efficiencyIndividual = document.querySelector(".workpointEfficiency[category='Individual']").value / 100
-    const adjustedWorkpointCoverageIndividual = workpointCoverageIndividual / efficiencyIndividual
+    const dsr = document.getElementById("levelOfSharingInput").value
+    // console.log("DSR: ", dsr)
+
+    const sharedIndividualSeats = Math.round(sharingPop / dsr)
+
+    // console.log("Shared Individual Seats: ", sharedIndividualSeats)
+    const totalIndividualSeats = sharedIndividualSeats + assignedPop
+    // const workpointCoverageIndividual = document.querySelector(".workpointCoverage[category='Individual']").value / 100
+    // const efficiencyIndividual = document.querySelector(".workpointEfficiency[category='Individual']").value / 100
+    // const adjustedWorkpointCoverageIndividual = workpointCoverageIndividual / efficiencyIndividual
 
     // document.querySelector(".sharedIndividualSeats").innerText = `~${Math.round(sharingPlanningPop * adjustedWorkpointCoverageIndividual)} seats` // Update the number of assigned individual seats in the UI
     // document.querySelector(".targetSeats-Collaboration").innerText = `~${Math.round(planningPop * adjustedWorkpointCoverageCollaboration)} seats`
-
+    
+    const collaborationRatio = Number(document.querySelector(".collaborationRatio").innerText)
+    // console.log("Collab Ratio: ", collaborationRatio)
 
     document.querySelectorAll(".assignedIndividualSeats").forEach(el => {
       el.innerText = `${assignedPop}`
@@ -1190,11 +1119,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const targetSeats = el.querySelector(`.targetSeats-${category}`)
 
       if (category === "Individual") {
-        targetSeats.innerText = `~${Math.round(sharingPlanningPop * adjustedWorkpointCoverageIndividual)}`
+        targetSeats.innerText = `~${Math.round(sharingPlanningPop * adjustedWorkpointCoverage)}`
       } else {
         targetSeats.innerText = `~${Math.round(planningPop * adjustedWorkpointCoverage)}`
       }
     })
+
+    return { sharedIndividualSeats, totalIndividualSeats, collaborationSeats: Math.round(totalIndividualSeats * collaborationRatio) };
   }
 
 
@@ -1220,3 +1151,24 @@ document.addEventListener("DOMContentLoaded", () => {
       adjustedWorkpointCoverage.classList.add("d-none");
     }
   }
+
+  async function grabDataAndUpdateSeatInfo() {
+    try {
+      const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/getSeatInfo`);
+
+      if (!response.ok) {
+        throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+      }
+      
+      const data = await response.json();
+      
+      if (!data.success) {
+        throw new Error(data.message || 'Unknown error');
+      }
+  
+      updateSeatInformation(data.seats);
+    } catch (error) {
+      console.error('Error updating seat totals:', error);
+      throw error; // Re-throw to be caught by the caller
+    }
+  } 

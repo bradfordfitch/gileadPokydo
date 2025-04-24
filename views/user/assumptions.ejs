@@ -733,7 +733,18 @@
               
                 <hr class="mt-0 mb-1">
                 <div class="collapse px-1 mb-2" id="descriptionStandard">
-                  Space program with sharing ratios as the focal point of your assumptions. With standard assumptions spaces that aren't individual or collaborative spaces, are all allocated by an allocation ratio. Collaboration spaces can be allocated either by an allocation ratio or by a target collaboration ratio.
+                  <p class="fw-bold mb-0">Space program with sharing ratios as the focal point of your assumptions.</p>
+                  <hr class="my-2">
+                  <strong>Core Allocation Principles:</strong>
+                  <ol>
+                    <li><strong>Individual Spaces:</strong> Allocated via sharing ratios.</li>
+                    <li><strong>Collaborative Spaces:</strong> Can be allocated through either:</li>
+                        <ul>
+                          <li>An allocation ratio</li>
+                          <li>A target collaboration ratio x Composition %</li>
+                        </ul>
+                    <li><strong>All Other Spaces:</strong> Allocated exclusively through allocation ratios.</li>
+                  </ol>
                 </div>
 
                 <div>
@@ -799,7 +810,14 @@
               
                 <hr class="mt-0 mb-1">
                 <div class="collapse px-1 mb-2" id="descriptionAdvanced">
-                  The advanced programming methodology is meant to be more flexible in handling any in-office policy, be it more traditional (4-5 days in-office) or some type of hybrid office approach. It treats all workpoint categories equally and allows you to quantify space categories based on expected attendance and percentage coverage that category requires.
+                  <p class="fw-bold mb-0">The advanced programming methodology is meant to be more flexible in handling any in-office policy, be it more traditional (4-5 days in-office) or some type of hybrid office approach.</p>
+                  <hr class="my-2">
+                  <strong>Core Principles:</strong>
+                  <ol>
+                    <li><strong>Less Dependent on Individual Seats:</strong> Seat allocation is less dependent on sharing ratios and focuses more on workpoint coverage and expected attendance.</li>
+                    <li><strong>Flexible Office Policy Support:</strong> Designed to accommodate any in-office arrangement, from traditional (4-5 days in-office) to various hybrid approaches.</li>
+                    <li><strong>Equal Workpoint Treatment:</strong> All workpoint categories are treated with equal importance in the allocation framework.</li>
+                  </ol>
                 </div>
 
                 <div>
@@ -1080,7 +1098,7 @@
 
                     <% if(category.name !== 'Individual' && category.name !== 'Collaboration') { %>
                       <div class="row workpointCategoryCollapse" category="<%= category.name %>">
-                        <div class="col-lg-6 col-xxl-4">
+                        <div class="col-12 col-xxl-6">
                           <h6>Workpoint Allocated Spaces:</h6>
                           <div class="d-flex justify-content-between mb-1">
                             <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
@@ -1116,7 +1134,7 @@
                           </ul>
                           <div class="text-end me-4 fw-bold cumulativeComposition" category="<%= category.name %>">Total: <%= cumulativeComposition %>%</div>
                         </div>
-                        <div class="col-lg-6 col-xxl-4">
+                        <div class="col-12 col-xxl-6">
                           <h6>Standard Allocation Spaces:</h6>
                           <div class="d-flex justify-content-between mb-1">
                             <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>

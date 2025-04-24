@@ -13,6 +13,8 @@
   assignedPercentEnclosed = "<%= scenario.defaultSeating.assignedPercentEnclosed %>"
   sharedPercentEnclosed = "<%= scenario.defaultSeating.sharedPercentEnclosed %>"
   planningMethodology = "<%= planningMethodology %>"
+  totalPopulation = "<%= scenario.planningPopulation %>"
+  popUsingDefault = "<%= popUsingDefault %>"
   >
 </div>
 
@@ -23,7 +25,7 @@
 <!-- Placeholder for the alert -->
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
-<div class="container">
+<div class="px-2">
   <div class="d-flex justify-content-between align-items-center">
     <h1 class="mt-0 mb-2">
         <a class="me-3 text-decoration-none" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount">
@@ -102,7 +104,18 @@
                 
                   <hr class="mt-0 mb-1">
                   <div class="collapse px-1 mb-2" id="descriptionStandard">
-                    Space program with sharing ratios as the focal point of your assumptions. With standard assumptions spaces that aren't individual or collaborative spaces, are all allocated by an allocation ratio. Collaboration spaces can be allocated either by an allocation ratio or by a target collaboration ratio.
+                    <p class="fw-bold mb-0">Space program with sharing ratios as the focal point of your assumptions.</p>
+                    <hr class="my-2">
+                    <strong>Core Allocation Principles:</strong>
+                    <ol>
+                      <li><strong>Individual Spaces:</strong> Allocated via sharing ratios.</li>
+                      <li><strong>Collaborative Spaces:</strong> Can be allocated through either:</li>
+                          <ul>
+                            <li>An allocation ratio</li>
+                            <li>A target collaboration ratio x Composition %</li>
+                          </ul>
+                      <li><strong>All Other Spaces:</strong> Allocated exclusively through allocation ratios.</li>
+                    </ol>
                   </div>
   
                   <div>
@@ -168,7 +181,14 @@
                 
                   <hr class="mt-0 mb-1">
                   <div class="collapse px-1 mb-2" id="descriptionAdvanced">
-                    The advanced programming methodology is meant to be more flexible in handling any in-office policy, be it more traditional (4-5 days in-office) or some type of hybrid office approach. It treats all workpoint categories equally and allows you to quantify space categories based on expected attendance and percentage coverage that category requires.
+                    <p class="fw-bold mb-0">The advanced programming methodology is meant to be more flexible in handling any in-office policy, be it more traditional (4-5 days in-office) or some type of hybrid office approach.</p>
+                    <hr class="my-2">
+                    <strong>Core Principles:</strong>
+                    <ol>
+                      <li><strong>Less Dependent on Individual Seats:</strong> Seat allocation is less dependent on sharing ratios and focuses more on workpoint coverage and expected attendance.</li>
+                      <li><strong>Flexible Office Policy Support:</strong> Designed to accommodate any in-office arrangement, from traditional (4-5 days in-office) to various hybrid approaches.</li>
+                      <li><strong>Equal Workpoint Treatment:</strong> All workpoint categories are treated with equal importance in the allocation framework.</li>
+                    </ol>
                   </div>
   
                   <div>
@@ -240,7 +260,7 @@
               What office show-up rate should we use for planning?
             </p>
             <div class="row">
-              <div class="col-xxl-4 col-md-6 col-8">
+              <div class="col-xxl-4 col-sm-5 col-6">
                 <div class="input-group">
                   <input min="0" max="100" step="1" type="number" class="form-control text-end advancedWorkpoints" id="planningShowUpRateInput" value="<%= planningShowUpRate %>" aria-label="Planning show-up rate percentage">
                   <span class="input-group-text px-2" id="planningShowUpRateLabel">%</span>
@@ -250,7 +270,7 @@
                 <a class="btn btn-sm btn-outline-success mt-1" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">Occupancy Planner</a>
               </div>
             </div>
-            <div class="halfP ms-2">Planning for <span class="planningPop"><%= Math.round(planningShowUpRate / 100 * scenario.planningPopulation) %></span> people showing up</div>
+            <div class="halfP ms-2">Planning for <span class="planningPop"><%= Math.round(planningShowUpRate / 100 * scenario.planningPopulation) %></span> out of <%= scenario.planningPopulation %> people showing up</div>
           </div>
     
           <div class="table-responsive">
@@ -402,11 +422,13 @@
                   <tr id="collapseRow<%= index %>" class="collapse <%= category.useCoverage === true ? "show" : "" %>" category="<%= category.name %>" style="background-color: <%= collapseColor %> !important; --bs-table-bg: <%= collapseColor %> !important;">
                     <td colspan="6" class="pb-3" id="collapsedRowDetails<%= index %>">
                       <% if(category.name === 'Individual') { %>
-
+                        <% if (hasRogueDepartments === true) { %>
+                          <a class="btn btn-warning mt-1 mb-3 ms-2 p-2" style="border-radius: 5px;" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup"><strong>Note:</strong> <%= numRogueDepartments %> out of <%= departments.length %> departments currently use custom seat allocation and won't be effected by changes made for individual workpoints. <strong><%= popUsingDefault %> people</strong> (instead of <%= scenario.planningPopulation %> people) are using the default seating assumptions. Click to modify their assumptions.</a>
+                        <% } %>
                         <h6 class="mb-2 fw-bold">What this all means:</h6>
 
                         <div class="<%= percentAssigned > 0 ? '' : 'd-none' %> unhideIfAnyAssigned">
-                          <div class="fw-bold"><span class="percentAssigned"><%= percentAssigned %></span>% of the total population is assigned a seat</div>
+                          <div class="fw-bold"><span class="percentAssigned"><%= percentAssigned %></span>% of the total population (using default seating assumptions) is assigned a seat</div>
                           <div class="twoThirdP" id="assignedIndividualSeatExplainer">
                             <% if (percentAssigned === 100) { %>  
                               Since the entire population is assigned, everyone is always guaranteed a seat and are excluded from the workpoint calculations. 
@@ -417,17 +439,17 @@
                         </div>
                           
                         <div class="<%= percentAssigned < 100 ? '' : 'd-none' %> unhideIfAnySharing">
-                          <div class="fw-bold mt-2 "><span class="percentShared"><%= 100 - percentAssigned %></span>% of the total population (<span class="sharingPopulation"><%= scenario.planningPopulation - assignedIndividualSeats %></span> people) is sharing individual seats (aka 'sharing population') and being used for individual workpoint allocation.</div>
+                          <div class="fw-bold mt-2 "><span class="percentShared"><%= 100 - percentAssigned %></span>% of the total population (<span class="sharingPopulation"><%= popUsingDefault - assignedIndividualSeats %></span> people) is sharing individual seats (aka 'sharing population') and being used for individual workpoint allocation.</div>
                         
                           <div class="twoThirdP">
-                            We are expecting <span class="planningShowUpRate"><%= planningShowUpRate %></span>% of them (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * (scenario.planningPopulation - assignedIndividualSeats)) %></span> people) to show-up on a given day. 
+                            We are expecting <span class="planningShowUpRate"><%= planningShowUpRate %></span>% of them (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * individualSharingPopulation) %></span> people) to show-up on a given day. 
                           </div>  
                         </div>
 
                         <div class="<%= percentAssigned > 0 ? '' : 'd-none' %> <%= percentAssigned === 100 ? 'd-none' : '' %> unhideIfAnyAssigned hideIfFullyAssigned">
                           <hr>
                           <div class="mt-2 halfP">
-                            <strong>Note:</strong> Since there are assigned seats in this program, workpoint calculations are a bit different from other categories of space in terms of the "planning population" (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * (scenario.planningPopulation - assignedIndividualSeats)) %></span> vs. <span class="planningPop"><%= Math.round(planningShowUpRate / 100 * scenario.planningPopulation) %></span>). This is reflective of the fact that only the sharing population (vs. the assigned population) need to be considered for allocating shared seating.
+                            <strong>Note:</strong> Since there are assigned seats in this program, workpoint calculations are a bit different from other categories of space in terms of the "planning population" (<span class="individualPlanningPop"><%= Math.round(planningShowUpRate / 100 * individualSharingPopulation) %></span> vs. <span class="planningPop"><%= Math.round(planningShowUpRate / 100 * scenario.planningPopulation) %></span>). This is reflective of the fact that only the sharing population (vs. the assigned population) need to be considered for allocating shared seating.
                           </div>
                           <hr>
                         </div>
@@ -461,7 +483,7 @@
   
                       <% if(category.name !== 'Individual' && category.name !== 'Collaboration') { %>
                         <div class="row workpointCategoryCollapse" category="<%= category.name %>">
-                          <div class="col-lg-6 col-xxl-4">
+                          <div class="col-12 col-xxl-6">
                             <h6>Workpoint Allocated Spaces:</h6>
                             <div class="d-flex justify-content-between mb-1">
                               <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
@@ -497,7 +519,7 @@
                             </ul>
                             <div class="text-end me-4 fw-bold cumulativeComposition" category="<%= category.name %>">Total: <%= cumulativeComposition %>%</div>
                           </div>
-                          <div class="col-lg-6 col-xxl-4">
+                          <div class="col-12 col-xxl-6">
                             <h6>Standard Allocation Spaces:</h6>
                             <div class="d-flex justify-content-between mb-1">
                               <span class="halfP col-4"><u>Use Workpoint Allocation</u></span>
@@ -770,7 +792,7 @@
                     <div class="row">
                       <div class="col-xl-4 col-md-6 col-8">
                         <div class="input-group">
-                          <input min="1" max="5" step="0.05" type="number" class="form-control text-end scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= scenario.defaultSeating.dsr %>"  aria-label="Level of sharing">
+                          <input min="1" max="5" step="0.05" type="number" class="form-control text-end scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= scenario.defaultSeating.dsr %>"  aria-label="Level of sharing" <%= planningMethodology === 'Advanced' ? 'disabled' : '' %>>
                           <span class="input-group-text">: 1.00</span>
                         </div>
                       </div>
@@ -785,7 +807,8 @@
                       min="1"
                       max="3"
                       step="0.05"
-                      value="<%= scenario.defaultSeating.dsr %>" />
+                      value="<%= scenario.defaultSeating.dsr %>" 
+                      <%= planningMethodology === 'Advanced' ? 'disabled' : '' %>/>
                     <div class="row">
                       <div class="col-4">
                         <p class="fw-bold mb-0">No Sharing</p>
@@ -1156,6 +1179,16 @@
   .composition-input {
     padding-left: 0px;
     padding-right: 0px;
+  }
+
+  /* Use !important to override any other styles */
+  .workpointCategoryRow {
+    color: attr(data-text-color) !important;
+  }
+  
+  /* Target all children elements within the row to ensure text color inheritance */
+  .workpointCategoryRow :not(.input-group, .input-group *) {
+    color: inherit !important;
   }
 </style>
 

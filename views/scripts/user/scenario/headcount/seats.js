@@ -633,14 +633,25 @@ const lockInputs = (specificClass) => {
   });
 }
 
+// const unlockInputs = (specificClass) => {
+//   console.log("Unlocking inputs");
+//   document.querySelectorAll(`.${specificClass}`).forEach(input => {
+//     input.disabled = false; // Enable the input
+//     // console.log("Input enabled: ", input);
+//   });
+// }
+
 const unlockInputs = (specificClass) => {
   console.log("Unlocking inputs");
   document.querySelectorAll(`.${specificClass}`).forEach(input => {
-    input.disabled = false; // Enable the input
+    // Only enable the input if we're not in Advanced methodology
+    // OR if the input is not one of the specified IDs
+    if (!(planningMethodology === "Advanced" && (input.id === "levelOfSharingInput" || input.id === "levelOfSharingSlider"))) {
+      input.disabled = false; // Enable the input
+    }
     // console.log("Input enabled: ", input);
   });
 }
-
 
 // AI Testing
 // Create Bootstrap modal instance
