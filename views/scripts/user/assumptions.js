@@ -2305,6 +2305,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const workpointCoverageCollaboration = document.querySelector(".workpointCoverage[category='Collaboration']").value / 100
       const efficiencyCollaboration = document.querySelector(".workpointEfficiency[category='Collaboration']").value / 100
       const adjustedWorkpointCoverageCollaboration = workpointCoverageCollaboration / efficiencyCollaboration
+      document.querySelector(".collaborationAdjustedCapacityIndex").innerText = `${(adjustedWorkpointCoverageCollaboration).toFixed(2)}` // Update the adjusted workpoint coverage in the UI
   
       const percentAssigned = document.getElementById("seatAssignmentInput").value / 100
       document.querySelector(".percentShared").innerText = `${Math.round((1 - percentAssigned) * 100)}` // Update the percent assigned in the UI

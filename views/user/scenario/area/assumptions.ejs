@@ -1369,7 +1369,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                 <!-- Additional Info (hidden initially) -->
                                                 <div class="additional-info">
                                                   <% if (space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio") { %>
-                                                    <div class="row">
+                                                    <div class="row <%= planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? "d-none" : "" %>">
                                                       <% if (space.usePrimary) { %>
                                                         <% if (space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0) { %>
                                                           <hr class="mt-1 mb-0">
@@ -1458,7 +1458,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                 <!-- Additional Info (hidden initially) -->
                                                 <div class="additional-info">
                                                   <% if (space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio") { %>
-                                                    <div class="row ">
+                                                    <div class="row <%= planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? "d-none" : "" %>">
                                                       <% if (space.usePrimary) { %>
                                                         <% if (space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0) { %>
                                                           <hr class="mt-1 mb-0">

@@ -359,6 +359,7 @@ const { validateProject, validateScenario, validateSpace, validateDepartment, va
 /////////////////////////////////////////////////
 
 const verifyUser = async (req, res, next) => {
+  // console.log("Hit verifyUser")
   const user = await User.findById(req.user._id).populate("account")
   const account = await Company.findById(user.account._id)
 
@@ -382,7 +383,7 @@ const verifyUser = async (req, res, next) => {
   if (!project) {
     req.flash('error', 'Project not found.');
     return res.redirect('/user/projects');
-  }
+  }  
 
   // Check if the user is associated with the project
   const isUserAssociated = project.users.some(projectUser => projectUser._id.equals(req.user._id));
@@ -1520,36 +1521,118 @@ app.post("/admin/newAccount", isLoggedIn, isAdmin, catchAsync(async (req, res) =
     status: account.status
   });
 
-  // Find the master project from an admin user
+  // Find an admin user
   const adminUser = await User.findOne({ admin: true });
-  const masterProject = await Project.findOne({ users: adminUser._id, master: true }).populate('scenarios');
-
-  if (masterProject) {
-    // Deep clone the master project and its scenarios
-    let clonedScenarios = await Promise.all(masterProject.scenarios.map(async (scenario) => {
-      let clonedScenario = new Scenario({ ...scenario.toObject(), _id: new mongoose.Types.ObjectId() });
-      await clonedScenario.save();
-      return clonedScenario._id;
-    }));
-    
-    let clonedProject = new Project({ 
-      ...masterProject.toObject(), 
-      _id: new mongoose.Types.ObjectId(), 
-      // users: [newUser._id], 
-      scenarios: clonedScenarios,
-      datePlanning: new Date() // set a placeholder date
+  
+  // Get the admin's company with populated assumptions and scenarios
+  const adminCompany = await Company.findById(adminUser.account).populate({
+    path: 'assumptions',
+    populate: {
+      path: 'scenarios'
+    }
+  });
+  
+  if (adminCompany && adminCompany.assumptions) {
+    // Create new project for the new company's assumptions
+    const newProject = new Project({
+      name: "Assumptions",
+      master: true,
+      datePlanning: new Date(),
+      scenarios: [] // Will be populated with cloned scenarios
     });
     
-    await clonedProject.save();
-
-    // Associate the cloned project with the new account
-    newCompany.assumptions = clonedProject._id;
-    await newCompany.save();
+    // Clone each scenario from the admin company's assumptions
+    for (const sourceScenario of adminCompany.assumptions.scenarios) {
+      const newScenario = new Scenario({
+        name: sourceScenario.name,
+        spaces: sourceScenario.spaces,
+        designAssumptions: sourceScenario.designAssumptions,
+        defaultSeating: sourceScenario.defaultSeating,
+        flow: sourceScenario.flow,
+        description: sourceScenario.description,
+        attributes: sourceScenario.attributes,
+        categoryColors: sourceScenario.categoryColors,
+        categoryOrder: sourceScenario.categoryOrder,
+        workpoints: sourceScenario.workpoints,
+        master: sourceScenario.master
+      });
+      
+      // Handle attribute images if present
+      if (newScenario.attributes && newScenario.attributes.length > 0) {
+        for (const attribute of newScenario.attributes) {
+          if (attribute && attribute.images) {
+            for (const image of attribute.images) {
+              if (image.hash) {
+                // Assuming you have an imageFunction to handle references
+                await imageFunctions.incrementImageReference(image.hash);
+              }
+            }
+          }
+        }
+      }
+      
+      // Save the new scenario
+      await newScenario.save();
+      
+      // Add the new scenario to the project
+      newProject.scenarios.push(newScenario._id);
+    }
+    
+    // Save the new project
+    await newProject.save();
+    
+    // Associate the new project with the new company as its assumptions
+    newCompany.assumptions = newProject._id;
   }
+  
+  // Save the new company
+  await newCompany.save();
 
   req.flash('success', 'Successfully created a new account.');
   res.redirect('/admin/accounts');
 }));
+
+// app.post("/admin/newAccount", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+//   if (!req.body.account) throw new ExpressError('Invalid Account', 400);
+
+//   const { account } = req.body;
+//   const newCompany = new Company({ 
+//     name: account.name,
+//     hasProjectCap: account.hasProjectCap,
+//     projectCap: account.projectCap,
+//     status: account.status
+//   });
+
+//   // Find the master project from an admin user
+//   const adminUser = await User.findOne({ admin: true });
+//   const masterProject = await Project.findOne({ users: adminUser._id, master: true }).populate('scenarios');
+
+//   if (masterProject) {
+//     // Deep clone the master project and its scenarios
+//     let clonedScenarios = await Promise.all(masterProject.scenarios.map(async (scenario) => {
+//       let clonedScenario = new Scenario({ ...scenario.toObject(), _id: new mongoose.Types.ObjectId() });
+//       await clonedScenario.save();
+//       return clonedScenario._id;
+//     }));
+    
+//     let clonedProject = new Project({ 
+//       ...masterProject.toObject(), 
+//       _id: new mongoose.Types.ObjectId(), 
+//       // users: [newUser._id], 
+//       scenarios: clonedScenarios,
+//       datePlanning: new Date() // set a placeholder date
+//     });
+    
+//     await clonedProject.save();
+
+//     // Associate the cloned project with the new account
+//     newCompany.assumptions = clonedProject._id;
+//     await newCompany.save();
+//   }
+
+//   req.flash('success', 'Successfully created a new account.');
+//   res.redirect('/admin/accounts');
+// }));
 
 app.get("/admin/account/:accountId", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   const { accountId } = req.params;
@@ -1796,8 +1879,9 @@ app.get("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
     res.render('admin/ownerNewUser');
     console.log("Proceed to create new user form")
   } else {
+    console.log("Redirecting")
     req.flash("error", `You are at your maximum number of allowed users for your company's account.`)
-    res.render("user/settings")
+    res.redirect("/user/settings")
   } 
 }))
 
@@ -1831,31 +1915,33 @@ app.post("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
     await User.register(newUser, req.body.user.password);
 
     // Find the master project from an admin user
-    const adminUser = await User.findOne({ admin: true });
-    const masterProject = await Project.findOne({ users: adminUser._id, master: true }).populate('scenarios');
+    // const adminUser = await User.findOne({ admin: true });
+    // const masterProject = await Project.findOne({ users: adminUser._id, master: true }).populate('scenarios');
 
-    if (masterProject) {
-      // Deep clone the master project and its scenarios
-      let clonedScenarios = await Promise.all(masterProject.scenarios.map(async (scenario) => {
-        let clonedScenario = new Scenario({ ...scenario.toObject(), _id: new mongoose.Types.ObjectId() });
-        await clonedScenario.save();
-        return clonedScenario._id;
-      }));
+    // if (masterProject) {
+    //   // // Deep clone the master project and its scenarios
+    //   // let clonedScenarios = await Promise.all(masterProject.scenarios.map(async (scenario) => {
+    //   //   let clonedScenario = new Scenario({ ...scenario.toObject(), _id: new mongoose.Types.ObjectId() });
+    //   //   await clonedScenario.save();
+    //   //   return clonedScenario._id;
+    //   // }));
       
-      let clonedProject = new Project({ 
-        ...masterProject.toObject(), 
-        _id: new mongoose.Types.ObjectId(), 
-        users: [newUser._id], 
-        scenarios: clonedScenarios,
-        datePlanning: new Date() // set a placeholder date
-      });
+    //   // let clonedProject = new Project({ 
+    //   //   ...masterProject.toObject(), 
+    //   //   _id: new mongoose.Types.ObjectId(), 
+    //   //   users: [newUser._id], 
+    //   //   scenarios: clonedScenarios,
+    //   //   datePlanning: new Date() // set a placeholder date
+    //   // });
       
-      await clonedProject.save();
+    //   // await clonedProject.save();
 
-      // Associate the cloned project with the new user
-      newUser.projects.push(clonedProject._id);
-      await newUser.save();
-    }
+    //   // Associate the cloned project with the new user
+    //   newUser.projects.push(clonedProject._id);
+      
+    // }
+
+    await newUser.save();
 
     req.flash('success', 'Successfully created a new user.');
     res.redirect("/user/settings");
@@ -4451,29 +4537,55 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
         let workpointCoverageIndex = 20;
         let useCoverage = true;
         if (space.onByDefault && space.seats) {
-          if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
-            console.log("Category not yet in categories array")
-            if (scenario.workpoints.has(space.category)) {
-              efficiency = scenario.workpoints.get(space.category).efficiency 
-              workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex,
-              useCoverage = scenario.workpoints.get(space.category).useCoverage 
-            }
-
-            if (space.allocationMethod === "Advanced") {
-              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+          if (space.seats > 0) {
+            if (!workpointCategories.some(category => category.name === space.category)) {
+              console.log("Category not yet in categories array")
+              if (scenario.workpoints.has(space.category)) {
+                efficiency = scenario.workpoints.get(space.category).efficiency 
+                workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex,
+                useCoverage = scenario.workpoints.get(space.category).useCoverage 
+              }
+    
+              if (space.allocationMethod === "Advanced") {
+                workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+              } else {
+                workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+              }
             } else {
-              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+              if (space.allocationMethod === "Advanced") {
+                workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+              } else {
+                workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+              }
             }
-          } else {
-            if (space.allocationMethod === "Advanced") {
-              workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+          } 
+        }
+      })
+    } else {
+      scenario.spaces.forEach(space => {
+        let efficiency = 100;
+        let workpointCoverageIndex = 20;
+        let useCoverage = true;
+        if (space.onByDefault && space.seats) {
+          if (space.seats > 0) {
+            if (!workpointCategories.some(category => category.name === space.category)) {
+              if (space.allocationMethod === "Advanced") {
+                workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+              } else {
+                workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+              }
             } else {
-              workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+              if (space.allocationMethod === "Advanced") {
+                workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+              } else {
+                workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+              }
             }
           }
         }
       })
     }
+  
 
     const percentAssigned = scenario.defaultSeating.percentAssigned
     const assignedIndividualSeats = Math.ceil(popUsingDefault * percentAssigned / 100) 
@@ -7788,29 +7900,55 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
       let workpointCoverageIndex = 20;
       let useCoverage = true;
       if (space.onByDefault && space.seats) {
-        if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
-          console.log("Category not yet in categories array")
-          if (scenario.workpoints.has(space.category)) {
-            efficiency = scenario.workpoints.get(space.category).efficiency 
-            workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex,
-            useCoverage = scenario.workpoints.get(space.category).useCoverage 
-          }
-
-          if (space.allocationMethod === "Advanced") {
-            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+        if (space.seats > 0) {
+          if (!workpointCategories.some(category => category.name === space.category)) {
+            console.log("Category not yet in categories array")
+            if (scenario.workpoints.has(space.category)) {
+              efficiency = scenario.workpoints.get(space.category).efficiency 
+              workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex,
+              useCoverage = scenario.workpoints.get(space.category).useCoverage 
+            }
+  
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+            } else {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            }
           } else {
-            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+            } else {
+              workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            }
           }
-        } else {
-          if (space.allocationMethod === "Advanced") {
-            workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+        } 
+      }
+    })
+  } else {
+    scenario.spaces.forEach(space => {
+      let efficiency = 100;
+      let workpointCoverageIndex = 20;
+      let useCoverage = true;
+      if (space.onByDefault && space.seats) {
+        if (space.seats > 0) {
+          if (!workpointCategories.some(category => category.name === space.category)) {
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+            } else {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            }
           } else {
-            workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+            } else {
+              workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            }
           }
         }
       }
     })
   }
+
 
   // console.log("Workpoint Categories:")
   // console.log(workpointCategories)
@@ -8870,29 +9008,55 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
       let workpointCoverageIndex = 20;
       let useCoverage = true;
       if (space.onByDefault && space.seats) {
-        if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
-          console.log("Category not yet in categories array")
-          if (masterScenario.workpoints.has(space.category)) {
-            efficiency = masterScenario.workpoints.get(space.category).efficiency 
-            workpointCoverageIndex = masterScenario.workpoints.get(space.category).workpointCoverageIndex,
-            useCoverage = masterScenario.workpoints.get(space.category).useCoverage 
-          }
-
-          if (space.allocationMethod === "Advanced") {
-            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+        if (space.seats > 0) {
+          if (!workpointCategories.some(category => category.name === space.category)) {
+            console.log("Category not yet in categories array")
+            if (masterScenario.workpoints.has(space.category)) {
+              efficiency = masterScenario.workpoints.get(space.category).efficiency 
+              workpointCoverageIndex = masterScenario.workpoints.get(space.category).workpointCoverageIndex,
+              useCoverage = masterScenario.workpoints.get(space.category).useCoverage 
+            }
+  
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+            } else {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            }
           } else {
-            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+            } else {
+              workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            }
           }
-        } else {
-          if (space.allocationMethod === "Advanced") {
-            workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+        } 
+      }
+    })
+  } else {
+    masterScenario.spaces.forEach(space => {
+      let efficiency = 100;
+      let workpointCoverageIndex = 20;
+      let useCoverage = true;
+      if (space.onByDefault && space.seats) {
+        if (space.seats > 0) {
+          if (!workpointCategories.some(category => category.name === space.category)) {
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+            } else {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            }
           } else {
-            workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+            } else {
+              workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            }
           }
         }
       }
     })
   }
+
   
 
   // console.log("categories")
@@ -9598,6 +9762,7 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verif
   let hasWorkpoints = true
   
   if (!scenario.workpoints) {
+    console.log("Scenaario Doesn't have workpoints")
     scenario.workpoints = new Map();
     hasWorkpoints = false
   }
@@ -9627,24 +9792,49 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verif
       let workpointCoverageIndex = 20;
       let useCoverage = true;
       if (space.onByDefault && space.seats) {
-        if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
-          console.log("Category not yet in categories array")
-          if (scenario.workpoints.has(space.category)) {
-            efficiency = scenario.workpoints.get(space.category).efficiency 
-            workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex,
-            useCoverage = scenario.workpoints.get(space.category).useCoverage 
-          }
-
-          if (space.allocationMethod === "Advanced") {
-            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+        if (space.seats > 0) {
+          if (!workpointCategories.some(category => category.name === space.category)) {
+            console.log("Category not yet in categories array")
+            if (scenario.workpoints.has(space.category)) {
+              efficiency = scenario.workpoints.get(space.category).efficiency 
+              workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex,
+              useCoverage = scenario.workpoints.get(space.category).useCoverage 
+            }
+  
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+            } else {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            }
           } else {
-            workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+            } else {
+              workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            }
           }
-        } else {
-          if (space.allocationMethod === "Advanced") {
-            workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+        } 
+      }
+    })
+  } else {
+    scenario.spaces.forEach(space => {
+      let efficiency = 100;
+      let workpointCoverageIndex = 20;
+      let useCoverage = true;
+      if (space.onByDefault && space.seats) {
+        if (space.seats > 0) {
+          if (!workpointCategories.some(category => category.name === space.category)) {
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [space], standardSpaces: [] })
+            } else {
+              workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage, advancedSpaces: [], standardSpaces: [space] })
+            }
           } else {
-            workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            if (space.allocationMethod === "Advanced") {
+              workpointCategories.find(cat => cat.name === space.category).advancedSpaces.push(space);
+            } else {
+              workpointCategories.find(cat => cat.name === space.category).standardSpaces.push(space);
+            }
           }
         }
       }
@@ -9751,6 +9941,7 @@ app.post("/user/assumptions/presets/new", isLoggedIn, catchAsync(async (req, res
   newScenario.attributes = masterScenario.attributes;
   newScenario.categoryColors = masterScenario.categoryColors;
   newScenario.categoryOrder = masterScenario.categoryOrder;
+  newScenario.workpoints = masterScenario.workpoints;
 
   // Attribute Image Accounting:
   if (newScenario.attributes.length > 0) {
@@ -15061,7 +15252,7 @@ app.post('/poky/spreadsheet/upload', isLoggedIn, isAdmin, fileStorage.single('fi
 // New Advanced Seating Logic
 /////////////////////////////
 
-app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
   if (!req.body.categories || !req.body.planningShowUp) {
     return res.json({ status: "error", message: "Body not valid" });
   }
@@ -15382,65 +15573,6 @@ app.put('/api/scenarios/:scenarioId/updateCompositions', checkSession, isLoggedI
 );
 
 /////////////////////////////
-
-// app.get("/oldBugLogCleanup", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
-//   try {
-//     // Find and delete all documents in "buglogs" that do NOT have a "bugs" field
-//     const result = await BugLogs.deleteMany({ bugs: { $exists: false } });
-
-//     console.log(`Deleted ${result.deletedCount} incorrectly stored logs.`);
-//     res.json({ message: `Cleanup successful! Deleted ${result.deletedCount} incorrect entries.` });
-
-//   } catch (error) {
-//     console.error("Cleanup error:", error);
-//     res.status(500).json({ message: "Cleanup failed.", error: error.message });
-//   }
-
-// }))
-
-// app.get("/bugmigration", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
-//   console.log("hit migration")
-//   try {
-//     const bugLogs = await BugLogs.findOne({});
-
-//     if (!bugLogs || !bugLogs.bugs || bugLogs.bugs.length === 0) {
-//       return res.render("migrationResult", { message: "No bugs found to migrate." });
-//     }
-
-//     // Map each bug in the array to a new BugLog document
-//     const newBugLogs = bugLogs.bugs.map((bug) => ({
-//       date: bug.date,
-//       user: bug.user,
-//       message: bug.message,
-//       detailedMessage: bug.detailedMessage,
-//       type: bug.type || "Async Error", // Default if type is missing
-//       url: bug.url,
-//       ipAddress: bug.ipAddress,
-//     }));
-
-//     console.log("newBugLogs:")
-//     console.log(newBugLogs)
-
-//     console.log("Model Name:", Bug.modelName); 
-//     console.log("Collection Name:", Bug.collection.name);
-
-//     // Insert all new bug log documents in bulk
-//     await Bug.insertMany(newBugLogs);
-
-//     // Optional: Delete old BugLogs document after migration
-//     // await BugLogs.deleteOne({ _id: bugLogs._id });
-
-//     res.render("migrationResult", { message: `Migration successful! Migrated ${newBugLogs.length} bug logs.` });
-
-//   } catch (error) { // Fix: Pass error into catch block
-//     console.error("Migration error:", error);
-//     console.log(error)
-//     res.status(500).render("migrationResult", { message: "Migration failed.", error: error.message });
-//   }
-// }));
-
-
-
 
 app.get('/admin/bugLogs', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
   try {
