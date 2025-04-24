@@ -2340,6 +2340,12 @@ document.addEventListener("DOMContentLoaded", () => {
         })
       }
 
+      if (percentAssigned === 1) {
+        document.querySelectorAll('.hideIfFullyAssigned').forEach(el => {
+          el.classList.add('d-none');
+        })
+      }
+
       document.querySelectorAll(".planningShowUpRate").forEach(el => {
         el.innerText = `${Math.round(planningShowUpRate * 100)}` // Update the planning show-up rate in the UI
       })

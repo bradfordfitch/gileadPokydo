@@ -2,7 +2,27 @@ const shareProjectModal = document.getElementById("shareProjectModal");
 const myShareProjectModal = new bootstrap.Modal(shareProjectModal);
 let projectId;
 
+function getCurrentSection() {
+    const path = window.location.pathname;
+    
+    if (path.includes('/user/projects/construction')) {
+      return 'construction';
+    } else if (path.includes('/user/projects/completed')) {
+      return 'completed';
+    } else if (path.includes('/user/projects')) {
+      return 'planning';
+    }
+    
+    // Default case if none of the paths match
+    return null;
+}
+  
+// Usage example
+const currentSection = getCurrentSection();
+
+
 document.addEventListener("DOMContentLoaded", () => {
+    // Sharing Projects between users:
     document.querySelectorAll(".shareProject").forEach(project => {
         project.addEventListener("click", async () => {
             const projectId = project.getAttribute("project-id");
@@ -54,37 +74,17 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     });
-});
 
-
-document.addEventListener("DOMContentLoaded", () => {
-    const filterButtonPlanning = document.getElementById("filterButtonPlanning");
-    const filterButtonConstruction = document.getElementById("filterButtonConstruction");
-    const filterButtonCompleted = document.getElementById("filterButtonCompleted");
-
-    filterButtonPlanning.addEventListener("click", () => {        
-        const filterStatus = filterButtonPlanning.getAttribute("filterStatus")
-        toggleButton(filterButtonPlanning, filterStatus);
-        filterStuff();
-    })
-
-    filterButtonConstruction.addEventListener("click", () => {        
-        const filterStatus = filterButtonConstruction.getAttribute("filterStatus")
-        toggleButton(filterButtonConstruction, filterStatus);
-        filterStuff();
-    })
-
-    filterButtonCompleted.addEventListener("click", () => {        
-        const filterStatus = filterButtonCompleted.getAttribute("filterStatus")
-        toggleButton(filterButtonCompleted, filterStatus);
-        filterStuff();
-    })
-
-    // Phase Dropdown on each project card:
+    // Change phase of the project:
     document.querySelectorAll(".phaseButton").forEach(button => {
         button.addEventListener("click", async () => {
             const projectId = button.getAttribute("projectId");
             const phase = button.getAttribute("value");
+
+            if (phase === currentSection) {
+                showAlert("Project is already in this phase", 'warning');
+                return;
+            }
 
             const url = `/user/projects/${projectId}/updateStatus`;
 
@@ -105,81 +105,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 return response.json();
             })
             .then(data => {
-                const buttons = document.querySelectorAll('.phaseButtonTop');
-                const targetButton = Array.from(buttons).find(button => button.getAttribute('projectId') === projectId);
-                targetButton.innerText = phase.charAt(0).toUpperCase() + phase.slice(1);
-
-                const projects = document.querySelectorAll('.projects');
-                const affectedProject = Array.from(projects).find(project => project.getAttribute('projectId') === projectId);
-                affectedProject.setAttribute("projectPhase", phase)
-
-                filterStuff();
+                const projectCard = document.querySelector(`.projects[projectId="${projectId}"]`);
+                projectCard.classList.add("d-none");
             })
             .catch(error => {
-                showAlert("Failure: Project Phase Not Updated", 'danger')   
+                showAlert("Couldn't update project", 'danger')   
             });
         })
     });
 })
-
-// reset the page parameter upon clicking filter buttons
-
-
-
-
-const toggleButton = (button, filterStatus) => {
-    console.log(filterStatus);
-    if (filterStatus === 'true') {
-        button.classList.remove("btn-secondary")
-        button.classList.add("btn-outline-secondary")
-        button.setAttribute("filterStatus", "false");
-    } else {
-        button.classList.remove("btn-outline-secondary")
-        button.classList.add("btn-secondary")
-        button.setAttribute("filterStatus", "true");
-    }
-}
-
-const filterStuff = () => {
-    const filterButtonPlanning = document.getElementById("filterButtonPlanning");
-    const includePlanning = filterButtonPlanning.getAttribute("filterStatus") === 'true'
-
-    const filterButtonConstruction = document.getElementById("filterButtonConstruction");
-    const includeConstruction = filterButtonConstruction.getAttribute("filterStatus") === 'true'
-
-    const filterButtonCompleted = document.getElementById("filterButtonCompleted");
-    const includeCompleted = filterButtonCompleted.getAttribute("filterStatus") === 'true'
-
-    console.log("includePlanning", includePlanning)
-    console.log("includeConstruction", includeConstruction)
-    console.log("includeCompleted", includeCompleted)
-
-    document.querySelectorAll(".projects").forEach(project => {
-        const phase = project.getAttribute('projectPhase');
-        console.log("Phase: ", phase)
-
-        if (phase === 'planning') {
-            if (includePlanning === true) {
-                project.classList.remove("d-none")
-            } else {
-                project.classList.add("d-none");
-            }
-        } else if (phase === 'construction') {
-            if (includeConstruction === true) {
-                project.classList.remove("d-none")
-            } else {
-                project.classList.add("d-none");
-            }
-        } else if (phase === 'completed') {
-            if (includeCompleted === true) {
-                project.classList.remove("d-none")
-            } else {
-                project.classList.add("d-none");
-            }
-        }
-    })
-}
-
 
 function showAlert(message, type) {
     const alertPlaceholder = document.getElementById('alertPlaceholder');
@@ -198,6 +132,7 @@ function showAlert(message, type) {
     }, 3000);
 }
 
+// Search project 
 document.addEventListener("DOMContentLoaded", function () {
     const searchInput = document.getElementById("searchForProject");
     const resultsContainer = document.createElement("div");
@@ -225,23 +160,30 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         fetch(`/searchProjects?term=${searchTerm}`)
             .then((response) => response.json())
-            .then((spaces) => {
+            .then((projects) => {
+                console.log("Search Results:", projects);
                 resultsContainer.innerHTML = "";
-                if (spaces.length === 0) {
+                if (projects.length === 0) {
                     resultsContainer.innerHTML = '<div style="padding: 10px;">No results</div>';
                 } else {
-                    spaces.forEach((space) => {
+                    projects.forEach((project) => {
                         const resultDiv = document.createElement("div");
                         resultDiv.style.padding = "10px";
                         resultDiv.style.cursor = "pointer";
                         resultDiv.style.borderBottom = "1px solid #eee"; // Divider
+                        
+                        // Display project name and category (if available)
+                        let displayText = project.name;
+                        if (project.category) {
+                            displayText += ` (${project.category})`;
+                        }
+                        
                         resultDiv.innerHTML = `
-                            <span style="float: left;">${space.name}</span>
+                            <span style="float: left;">${displayText}</span>
                             <div style="clear: both;"></div>
                         `;
                         resultDiv.addEventListener("click", () => {
-                            
-                            window.location.href = `/user/projects/${space._id}`;
+                            window.location.href = `/user/projects/${project._id}`;
                         });
                         
                         resultsContainer.appendChild(resultDiv);
@@ -267,7 +209,6 @@ document.addEventListener("DOMContentLoaded", function () {
         resultsContainer.style.top = `${searchInput.getBoundingClientRect().bottom}px`;
         resultsContainer.style.left = `${searchInput.getBoundingClientRect().left}px`;
     });
-    
 });
 
 
@@ -294,3 +235,88 @@ document.getElementById('helpButton').addEventListener('click', function() {
       videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
     }
   });
+
+// Project Category Stuff
+const projectCategoryModal = document.getElementById("projectCategoryModal");
+const myProjectCategoryModal = new bootstrap.Modal(projectCategoryModal);
+let currentUpdateFunction = null; // Store the current update function
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".projectCategory").forEach(cat => {
+        cat.addEventListener("click", () => {
+            const projectId = cat.getAttribute("project-id");
+            console.log(projectId)
+            const confirmCategoryButton = document.getElementById("confirmCategoryButton");
+
+            // Remove the previously assigned event listener if there is one
+            if (currentUpdateFunction) {
+                confirmCategoryButton.removeEventListener("click", currentUpdateFunction);
+            }
+
+            // Create a new update function and assign it
+            currentUpdateFunction = () => updateProjectCategory(projectId);
+            confirmCategoryButton.addEventListener("click", currentUpdateFunction);
+
+            myProjectCategoryModal.show();
+        });
+    });
+
+    // Get references to the input field and button
+    const categoryField = document.getElementById('categoryField');
+    const confirmCategoryButton = document.getElementById('confirmCategoryButton');
+    
+    // Add an event listener for input changes
+    categoryField.addEventListener('input', function() {
+        // Check if the input has a value (is not empty)
+        if (categoryField.value.trim() !== '') {
+        // Enable the button
+        confirmCategoryButton.disabled = false;
+        } else {
+        // Disable the button if the input is empty
+        confirmCategoryButton.disabled = true;
+        }
+    });
+    
+    // Also handle the case when the user selects from the datalist
+    categoryField.addEventListener('change', function() {
+        if (categoryField.value.trim() !== '') {
+        confirmCategoryButton.disabled = false;
+        } else {
+        confirmCategoryButton.disabled = true;
+        }
+    });
+});
+
+const updateProjectCategory = async (projectId) => {
+    console.log(projectId);
+    myProjectCategoryModal.hide();
+    const newCategoryInput = document.getElementById("categoryField");
+
+    const url = `/user/projects/${projectId}/updateProjectCategory`;
+    
+    try {
+        const response = await fetch(url, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ projectCategory: newCategoryInput.value })
+        });
+        
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.message || 'Error updating project category');
+        }
+        
+        const data = await response.json();
+        console.log("Project Category Updated");
+        showAlert('Project Category Updated', 'success');
+
+        const projectCategory = document.querySelector(`.projectCategory[project-id="${projectId}"]`);
+        projectCategory.innerText = newCategoryInput.value;
+    } catch (error) {
+        console.error("Error:", error);
+        showAlert(`Error updating project category: ${error.message}`, 'danger');
+    }
+};

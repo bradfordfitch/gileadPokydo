@@ -162,8 +162,6 @@ const updatePresetCategory = (scenarioId) => {
 };
 
 // Filtering Presets
-
-
 document.addEventListener("DOMContentLoaded", () => {
 
     document.querySelectorAll(".presetFilter").forEach(filter => {

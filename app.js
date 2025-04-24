@@ -1982,7 +1982,7 @@ app.post("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
 
 app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
-  const limit = 20; // Projects per page
+  const limit = 10; // Projects per page
   const id = res.locals.currentUser._id;
 
   // Find the user and set up project filter based on ownership
@@ -1991,7 +1991,7 @@ app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (
       populate: { path: 'projects' }
   });
 
-  let projectFilter = { master: false };
+  let projectFilter = { master: false, phase: "planning" }; // Added phase filter
   if (user.owner) {
       projectFilter['_id'] = { $in: user.account.projects };
   } else {
@@ -2004,19 +2004,135 @@ app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (
       .limit(limit)
       .skip((page - 1) * limit);
 
-    // console.log("Project Names:")
-    // projects.forEach(project => {
-    //   console.log(project.name)
-    // })
-
   const totalProjects = await Project.countDocuments(projectFilter);
   const totalPages = Math.ceil(totalProjects / limit);
+
+  let projectCategories = [];
+  let noCategory = 0;
+  projects.forEach(p => {
+      if (p.category && p.category.length > 0) {
+          if (!projectCategories.includes(p.category)) {
+            projectCategories.push(p.category);
+          }
+      } else {
+          if (noCategory === 0) {
+            projectCategories.push("No Category");
+          }
+          noCategory += 1;
+      }
+  });
+
+  console.log("Projects:")
+  console.log(projects)
 
   res.render("user/project/index", {
       projects,
       userId: id.toString(),
       totalPages,
-      currentPage: parseInt(page)
+      currentPage: parseInt(page),
+      projectCategories
+  });
+}));
+
+app.get("/user/projects/construction", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
+  const { page = 1 } = req.query; // Default to page 1
+  const limit = 10; // Projects per page
+  const id = res.locals.currentUser._id;
+
+  // Find the user and set up project filter based on ownership
+  const user = await User.findById(id).populate({
+      path: 'account',
+      populate: { path: 'projects' }
+  });
+
+  let projectFilter = { master: false, phase: "construction" }; // Added phase filter
+  if (user.owner) {
+      projectFilter['_id'] = { $in: user.account.projects };
+  } else {
+      projectFilter['_id'] = { $in: user.projects };
+  }
+
+  // Fetch sorted and paginated projects by `dateCreated`
+  const projects = await Project.find(projectFilter)
+      .sort({ dateCreated: -1 }) // Sort by dateCreated (most recent first)
+      .limit(limit)
+      .skip((page - 1) * limit);
+
+  const totalProjects = await Project.countDocuments(projectFilter);
+  const totalPages = Math.ceil(totalProjects / limit);
+
+  let projectCategories = [];
+  let noCategory = 0;
+  projects.forEach(p => {
+      if (p.category && p.category.length > 0) {
+          if (!projectCategories.includes(p.category)) {
+            projectCategories.push(p.category);
+          }
+      } else {
+          if (noCategory === 0) {
+            projectCategories.push("No Category");
+          }
+          noCategory += 1;
+      }
+  });
+
+  res.render("user/project/construction", {
+      projects,
+      userId: id.toString(),
+      totalPages,
+      currentPage: parseInt(page),
+      projectCategories
+  });
+}));
+
+app.get("/user/projects/completed", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
+  const { page = 1 } = req.query; // Default to page 1
+  const limit = 10; // Projects per page
+  const id = res.locals.currentUser._id;
+
+  // Find the user and set up project filter based on ownership
+  const user = await User.findById(id).populate({
+      path: 'account',
+      populate: { path: 'projects' }
+  });
+
+  let projectFilter = { master: false, phase: "completed" }; // Added phase filter
+  if (user.owner) {
+      projectFilter['_id'] = { $in: user.account.projects };
+  } else {
+      projectFilter['_id'] = { $in: user.projects };
+  }
+
+  // Fetch sorted and paginated projects by `dateCreated`
+  const projects = await Project.find(projectFilter)
+      .sort({ dateCreated: -1 }) // Sort by dateCreated (most recent first)
+      .limit(limit)
+      .skip((page - 1) * limit);
+
+  const totalProjects = await Project.countDocuments(projectFilter);
+  const totalPages = Math.ceil(totalProjects / limit);
+
+  let projectCategories = [];
+  let noCategory = 0;
+  projects.forEach(p => {
+      if (p.category && p.category.length > 0) {
+          if (!projectCategories.includes(p.category)) {
+            projectCategories.push(p.category);
+          }
+      } else {
+          if (noCategory === 0) {
+            projectCategories.push("No Category");
+          }
+          noCategory += 1;
+      }
+  });
+
+  res.render("user/project/completed", {
+      projects,
+      userId: id.toString(),
+      totalPages,
+      currentPage: parseInt(page),
+      projectCategories
   });
 }));
 
@@ -9993,6 +10109,29 @@ app.put("/user/assumptions/presets/:scenarioId/updatePresetCategory", isLoggedIn
    res.json({ success: true });
 }))
 
+app.put("/user/projects/:projectId/updateProjectCategory", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  try {
+    const { projectId } = req.params;
+    const { projectCategory } = req.body;
+    
+    // Find the project and check if it exists
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ success: false, message: "Project not found" });
+    }
+    
+    // Update the category
+    project.category = projectCategory;
+    await project.save();
+    
+    // Send success response
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Error updating project category:", error);
+    return res.status(500).json({ success: false, message: "Failed to update project category" });
+  }
+}));
+
 app.put("/user/assumptions/presets/:newDefault/setDefault", isLoggedIn, catchAsync(async (req, res) => {
   const { newDefault } = req.params;
   const userId = req.user._id; 
@@ -10238,37 +10377,41 @@ app.get("/searchSpaces/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (r
 
 // Search Project Box
 app.get("/searchProjects", isLoggedIn, catchAsync(async (req, res) => {
-  console.log("Search Projects Hit")
+  // console.log("Search Projects Hit")
   const { term } = req.query;
+  // console.log("Search Term: ", term)
   const regex = new RegExp(term, "i"); // 'i' makes it case insensitive
   
   const id = res.locals.currentUser._id;
-  const user = await User.findById(id);
-
-  // console.log("currentUser: ", currentUser)
-
+  const user = await User.findById(id).populate("projects");
+  
   let showProjects;
 
-  // if (user.admin === true) {
-  //     // If the user is an admin, fetch all projects where master is false
-  //     showProjects = await Project.find({ master: false }).populate("users");
-  // } else {
-      // If the user is not an admin, populate their projects with master = false
-      await user.populate({
-          path: 'projects',
-          match: { master: false }
-      });
-      showProjects = user.projects;
-  // }
+  if (user.owner === true) { 
+    const account = await Company.findById(user.account._id).populate("projects");
+    showProjects = account.projects.filter(project => project.master === false);
+  } else {
+    showProjects = user.projects.filter(project => project.master === false);
+  }
+  
+  // console.log("Num Projects: ", showProjects.length)
 
-  // console.log(showProjects)
-
-  // Filter spaces in the master scenario based on the search term
-  const matchingSpaces = showProjects.filter((project) =>
-    regex.test(project.name)
+  // Filter projects based on name OR category matching the search term
+  const matchingProjects = showProjects.filter((project) =>
+    regex.test(project.name) || (project.category && regex.test(project.category))
   );
 
-  res.json(matchingSpaces);
+  // Sort projects by createdAt date (newest first)
+  // Assuming your project model has a createdAt field
+  matchingProjects.sort((a, b) => {
+    // Use the appropriate date field (createdAt, updatedAt, etc.)
+    return new Date(b.dateCreated) - new Date(a.dateCreated);
+  });
+
+  // console.log("Matching Projects: ", matchingProjects.length)
+  // console.log(matchingProjects)  
+
+  res.json(matchingProjects);
 }));
 
 // GET Specific Space Details

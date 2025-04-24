@@ -753,7 +753,8 @@ const projectSchema = new Schema(
       default: "Square Feet",
       required: true
     },
-    measures: [measureSchema]
+    measures: [measureSchema],
+    category: { type: String }
   },
   opts
 );
