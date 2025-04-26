@@ -475,7 +475,6 @@
           <input type="text" class="form-control" id="presetCategoryField" placeholder="Enter new name" list="categoryList">
           <datalist id="categoryList">
             <% presetCategories.forEach(category => { %>
-              <% console.log(category) %>
               <% if (!(category === "No Category")) { %>
                 <option value="<%= category %>">
               <% } %>

@@ -707,6 +707,33 @@ scenarioSchema.virtual("shortGenericUnitOfMeasurement").get(function () {
   }
 });
 
+scenarioSchema.virtual("shortRentableUnitOfMeasurement").get(function () {
+  const unitOfMeasurement = this.designAssumptions.unitOfMeasurement;
+  if (unitOfMeasurement === "Square Meters") {
+    return "RSqM";
+  } else {
+    return "RSF"
+  }
+});
+
+scenarioSchema.virtual("shortUsableUnitOfMeasurement").get(function () {
+  const unitOfMeasurement = this.designAssumptions.unitOfMeasurement;
+  if (unitOfMeasurement === "Square Meters") {
+    return "USqM";
+  } else {
+    return "USF"
+  }
+});
+
+scenarioSchema.virtual("shortNetUnitOfMeasurement").get(function () {
+  const unitOfMeasurement = this.designAssumptions.unitOfMeasurement;
+  if (unitOfMeasurement === "Square Meters") {
+    return "NSqM";
+  } else {
+    return "NSF"
+  }
+});
+
 const measureSchema = new Schema({
   measureId: { type: String, required: true },
   name: { type: String, required: true },

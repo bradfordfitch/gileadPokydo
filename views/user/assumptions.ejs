@@ -1430,7 +1430,7 @@
             name="scenario[financials][rentalRate]"
             value="<%= (scenario.financials.rentalRate && scenario.financials.rentalRate > 0) ? scenario.financials.rentalRate : '' %>"
             />
-            <span class="input-group-text" id="rentalRateCurrencyLabel"><%= scenario.financials.currencySymbol ? scenario.financials.currencySymbol : '' %>/<%= project.shortRentableUnitOfMeasurement %></span>
+            <span class="input-group-text" id="rentalRateCurrencyLabel"><%= scenario.financials.currencySymbol ? scenario.financials.currencySymbol : '' %>/<%= scenario.shortRentableUnitOfMeasurement %></span>
           </div>
         </div>
         <div class="col-4">
@@ -1462,7 +1462,7 @@
             name="scenario[financials][costToBuild]"
             value="<%= (scenario.financials.costToBuild && scenario.financials.costToBuild > 0) ? scenario.financials.costToBuild : '' %>"
             />
-            <span class="input-group-text" id="costToBuildLabel"><%= scenario.financials.currencySymbol ? scenario.financials.currencySymbol : '' %>/<%= project.shortUsableUnitOfMeasurement %></span>
+            <span class="input-group-text" id="costToBuildLabel"><%= scenario.financials.currencySymbol ? scenario.financials.currencySymbol : '' %>/<%= scenario.shortUsableUnitOfMeasurement %></span>
           </div>
         </div>
       </div>

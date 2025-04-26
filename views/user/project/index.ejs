@@ -210,7 +210,6 @@
           <input type="text" class="form-control" id="categoryField" placeholder="Enter Category" list="categoryList">
           <datalist id="categoryList">
             <% projectCategories.forEach(category => { %>
-              <% console.log(category) %>
               <% if (!(category === "No Category")) { %>
                 <option value="<%= category %>">
               <% } %>

@@ -2022,9 +2022,6 @@ app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (
       }
   });
 
-  console.log("Projects:")
-  console.log(projects)
-
   res.render("user/project/index", {
       projects,
       userId: id.toString(),
@@ -9687,7 +9684,7 @@ app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async 
   const limit = 20; // Presets per page
   const userId = req.user._id;
 
-  console.log("hit presets");
+  // console.log("hit presets");
 
   const user = await User.findById(userId).populate("account");
 
@@ -9730,6 +9727,84 @@ app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async 
       totalPages
   });
 }));
+
+// app.get("/user/assumptions/presets/new", checkSession, isLoggedIn, catchAsync(async (req, res) => {
+//   const user = await User.findById(req.user._id).populate("account");
+
+//   const account = await Company.findById(user.account._id).populate({
+//       path: 'assumptions',
+//       populate: {
+//           path: 'scenarios'
+//       }
+//   });
+
+//   const allPresets = account.assumptions.scenarios;
+
+//   const sfPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Feet')
+//   const defaultSF = sfPresets.find(preset => preset.master === true)._id
+//   let restOfSFPresets = {};
+//   sfPresets.filter(preset => preset.master === false).forEach(p => {
+//     if (p.category && p.category.length > 0) {
+//       restOfSFPresets[p._id] = `${p.name} (${p.category})`;
+//     } else {
+//       restOfSFPresets[p._id] = p.name; // No category
+//     }
+//   })
+  
+//   const smPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Meters')
+//   const defaultSM = smPresets.find(preset => preset.master === true)._id
+//   let restOfSMPresets = {};
+//   smPresets.filter(preset => preset.master === false).forEach(p => {
+//     if (p.category && p.category.length > 0) {
+//       restOfSMPresets[p._id] = `${p.name} (${p.category})`;
+//     } else {
+//       restOfSMPresets[p._id] = p.name; // No category
+//     }
+//   })
+  
+//   // Grab preset categories for list
+//   let presetCategories = [];
+//   let noCategory = 0;
+//   allPresets.forEach(p => {
+//       if (p.category && p.category.length > 0) {
+//           if (!presetCategories.includes(p.category)) {
+//               presetCategories.push(p.category);
+//           }
+//       } else {
+//           if (noCategory === 0) {
+//               presetCategories.push("No Category");
+//           }
+//           noCategory += 1;
+//       }
+//   });
+
+//   res.render("user/presets/new", {
+//     defaultSF,
+//     restOfSFPresets,
+//     defaultSM,
+//     restOfSMPresets,
+//     presetCategories
+//   });
+// }));
+
+// app.get("/user/assumptions/presets/:scenarioId/retrieve", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+//   const { scenarioId } = req.params;
+
+//   const scenario = await Scenario.findById(scenarioId);
+
+//   if (!scenario) {
+//     return res.status(404).json({ 
+//       success: false, 
+//       message: "Preset not found" 
+//     });
+//   }
+
+//   // Return the scenario object as JSON
+//   res.json({
+//     success: true,
+//     data: scenario
+//   });
+// }));
 
 // Details - Preset Page
 app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
