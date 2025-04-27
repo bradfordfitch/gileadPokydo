@@ -625,6 +625,10 @@
         </div>
         <div class="tab-pane fade show active" id="program">
           <div class="col-12">
+            <% if (hasEscalations === true) { %>
+              <div class="btn btn-sm btn-outline-secondary twoThirdP mb-2" id="showEscalationsButton">Escalations</div>
+            <% } %>
+            
             <% if (summaryStats.workstations.all > 0 || summaryStats.offices.all > 0) {%>
               <h4>Individual</h4>
               <% if (summaryStats.workstations.all > 0) {%>
@@ -774,7 +778,10 @@
                 <tr>
                   <th>Space Category</th>
                   <th>Space Name</th>
+                  <th>Size</th>
+                  <th>Seats per</th>
                   <th>Qty</th>
+                  <th>Total Seats</th>
                   <th>Net Area (<%= shortNetUnitOfMeasurement %>)</th>
                   <th>Usable Area (<%= shortUsableUnitOfMeasurement %>)</th>
                   <th>Rentable Area (<%= shortRentableUnitOfMeasurement %>)</th>
@@ -786,6 +793,9 @@
                   <tr>
                     <td>Workstation</td>
                     <td><%= workstation.name %> - <%= workstation.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                    <td><%= workstation.size.toLocaleString("en-US") %></td>
+                    <td>1</td>
+                    <td class="text-center"><%= workstation.qty.toLocaleString("en-US") %></td>
                     <td class="text-center"><%= workstation.qty.toLocaleString("en-US") %></td>
                     <% const nsf = Math.round(workstation.size * workstation.qty); %>
                     <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
@@ -802,6 +812,9 @@
                   <tr>
                     <td>Office</td>
                     <td><%= office.name %> - <%= office.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></td>
+                    <td><%= office.size.toLocaleString("en-US") %></td>
+                    <td>1</td>
+                    <td class="text-center"><%= office.qty.toLocaleString("en-US") %></td>
                     <td class="text-center"><%= office.qty.toLocaleString("en-US") %></td>
                     <% const nsf = Math.round(office.size * office.qty); %>
                     <td class="text-center"><%= nsf.toLocaleString("en-US") %></td>
@@ -819,10 +832,13 @@
                       <tr>
                         <td><%= categoryObject.categoryName %></td>
                         <td><%= s.fullName %></td>
-                        <td><%= s.finalQty %></td>
-                        <td><%= s.netArea %></td>
-                        <td><%= s.usableArea %></td>
-                        <td><%= s.rentableArea %></td>
+                        <td><%= s.size.size.toLocaleString("en-US") %></td>
+                        <td><%= s.seats && s.seats > 0 ? s.seats : '' %></td>
+                        <td><%= s.finalQty.toLocaleString("en-US") %></td>
+                        <td><%= s.seats && s.seats > 0 ? (s.finalQty * s.seats).toLocaleString("en-US") : '' %></td>
+                        <td><%= s.netArea.toLocaleString("en-US") %></td>
+                        <td><%= s.usableArea.toLocaleString("en-US") %></td>
+                        <td><%= s.rentableArea.toLocaleString("en-US") %></td>
                       </tr>
                     <% } %>
                   <% } %>
@@ -830,12 +846,15 @@
                     <% for (const [subcategoryName, spaces] of Object.entries(categoryObject.subcategories)) { %>
                       <% for (const s of spaces) { %>
                         <tr>
-                          <td><%= subcategoryName %></td>
+                          <td><%= `${categoryObject.categoryName} - ${subcategoryName}` %></td>
                           <td><%= s.fullName %></td>
-                          <td><%= s.finalQty %></td>
-                          <td><%= s.netArea %></td>
-                          <td><%= s.usableArea %></td>
-                          <td><%= s.rentableArea %></td>
+                          <td><%= s.size.size.toLocaleString("en-US") %></td>
+                          <td><%= s.seats && s.seats > 0 ? s.seats : '' %></td>
+                          <td><%= s.finalQty.toLocaleString("en-US") %></td>
+                          <td><%= s.seats && s.seats > 0 ? (s.finalQty * s.seats).toLocaleString("en-US") : '' %></td>
+                          <td><%= s.netArea.toLocaleString("en-US") %></td>
+                          <td><%= s.usableArea.toLocaleString("en-US") %></td>
+                          <td><%= s.rentableArea.toLocaleString("en-US") %></td>
                         </tr>
                       <% } %>
                     <% } %>
@@ -1315,6 +1334,43 @@
 </div>
 <!-- ^^^ Notification Modals -->
 
+
+<div class="modal fade" id="escalationsModal">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h5 class="modal-title">Escalations</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-4">
+        <% if (hasEscalations === false) { %>
+          No escalations in this program.
+        <% } else { %>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Space (Category)</th>
+                <th class="text-center">Initial Qty</th>
+                <th class="text-center">Escalations</th>
+                <th class="text-center">Final Qty</th>                  
+              </tr>
+            </thead>
+            <tbody>
+              <% escalationsArray.forEach(escalation => { %>
+                <tr>
+                  <td><%= `${escalation.fullName} (${escalation.category})` %></td>
+                  <td class="text-center"><%= escalation.qty.initialQty.toLocaleString("en-US") %></td>
+                  <td class="text-center"><%= escalation.qty.escalations.toLocaleString("en-US") %></td>
+                  <td class="text-center"><%= escalation.finalQty.toLocaleString("en-US") %></td>                  
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
 
 <style>
   /* AI Stuff */

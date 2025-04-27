@@ -6728,6 +6728,15 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     }
   });
 
+  let hasEscalations = false;
+  let escalationsArray = [];
+  turnedOnSpaces.forEach(space => {
+    if (space.qty.escalations && space.qty.escalations !== 0) {
+      hasEscalations = true;
+      escalationsArray.push(space);
+    }
+  })
+
   // console.log("****************")
   // console.log("Category Totals:")
   // console.log(scenario.categoryTotals)
@@ -6780,7 +6789,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
     currentNumFloors: project.currentNumFloors,
     currency: project.currency,
     chartHistory: user.chartHistory ? user.chartHistory : [],
-    onePagerUnit: account.onePagerUnit 
+    onePagerUnit: account.onePagerUnit,
+    hasEscalations,
+    escalationsArray,
   });
    
 }));
@@ -7169,6 +7180,16 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
       seats: scenario.summaryStats.openCollabs.seats
   }
 
+  // Escalations Modal
+  let hasEscalations = false;
+  let escalationsArray = [];
+  turnedOnSpaces.forEach(space => {
+    if (space.qty.escalations && space.qty.escalations !== 0) {
+      hasEscalations = true;
+      escalationsArray.push(space);
+    }
+  })
+
   // console.log("Program Helper")
   // console.log(programHelper)
 
@@ -7221,7 +7242,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
     assignedSeats: workstations.assigned.totalQty + offices.assigned.totalQty,
     sharedSeats: workstations.shared.totalQty + offices.shared.totalQty,
     chartHistory: user.chartHistory ? user.chartHistory : [],
-    onePagerUnit: account.onePagerUnit  
+    onePagerUnit: account.onePagerUnit,
+    hasEscalations,
+    escalationsArray,  
   });
 }));
 

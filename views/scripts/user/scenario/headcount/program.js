@@ -1524,5 +1524,10 @@ document.getElementById("chartSendButton").addEventListener("keydown", (event) =
   }
 });
 
+const escalationModal = new bootstrap.Modal(document.getElementById("escalationsModal"));
+
+document.getElementById("showEscalationsButton").addEventListener("click", () => {
+  escalationModal.show();
+})
 
 
