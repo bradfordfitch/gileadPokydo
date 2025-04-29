@@ -1328,6 +1328,12 @@ document.getElementById("moreChartsButton").addEventListener("click", () => {
 
 })
 
+const escalationModal = new bootstrap.Modal(document.getElementById("escalationsModal"));
+
+document.getElementById("showEscalationsButton").addEventListener("click", () => {
+  escalationModal.show();
+})
+
 // One Pager
 const defaultOnePagerUnit = document.getElementById("data").getAttribute("onePagerUnit");
 
