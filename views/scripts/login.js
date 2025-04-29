@@ -11,10 +11,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
 document.addEventListener('DOMContentLoaded', () => {
   const loginForm = document.getElementById('loginForm');
+  const loginButton = loginForm.querySelector('button[type="submit"]');
   const confirmLoginButton = document.getElementById('confirmLogin');
 
   loginForm.addEventListener('submit', function(event) {
     event.preventDefault();
+    
+    // Disable login button and change text
+    loginButton.disabled = true;
+    loginButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Logging in...';
 
     const username = document.getElementById('username').value;
     const password = document.getElementById('password').value;
@@ -26,25 +31,45 @@ document.addEventListener('DOMContentLoaded', () => {
       },
       body: JSON.stringify({ username, password })
     })
-      .then(response => response.json())
-      .then(data => {
-        console.log(data);
-        if (data.success) {
-          // Redirect to a protected route or handle login success
-          window.location.href = '/user/projects';
-        } else if (data.showModal) {
-          // Show the modal for concurrent login
-          sessionModal.show();
-          confirmLoginButton.dataset.userId = data.userId;
-        } else {
-          showAlert(data.message || "Incorrect password", 'danger');
-        }
-      })
-      .catch(error => console.error('Login Error:', error));
+    .then(response => response.json())
+    .then(data => {
+      console.log(data);
+      if (data.success) {
+        // Redirect to a protected route or handle login success
+        window.location.href = '/user/projects';
+      } else if (data.showModal) {
+        // Show the modal for concurrent login
+        sessionModal.show();
+        confirmLoginButton.dataset.userId = data.userId;
+        
+        // Re-enable login button on modal show
+        loginButton.disabled = false;
+        loginButton.textContent = 'Login';
+      } else {
+        showAlert(data.message || "Incorrect password", 'danger');
+        
+        // Re-enable login button on error
+        loginButton.disabled = false;
+        loginButton.textContent = 'Login';
+      }
+    })
+    .catch(error => {
+      console.error('Login Error:', error);
+      
+      // Re-enable login button on error
+      loginButton.disabled = false;
+      loginButton.textContent = 'Login';
+      
+      showAlert("An error occurred. Please try again.", 'danger');
+    });
   });
 
   if (confirmLoginButton) {
     confirmLoginButton.addEventListener('click', () => {
+      // Disable confirm button and add spinner
+      confirmLoginButton.disabled = true;
+      confirmLoginButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...';
+      
       const userId = confirmLoginButton.dataset.userId; // Get userId from data attribute
       fetch('/force-login', {
         method: 'POST',
@@ -58,9 +83,23 @@ document.addEventListener('DOMContentLoaded', () => {
           if (data.success) {
             sessionModal.hide();
             showAlert("The other device has been logged out. Please log in again for security purposes.", 'warning');
+            
+            // Re-enable both buttons
+            confirmLoginButton.disabled = false;
+            confirmLoginButton.textContent = 'Log In';
+            loginButton.disabled = false;
+            loginButton.textContent = 'Login';
           }
         })
-        .catch(error => console.error('Force Login Error:', error));
+        .catch(error => {
+          console.error('Force Login Error:', error);
+          
+          // Re-enable confirm button on error
+          confirmLoginButton.disabled = false;
+          confirmLoginButton.textContent = 'Log In';
+          
+          showAlert("An error occurred. Please try again.", 'danger');
+        });
     });
   }
 });
