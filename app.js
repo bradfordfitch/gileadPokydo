@@ -35,6 +35,7 @@ const LocalStrategy = require('passport-local');
 const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
 const cookieParser = require('cookie-parser');
+const XLSX = require('xlsx');
 
 // Fancy Math Package
 const jStat = require('jstat');
@@ -9753,7 +9754,8 @@ app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async 
       defaults,
       presetCategories,
       currentPage: parseInt(page),
-      totalPages
+      totalPages,
+      projectId: account.assumptions._id
   });
 }));
 
@@ -15821,6 +15823,38 @@ app.put('/api/scenarios/:scenarioId/updateCompositions', checkSession, isLoggedI
     });
   })
 );
+
+// Export Assumptions (Vocon ask)
+app.get('/user/projects/:projectId/scenarios/:scenarioId/export-assumptions', checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+  try {
+    console.log("Hit export assumptions endpoint");
+
+    const { scenarioId } = req.params;
+    
+    // Fetch the scenario with populated spaces
+    const scenario = await Scenario.findById(scenarioId).populate('spaces');
+    
+    if (!scenario) {
+      return res.status(404).json({ error: 'Scenario not found' });
+    }
+    
+    // Generate Excel file
+    const workbook = scenarios.generateAssumptionsExcel(scenario);
+    
+    // Convert workbook to buffer
+    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+    
+    // Set headers for file download
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="scenario_assumptions.xlsx"`);
+    
+    // Send the buffer
+    res.send(buffer);
+  } catch (error) {
+    console.error('Error exporting assumptions:', error);
+    res.status(500).json({ error: 'Failed to generate Excel file' });
+  }
+}));
 
 /////////////////////////////
 

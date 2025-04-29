@@ -237,23 +237,27 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   
     document.getElementById("seatAssignmentInput").addEventListener("input", function() {
-      getNewSharingAndCollabRatios();
+      if (planningMethodology === "Advanced") {
+        getNewSharingAndCollabRatios();
 
-      setTimeout(async () => {
-        const results = populateTargetSeatsAndPopulations();
-        console.log("Results: ", results)
-        populateSeatInfo(results.sharedIndividualSeats, results.totalIndividualSeats, results.collaborationSeats);
-      }, 500)
+        setTimeout(async () => {
+          const results = populateTargetSeatsAndPopulations();
+          console.log("Results: ", results)
+          populateSeatInfo(results.sharedIndividualSeats, results.totalIndividualSeats, results.collaborationSeats);
+        }, 500)
+      }
     })
   
     document.getElementById("seatAssignmentSlider").addEventListener("input", function() {
-      getNewSharingAndCollabRatios();
+      if (planningMethodology === "Advanced") {
+        getNewSharingAndCollabRatios();
 
-      setTimeout(async () => {
-        const results = populateTargetSeatsAndPopulations();
-        console.log("Results: ", results)
-        populateSeatInfo(results.sharedIndividualSeats, results.totalIndividualSeats, results.collaborationSeats);
-      }, 500)
+        setTimeout(async () => {
+          const results = populateTargetSeatsAndPopulations();
+          console.log("Results: ", results)
+          populateSeatInfo(results.sharedIndividualSeats, results.totalIndividualSeats, results.collaborationSeats);
+        }, 500)
+      }
     })
   
     document.getElementById("planningShowUpRateInput").addEventListener("input", function() {

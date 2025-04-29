@@ -246,27 +246,31 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   
     document.getElementById("seatAssignmentInput").addEventListener("input", function() {
-      getNewSharingAndCollabRatios();
+      if (planningMethodology === "Advanced") {
+        getNewSharingAndCollabRatios();
 
-      setTimeout(async () => {
-        console.log("Updating quantities and totals after seat assignment input change")
-        const results = await updateQuantitiesAndTotals(areaPerFloor);
-      
-        populateTargetSeatsAndPopulations();
-        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
-      }, 5000)
+        setTimeout(async () => {
+          console.log("Updating quantities and totals after seat assignment input change")
+          const results = await updateQuantitiesAndTotals(areaPerFloor);
+        
+          populateTargetSeatsAndPopulations();
+          populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
+        }, 5000)
+      }
     })
   
     document.getElementById("seatAssignmentSlider").addEventListener("input", function() {
-      getNewSharingAndCollabRatios();
+      if (planningMethodology === "Advanced") {
+        getNewSharingAndCollabRatios();
 
-      setTimeout(async () => {
-        console.log("Updating quantities and totals after seat assignment input change")
-        const results = await updateQuantitiesAndTotals(areaPerFloor);
-      
-        populateTargetSeatsAndPopulations();
-        populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
-      }, 5000)
+        setTimeout(async () => {
+          console.log("Updating quantities and totals after seat assignment input change")
+          const results = await updateQuantitiesAndTotals(areaPerFloor);
+        
+          populateTargetSeatsAndPopulations();
+          populateSeatInfo(results.sharedSeats, results.totalSeats, (results.meetingRooms.seats + results.openCollab.seats));
+        }, 5000)
+      }
     })
   
     document.getElementById("planningShowUpRateInput").addEventListener("input", function() {

@@ -92,7 +92,14 @@
             </div>
     
             <div class="card-body pt-2 ">
-              <h3 class="card-title m-0 p-0"><%= preset.name %></h3>
+              <h3 class="card-title m-0 p-0"><%= preset.name %> <i 
+                class="fa-solid fa-file-arrow-down h6 exportAssumptions mb-2"
+                scenario-id="<%= preset._id %>" 
+                scenario-name="<%= preset.name %>"
+                data-bs-toggle="tooltip" 
+                data-bs-placement="bottom" 
+                title="Export Assumptions">
+              </i></h3>
               
               <ul class="list-group list-group-flush">
                 <hr class="my-2" />
@@ -269,7 +276,14 @@
           </div>
 
           <div class="card-body pt-2">
-            <h3 class="card-title m-0 p-0"><%= preset.name %></h3>
+            <h3 class="card-title m-0 p-0"><%= preset.name %> <i 
+              class="fa-solid fa-file-arrow-down h6 exportAssumptions mb-2"
+              scenario-id="<%= preset._id %>" 
+              scenario-name="<%= preset.name %>"
+              data-bs-toggle="tooltip" 
+              data-bs-placement="bottom" 
+              title="Export Assumptions">
+            </i></h3>
             <ul class="list-group list-group-flush">
               <hr class="my-2" />
               <h5 class="individual-seating">Individual Seating</h5>
@@ -451,6 +465,13 @@
   
 </div>
 
+
+<div 
+  id="data" 
+  style="display: none;" 
+  data-project-id="<%= projectId %>" 
+  >
+</div>
 
 
 <style>

@@ -542,8 +542,11 @@
           <div class="row">
             <div class="col-6 col-xl-2 col-md-4">
               <h2>Excel File</h2>
-              <button class="exportData btn btn-success text-white">
-                Export Excel <i class="fa-solid fa-file-arrow-down fa-md  text-white" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download an excel file of your space program."></i>
+              <button class="exportData btn btn-success text-white" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download an excel file of your space program.">
+                Export Program <i class="fa-solid fa-file-arrow-down fa-md text-white"></i>
+              </button>
+              <button class="exportAssumptions btn btn-success text-white mt-2" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Download an excel file of your space assumptions.">
+                Export Assumptions <i class="fa-solid fa-file-arrow-down fa-md text-white"></i>
               </button>
             </div>
             <div class="col-6 col-xl-2 col-md-4">
@@ -625,9 +628,9 @@
         </div>
         <div class="tab-pane fade show active" id="program">
           <div class="col-12">
-            <% if (hasEscalations === true) { %>
-              <div class="btn btn-sm btn-outline-secondary twoThirdP mb-2" id="showEscalationsButton">Escalations</div>
-            <% } %>
+            
+            <div class="btn btn-sm btn-outline-secondary twoThirdP mb-2 <%= hasEscalations === true ? '' : 'd-none' %>" id="showEscalationsButton">Escalations</div>
+            
             
             <% if (summaryStats.workstations.all > 0 || summaryStats.offices.all > 0) {%>
               <h4>Individual</h4>

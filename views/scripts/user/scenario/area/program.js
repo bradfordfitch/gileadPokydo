@@ -1328,12 +1328,6 @@ document.getElementById("moreChartsButton").addEventListener("click", () => {
 
 })
 
-const escalationModal = new bootstrap.Modal(document.getElementById("escalationsModal"));
-
-document.getElementById("showEscalationsButton").addEventListener("click", () => {
-  escalationModal.show();
-})
-
 // One Pager
 const defaultOnePagerUnit = document.getElementById("data").getAttribute("onePagerUnit");
 
@@ -1391,3 +1385,45 @@ document.getElementById("onePagerUnitUsable").addEventListener("click", async ()
 document.getElementById("onePagerUnitRentable").addEventListener("click", async () => {
   await exportOnePager("rentable");
 })
+
+const escalationModal = new bootstrap.Modal(document.getElementById("escalationsModal"));
+
+document.getElementById("showEscalationsButton").addEventListener("click", () => {
+  escalationModal.show();
+})
+
+// Export Assumptions (Vocon Ask)
+document.querySelector('.exportAssumptions').addEventListener('click', async function() {
+  showAlert('Generating assumptions export...', 'primary', true);
+  
+  try {
+    const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/export-assumptions`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error('Failed to generate Excel file');
+    }
+    
+    // Get the file as a blob
+    const blob = await response.blob();
+    
+    // Create a download link and trigger the download
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${projectName}_${scenarioName}_assumptions.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+    
+    showAlert('Export complete', 'success');
+  } catch (error) {
+    console.error('Error exporting assumptions:', error);
+    showAlert('Error generating Excel file', 'danger');
+  }
+});

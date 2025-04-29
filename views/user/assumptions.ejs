@@ -375,7 +375,9 @@
                                     <span class="badge text-bg-light collabComposition <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
                                       <u><%= space.composition %>%</u> of <%= space.subcategory %> seats
                                     </span>
-                                  <% } else if (scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced") { %>
+                                  <% } %>
+                                  
+                                  <% if (scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced") { %>
                                     <span class="badge text-bg-light workpointComposition">
                                       <u><%= space.composition %>%</u> of <%= space.category %> workpoints will be a <%= space.name %>
                                     </span>
@@ -535,7 +537,9 @@
                                       <span class="badge text-bg-light collabComposition <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
                                         <u><%= space.composition %>%</u> of <%= space.subcategory %> seats
                                       </span>
-                                    <% } else if (scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced") { %>
+                                    <% } %>
+                                    
+                                    <% if (scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced") { %>
                                       <span class="badge text-bg-light workpointComposition">
                                         <u><%= space.composition %>%</u> of <%= space.category %> workpoints will be a <%= space.name %>
                                       </span>

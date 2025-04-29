@@ -2489,11 +2489,15 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   
     document.getElementById("seatAssignmentInput").addEventListener("input", function() {
-      getNewSharingAndCollabRatios();
+      if (planningMethodology === "Advanced") {
+        getNewSharingAndCollabRatios();
+      }
     })
   
     document.getElementById("seatAssignmentSlider").addEventListener("input", function() {
-      getNewSharingAndCollabRatios();
+      if (planningMethodology === "Advanced") {
+        getNewSharingAndCollabRatios();
+      }
     })
   
     document.getElementById("planningShowUpRateInput").addEventListener("input", function() {

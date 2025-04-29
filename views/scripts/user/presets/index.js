@@ -1,6 +1,8 @@
 const filterImperial = document.getElementById("filterImperial")
 const filterMetric = document.getElementById("filterMetric")
 
+const projectId = document.getElementById("data").getAttribute("data-project-id");
+
 let includeImperial = true;
 let includeMetric = true;
 
@@ -288,3 +290,46 @@ document.getElementById('helpButton').addEventListener('click', function() {
       videoContainer.innerHTML = ''; // Clear innerHTML to stop the video
     }
   });
+
+  // Export Assumptions
+  document.querySelectorAll('.exportAssumptions').forEach(button => {
+    const scenarioId = button.getAttribute('scenario-id');
+    const scenarioName = button.getAttribute('scenario-name');
+
+    button.addEventListener('click', async function() {
+        showAlert('Generating assumptions export...', 'primary', true);
+    
+        try {
+          const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/export-assumptions`, {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+            }
+          });
+          
+          if (!response.ok) {
+            throw new Error('Failed to generate Excel file');
+          }
+          
+          // Get the file as a blob
+          const blob = await response.blob();
+          
+          // Create a download link and trigger the download
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${scenarioName}_assumptions_export.xlsx`;
+          document.body.appendChild(a);
+          a.click();
+          window.URL.revokeObjectURL(url);
+          document.body.removeChild(a);
+          
+          showAlert('Export complete', 'success');
+        } catch (error) {
+          console.error('Error exporting assumptions:', error);
+          showAlert('Error generating Excel file', 'danger');
+        }
+    })
+
+  })
+  

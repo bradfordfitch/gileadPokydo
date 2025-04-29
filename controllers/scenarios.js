@@ -1,5 +1,5 @@
 const { Scenario, Project } = require('../models/project');
-
+const XLSX = require('xlsx');
 
 
 module.exports.grabDefaultSpaces = async (unitOfMeasurement, userId) => {
@@ -194,3 +194,198 @@ module.exports.grabScenarioAssumptions = (input) => {
 //     }
 
 // }
+
+module.exports.generateAssumptionsExcel = (scenario) => {
+    // Create a new workbook
+    const workbook = XLSX.utils.book_new();
+    
+    // Filter spaces with quantity
+    const spacesWithQty = scenario.spaces.filter(space => {
+      return space.finalQty > 0 && space.onByDefault === true;
+    });
+    
+    // Create sheet for space assumptions
+    const spaceAssumptionsData = [];
+    
+    // Add header row
+    spaceAssumptionsData.push([
+      'Category', 
+      'Subcategory', 
+      'Name', 
+      'Size', 
+      'Allocation Method'
+    ]);
+    
+    // Add data rows
+    spacesWithQty.forEach(space => {
+      // Generate allocation info text
+      let allocationInfo = "";
+      
+      if (space.category !== "Individual") {
+        if (space.category === "Collaboration" && space.composition && 
+            scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+          allocationInfo = `${space.composition}% of ${space.subcategory} seats`;
+        } 
+        else if (scenario.designAssumptions.planningMethodology === "Advanced" && 
+                 space.allocationMethod === "Advanced") {
+          allocationInfo = `${space.composition}% of ${space.category} workpoints will be a ${space.name}`;
+        } 
+        else {
+          allocationInfo = `Primary: ${space.primaryAllocationDescription}`;
+          
+          if (space.alternativeAllocation && space.alternativeAllocation.x && 
+              space.alternativeAllocation.y) {
+            allocationInfo += `, Alternative: ${space.alternativeAllocationDescription}`;
+          }
+        }
+      }
+      
+      spaceAssumptionsData.push([
+        space.category,
+        space.subcategory || "",
+        space.name,
+        space.size && space.size.size ? space.size.size : 0,
+        allocationInfo
+      ]);
+    });
+    
+    // Create worksheet from data
+    const spaceAssumptionsWorksheet = XLSX.utils.aoa_to_sheet(spaceAssumptionsData);
+    
+    // Add the worksheet to the workbook
+    XLSX.utils.book_append_sheet(workbook, spaceAssumptionsWorksheet, 'Space Assumptions');
+    
+    // Create sheet for design assumptions
+    const designAssumptionsData = [
+        ['Design Assumption', 'Value'],
+        ['Unit of Measurement', scenario.designAssumptions.unitOfMeasurement || ''],
+        ['Open Circulation', `${scenario.designAssumptions.openCirculation || 0}%`],
+        ['Enclosed Circulation', `${scenario.designAssumptions.enclosedCirculation || 0}%`],
+        ['Loss Factor', `${scenario.designAssumptions.lossFactor || 0}%`],
+        ['Collaboration Allocation', scenario.designAssumptions.collaborationAllocation || '']
+      ];
+      
+    // Only show these fields if collaboration allocation is "Target Collaboration Ratio"
+    if (scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
+        designAssumptionsData.push(['Target Collaboration Ratio', scenario.designAssumptions.targetCollaborationRatio || 0]);
+        designAssumptionsData.push(['Percent of Collaboration Seats that are Meeting Rooms', `${scenario.designAssumptions.percentEnclosedCollaboration || 0}%`]);
+    }
+    
+    // Create worksheet from data
+    const designAssumptionsWorksheet = XLSX.utils.aoa_to_sheet(designAssumptionsData);
+    
+    // Add the worksheet to the workbook
+    XLSX.utils.book_append_sheet(workbook, designAssumptionsWorksheet, 'Design Assumptions');
+    
+    // Add this new section in your generateAssumptionsExcel function before the return statement
+    // Individual Seating Assumptions
+    // Individual Seating Assumptions
+    const individualSeatingData = [
+        ['Individual Seating Assumption', 'Value']
+      ];
+      
+    // Add common fields with conditional logic
+    individualSeatingData.push(['Percent Assigned', `${scenario.defaultSeating?.percentAssigned || 0}%`]);
+    
+    // Only add DSR if not 100% assigned
+    if ((scenario.defaultSeating?.percentAssigned || 0) < 100) {
+        individualSeatingData.push(['Sharing Ratio (DSR)', scenario.defaultSeating?.dsr || 1]);
+    }
+    
+      // Only add these if using Standard allocation method
+    if (scenario.designAssumptions?.individualAllocation === "Standard") {
+        const percentAssigned = scenario.defaultSeating?.percentAssigned || 0;
+        const assignedPercentEnclosed = scenario.defaultSeating?.assignedPercentEnclosed || 0;
+        const sharedPercentEnclosed = scenario.defaultSeating?.sharedPercentEnclosed || 0;
+        
+        // Only show Percent Offices - Assigned Population if there are assigned seats
+        if (percentAssigned > 0) {
+          individualSeatingData.push(['Percent Offices - Assigned Population', `${assignedPercentEnclosed}%`]);
+        }
+        
+        // Only add Sharing Population percentage if we have sharing (percentAssigned < 100%)
+        if (percentAssigned < 100) {
+          individualSeatingData.push(['Percent Offices - Sharing Population', `${sharedPercentEnclosed}%`]);
+        }
+      
+        // Only show default workstation if we have workstations (either assigned or shared)
+        const hasAssignedWorkstations = percentAssigned > 0 && assignedPercentEnclosed < 100;
+        const hasSharedWorkstations = percentAssigned < 100 && sharedPercentEnclosed < 100;
+        
+        if (hasAssignedWorkstations || hasSharedWorkstations) {
+          individualSeatingData.push(['Default Workstation', scenario.defaultSeating?.defaultWorkstation?.fullName || 'Not specified']);
+        }
+        
+        // Only show default office if we have offices (either assigned or shared)
+        const hasAssignedOffices = percentAssigned > 0 && assignedPercentEnclosed > 0;
+        const hasSharedOffices = percentAssigned < 100 && sharedPercentEnclosed > 0;
+        
+        if (hasAssignedOffices || hasSharedOffices) {
+          individualSeatingData.push(['Default Office', scenario.defaultSeating?.defaultOffice?.fullName || 'Not specified']);
+        }   
+    } else if (scenario.designAssumptions?.individualAllocation === "Advanced") {
+        // Advanced allocation logic (unchanged from previous response)
+        const percentAssigned = scenario.defaultSeating?.percentAssigned || 0;
+        const hasAssigned = percentAssigned > 0;
+        const hasShared = percentAssigned < 100;
+        
+        individualSeatingData.push(['', '']);
+        individualSeatingData.push(['Advanced Allocation Workstations', '']);
+        
+        // Create headers based on what's applicable
+        let workstationHeader = ['Workstation'];
+        if (hasAssigned) workstationHeader.push('Assigned %');
+        if (hasShared) workstationHeader.push('Shared %');
+        individualSeatingData.push(workstationHeader);
+        
+        // Filter workstations with composition
+        const workstationsWithComposition = scenario.spaces.filter(s => 
+        s.subcategory === 'Workstation' && (
+            (hasAssigned && (s.individualComposition?.assignedComposition > 0)) ||
+            (hasShared && (s.individualComposition?.sharedComposition > 0))
+        )
+        );
+        
+        // Add each workstation with its applicable composition percentages
+        workstationsWithComposition.forEach(workstation => {
+            let row = [workstation.fullName || workstation.name];
+            if (hasAssigned) row.push(`${workstation.individualComposition?.assignedComposition || 0}%`);
+            if (hasShared) row.push(`${workstation.individualComposition?.sharedComposition || 0}%`);
+            individualSeatingData.push(row);
+        });
+        
+        // Add a space between workstations and offices
+        individualSeatingData.push(['', '']);
+        individualSeatingData.push(['Advanced Allocation Offices', '']);
+        
+        // Create headers based on what's applicable
+        let officeHeader = ['Office'];
+        if (hasAssigned) officeHeader.push('Assigned %');
+        if (hasShared) officeHeader.push('Shared %');
+        individualSeatingData.push(officeHeader);
+        
+        // Filter offices with composition
+        const officesWithComposition = scenario.spaces.filter(s => 
+            s.subcategory === 'Office' && (
+                (hasAssigned && (s.individualComposition?.assignedComposition > 0)) ||
+                (hasShared && (s.individualComposition?.sharedComposition > 0))
+            )
+        );
+        
+        // Add each office with its applicable composition percentages
+        officesWithComposition.forEach(office => {
+            let row = [office.fullName || office.name];
+            if (hasAssigned) row.push(`${office.individualComposition?.assignedComposition || 0}%`);
+            if (hasShared) row.push(`${office.individualComposition?.sharedComposition || 0}%`);
+            individualSeatingData.push(row);
+        });
+    }
+    
+    // Create worksheet from data
+    const individualSeatingWorksheet = XLSX.utils.aoa_to_sheet(individualSeatingData);
+    
+    // Add the worksheet to the workbook
+    XLSX.utils.book_append_sheet(workbook, individualSeatingWorksheet, 'Individual Seating');
+    
+    return workbook;
+}
