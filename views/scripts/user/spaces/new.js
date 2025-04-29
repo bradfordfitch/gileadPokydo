@@ -39,7 +39,7 @@ const collapseAddAttributeButton = document.getElementById("collapseAddAttribute
 // Hiding Space Allocation For Individual Spaces
 const category = document.getElementById("category");
 const subcategory = document.getElementById('subcategory')
-const spaceAllocationHeader = document.getElementById('.spaceAllocationHeader')
+const spaceAllocationHeader = document.getElementById('spaceAllocationHeader')
 const allocationRow = document.querySelectorAll('.allocationRow')
 const subcategoryList = document.getElementById('subcategoryList');
 
@@ -100,7 +100,7 @@ document.addEventListener("DOMContentLoaded", () => {
 document.addEventListener("DOMContentLoaded", () => {
   function validateInput(event) {
     const input = event.target;
-    console.log("heyoo");
+    // console.log("heyoo");
 
     // Regular expression to allow only specific characters
     const allowedChars = /^[a-zA-Z0-9 \-]*$/;
@@ -289,7 +289,6 @@ const toggleSpaceAllocationVisibility = () => {
 const compositionCard = document.getElementById("compositionCard"); // Corrected method call
   
 function showAllocations() {
-  console.log("Category: ", category.value)
   // Corrected comparison operator
   toggleRequired(primaryXInput, false)  
   toggleRequired(primaryYInput, false)
@@ -305,7 +304,7 @@ function showAllocations() {
     seatsInput.value = 1;
   } else {
     document.querySelectorAll('.allocationRow').forEach(section => {
-      section.classList.remove('d-none'); // Hide all allocation rows
+      section.classList.remove('d-none'); // Unhide all allocation rows
     })
 
     if (category.value === "Collaboration") {
@@ -331,7 +330,8 @@ function showAllocations() {
         document.getElementById("standardRadio").checked = true
         document.getElementById("compositionRadio").checked = false
       }
-    } else if (planningMethodology === "Advanced" && categoriesUsingWorkpointCoverage.includes(category.value)) {
+    } else if (planningMethodology === "Advanced" && (categoriesUsingWorkpointCoverage.includes(category.value) || document.getElementById("seats").value > 0)) {
+      console.log("Yo")
       document.getElementById("advancedRadioSection").classList.remove("d-none")
       if (document.getElementById("compositionRadio").checked === true) {
         compositionCard.classList.remove('d-none');
@@ -365,7 +365,11 @@ const allocationMethodRadios = document.querySelectorAll('input[name="space[allo
 allocationMethodRadios.forEach(radio => {
   radio.addEventListener('change', showAllocations);
 });
-    
+
+seatsInput.addEventListener('input', () => {
+  showAllocations();
+})
+  
 // Function to toggle 'required' on seats input and label
 // const toggleSeatsRequirement = (isRequirement) => {
 //   if (isRequirement) {

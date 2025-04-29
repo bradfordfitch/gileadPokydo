@@ -1422,10 +1422,12 @@ function toggleOnByDefault(spaceId) {
       cardHeader && cardHeader.classList.remove('greyOut');
       cardBody && cardBody.classList.remove('greyOut');
       cardFooter && cardFooter.classList.remove('greyOut');
+      addToWorkpoints(planningMethodology, space, true);
     } else {
       cardHeader && cardHeader.classList.add('greyOut');
       cardBody && cardBody.classList.add('greyOut');
       cardFooter && cardFooter.classList.add('greyOut');
+      addToWorkpoints(planningMethodology, space, false);
     }    
     
   })
@@ -3304,4 +3306,111 @@ document.addEventListener("DOMContentLoaded", () => {
  
   
 
-  
+  function addToWorkpoints (planningMethodology, space, show) {
+    console.log("Hit add to workpoints")
+    console.log("Category: ", space.category)
+    console.log("Space: ", space)
+    if (planningMethodology === "Advanced") {
+      console.log("Planning methodology is advanced");
+      if (show === true) {
+        console.log("Show is true");
+        if (space.seats && space.seats > 0) {
+          console.log("Space has seats, adding to advanced workpoints");
+          const workpointCategoryRow = document.querySelector(`.workpointCategoryRow[category="${space.category}"]`);
+
+          if (workpointCategoryRow) {
+            console.log("Found row")
+            if (space.allocationMethod === 'Advanced') {
+              const advancedContainer = document.querySelector(`.advancedContainer[category="${space.category}"]`);
+              const spaceElement = document.createElement("li");
+              spaceElement.className = "list-group-item";
+              spaceElement.setAttribute("space-id", space._id);
+              spaceElement.setAttribute("category", space.category);
+              spaceElement.setAttribute("allocation-info", space.primaryAllocationDescription || "Missing allocation info");
+              spaceElement.innerHTML = `
+                <div class="row align-items-center">
+                  <div class="col-auto pe-0">
+                    <div class="form-check form-switch">
+                      <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="standard" space-id="${space._id}" category="${space.category}" checked>
+                    </div>
+                  </div>
+                  <div class="col ps-2 my-auto twoThirdP">${space.name}</div>
+                  <div class="col-xxl-3 col-lg-4 col-5">
+                    <div class="input-group mx-auto">
+                      <input min="0" max="100" step="1" type="number" 
+                              class="form-control text-end composition-input"
+                              id=""
+                              value="${space.composition || 0}"
+                              aria-label="Composition Percentage"
+                              category="${space.category}">
+                      <span class="input-group-text px-2">%</span>
+                    </div>
+                  </div>
+                </div>
+              `
+              advancedContainer.appendChild(spaceElement);
+            } else {
+              // If the space is using coverage and has seats, add to advanced workpoints
+              if (workpointCategoryRow) {
+                const standardContainer = document.querySelector(`.standardContainer[category="${space.category}"]`);
+                const spaceElement = document.createElement("li");
+                spaceElement.className = "list-group-item";
+                spaceElement.setAttribute("space-id", space._id);
+                spaceElement.setAttribute("category", space.category);
+                spaceElement.setAttribute("allocation-info", space.primaryAllocationDescription || "Missing allocation info");
+                spaceElement.innerHTML = `
+                  <div class="row align-items-center">
+                    <div class="col-auto pe-0">
+                      <div class="form-check form-switch">
+                        <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="standard" space-id="${space._id}" category="${space.category}">
+                      </div>
+                    </div>
+                    <div class="col ps-2 my-auto twoThirdP">${space.name}</div>
+                    <div class="col-6">
+                      <div class="row halfP text-end me-1">
+                        <div class="px-0"><strong>Primary:</strong> ${space.primaryAllocationDescription}</div>
+                        ${space.alternativeAllocation.x && space.alternativeAllocation.y ? 
+                        `<div class="px-0"><strong>Alt:</strong> ${space.alternativeAllocationDescription}</div>` 
+                        : ''}
+                      </div>
+                    </div>
+                  </div>
+                `
+                standardContainer.appendChild(spaceElement);
+              }
+            }
+          }
+          
+          updateCompositionTotals()
+        } 
+      } else {
+        console.log("Show is false");
+        // If the space is not using coverage, remove from advanced workpoints
+        const workpointCategoryRow = document.querySelector(`.workpointCategoryRow[category="${space.category}"]`);
+        
+        if (workpointCategoryRow) {
+          console.log("Found row")
+          const advancedContainer = document.querySelector(`.advancedContainer[category="${space.category}"]`);
+          if (advancedContainer.querySelector(`li[space-id="${space._id}"]`)) {
+            // If the space is already in the advanced container, remove it
+            const spaceElement = advancedContainer.querySelector(`li[space-id="${space._id}"]`);
+            if (spaceElement) {
+              advancedContainer.removeChild(spaceElement);
+            }
+          }
+          
+          const standardContainer = document.querySelector(`.standardContainer[category="${space.category}"]`);
+          if (standardContainer.querySelector(`li[space-id="${space._id}"]`)) {
+            // If the space is already in the advanced container, remove it
+            const spaceElement = standardContainer.querySelector(`li[space-id="${space._id}"]`);
+            if (spaceElement) {
+              standardContainer.removeChild(spaceElement);
+            }
+          }
+
+          updateCompositionTotals()
+        }
+      }
+      
+    }
+  }

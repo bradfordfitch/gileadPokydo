@@ -190,7 +190,7 @@ const sessionConfig = {
   saveUninitialized: true,
   cookie: {
     httpOnly: true,
-    // secure: true,
+    secure: process.env.NODE_ENV === 'production',
     expires: Date.now() + 1000 * 60 * 60 * 24 * 7,
     maxAge: 1000 * 60 * 60 * 24 * 7
   }
@@ -10373,6 +10373,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, v
     await calculator.updateCategoryOrder(scenarioId);
     
     if (project.master) {
+      await calculator.exportCalculateWorkpoints(scenarioId);
+
       if (scenario.master === true) {
         if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') {
           return res.redirect(
@@ -11210,7 +11212,8 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLog
       await calculator.calcProgramFromSeats(scenarioId);
     }
   } else {
-    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+    await calculator.exportCalculateWorkpoints(scenarioId);
+    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE EXCEPT FOR WORKPOINTS")
   }
   
   if (project.master) {

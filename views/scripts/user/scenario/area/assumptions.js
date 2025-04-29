@@ -1156,8 +1156,10 @@ function updateLevelOfSharing(value) {
       // Step 6: Update UI elements based on on/off status
       if (space.onByDefault === true) {
         handleSpaceTurnedOn(space, categorySpaces);
+        addToWorkpoints(planningMethodology, space, true);
       } else {
         handleSpaceTurnedOff(space, categorySpaces);
+        addToWorkpoints(planningMethodology, space, false);
       }
       
       // Step 7: Final UI updates

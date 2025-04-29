@@ -669,7 +669,7 @@ const calculateWorkpoints = async (scenario) => {
       const oldData = scenario.workpoints?.get(space.category) || {};
       const existingEfficiency = oldData.efficiency || 100;
       const workpointCoverageIndex = oldData.workpointCoverageIndex !== undefined ? oldData.workpointCoverageIndex : 20;
-      const useCoverage = oldData.useCoverage !== undefined ? oldData.useCoverage : true;
+      const useCoverage = oldData.useCoverage !== undefined ? oldData.useCoverage : false;
 
       if (newWorkpoints.has(space.category)) {
         const existingCategory = newWorkpoints.get(space.category);
@@ -927,7 +927,7 @@ module.exports.exportCalculateWorkpoints = async (scenarioId) => {
       const oldData = scenario.workpoints?.get(space.category) || {};
       const existingEfficiency = oldData.efficiency || 100;
       const workpointCoverageIndex = oldData.workpointCoverageIndex !== undefined ? oldData.workpointCoverageIndex : 20;
-      const useCoverage = oldData.useCoverage !== undefined ? oldData.useCoverage : true;
+      const useCoverage = oldData.useCoverage !== undefined ? oldData.useCoverage : false;
 
       if (newWorkpoints.has(space.category)) {
         const existingCategory = newWorkpoints.get(space.category);
