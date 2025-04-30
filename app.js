@@ -361,6 +361,42 @@ app.use((req, res, next) => {
 
 const { validateProject, validateScenario, validateSpace, validateDepartment, validateUser, validateEditedUser, validateAttribute } = require('./utils/joiValidation.js');
 
+// Mongoose Object Validation Middleware
+// Dynamic ObjectId validation middleware
+// Dynamic ObjectId validation middleware with exceptions
+const validateObjectIds = (req, res, next) => {
+  // List of parameter names to ignore (don't validate these)
+  const exceptionsToSkip = ['measureId'];
+  
+  // Check all route parameters
+  for (const param in req.params) {
+    const value = req.params[param];
+    
+    // Skip validation for parameters in our exceptions list
+    if (exceptionsToSkip.includes(param)) {
+      continue;
+    }
+    
+    // If parameter name ends with 'Id' and doesn't pass validation
+    if (param.endsWith('Id') && value && !mongoose.Types.ObjectId.isValid(value)) {
+      console.log(`Invalid ObjectId format for ${param}: ${value}`);
+      req.flash('error', `Invalid ID format`);
+      
+      // Determine appropriate redirect based on parameter name
+      let redirectPath = '/user/dashboard';
+      if (param.includes('project')) redirectPath = '/user/projects';
+      else if (param.includes('scenario')) redirectPath = '/user/presets';
+      // Add more custom redirects for other parameter types as needed
+      
+      return res.redirect(redirectPath);
+    }
+  }
+  
+  // All parameters are valid, proceed to next middleware
+  next();
+};
+
+
 /////////////////////////////////////////////////
 // AUTHORIZATION MIDDLEWARE
 /////////////////////////////////////////////////
@@ -1034,30 +1070,7 @@ const scenarioCheckout = catchAsync(async (req, res, next) => {
   }
 });
 
-app.post('/force-checkout/:projectId/:scenarioId', catchAsync(async (req, res) => {
-  const { projectId, scenarioId } = req.params;
 
-  try {
-    const scenario = await Scenario.findById(scenarioId);
-
-    if (!scenario) {
-      req.flash('error', 'Scenario not found.');
-      return res.redirect('user/projects');
-    }
-
-    // Update the current user ID and due date
-    scenario.currentUserId = req.user._id.toString();
-    scenario.dueDate = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes from now
-    await scenario.save();
-
-    req.flash('success', 'You have successfully checked out the scenario. You can now retry accessing it.');
-    res.redirect(`/user/projects/${projectId}`);
-  } catch (error) {
-    console.error(error);
-    req.flash('error', 'An error occurred while forcing the checkout.');
-    res.redirect('back');
-  }
-}));
 
 app.get('/logout', catchAsync(async(req, res) => {
   if (!req.user) {
@@ -1116,6 +1129,32 @@ const handleLogout = (req, res, message) => {
     return res.redirect('/login');
   });
 };
+
+// Boots someone out of a scenario if they are currently checked out
+app.post('/force-checkout/:projectId/:scenarioId', checkSession, isLoggedIn, validateObjectIds, catchAsync(async (req, res) => {
+  const { projectId, scenarioId } = req.params;
+
+  try {
+    const scenario = await Scenario.findById(scenarioId);
+
+    if (!scenario) {
+      req.flash('error', 'Scenario not found.');
+      return res.redirect('user/projects');
+    }
+
+    // Update the current user ID and due date
+    scenario.currentUserId = req.user._id.toString();
+    scenario.dueDate = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes from now
+    await scenario.save();
+
+    req.flash('success', 'You have successfully checked out the scenario. You can now retry accessing it.');
+    res.redirect(`/user/projects/${projectId}`);
+  } catch (error) {
+    console.error(error);
+    req.flash('error', 'An error occurred while forcing the checkout.');
+    res.redirect('back');
+  }
+}));
 
 // Update Password
 app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
@@ -1425,7 +1464,7 @@ app.get("/admin/accounts", checkSession, isLoggedIn, isAdmin, catchAsync(async (
 
 
 // Delete User
-app.delete("/user/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.delete("/user/:userId", isLoggedIn, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
   const { userId } = req.params;
   const user = await User.findById(userId);
 
@@ -1466,7 +1505,7 @@ app.delete("/user/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => 
 }));
 
 // Delete User
-app.delete("/user/owner/:userId", isLoggedIn, isOwner, catchAsync(async (req, res) => {
+app.delete("/user/owner/:userId", isLoggedIn, isOwner, validateObjectIds, catchAsync(async (req, res) => {
   console.log("Hit Delete User via owner")
   
   const { userId } = req.params;
@@ -1641,14 +1680,14 @@ app.post("/admin/newAccount", isLoggedIn, isAdmin, catchAsync(async (req, res) =
 //   res.redirect('/admin/accounts');
 // }));
 
-app.get("/admin/account/:accountId", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/account/:accountId", checkSession, isLoggedIn, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
   const { accountId } = req.params;
   const account = await Company.findById(accountId)
  
  res.render('admin/editAccount', {account});
 }))
 
-app.put("/admin/account/:accountId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.put("/admin/account/:accountId", isLoggedIn, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
   if (!req.body.account) throw new ExpressError('Invalid Account', 400);
   const {accountId} = req.params;
 
@@ -1688,7 +1727,7 @@ app.get("/admin/newUser", checkSession, isLoggedIn, isAdmin, catchAsync(async (r
 }))
 
 // Edit User Page
-app.get("/admin/editUser/:userId", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/editUser/:userId", checkSession, isLoggedIn, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
   const { userId } = req.params;
   const user = await User.findById(userId)
   const accounts = await Company.find({})
@@ -1697,7 +1736,7 @@ app.get("/admin/editUser/:userId", checkSession, isLoggedIn, isAdmin, catchAsync
 }))
 
 // Update user Info
-app.put("/admin/editUser/:userId", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.put("/admin/editUser/:userId", isLoggedIn, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
   if (!req.body.user) throw new ExpressError('Invalid user settings', 400);
 
   const { userId } = req.params;
@@ -1774,9 +1813,14 @@ app.post("/admin/newUser", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
 
 
 // Toggle Status of User
-app.put("/admin/:userId/toggleStatus", isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.put("/admin/:userId/toggleStatus", isLoggedIn, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
   const { userId } = req.params;
   const user = await User.findById(userId);
+
+  if (!user) {
+    req.flash('error', `Can't find user.`)
+    return res.redirect("/admin");
+  }
 
   if (user.status === "Active") {
     user.status = "Frozen"
@@ -1798,7 +1842,7 @@ app.put("/admin/:userId/toggleStatus", isLoggedIn, isAdmin, catchAsync(async (re
 
 app.get("/user", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
-  const limit = 20; // Projects per page
+  const limit = 10; // Projects per page
   const id = res.locals.currentUser._id;
 
   // Find the user and set up project filter based on ownership
@@ -1807,7 +1851,7 @@ app.get("/user", checkSession, isLoggedIn, isActive, catchAsync(async (req, res)
       populate: { path: 'projects' }
   });
 
-  let projectFilter = { master: false };
+  let projectFilter = { master: false, phase: "planning" }; // Added phase filter
   if (user.owner) {
       projectFilter['_id'] = { $in: user.account.projects };
   } else {
@@ -1820,19 +1864,30 @@ app.get("/user", checkSession, isLoggedIn, isActive, catchAsync(async (req, res)
       .limit(limit)
       .skip((page - 1) * limit);
 
-  console.log("Project Names:")
-  projects.forEach(project => {
-    console.log(project.name)
-  })
-  
   const totalProjects = await Project.countDocuments(projectFilter);
   const totalPages = Math.ceil(totalProjects / limit);
+
+  let projectCategories = [];
+  let noCategory = 0;
+  projects.forEach(p => {
+      if (p.category && p.category.length > 0) {
+          if (!projectCategories.includes(p.category)) {
+            projectCategories.push(p.category);
+          }
+      } else {
+          if (noCategory === 0) {
+            projectCategories.push("No Category");
+          }
+          noCategory += 1;
+      }
+  });
 
   res.render("user/project/index", {
       projects,
       userId: id.toString(),
       totalPages,
-      currentPage: parseInt(page)
+      currentPage: parseInt(page),
+      projectCategories
   });
 }));
 
@@ -2142,7 +2197,7 @@ app.get("/user/projects/completed", checkSession, isLoggedIn, isActive, catchAsy
 
 
 
-app.get("/user/projects/:projectId/getUserDetails", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/getUserDetails", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
 
   try {
@@ -2176,7 +2231,7 @@ app.get("/user/projects/:projectId/getUserDetails", checkSession, isLoggedIn, ve
   }
 }));
 
-app.put("/user/projects/:projectId/updateProjectAccess", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/updateProjectAccess", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
   const { userIds = [] } = req.body; // Extract userIds from req.body, default to an empty array if not present
 
@@ -2219,7 +2274,7 @@ app.put("/user/projects/:projectId/updateProjectAccess", checkSession, isLoggedI
   res.redirect("/user/projects");
 }));
 
-app.put("/user/projects/:projectId/updateStatus", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/updateStatus", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log(req.body.phase)
 
   const { projectId } = req.params;
@@ -2291,7 +2346,7 @@ app.post("/user/projects", checkSession, isLoggedIn, isActive, checkProjectCap, 
 }));
 
 // Edit a project
-app.get("/user/projects/:projectId/edit", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/edit", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   try {
     const { projectId } = req.params;
     const project = await Project.findById(projectId)
@@ -2304,7 +2359,7 @@ app.get("/user/projects/:projectId/edit", checkSession, isLoggedIn, verifyUser, 
 }));
 
 // Update a Project
-app.put("/user/projects/:projectId", checkSession, isLoggedIn, verifyUser, validateProject, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId", checkSession, isLoggedIn, validateObjectIds, verifyUser, validateProject, catchAsync(async (req, res) => {
   if(!req.body.project) throw new ExpressError('Invalid project', 400);
   const { projectId } = req.params;
   const project = await Project.findById(projectId)
@@ -2323,10 +2378,10 @@ app.put("/user/projects/:projectId", checkSession, isLoggedIn, verifyUser, valid
 }));
 
 // Delete project
-app.delete("/user/projects/:projectId", isLoggedIn, verifyUser, catchAsync(projects.deleteProject));
+app.delete("/user/projects/:projectId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(projects.deleteProject));
 
 // Delete Scenario
-app.delete("/user/projects/:projectId/scenarios/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.delete("/user/projects/:projectId/scenarios/:scenarioId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   const scenario = await Scenario.findById(scenarioId)
@@ -2362,7 +2417,7 @@ app.delete("/user/projects/:projectId/scenarios/:scenarioId", isLoggedIn, verify
 
 
 // Checks what the current access settings are when you click the share button so that it can update the share modal, contextual to settings
-app.get("/user/projects/:projectId/scenarios/:scenarioId/checkAccessStatus", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/checkAccessStatus", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
 
   try {
@@ -2390,7 +2445,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/checkAccessStatus", isL
 }));
 
 // Update share access
-app.put("/user/projects/:projectId/scenarios/:scenarioId/shareAccess", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/shareAccess", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit share access")
   const { scenarioId } = req.params;
   const { sharingEnabled, password } = req.body;
@@ -2417,7 +2472,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/shareAccess", isLoggedI
   }
 }));
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/guestProgram", catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/guestProgram", validateObjectIds, catchAsync(async (req, res) => {
   try {
     const { scenarioId } = req.params;
   
@@ -2440,7 +2495,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/guestProgram", catchAsy
   }
 }));
 
-app.post("/api/scenarios/:scenarioId/guestProgramLogin", catchAsync(async (req, res) => {
+app.post("/api/scenarios/:scenarioId/guestProgramLogin", validateObjectIds, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   const { password } = req.body;
 
@@ -2481,7 +2536,7 @@ app.post("/api/scenarios/:scenarioId/guestProgramLogin", catchAsync(async (req, 
 
 
 
-app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, catchAsync(async (req, res) => {
+app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, validateObjectIds, catchAsync(async (req, res) => {
   console.log("Hit retrieve guest program")
   const { scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -2805,7 +2860,7 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, ca
 }));
 
 // Project Details Page
-app.get("/user/projects/:projectId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { projectId } = req.params;
     const userId = req.user._id; 
 
@@ -2845,7 +2900,7 @@ app.get("/user/projects/:projectId", checkSession, isLoggedIn, verifyUser, catch
     });
 }));
 
-app.get("/user/projects/:projectId/sideBySide", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/sideBySide", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
 
   const project = await Project.findById(projectId)
@@ -2958,7 +3013,8 @@ app.get("/user/projects/:projectId/sideBySide", checkSession, isLoggedIn, verify
   res.render("user/project/sideBySide", { projectId, measures: project.measures, scenarios: project.scenarios, measureValues, currencySymbol });
 }));
 
-app.put("/user/projects/:projectId/removeMeasure/:measureId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/removeMeasure/:measureId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit remove measure")
   const { projectId, measureId } = req.params;
   // Logic to remove the measure from the project
   // This might involve finding the project, updating the measures array, and saving the project
@@ -2977,7 +3033,7 @@ app.put("/user/projects/:projectId/removeMeasure/:measureId", isLoggedIn, verify
 }));
 
 
-app.put("/user/projects/:projectId/updateMeasureOrder", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/updateMeasureOrder", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
   const { orderData } = req.body; // orderData is expected to be an array of objects with measureId and order
 
@@ -3006,7 +3062,7 @@ app.put("/user/projects/:projectId/updateMeasureOrder", isLoggedIn, verifyUser, 
 }));
 
 
-app.put("/user/projects/:projectId/addMeasures", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/addMeasures", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit add measures")
   
   const { projectId } = req.params;
@@ -3036,7 +3092,7 @@ app.put("/user/projects/:projectId/addMeasures", isLoggedIn, verifyUser, catchAs
   res.redirect(`/user/projects/${projectId}/sideBySide`);
 }));
 
-app.put("/user/projects/:projectId/addCurrentState/:measureId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/addCurrentState/:measureId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, measureId } = req.params;
   const { currentState } = req.body; // orderData is expected to be an array of objects with measureId and order
 
@@ -3059,7 +3115,7 @@ app.put("/user/projects/:projectId/addCurrentState/:measureId", isLoggedIn, veri
 
 
 // Update Favorite Scenario
-app.put("/user/projects/:projectId/scenarios/:scenarioId/toggleFavorite", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/toggleFavorite", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   const project = await Project.findById(projectId).populate("scenarios");
@@ -3084,7 +3140,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/toggleFavorite", isLogg
 }));
 
 // Create New Scenario
-app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId", isLoggedIn, validateObjectIds, verifyUser, validateScenario, catchAsync(async (req, res) => {
   if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);
   if(!req.body.assumptions) throw new ExpressError('Invalid assumptions', 400);
   
@@ -3387,7 +3443,7 @@ app.post("/user/projects/:projectId", isLoggedIn, verifyUser, validateScenario, 
   res.redirect(`/user/projects/${projectId}/scenarios/${newScenario._id}/${urlFlow}`);
 }));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/resetToOriginal", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/resetToOriginal", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;   
   let scenario = await Scenario.findById(scenarioId);
   console.log("Original Assumptions:")
@@ -3455,7 +3511,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/resetToOriginal", isLog
   }
 }));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/updateScenarioName", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/updateScenarioName", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
 
@@ -3468,7 +3524,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/updateScenarioName", is
 
 // Define Input
 // HEAD
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", checkSession, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
 
     console.log("HIT GET HEADCOUNT")
@@ -3538,7 +3594,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", checkSessio
 
 
 // Route for 'copying' over headcount from another scenario
-app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", upload.none(), isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", upload.none(), isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if (!req.body.scenarioToCopy) throw new ExpressError('Issue with the scenario you are trying to copy', 400);
   console.log("********");
   console.log("********");
@@ -3600,7 +3656,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/populateHeadcount", up
 }));
 
 // Add Department to Scenario
-app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.none(), isLoggedIn, validateObjectIds, verifyUser, validateDepartment, catchAsync(async (req, res) => {
   console.log("Post route running to create department");
   const { projectId, scenarioId } = req.params;
   let scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -3659,7 +3715,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
 }));
 
 // AI Version
-app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
     const { chatHistory } = req.body; // Expect full chat history array
 
@@ -4063,7 +4119,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
 ));
 
 // Update Department
-app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, validateDepartment, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, validateObjectIds, verifyUser, validateDepartment, catchAsync(async (req, res) => {
   if(!req.body.department) throw new ExpressError('Invalid department', 400);  
   console.log("Hit update department")
   console.log("Body: ",req.body);
@@ -4130,7 +4186,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn,
   }
 }));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, departmentId } = req.params;
   console.log(req.body)
   const {
@@ -4168,7 +4224,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:de
   res.json({ status: "success" });
 }));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, departmentId } = req.params;
     
   let scenario = await Scenario.findById(scenarioId);
@@ -4202,9 +4258,9 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departme
 }));
 
 // Delete Department From Scenario
-app.delete("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(departments.deleteDepartment));
+app.delete("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(departments.deleteDepartment));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/updateTimeHorizon", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/updateTimeHorizon", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.dateCreated) throw new ExpressError('Invalid date created', 400);
   if(!req.body.datePlanning) throw new ExpressError('Invalid planning date', 400);
   
@@ -4238,7 +4294,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/updateTimeHorizon", isL
 }));
 
 // Get the departments for a scenario
-app.get("/api/projects/:projectId/scenarios/:scenarioId/departments", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/projects/:projectId/scenarios/:scenarioId/departments", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId).populate("departments");
   res.json(scenario.departments);
@@ -4246,7 +4302,7 @@ app.get("/api/projects/:projectId/scenarios/:scenarioId/departments", isLoggedIn
 
 // Get space details
 // No projectId
-app.get("/api/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/:scenarioId/spaces/:spaceId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, spaceId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
   const space = scenario.spaces.id(spaceId)
@@ -4255,7 +4311,7 @@ app.get("/api/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, catchAsync(a
 
 
 // Assign department to a specialty space
-app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/specialtySpace", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/specialtySpace", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, spaceId } = req.params;
   const { departmentIds } = req.body; // Receive an array of departmentIds from the request body
   let scenario = await Scenario.findById(scenarioId);
@@ -4277,7 +4333,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/special
 }));
 
 // ASSUMPTIONS via Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", checkSession, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
     // console.log("HIT THE GET ROUTE FOR ASSUMPTIONS")
     // console.log("**********************")
     const { projectId, scenarioId } = req.params;
@@ -4400,7 +4456,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     });
 }));
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   // console.log("Hit route")
   
@@ -4463,7 +4519,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", checkSessi
   })
 }));
 
-app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/togglePrimary", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/togglePrimary", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("HIT toggle primary")
   const { projectId, scenarioId, spaceId } = req.params;
   let scenario = await Scenario.findById(scenarioId);
@@ -4512,7 +4568,7 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/togglePr
   }
 }));
 
-app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSpaceFromScenario", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSpaceFromScenario", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("HIT THE REMOVE SCENARIO SPACE PUT **************");
   const { scenarioId, spaceId } = req.params;
   
@@ -4594,7 +4650,7 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
 }));
 
 // Seat Allocation for Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", checkSession, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
 
     const project = await Project.findById(projectId);
@@ -4742,7 +4798,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", check
 }));
 
 // Seat Allocation for Headcount Route
-app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   // if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);  
   console.log("HIT SEAT ALLOCATION AJAX PUT PUT PUT")
   const { projectId, scenarioId } = req.params;
@@ -4829,7 +4885,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", 
 
 // AI Version of Update Seat Allocation
 // AI Version
-app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-helper", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
     const { chatHistory } = req.body; // Expect full chat history array
 
@@ -5617,7 +5673,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ai-hel
 
 
 // Save Assumptions, Redirect to Program
-app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);      
 
   console.log("************")
@@ -5776,7 +5832,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
   }
 }));
 
-app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/ai-helper", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const { chatHistory } = req.body; // Expect full chat history array
 
@@ -6414,7 +6470,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/
 ));
 
 // Get Program Page for Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", checkSession, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   console.log("Hit Headcount Program")
   const { projectId, scenarioId } = req.params;
 
@@ -6803,7 +6859,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", che
    
 }));
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit get seats info")
   
   const { projectId, scenarioId } = req.params;
@@ -6833,7 +6889,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", checkSess
   res.json({ success: true, seats: seats });
 }));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/saveRentalRate", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveRentalRate", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit save rental rate server route")
   const { projectId, scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
@@ -6850,7 +6906,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/saveRentalRate", isLogg
   res.json({ success: true });
 }));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/saveLeaseTerm", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveLeaseTerm", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
   if(!scenario) {
@@ -6865,7 +6921,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/saveLeaseTerm", isLogge
   res.json({ success: true });
 }));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/saveCostToBuild", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveCostToBuild", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
   if(!scenario) {
@@ -6880,7 +6936,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/saveCostToBuild", isLog
   res.json({ success: true });
 }))
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/saveCurrencySymbol", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveCurrencySymbol", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   const project = await Project.findById(projectId);
@@ -6897,7 +6953,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/saveCurrencySymbol", is
   res.json({ success: true });
 }))
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/saveTotalCost", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/saveTotalCost", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
   if(!scenario) {
@@ -6912,7 +6968,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/saveTotalCost", isLogge
   res.json({ success: true });
 }))
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSession, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const project = await Project.findById(projectId);
   if(!project) {
@@ -7256,7 +7312,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", checkSes
 }));
 
 // Seat Allocation for Headcount Route BY DEPARTMENT
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", checkSession, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   
   const project = await Project.findById(projectId);
@@ -7288,7 +7344,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup"
   });
 }));
 
-app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup/ai-helper", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const { chatHistory } = req.body; // Expect full chat history array
 
@@ -7736,7 +7792,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup
 }
 ));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/updateCategoryColor", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/updateCategoryColor", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   try {
     const { scenarioId } = req.params;
     const { category, color } = req.body;
@@ -7790,7 +7846,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/updateCategoryColor", i
 
 // For async filling the table form jumping between useDefautl
 // New GET route to fetch details of a single department
-app.get("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, departmentId } = req.params;
   const scenario = await Scenario.findById(scenarioId).populate({
     path: 'departments',
@@ -7805,7 +7861,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/departments/:department
   res.json(department);
 }));
 
-app.get("/api/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, departmentId } = req.params;
 
   const scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -7833,7 +7889,7 @@ app.get("/api/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, veri
 }));
 
 // Update departments for seat allocation
-app.put("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/departments/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("***********")
   console.log("HIT UPDATE DEPARTMENT ROUTE")
   const { scenarioId, departmentId } = req.params;
@@ -7930,7 +7986,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/departments/:department
 
 }));
 
-app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, spaceId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
   const space = scenario.spaces.id(spaceId);
@@ -7952,7 +8008,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", i
 }));
 
 // AREA
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   // console.log("*****************")
   // console.log("*****************")
   // console.log("*****************")
@@ -8147,7 +8203,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area", checkSession, is
 }));
 
 // 2.9.24 AJAX GET FOR AREA ASSUMPTIONS
-app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   const project = await Project.findById(projectId);
@@ -8195,7 +8251,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, 
 }));
 
 // Poky: Area Flow Assumptions
-app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const { chatHistory } = req.body; // Expect full chat history array
 
@@ -8828,7 +8884,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/area/ai-helper", isLog
 ));
 
 // AJAX GET FOR HEADCOUNT
-app.get("/api/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit AJAX GET FOR HEadcount")  
   
   const { projectId, scenarioId } = req.params;
@@ -8885,7 +8941,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/headcount", isLogge
 }));
 
 // Ajax get for collaboration category only (for when switching between allocation ratio and target collaboration ratio)
-app.get("/api/user/projects/:projectId/scenarios/:scenarioId/retrieveCollab", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/retrieveCollab", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit retrieve collab")
   const { scenarioId, projectId } = req.params;
     
@@ -8935,7 +8991,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/retrieveCollab", is
 }));
 
 // Ajax GET Category Spaces
-app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpaces/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpaces/:spaceId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit get category spaces")
   const { scenarioId, spaceId } = req.params;
     
@@ -8994,7 +9050,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpaces/:spa
   
 }))
 
-app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpacesSpecial/:spaceId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpacesSpecial/:spaceId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, spaceId, projectId } = req.params;
     
   const scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -9061,7 +9117,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpacesSpeci
 }));
 
 // ASSUMPTIONS
-app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, validateObjectIds, catchAsync(async (req, res) => {
   // console.log("Hit default assumptions")
   const { unit } = req.params;
   const userId = req.user._id; 
@@ -9250,7 +9306,7 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, catchAsync(
   });
 }));
 
-app.put("/user/scenarios/:scenarioId/updateCategoryOrder", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/updateCategoryOrder", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit update category order")
   const {scenarioId} = req.params;
   const { newOrder } = req.body;
@@ -9312,7 +9368,7 @@ app.put("/user/scenarios/:scenarioId/updateCategoryOrder", isLoggedIn, verifyUse
 }));
 
 // ASSUMPTIONS
-app.get("/user/assumptions/:scenarioId/ajax", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/assumptions/:scenarioId/ajax", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const highlightSpace = req.query.highlightSpace;
     const { scenarioId } = req.params;
     // Fetch the default project
@@ -9338,7 +9394,7 @@ app.get("/user/assumptions/:scenarioId/ajax", isLoggedIn, verifyUser, catchAsync
 }));
 
 // Save Assumptions Presets NOT SPACES... that's seperate
-app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.defaultWorkstation) throw new ExpressError('Invalid default workstation', 400);    
   if(!req.body.defaultOffice) throw new ExpressError('Invalid default office', 400);    
   if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);      
@@ -9420,7 +9476,7 @@ app.put("/user/updateAssumptions/:scenarioId", isLoggedIn, verifyUser, catchAsyn
   }
 }));
 
-app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("******************************");
   console.log("Hit planning methodology put");
   console.log("******************************");
@@ -9516,7 +9572,7 @@ app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, v
 
 
 // Update individual seating compositions
-app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   try {
     const { scenarioId } = req.params;
     const { data } = req.body;
@@ -9607,7 +9663,7 @@ app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLogge
   }
 }));
 
-app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.scenario) throw new ExpressError('Invalid scenario', 400);    
   if(!req.body.defaultWorkstation) throw new ExpressError('Invalid default workstation', 400);    
   if(!req.body.defaultOffice) throw new ExpressError('Invalid default office', 400);   
@@ -9759,64 +9815,64 @@ app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async 
   });
 }));
 
-// app.get("/user/assumptions/presets/new", checkSession, isLoggedIn, catchAsync(async (req, res) => {
-//   const user = await User.findById(req.user._id).populate("account");
+app.get("/user/assumptions/presets/new", checkSession, isLoggedIn, catchAsync(async (req, res) => {
+  const user = await User.findById(req.user._id).populate("account");
 
-//   const account = await Company.findById(user.account._id).populate({
-//       path: 'assumptions',
-//       populate: {
-//           path: 'scenarios'
-//       }
-//   });
+  const account = await Company.findById(user.account._id).populate({
+      path: 'assumptions',
+      populate: {
+          path: 'scenarios'
+      }
+  });
 
-//   const allPresets = account.assumptions.scenarios;
+  const allPresets = account.assumptions.scenarios;
 
-//   const sfPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Feet')
-//   const defaultSF = sfPresets.find(preset => preset.master === true)._id
-//   let restOfSFPresets = {};
-//   sfPresets.filter(preset => preset.master === false).forEach(p => {
-//     if (p.category && p.category.length > 0) {
-//       restOfSFPresets[p._id] = `${p.name} (${p.category})`;
-//     } else {
-//       restOfSFPresets[p._id] = p.name; // No category
-//     }
-//   })
+  const sfPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Feet')
+  const defaultSF = sfPresets.find(preset => preset.master === true)._id
+  let restOfSFPresets = {};
+  sfPresets.filter(preset => preset.master === false).forEach(p => {
+    if (p.category && p.category.length > 0) {
+      restOfSFPresets[p._id] = `${p.name} (${p.category})`;
+    } else {
+      restOfSFPresets[p._id] = p.name; // No category
+    }
+  })
   
-//   const smPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Meters')
-//   const defaultSM = smPresets.find(preset => preset.master === true)._id
-//   let restOfSMPresets = {};
-//   smPresets.filter(preset => preset.master === false).forEach(p => {
-//     if (p.category && p.category.length > 0) {
-//       restOfSMPresets[p._id] = `${p.name} (${p.category})`;
-//     } else {
-//       restOfSMPresets[p._id] = p.name; // No category
-//     }
-//   })
+  const smPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Meters')
+  const defaultSM = smPresets.find(preset => preset.master === true)._id
+  let restOfSMPresets = {};
+  smPresets.filter(preset => preset.master === false).forEach(p => {
+    if (p.category && p.category.length > 0) {
+      restOfSMPresets[p._id] = `${p.name} (${p.category})`;
+    } else {
+      restOfSMPresets[p._id] = p.name; // No category
+    }
+  })
   
-//   // Grab preset categories for list
-//   let presetCategories = [];
-//   let noCategory = 0;
-//   allPresets.forEach(p => {
-//       if (p.category && p.category.length > 0) {
-//           if (!presetCategories.includes(p.category)) {
-//               presetCategories.push(p.category);
-//           }
-//       } else {
-//           if (noCategory === 0) {
-//               presetCategories.push("No Category");
-//           }
-//           noCategory += 1;
-//       }
-//   });
+  // Grab preset categories for list
+  let presetCategories = [];
+  let noCategory = 0;
+  allPresets.forEach(p => {
+      if (p.category && p.category.length > 0) {
+          if (!presetCategories.includes(p.category)) {
+              presetCategories.push(p.category);
+          }
+      } else {
+          if (noCategory === 0) {
+              presetCategories.push("No Category");
+          }
+          noCategory += 1;
+      }
+  });
 
-//   res.render("user/presets/new", {
-//     defaultSF,
-//     restOfSFPresets,
-//     defaultSM,
-//     restOfSMPresets,
-//     presetCategories
-//   });
-// }));
+  res.render("user/presets/new", {
+    defaultSF,
+    restOfSFPresets,
+    defaultSM,
+    restOfSMPresets,
+    presetCategories
+  });
+}));
 
 // app.get("/user/assumptions/presets/:scenarioId/retrieve", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
 //   const { scenarioId } = req.params;
@@ -9838,9 +9894,15 @@ app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async 
 // }));
 
 // Details - Preset Page
-app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const highlightSpace = req.query.highlightSpace
   const { scenarioId } = req.params;
+
+  // Validate ObjectId format before querying
+  if (!mongoose.Types.ObjectId.isValid(scenarioId)) {
+    req.flash('error', "Invalid scenario ID format");
+    return res.redirect('/user/presets');
+  }
 
   const scenario = await Scenario.findById(scenarioId).populate("departments");
   if(!scenario) {
@@ -10187,7 +10249,7 @@ app.post("/user/assumptions/presets/new", isLoggedIn, catchAsync(async (req, res
 
 }));
 
-app.put("/user/assumptions/:scenarioId/updateName", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/assumptions/:scenarioId/updateName", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
 
@@ -10201,7 +10263,7 @@ app.put("/user/assumptions/:scenarioId/updateName", isLoggedIn, verifyUser, catc
    res.json({ success: true, message: 'Name updated successfully.' });
 }))
 
-app.put("/user/assumptions/presets/:scenarioId/updatePresetCategory", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/assumptions/presets/:scenarioId/updatePresetCategory", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
 
@@ -10215,7 +10277,7 @@ app.put("/user/assumptions/presets/:scenarioId/updatePresetCategory", isLoggedIn
    res.json({ success: true });
 }))
 
-app.put("/user/projects/:projectId/updateProjectCategory", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/updateProjectCategory", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   try {
     const { projectId } = req.params;
     const { projectCategory } = req.body;
@@ -10292,7 +10354,7 @@ app.put("/user/assumptions/presets/:newDefault/setDefault", isLoggedIn, catchAsy
   res.redirect("/user/assumptions/presets");
 }));
 
-app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
 
@@ -10343,7 +10405,7 @@ app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, verifyUser, catc
 }));
 
 // Add Space to Assumptions / Scenario
-app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, verifyUser, validateSpace, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, validateObjectIds, verifyUser, validateSpace, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
     let scenario = await Scenario.findById(scenarioId);
     const project = await Project.findById(projectId);
@@ -10459,7 +10521,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, v
 }));
 
 // Delete Space from Assumptions
-app.delete("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, catchAsync(spaceFunctions.deleteSpace));
+app.delete("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(spaceFunctions.deleteSpace));
 
 // Search Space Box
 app.get("/searchSpaces/:scenarioId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
@@ -10523,7 +10585,7 @@ app.get("/searchProjects", isLoggedIn, catchAsync(async (req, res) => {
 }));
 
 // GET Specific Space Details
-app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId, spaceId } = req.params;
   let program;
   if (req.query.program) {
@@ -10675,7 +10737,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
 }));
 
 // POST: Add a new attribute to a SPACE SPACE SPACE
-app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/newAttribute", isLoggedIn, verifyUser, catchAsync(async (req, res) => {  
+app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/newAttribute", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {  
   
   const { projectId, scenarioId, spaceId } = req.params;
 
@@ -10703,7 +10765,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/newAtt
 }));
 
 // New Attribute Page
-app.get("/user/projects/:projectId/scenarios/:scenarioId/components/new", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/components/new", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   const project = await Project.findById(projectId)
@@ -10727,7 +10789,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/components/new", checkS
 }))
 
 // POST: Add a new attribute to a SCENARIO SCENARIO SCENARIO
-app.post("/user/projects/:projectId/scenarios/:scenarioId/components", isLoggedIn, verifyUser, upload.array('image'), imageFunctions.processUploadedImages, validateAttribute, catchAsync(async (req, res) => {
+app.post("/user/projects/:projectId/scenarios/:scenarioId/components", isLoggedIn, validateObjectIds, verifyUser, upload.array('image'), imageFunctions.processUploadedImages, validateAttribute, catchAsync(async (req, res) => {
   console.log("Hit post route for attributes for assumptions");
   const { scenarioId, projectId } = req.params;
 
@@ -10786,7 +10848,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/components", isLoggedI
   }
 }));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", isLoggedIn, verifyUser, upload.array('image'), imageFunctions.processUploadedImages, validateAttribute, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", isLoggedIn, validateObjectIds, verifyUser, upload.array('image'), imageFunctions.processUploadedImages, validateAttribute, catchAsync(async (req, res) => {
   console.log("Hit put route for attributes for assumptions");
   console.log("Body: ", req.body)
   const { scenarioId, projectId, componentId } = req.params;
@@ -10882,7 +10944,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId
 }));
 
 // Component Edit Page
-app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId, componentId } = req.params;
 
   const project = await Project.findById(projectId)
@@ -10929,7 +10991,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId
 }));
 
 // AJAX Component Get for Details Modal
-app.get("/user/projects/:projectId/scenarios/:scenarioId/attributes/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/attributes/:attributeId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId, attributeId } = req.params;
   const scenario = await Scenario.findById(scenarioId);
   if (!scenario) {
@@ -10944,7 +11006,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/attributes/:attributeId
 }));
 
 // Get Attribute Info From SCENARIO SCENARIO SCENARIO
-app.get("/api/scenarios/:scenarioId/attributes/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/scenarios/:scenarioId/attributes/:attributeId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, attributeId } = req.params;
 
   // Find the scenario by ID
@@ -10971,7 +11033,7 @@ app.get("/api/scenarios/:scenarioId/attributes/:attributeId", isLoggedIn, verify
 }));
 
 // Get Attribute Info From SPACE SPACE SPACE
-app.get("/api/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/api/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, spaceId, attributeId } = req.params;
 
   // Find the scenario by ID
@@ -11005,7 +11067,7 @@ app.get("/api/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId", is
 }));
 
 // DELETE: Remove attribute from a space
-app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId/delete", isLoggedIn, verifyUser, catchAsync(async (req, res) => {  
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId/delete", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {  
   console.log("Hit delete attribute route")
   
   const { scenarioId, spaceId, attributeId } = req.params;
@@ -11046,7 +11108,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attribu
 }));
 
 // DELETE: Remove attribute from a scenario
-app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, verifyUser, catchAsync(async (req, res) => {  
+app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {  
   console.log("Hit delete attribute route");
   
   const { scenarioId, attributeId } = req.params;
@@ -11091,7 +11153,7 @@ app.delete("/user/scenarios/:scenarioId/components/:attributeId", isLoggedIn, ve
 }));
 
 // PUT: Modify an existing attribute within a space
-app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId", isLoggedIn, verifyUser, validateAttribute, catchAsync(async (req, res) => {  
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attributes/:attributeId", isLoggedIn, validateObjectIds, verifyUser, validateAttribute, catchAsync(async (req, res) => {  
   const { scenarioId, spaceId, attributeId } = req.params;
   
   // Find the scenario by ID
@@ -11122,7 +11184,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attribu
 }));
 
 // Update a specific space
-app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, verifyUser, validateSpace, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, validateObjectIds, verifyUser, validateSpace, catchAsync(async (req, res) => {
   console.log("Hit space put")
   console.log(req.body)
   
@@ -11288,7 +11350,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLog
 }));
 
 // Escalations to Program
-app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/escalations", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/escalations", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.delta) throw new ExpressError('Invalid escalation delta', 400);     
   const { scenarioId, spaceId } = req.params;
   const { delta } = req.body; // expecting a 'delta' in the body which is either 1 or -1
@@ -11373,7 +11435,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/escalat
 
 }));
 
-app.put("/user/projects/:projectId/scenarios/:scenarioId/collaborationAllocation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {  
+app.put("/user/projects/:projectId/scenarios/:scenarioId/collaborationAllocation", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {  
   console.log("HIT COLLAB COMP ROUTE")
   console.log(req.body.data)
   const { projectId, scenarioId } = req.params;
@@ -11457,7 +11519,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/collaborationAllocation
 }));
 
 // Update Collaboration Composition for a space
-app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/collaborationAllocation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/collaborationAllocation", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if(!req.body.composition) throw new ExpressError('Invalid composition', 400);   
   console.log("HIT COLLAB COMP ROUTE")
   console.log(req.body)
@@ -11544,7 +11606,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/collabo
 }));
 
 // Toggle On-by-Default
-app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/toggleOnByDefault", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/toggleOnByDefault", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   
   if (req.body.onByDefault === undefined) {
     throw new ExpressError('Invalid on-by-default', 400);
@@ -11624,7 +11686,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/toggleO
 
 }));
 
-app.get("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -11651,7 +11713,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, 
   res.render("user/occupancyPlanner/survey.ejs", {hasPolicySurvey, scenarioId, currentSelectedPolicy: scenario.policySurvey.policy ? scenario.policySurvey.policy : '', isMasterProject: project.master === true, flow: scenario.flow, projectId: project._id });
 }))
 
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -11735,7 +11797,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn
   }
 }))
 
-app.put("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { shorthand } = req.body;
   const { scenarioId } = req.params;
 
@@ -11773,7 +11835,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner", isLoggedIn, verifyUser, 
   res.json({ status: "success" });
 }))
 
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   const scenario = await Scenario.findById(scenarioId);
@@ -12067,7 +12129,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods
 //////////////////////
 
 //// Beta Distribution
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   
   // Find the master scenario
@@ -12081,7 +12143,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistr
 }))
 
 //// Save Beta Distribution Inputs
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/save", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -12103,7 +12165,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistr
 })) 
 
 //// Calculate Beta Distribution
-app.post("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/calculate", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDistribution/calculate", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   
   console.log("Body: ", req.body);
 
@@ -12160,7 +12222,7 @@ app.post("/user/scenarios/:scenarioId/occupancyPlanner/fullTimeInOffice/betaDist
 ////////////////////// 
 // Peak Attendance
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -12189,7 +12251,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance", isLoggedI
   res.render("user/occupancyPlanner/peakAttendance.ejs", { scenarioId, policySurvey: scenario.policySurvey, planningMethodology: scenario.designAssumptions.planningMethodology });
 }))
 
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("*******************************")
   console.log("Hit save peak attendance inputs")
   const { scenarioId } = req.params;
@@ -12233,7 +12295,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/peakAttendance/save", isLo
 ////////////////////// 
 // Specific Days Only
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("HIT GET EMPLOYEE SEGMENTATION")
   console.log("********************************")
@@ -12275,7 +12337,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
 }))
 
 // Save Assumptions, Return Sharing Ratio
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeSegmentation/save", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("HIT SAVE EMPLOYEE SEGMENTATION")
   console.log("********************************")
@@ -12867,7 +12929,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
 ////////////////////// 
 // Min Days Only
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentation", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("Hit GET: Min Days")
   console.log("********************************")
@@ -12888,7 +12950,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentati
 }))
 
 // Save Assumptions, Return Sharing Ratio
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentation/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentation/save", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("Hit SAVE Min Days Employee Segmentation")
   console.log("********************************")
@@ -13047,7 +13109,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentati
 ////////////////////// 
 // Min Days PLUS Spec Days
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSegmentation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSegmentation", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("Hit GET: Min Days")
   console.log("********************************")
@@ -13080,7 +13142,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/specDaysMinDays/employeeSe
 
 
 // Save Assumptions, Return Sharing Ratio
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employeeSegmentation/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employeeSegmentation/save", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("HIT SAVE EMPLOYEE SEGMENTATION")
   console.log("********************************")
@@ -13937,7 +13999,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employ
 ////////////////////// 
 // Full Employee Choice
 //////////////////////
-app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employeeSegmentation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employeeSegmentation", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("Hit GET: Employee Choice")
   console.log("********************************")
@@ -13957,7 +14019,7 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
   res.render("user/occupancyPlanner/empSeg_empChoice.ejs", { scenarioId, policySurvey: scenario.policySurvey, weightedAverageDays, planningMethodology: scenario.designAssumptions.planningMethodology });
 }))
 
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employeeSegmentation/save", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employeeSegmentation/save", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("********************************")
   console.log("HIT SAVE EMPLOYEE CHOICE")
   console.log("********************************")
@@ -14079,7 +14141,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
 
 
 // Save Policy Variation
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePolicyVariation", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePolicyVariation", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -14101,7 +14163,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePolicyVariation", isLo
 }))
 
 //// Save sharing ratio to scenario object
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -14194,7 +14256,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLogge
 
 //// Save planning show-up to scenario object
 //// Save sharing ratio to scenario object
-app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePlanningShowUp", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePlanningShowUp", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -14301,7 +14363,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePlanningShowUp", isLog
 ///////////////////////
 // Workpoint Stuff
 ///////////////////////
-app.get("/users/scenarios/:scenarioId/grabWorkpointCategories", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get("/users/scenarios/:scenarioId/grabWorkpointCategories", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId } = req.params;
   
   // Find the master scenario
@@ -14341,7 +14403,7 @@ app.get("/users/scenarios/:scenarioId/grabWorkpointCategories", isLoggedIn, veri
   res.json({status: "success", categories})
 }))
 
-app.put("/users/scenarios/:scenarioId/saveWorkpointEfficiencies", isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/users/scenarios/:scenarioId/saveWorkpointEfficiencies", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if (! req.body.data) {
     return res.json({ status: "error", message: "Body not valid" });
   }
@@ -14391,7 +14453,7 @@ app.put("/users/scenarios/:scenarioId/saveWorkpointEfficiencies", isLoggedIn, ve
 // PDF Presentation Exports
 ////////////////////////////
 
-app.get('/users/projects/:projectId/scenarios/:scenarioId/retrieveExportData', isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get('/users/projects/:projectId/scenarios/:scenarioId/retrieveExportData', isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   
   // Find the master scenario
@@ -14670,7 +14732,7 @@ app.get('/users/projects/:projectId/scenarios/:scenarioId/retrieveExportData', i
   res.json({status: "success", data})
 }))
 
-app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit export pdf post")
     // const data  = req.body
     // console.log("Data:")
@@ -14966,7 +15028,7 @@ app.post('/users/projects/:projectId/scenarios/:scenarioId/export-pdf', isLogged
     res.send(pdfBuffer);
 }));
 
-app.post('/user/projects/:projectId/scenarios/:scenarioId/onePager', isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.post('/user/projects/:projectId/scenarios/:scenarioId/onePager', isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   // Fetch project, scenario, and relevant data
@@ -15233,7 +15295,7 @@ app.put("/users/updateReportColor", isLoggedIn, catchAsync(async (req, res) => {
 
 // Custom Chart Builder Functions
 //// Phase 1: Determine validity, chart type, data required
-app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, catchAsync(async (req, res) => {
+app.post('/poky/charts/diagnose/:scenarioId', isLoggedIn, validateObjectIds, catchAsync(async (req, res) => {
   console.log("Hit diagnose chart");
 
   const { apiObject } = req.body;
@@ -15504,7 +15566,7 @@ app.post('/poky/spreadsheet/upload', isLoggedIn, isAdmin, fileStorage.single('fi
 // New Advanced Seating Logic
 /////////////////////////////
 
-app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if (!req.body.categories || !req.body.planningShowUp) {
     return res.json({ status: "error", message: "Body not valid" });
   }
@@ -15657,7 +15719,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
   res.json({status: "success"})
 }))
 
-app.put('/api/scenarios/:scenarioId/updateAllocationTypes', checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put('/api/scenarios/:scenarioId/updateAllocationTypes', checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { scenarioId } = req.params;
     const { changes } = req.body;
     
@@ -15739,7 +15801,7 @@ app.put('/api/scenarios/:scenarioId/updateAllocationTypes', checkSession, isLogg
 );
 
 // Update space compositions (for workpoint allocation)
-app.put('/api/scenarios/:scenarioId/updateCompositions', checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.put('/api/scenarios/:scenarioId/updateCompositions', checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { scenarioId } = req.params;
     const { category, compositions } = req.body;
     
@@ -15825,7 +15887,7 @@ app.put('/api/scenarios/:scenarioId/updateCompositions', checkSession, isLoggedI
 );
 
 // Export Assumptions (Vocon ask)
-app.get('/user/projects/:projectId/scenarios/:scenarioId/export-assumptions', checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
+app.get('/user/projects/:projectId/scenarios/:scenarioId/export-assumptions', checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   try {
     console.log("Hit export assumptions endpoint");
 
