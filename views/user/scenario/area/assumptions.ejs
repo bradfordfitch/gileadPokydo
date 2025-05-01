@@ -1155,7 +1155,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                   <tr >
                                                       <th class="py-0" scope="col"></th>
                                                       <% for(let i = 0; i < meetingRooms.array.length; i++) {%>
-                                                          <% const missing = !(meetingRooms.array[i].composition > 0 && meetingRooms.array[i].composition != null) %>
+                                                          <% const missing = !(meetingRooms.array[i].composition >= 0 && meetingRooms.array[i].composition != null) %>
                                                           <th id="" class="py-0 text-center bottomBorder" scope="col "><a class="h6" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= meetingRooms.array[i]._id %>"><%= meetingRooms.array[i].fullName%> </a> <div id="p" class="lead">(<%= meetingRooms.array[i].seats%> seats per room)</div> <%- missing === true ? "<div id='missingCompWarning-" + meetingRooms.array[i]._id + "' class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '' %> </th>
                                                       <% } %>
                                                   </tr>
@@ -1164,7 +1164,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                   <tr>
                                                       <th class="col-xl-3 col-lg-4 col-md-6" scope="row">% Share of Meeting Room Seats <div class='btn btn-danger btn-md my-1 py-1 <%= (missingMeetingRoomData === false && meetingRoomCompositionTotal != 100) ? 'd-block' : 'd-none' %>' id='warningMeetingRoomCompTotal'>Composition of meeting rooms does not add up to 100%.</div></th>
                                                       <% for(let i = 0; i < meetingRooms.array.length; i++) { %>
-                                                          <% if (meetingRooms.array[i].composition && meetingRooms.array[i].composition > 0) { %>
+                                                          <% if (meetingRooms.array[i].composition && meetingRooms.array[i].composition >= 0) { %>
                                                             <td class="table-active pb-1 leftRightBorder">
                                                             <div class="input-group">
                                                                 <input  space-id="<%= meetingRooms.array[i]._id %>"  id="meetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms.array[i]._id %>][composition]" value="<%= Math.round(meetingRooms.array[i].composition) %>" data-space-id="<%= meetingRooms.array[i]._id %>" class="form-control text-end collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
@@ -1190,7 +1190,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                       <% backupComposition = (100 / meetingRooms.array.length) %>
                                                       <% } %>
                                                       <% for (let i = 0; i < meetingRooms.array.length; i++) {%>
-                                                        <% if (!(meetingRooms.array[i].composition && meetingRooms.array[i].composition > 0)) {%>
+                                                        <% if (!(meetingRooms.array[i].composition && meetingRooms.array[i].composition >= 0)) {%>
                                                             <td id="meetingRoomQty<%= i %>"  class="text-center table-active leftRightBottomBorder"><strong><%= Math.max(1, Math.round(meetingRooms.seatTarget * (backupComposition/100) / meetingRooms.array[i].seats)) %> room<%= meetingRooms.array[i].qty.initialQty === 1 ? '' : 's'%> <%= (meetingRooms.array[i].qty.escalations && meetingRooms.array[i].qty.escalations > 0) ? '+ '+meetingRooms.array[i].qty.escalations+' escalation' : '' %></strong></td>
                                                         <% } else {%>
                                                             <td id="meetingRoomQty<%= i %>"  class="text-center table-active leftRightBottomBorder"><strong><%= Math.max(1, meetingRooms.array[i].qty.initialQty) %> room<%= meetingRooms.array[i].qty.initialQty === 1 ? '' : 's'%> <%= (meetingRooms.array[i].qty.escalations && meetingRooms.array[i].qty.escalations > 0) ? '+ '+meetingRooms.array[i].qty.escalations+' escalation' : '' %></strong></td>
@@ -1232,7 +1232,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                   <tr>
                                                       <th class="py-0" scope="col"></th>
                                                       <% for(let i = 0; i < openCollab.array.length; i++) {%>
-                                                          <% const missing = !(openCollab.array[i].composition > 0 && openCollab.array[i].composition != null) %>
+                                                          <% const missing = !(openCollab.array[i].composition >= 0 && openCollab.array[i].composition != null) %>
                                                           <th id="bottomBorder" class="py-0 text-center" scope="col "> <a class="h6" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= openCollab.array[i]._id %>"><%= openCollab.array[i].fullName%></a> <div id="p" class="lead">(<%= openCollab.array[i].seats%> seats per room)</div> <%- missing === true ? "<div id='missingCompWarning-" + openCollab.array[i]._id + "' class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '' %></th>
                                                       <% } %>
                                                   </tr>
@@ -1241,10 +1241,10 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                   <tr>
                                                       <th class="col-xl-3 col-lg-4 col-md-6" scope="row">% Share of Open Collaboration Seats<div class='btn btn-danger btn-md my-1 py-1 <%= (missingOpenCollabData === false && openCollabCompositionTotal != 100) ? 'd-block' : 'd-none' %>' id='warningOpenCollabCompTotal'>Composition of open collaboration does not add up to 100%.</div></th>
                                                       <% for(let i = 0; i < openCollab.array.length; i++) { %>  
-                                                        <% if (openCollab.array[i].composition && openCollab.array[i].composition > 0) { %>
+                                                        <% if (openCollab.array[i].composition && openCollab.array[i].composition >= 0) { %>
                                                           <td id="leftRightBorder" class="table-active pb-1">
                                                               <div class="input-group">
-                                                              <input type="number" space-id="<%= openCollab.array[i]._id %>" name="spaces[<%= openCollab.array[i]._id %>][composition]" value="<%= openCollab.array.length > 0 ? Math.round(100 / openCollab.array.length) : 0 %>" data-space-id="<%= openCollab.array[i]._id %>" class="form-control text-end collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                                                              <input type="number" space-id="<%= openCollab.array[i]._id %>" name="spaces[<%= openCollab.array[i]._id %>][composition]" value="<%= Math.round(openCollab.array[i].composition) %>" data-space-id="<%= openCollab.array[i]._id %>" class="form-control text-end collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                                                               <span class="input-group-text" id="basic-addon2">%</span>
                                                               </div>
                                                               <p id="openCollabExplainer<%= i %>" class="my-0 halfP text-center"><%= Math.round(openCollab.array[i].composition) %>% of <u>open collaboration seats</u> will be a <%= openCollab.array[i].fullName %></p>
@@ -1268,7 +1268,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                           <% backupOpenComposition = (100 / openCollab.array.length) %>
                                                       <% } %>
                                                       <% for (let i = 0; i < openCollab.array.length; i++) {%>
-                                                          <% if (!(openCollab.array[i].composition && openCollab.array[i].composition > 0)) {%>
+                                                          <% if (!(openCollab.array[i].composition && openCollab.array[i].composition >= 0)) {%>
                                                           <td id="openCollabQty<%= i %>"  class="text-center table-active leftRightBottomBorder"><strong><%= Math.max(1, Math.round(openCollab.seatTarget * (backupOpenComposition/100) / openCollab.array[i].seats)) %> setting<%= openCollab.array[i].qty.initialQty === 1 ? '' : 's'%> <%= (openCollab.array[i].qty.escalations && openCollab.array[i].qty.escalations > 0) ? '+ '+openCollab.array[i].qty.escalations+' escalation' : '' %></strong></td>
                                                           <% } else {%>
                                                           <td id="openCollabQty<%= i %>"  class="text-center table-active leftRightBottomBorder"><strong><%= Math.max(1, openCollab.array[i].qty.initialQty) %> setting<%= openCollab.array[i].qty.initialQty === 1 ? '' : 's'%> <%= (openCollab.array[i].qty.escalations && openCollab.array[i].qty.escalations > 0) ? '+ '+openCollab.array[i].qty.escalations+' escalation' : '' %></strong></td>
@@ -1318,7 +1318,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                 <div class="row">
                                   <div class="col-10 categoryCardHeader" data-bs-toggle="tooltip" data-bs-placement="bottom" title="<%= currentCategoryTotals ? currentCategoryTotals.usableArea.toLocaleString('en-us') : 'N/A' %> USF | <%= currentCategoryTotals ? currentCategoryTotals.netArea.toLocaleString('en-us') : 'N/A' %> NSF">
                                     <span class="h4 m-0 p-0"><%= category.categoryName %> </span> <span id="categoryTotal-<%= category.categoryName %>"><%= currentCategoryTotals ? currentCategoryTotals.rentableArea.toLocaleString("en-us") : 'N/A' %></span>
-                                    <%= shortRentableUnitOfMeasurement %> <span class='btn btn-danger btn-sm m-0 px-1 py-0 missingCollabInfo <%= (category.categoryName === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || missingOpenCollabData === true)) ? "" : 'd-none' %>'>Missing Info</span>
+                                    <%= shortRentableUnitOfMeasurement %> <span class='btn btn-danger btn-sm m-0 px-1 py-0 <%= category.categoryName === "Collaboration" ? 'missingCollabInfo' : '' %>  <%= (category.categoryName === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || missingOpenCollabData === true)) ? "" : 'd-none' %>'>Missing Info</span>
                                   </div>
                                   <div class="col-2 d-flex justify-content-end align-items-center" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Customize Category Color">
                                     <button class="btn btn-light btn-sm customizeColor" type="button" spaceCategory="<%=category.categoryName.replace(/\s+/g, '-')%>" categoryColor="<%= category.color ? category.color : 'none' %>" >

@@ -29,6 +29,8 @@ const myCustomizeColorModal = new bootstrap.Modal(customizeColorModal);
 const categoryRow = document.getElementById("categoryRow");
 const turnedOffCategories = document.getElementById("turnedOffCategoriesColumn");
 
+let planningMethodology = document.getElementById("data").getAttribute("planningMethodology");
+
 // Current State of Certain Inputs (used for preventing blanks)
 let numFloors = document.getElementById("data").getAttribute("numFloors");
 let openCirculation = document.getElementById("data").getAttribute("openCirculation");
@@ -923,6 +925,9 @@ document.addEventListener('DOMContentLoaded', () => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(async () => {
         await updateCollabComposition();
+        setTimeout(async () => {
+          await updateCollabSpacesCard();
+        }, 2000); // 2 second delay before updateCollabSpacesCard runs
       }, 2500); // Adjust the delay as needed
     });
   });
@@ -1155,7 +1160,7 @@ function updateMeetingRoomsTable(meetingRooms, target) {
   headerRow.appendChild(emptyHeaderCell);
 
   meetingRooms.forEach((room, i) => {
-      const missing = !(room.composition > 0 && room.composition != null);
+      const missing = !(room.composition >= 0 && room.composition != null);
       const th = document.createElement('th');
       th.className = 'py-0 text-center bottomBorder';
       th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${room._id}">${room.fullName}</a> <div class="p">(${room.seats} seats per room)</div>` + (missing ? "<div class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '');
@@ -1232,7 +1237,7 @@ function updateOpenCollabTable(openCollab, target) {
     headerRow.appendChild(emptyHeaderCell);
 
     openCollab.forEach((setting, i) => {
-        const missing = !(setting.composition > 0 && setting.composition != null);
+        const missing = !(setting.composition >= 0 && setting.composition != null);
         const th = document.createElement('th');
         th.className = 'py-0 text-center bottomBorder';
         th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${setting._id}">${setting.fullName}</a> <div class="p">(${setting.seats} seats per setting)</div>` + (missing ? "<div class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '');
@@ -1526,6 +1531,9 @@ function updateInputEventListeners() {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(async () => {
         await updateCollabComposition();
+        setTimeout(async () => {
+          await updateCollabSpacesCard();
+        }, 2000); // 2 second delay before updateCollabSpacesCard runs
       }, 2500); // Adjust the delay as needed
     });
   });
@@ -1660,7 +1668,7 @@ function toggleOnByDefault(spaceId) {
 
         if (spaces.noSubcategory && spaces.noSubcategory.length) {
           spaces.noSubcategory.forEach(space => {
-            let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
+            let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
             newOlElement.appendChild(spaceElement);
           });
         }
@@ -1695,7 +1703,7 @@ function toggleOnByDefault(spaceId) {
             }
             spaces.forEach(space => {
               if (space.subcategory.length > 0) {
-                let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
+                let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
                 newOlElement.appendChild(spaceElement);
               }
             })
@@ -1798,7 +1806,7 @@ function toggleOnByDefault(spaceId) {
           })
         }
 
-        let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
+        let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
 
         let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
         olElement = document.getElementById(olId);
@@ -1981,7 +1989,7 @@ function toggleOnByDefault(spaceId) {
   });
 }
 
-function createSpaceElement(space, collaborationAllocation) {
+function createSpaceElement(space, collaborationAllocation, numMeetingRoomsOn = 0, numOpenCollabsOn = 0) {
   let li = document.createElement('li');
   li.className = 'list-group-item justify-content-between align-items-start';
   li.id = `space-${space._id}`;
@@ -2015,37 +2023,46 @@ function createSpaceElement(space, collaborationAllocation) {
                   <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>
                 </div>
               ` : ''}
-              ${space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" ? space.composition != null ? `
-                ${space.composition}% of <u>${space.subcategory} seats</u> will be a${['a', 'e', 'i', 'o', 'u'].includes(space.name[0].toLowerCase()) ? 'n' : ''} ${space.name}
-              ` : `
-                <span class='btn btn-danger btn-sm m-0 p-1'>Missing Composition Info</span>
-              ` : space.usePrimary ? `
-                <span class="allocationDescription">${space.primaryAllocationDescription}</span>
-              ` : `
-                <span class="allocationDescription">${space.alternativeAllocationDescription}</span>
-              `}
+              ${space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" ? 
+                space.composition != null ? 
+                  `${space.composition}% of <u>${space.subcategory} seats</u> will be a${['a', 'e', 'i', 'o', 'u'].includes(space.name[0].toLowerCase()) ? 'n' : ''} ${space.name}` 
+                : 
+                  `<span class='btn btn-danger btn-sm m-0 p-1 missingCompInfo'>Missing Composition Info</span>` 
+              : planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ?
+                  `<span class="allocationDescription">${space.composition}% of ${space.category} workpoints will be a ${space.name}</span>`
+              : space.usePrimary ? 
+                  `<span class="allocationDescription">${space.primaryAllocationDescription}</span>` 
+                : 
+                  `<span class="allocationDescription">${space.alternativeAllocationDescription}</span>`
+              }
             </div>  
             <div class="col-12">
               <!-- Additional Info (hidden initially) -->
               <div class="additional-info">
-                <div class="row">
-                  ${space.usePrimary ? space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0 ? `
-                    <hr class="mt-1 mb-0">
-                    <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.alternativeAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
-                  ` : '' : space.primaryAllocation && space.primaryAllocation.x > 0 && space.primaryAllocation.y > 0 && space.primaryAllocation.allocationUnit.length > 0 ? `
-                    <hr class="mt-1 mb-0">
-                    <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.primaryAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
-                  ` : ''}
-                </div>
+                ${space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio" ? `
+                  <div class="row ${planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? "d-none" : ""}">
+                    ${space.usePrimary ? 
+                      space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0 ? `
+                        <hr class="mt-1 mb-0">
+                        <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.alternativeAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
+                      ` : '' 
+                    : 
+                      space.primaryAllocation && space.primaryAllocation.x > 0 && space.primaryAllocation.y > 0 && space.primaryAllocation.allocationUnit.length > 0 ? `
+                        <hr class="mt-1 mb-0">
+                        <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.primaryAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
+                      ` : ''
+                    }
+                  </div>
+                ` : ''}
                 
                 <a data-bs-toggle="tooltip" title="View Space Details" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}" style="text-decoration: none" class="badge text-bg-secondary">View</a>
                 
-                  
-                <span class="badge btn text-bg-danger removeSpace" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
-                  
-                
+                ${!(space.category === "Collaboration") || !((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)) ? `
+                  <span class="badge btn text-bg-danger removeSpace" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
+                ` : ''}
               </div>
             </div>
+
           </div>  
         </div>  
         <div class="col-3">
@@ -3230,3 +3247,181 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
+
+
+async function updateCollabSpacesCard() {
+  console.log("Updating Collaboration Spaces Card...");
+  try {
+    // Fetch the latest data
+    const response = await fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/retrieveCollab`, {
+      method: 'GET',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+
+    const categorySpaces = await response.json();
+    
+    // Extract spaces from the response
+    const spaces = categorySpaces.spaces;
+    
+    // Update category total if element exists
+    let categoryTotalId = `categoryTotal-${categorySpaces.category.replace(/\s+/g, '-')}`;
+    let categoryTotalElement = document.getElementById(categoryTotalId);
+    if (categoryTotalElement) {
+      categoryTotalElement.innerText = categorySpaces.categoryTotal.toLocaleString("en-us");
+    }
+
+    // Find the list element where spaces will be added
+    let olId = `list-group-${categorySpaces.category.replace(/\s+/g, '-')}`;
+    let olElement = document.getElementById(olId);
+    if (olElement) {
+      olElement.innerHTML = '';
+    }
+    
+    // Iterate through subcategories and their spaces
+    Object.entries(spaces).forEach(([subcategory, spaces]) => {
+      if (subcategory !== 'noSubcategory') {
+        // Create Subcategory Header
+        let newSpaceElement = document.createElement('h5');
+        newSpaceElement.className = 'ms-4 mt-3';
+        newSpaceElement.innerHTML = subcategory;
+        
+        olElement.appendChild(newSpaceElement);
+      }
+      
+      spaces.forEach(space => {
+        console.log(space);
+        const spaceElementId = `space-${space._id}`;
+        
+        let newSpaceElement = document.createElement('li');
+        newSpaceElement.className = 'list-group-item justify-content-between align-items-start';
+        newSpaceElement.id = spaceElementId;
+        
+        newSpaceElement.innerHTML = `
+          <div class="ms-2 me-auto">
+            <div class="row d-flex">
+              <div class="col-9">
+                <div class="row">
+                  <div class="col-12">
+                    <p id="pointNineRem" class="mb-0"><span class="h6 fw-bold">${space.name}</span> ${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? `| ${space.seats} seats` : ''}</p>
+                    ${space.style && space.size.dimensionL && space.size.dimensionW ? `
+                      <div class="additional-info mt-0 mb-1">
+                        <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
+                        <span class="badge text-bg-light">${space.size.dimensionL}x${space.size.dimensionW}</span>
+                      </div>
+                    ` : space.style ? `
+                      <div class="additional-info mt-0 mb-1">
+                        <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
+                      </div>
+                    ` : space.size.dimensionL && space.size.dimensionW ? `
+                      <div class="additional-info mt-0 mb-1">
+                        <span class="badge text-bg-light">${space.size.dimensionL}x${space.size.dimensionW}</span>
+                      </div>
+                    ` : ''}
+                    ${space.category === "Collaboration" && categorySpaces.collaborationAllocation === "Target Collaboration Ratio" ? space.composition != null ? `
+                      ${space.composition}% of <u>${space.subcategory} seats</u> will be a${['a', 'e', 'i', 'o', 'u'].includes(space.name[0].toLowerCase()) ? 'n' : ''} ${space.name}
+                    ` : `
+                      <span class='btn btn-danger btn-sm m-0 p-1'>Missing Composition Info</span>
+                    ` : space.usePrimary ? `
+                      <span class="allocationDescription">${space.primaryAllocationDescription}</span>
+                    ` : `
+                      <span class="allocationDescription">${space.alternativeAllocationDescription}</span>
+                    `}
+                  </div>  
+                  <div class="col-12">
+                    <!-- Additional Info (hidden initially) -->
+                    <div class="additional-info">
+                      <div class="row">
+                        ${space.usePrimary ? space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0 ? `
+                          <hr class="mt-1 mb-0">
+                          <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.alternativeAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
+                        ` : '' : space.primaryAllocation && space.primaryAllocation.x > 0 && space.primaryAllocation.y > 0 && space.primaryAllocation.allocationUnit.length > 0 ? `
+                          <hr class="mt-1 mb-0">
+                          <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.primaryAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
+                        ` : ''}
+                      </div>
+                      
+                      <a data-bs-toggle="tooltip" title="View Space Details" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}" style="text-decoration: none" class="badge text-bg-secondary">View</a>
+                      
+                      ${!(space.category === "Collaboration") || !((space.openEnclosed === "Enclosed" && space.onByDefault === true && categorySpaces.numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && categorySpaces.numOpenCollabsOn === 1)) ? `
+                        <span class="badge btn text-bg-danger removeSpace" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
+                      ` : ''}  
+                      
+                    </div>
+                  </div>
+                </div>  
+              </div>  
+              <div class="col-3">
+                <div class="row align-items-center">
+                  <div class="col-12 badge-container">
+                    <i style="color: #4A90E2" class="fa-solid fa-circle-minus icon-left decrement" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Reduce quantity by 1" data-bs-placement="left"></i>
+                    <span class="badge bg-primary rounded-pill qty-badge" ${Math.abs(space.qty.escalations) > 0 ? 'data-bs-toggle="tooltip"' : ''} title="${space.qty.initialQty} ${space.qty.escalations > 0 ? ' + ' : ' '}${space.qty.escalations} = ${space.finalQty}" data-bs-placement="bottom">Qty: ${space.finalQty}</span>
+                    <i style="color: #4A90E2" class="fa-solid fa-circle-plus icon-right increment" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Increase quantity by 1" data-bs-placement="right"></i>
+                  </div>
+                  <div class="col-12 ">
+                    <span 
+                      class="badge bg-secondary rounded-pill rsf-badge"
+                      data-bs-toggle="tooltip" 
+                      title="${space.usableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "USF" : "USqM"} | ${space.netArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"}" 
+                      data-bs-placement="right">${space.rentableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        
+        olElement.appendChild(newSpaceElement);
+
+        // Add event listeners
+        const decrementButton = newSpaceElement.querySelector('.decrement');
+        if (decrementButton) {
+          decrementButton.addEventListener('click', function() {
+            const spaceId = this.getAttribute('data-space-id');
+            showAlert('Updating quantity...', 'primary', true);
+            updateEscalations(projectId, scenarioId, spaceId, -1);
+          });
+        }
+
+        const incrementButton = newSpaceElement.querySelector('.increment');
+        if (incrementButton) {
+          incrementButton.addEventListener('click', function() {
+            const spaceId = this.getAttribute('data-space-id');
+            showAlert('Updating quantity...', 'primary', true);
+            updateEscalations(projectId, scenarioId, spaceId, 1);
+          });
+        }
+
+        const toggleButton = newSpaceElement.querySelector('.toggleAllocation');
+        if (toggleButton) {
+          toggleButton.addEventListener('click', function() {
+            const spaceId = this.getAttribute('data-space-id');
+            showAlert('Updating allocation...', 'primary', true);
+            togglePrimaryUse(spaceId);
+          });
+        }
+
+        const removeSpace = newSpaceElement.querySelector('.removeSpace');
+        if (removeSpace) {
+          removeSpace.addEventListener('click', function() {
+            const spaceId = this.getAttribute('data-space-id');
+            showAlert('Updating space...', 'primary', true);
+            toggleOnByDefault(spaceId);
+          });
+        }
+      });
+    });
+    
+    return categorySpaces;
+  } catch (error) {
+    console.error('Error updating collaboration spaces card:', error);
+    showAlert('Failed to update spaces. Please try again.', 'danger');
+    throw error;
+  }
+}

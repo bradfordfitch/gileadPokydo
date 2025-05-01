@@ -1242,7 +1242,7 @@ document.addEventListener("DOMContentLoaded", () => {
     console.log("Hit add to workpoints")
     console.log("Category: ", space.category)
     console.log("Space: ", space)
-    if (planningMethodology === "Advanced") {
+    if (planningMethodology === "Advanced" && space.category !== "Collaboration") {
       console.log("Planning methodology is advanced");
       if (show === true) {
         console.log("Show is true");
