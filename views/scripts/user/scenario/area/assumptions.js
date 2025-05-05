@@ -1142,6 +1142,7 @@ function updateLevelOfSharing(value) {
       // Step 2: Fetch updated area data with delay to allow server-side processing
       const areaData = await fetchAreaDataWithDelay();
       updateAreaDisplay(areaData);
+      updateCompositionWarnings(areaData);
       
       // Step 3: Get space info
       const categorySpaces = await fetchSpaceInfo(spaceId);
@@ -1323,7 +1324,7 @@ function updateLevelOfSharing(value) {
     // Add spaces with no subcategory
     if (spaces.noSubcategory && spaces.noSubcategory.length) {
       spaces.noSubcategory.forEach(spaceItem => {
-        let spaceElement = createSpaceElement(spaceItem, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabOn);
+        let spaceElement = createSpaceElement(spaceItem, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
         newOlElement.appendChild(spaceElement);
       });
     }
@@ -1336,7 +1337,7 @@ function updateLevelOfSharing(value) {
   }
   
   // Helper to add spaces with subcategories
-  function addSpacesWithSubcategories(olElement, spaces, collaborationAllocation, numMeetingRoomsOn, numOpenCollabOn) {
+  function addSpacesWithSubcategories(olElement, spaces, collaborationAllocation, numMeetingRoomsOn, numOpenCollabsOn) {
     // Check if any spaces have subcategories
     let hasSubcategories = false;
     Object.keys(spaces).forEach(key => {
@@ -1362,7 +1363,7 @@ function updateLevelOfSharing(value) {
         
         spacesArray.forEach(spaceItem => {
           if (spaceItem.subcategory && spaceItem.subcategory.length > 0) {
-            let spaceElement = createSpaceElement(spaceItem, collaborationAllocation);
+            let spaceElement = createSpaceElement(spaceItem, collaborationAllocation, numMeetingRoomsOn, numOpenCollabsOn);
             olElement.appendChild(spaceElement);
           }
         });
@@ -1426,7 +1427,7 @@ function updateLevelOfSharing(value) {
     addTurnedOffSpacesToCard(categorySpaces);
     
     // Add the space to the category list
-    let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation);
+    let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
     let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
     let olElement = document.getElementById(olId);
     olElement.appendChild(spaceElement);
@@ -1636,146 +1637,6 @@ function updateLevelOfSharing(value) {
 
 // END New (4/8/25) - Remove Space From Scenario
 
-  function createSpaceElement(space, collaborationAllocation, numMeetingRoomsOn = 0, numOpenCollabsOn = 0) {
-    let li = document.createElement('li');
-    li.className = 'list-group-item justify-content-between align-items-start';
-    li.id = `space-${space._id}`;
-  
-    li.setAttribute("data-category", `${space.category.replace(/\s+/g, '-')}`)
-  
-    if (space.subcategory.length > 0) {  
-      li.setAttribute("data-subcategory", `${space.subcategory.replace(/\s+/g, '-')}`)  
-    } else {
-      li.setAttribute("data-subcategory", `noSubcategory`)  
-    }
-    
-    li.innerHTML = `
-      <div class="ms-2 me-auto">
-        <div class="row d-flex">
-          <div class="col-9">
-            <div class="row">
-              <div class="col-12">
-                <p id="pointNineRem" class="mb-0"><span class="h6 fw-bold">${space.name}</span> ${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? `| ${space.seats} seats` : ''}</p>
-                ${space.style && space.size.dimension ? `
-                  <div class="additional-info mt-0 mb-1">
-                    <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
-                    <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>
-                  </div>
-                ` : space.style ? `
-                  <div class="additional-info mt-0 mb-1">
-                    <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
-                  </div>
-                ` : space.size.dimension ? `
-                  <div class="additional-info mt-0 mb-1">
-                    <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>
-                  </div>
-                ` : ''}
-                ${space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" ? 
-                  space.composition != null ? 
-                    `${space.composition}% of <u>${space.subcategory} seats</u> will be a${['a', 'e', 'i', 'o', 'u'].includes(space.name[0].toLowerCase()) ? 'n' : ''} ${space.name}` 
-                  : 
-                    `<span class='btn btn-danger btn-sm m-0 p-1 missingCompInfo'>Missing Composition Info</span>` 
-                : planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ?
-                    `<span class="allocationDescription">${space.composition}% of ${space.category} workpoints will be a ${space.name}</span>`
-                : space.usePrimary ? 
-                    `<span class="allocationDescription">${space.primaryAllocationDescription}</span>` 
-                  : 
-                    `<span class="allocationDescription">${space.alternativeAllocationDescription}</span>`
-                }
-              </div>  
-              <div class="col-12">
-                <!-- Additional Info (hidden initially) -->
-                <div class="additional-info">
-                  ${space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio" ? `
-                    <div class="row ${planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? "d-none" : ""}">
-                      ${space.usePrimary ? 
-                        space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0 ? `
-                          <hr class="mt-1 mb-0">
-                          <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.alternativeAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
-                        ` : '' 
-                      : 
-                        space.primaryAllocation && space.primaryAllocation.x > 0 && space.primaryAllocation.y > 0 && space.primaryAllocation.allocationUnit.length > 0 ? `
-                          <hr class="mt-1 mb-0">
-                          <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.primaryAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
-                        ` : ''
-                      }
-                    </div>
-                  ` : ''}
-                  
-                  <a data-bs-toggle="tooltip" title="View Space Details" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}" style="text-decoration: none" class="badge text-bg-secondary">View</a>
-                  
-                  ${!(space.category === "Collaboration") || !((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)) ? `
-                    <span class="badge btn text-bg-danger removeSpace" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
-                  ` : ''}
-                </div>
-              </div>
-            </div>  
-          </div>  
-          <div class="col-3">
-            <div class="row align-items-center">
-              <div class="col-12 badge-container">
-                <i style="color: #4A90E2" class="fa-solid fa-circle-minus icon-left decrement" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Reduce quantity by 1" data-bs-placement="left"></i>
-                <span class="badge bg-primary rounded-pill qty-badge" ${Math.abs(space.qty.escalations) > 0 ? 'data-bs-toggle="tooltip"' : ''} title="${space.qty.initialQty} ${space.qty.escalations > 0 ? ' + ' : ' '}${space.qty.escalations} = ${space.finalQty}" data-bs-placement="bottom">Qty: ${space.finalQty}</span>
-                <i style="color: #4A90E2" class="fa-solid fa-circle-plus icon-right increment" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Increase quantity by 1" data-bs-placement="right"></i>
-              </div>
-              <div class="col-12 ">
-                <span 
-                class="badge bg-secondary rounded-pill rsf-badge"
-                data-bs-toggle="tooltip" 
-                title="${space.usableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "USF" : "USqM"} | ${space.netArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"}" 
-                data-bs-placement="right">${space.rentableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    `
-    
-    // Attach decrement button event listener
-    const decrementButton = li.querySelector('.decrement');
-    if (decrementButton) {
-        decrementButton.addEventListener('click', function() {
-            const spaceId = this.getAttribute('data-space-id');
-            showAlert('Updating quantity...', 'primary', true);
-            updateEscalations(projectId, scenarioId, spaceId, -1);
-        });
-    }
-  
-    // Attach increment button event listener
-    const incrementButton = li.querySelector('.increment');
-    if (incrementButton) {
-        incrementButton.addEventListener('click', function() {
-            const spaceId = this.getAttribute('data-space-id');
-            showAlert('Updating quantity...', 'primary', true);
-            updateEscalations(projectId, scenarioId, spaceId, 1);
-        });
-    }
-  
-    // Attach toggle button event listener
-    const toggleButton = li.querySelector('.toggleAllocation');
-    if (toggleButton) {
-        toggleButton.addEventListener('click', function() {
-            const spaceId = this.getAttribute('data-space-id');
-            showAlert('Updating allocation...', 'primary', true);
-            togglePrimaryUse(spaceId);
-        });
-    }
-  
-    // Attach remove space event listener
-    const removeSpaceButton = li.querySelector('.removeSpace');
-    if (removeSpaceButton) {
-      removeSpaceButton.addEventListener('click', function() {
-            const spaceId = this.getAttribute('data-space-id');
-            
-            toggleOnByDefault(spaceId);
-        });
-    }
-  
-    return li;
-  }
-
-
   // Space Quantity Escalations
   function updateEscalations(projectId, scenarioId, spaceId, delta) {
     if (!beginOperation()) {
@@ -1869,92 +1730,7 @@ function updateLevelOfSharing(value) {
       
       collaborationAllocation = areaData.collaborationAllocation;
 
-      if (collaborationAllocation === "Target Collaboration Ratio") {
-        // Now we make the AJAX call to the PUT endpoint.
-          
-          let meetingRoomCompTotal = 0;
-          let openCollabCompTotal = 0;
-
-          // Collab Stuff
-          //// Meeting Rooms 
-          let allMeetingHasComposition = true;
-          areaData.meetingRooms.array.forEach((meetingRoom, index) => {
-            meetingRoomCompTotal += meetingRoom.composition
-            const explainerElement = document.getElementById(`meetingRoomExplainer${index}`);
-            const qtyElement = document.getElementById(`meetingRoomQty${index}`);
-            if (meetingRoom.composition != null) {
-              if (explainerElement && qtyElement) {
-                explainerElement.textContent = `${meetingRoom.composition}% of meeting room seats will be a ${meetingRoom.fullName}`;
-                qtyElement.textContent = `${Math.max(1, meetingRoom.qty.initialQty)} room${meetingRoom.qty.initialQty === 1 ? '' : 's'} ${(meetingRoom.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+meetingRoom.qty.escalations+' escalation' : ''}`;
-              }
-            } else {
-              allMeetingHasComposition = false;
-            }
-            
-            const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
-            
-            if (meetingRoomCompTotal != 100) {
-              // If the total composition does not add up to 100%, show the warning and update its message
-              warningMeetingRoomCompTotal.classList.add('d-block');
-              warningMeetingRoomCompTotal.classList.remove('d-none');
-              warningMeetingRoomCompTotal.textContent = `Composition of meeting rooms does not add up to 100%. Currently: ${meetingRoomCompTotal}%`;
-            } else {
-              // If the total composition equals 100%, hide the warning
-              warningMeetingRoomCompTotal.classList.remove('d-block');
-              warningMeetingRoomCompTotal.classList.add('d-none');
-            }
-            
-          });
-
-          //// Open Collaboration
-          const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps')
-          if (allMeetingHasComposition === false) {
-            warningMeetingRoomComps.classList.add('d-block');
-            warningMeetingRoomComps.classList.remove('d-none');
-          } else {
-            warningMeetingRoomComps.classList.add('d-none');
-            warningMeetingRoomComps.classList.remove('d-block');
-          }
-
-        
-          let allOpenHasComposition = true;
-          areaData.openCollab.array.forEach((openCollab, index) => {
-            openCollabCompTotal += openCollab.composition
-            const explainerElement = document.getElementById(`openCollabExplainer${index}`);
-            const qtyElement = document.getElementById(`openCollabQty${index}`);
-            if (openCollab.composition != null) {
-              if (explainerElement && qtyElement) {
-                explainerElement.textContent = `${openCollab.composition}% of meeting room seats will be a ${openCollab.fullName}`;
-                qtyElement.textContent = `${Math.max(1, openCollab.qty.initialQty)} room${openCollab.qty.initialQty === 1 ? '' : 's'} ${(openCollab.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+openCollab.qty.escalations+' escalation' : ''}`;
-              } 
-            } else {
-              allOpenHasComposition = false;
-            }
-            
-            const warningMeetingOpenCollabTotal = document.getElementById('warningOpenCollabCompTotal')
-            
-            if (openCollabCompTotal != 100) {
-              // If the total composition does not add up to 100%, show the warning and update its message
-              warningMeetingOpenCollabTotal.classList.add('d-block');
-              warningMeetingOpenCollabTotal.classList.remove('d-none');
-              warningMeetingOpenCollabTotal.textContent = `Composition of open collaboration does not add up to 100%. Currently: ${openCollabCompTotal}%`;
-            } else {
-              // If the total composition equals 100%, hide the warning
-              warningMeetingOpenCollabTotal.classList.remove('d-block');
-              warningMeetingOpenCollabTotal.classList.add('d-none');
-            }
-          });
-          
-          const warningOpenCollabComps = document.getElementById('warningOpenCollabComps')
-          if (allOpenHasComposition === false) {
-            warningOpenCollabComps.classList.add('d-block');
-            warningOpenCollabComps.classList.remove('d-none');
-          } else {
-            warningOpenCollabComps.classList.add('d-none');
-            warningOpenCollabComps.classList.remove('d-block');
-          }
-      }
-
+      updateCompositionWarnings(areaData);
     })
     .then(data => {
         // Optional: process or log the first GET request data
@@ -2081,104 +1857,7 @@ function updateLevelOfSharing(value) {
 
       document.getElementById('projectedHeadcountDisplay').textContent = `${areaData.dynamicHeadcount} people | ${areaData.totalSeats} Seats`;
       
-      let meetingRoomCompTotal = 0;
-      let openCollabCompTotal = 0;
-
-      // Collab Stuff
-      //// Meeting Rooms 
-      let allMeetingHasComposition = true;
-      areaData.meetingRooms.array.forEach((meetingRoom, index) => {
-        meetingRoomCompTotal += meetingRoom.composition
-        const explainerElement = document.getElementById(`meetingRoomExplainer${index}`);
-        const qtyElement = document.getElementById(`meetingRoomQty${index}`);
-        if (meetingRoom.composition != null) {
-          if (explainerElement && qtyElement) {
-            explainerElement.textContent = `${meetingRoom.composition}% of meeting room seats will be a ${meetingRoom.fullName}`;
-            qtyElement.textContent = `${Math.max(1, meetingRoom.qty.initialQty)} room${meetingRoom.qty.initialQty === 1 ? '' : 's'} ${(meetingRoom.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+meetingRoom.qty.escalations+' escalation' : ''}`;
-          }
-        } else {
-          allMeetingHasComposition = false;
-        }
-        
-        const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
-        
-        if (meetingRoomCompTotal != 100) {
-          // If the total composition does not add up to 100%, show the warning and update its message
-          warningMeetingRoomCompTotal.classList.add('d-block');
-          warningMeetingRoomCompTotal.classList.remove('d-none');
-          warningMeetingRoomCompTotal.textContent = `Composition of meeting rooms does not add up to 100%. Currently: ${meetingRoomCompTotal}%`;
-        } else {
-          // If the total composition equals 100%, hide the warning
-          warningMeetingRoomCompTotal.classList.remove('d-block');
-          warningMeetingRoomCompTotal.classList.add('d-none');
-        }
-        
-      });
-
-      //// Open Collaboration
-      const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps')
-      if (allMeetingHasComposition === false) {
-        warningMeetingRoomComps.classList.add('d-block');
-        warningMeetingRoomComps.classList.remove('d-none');
-      } else {
-        warningMeetingRoomComps.classList.add('d-none');
-        warningMeetingRoomComps.classList.remove('d-block');
-      }
-
-    
-      let allOpenHasComposition = true;
-      areaData.openCollab.array.forEach((openCollab, index) => {
-        openCollabCompTotal += openCollab.composition
-        const explainerElement = document.getElementById(`openCollabExplainer${index}`);
-        const qtyElement = document.getElementById(`openCollabQty${index}`);
-        if (openCollab.composition != null) {
-          if (explainerElement && qtyElement) {
-            explainerElement.textContent = `${openCollab.composition}% of meeting room seats will be a ${openCollab.fullName}`;
-            qtyElement.textContent = `${Math.max(1, openCollab.qty.initialQty)} room${openCollab.qty.initialQty === 1 ? '' : 's'} ${(openCollab.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+openCollab.qty.escalations+' escalation' : ''}`;
-          } 
-        } else {
-          allOpenHasComposition = false;
-        }
-        
-        const warningMeetingOpenCollabTotal = document.getElementById('warningOpenCollabCompTotal')
-        
-        if (openCollabCompTotal != 100) {
-          // If the total composition does not add up to 100%, show the warning and update its message
-          warningMeetingOpenCollabTotal.classList.add('d-block');
-          warningMeetingOpenCollabTotal.classList.remove('d-none');
-          warningMeetingOpenCollabTotal.textContent = `Composition of open collaboration does not add up to 100%. Currently: ${openCollabCompTotal}%`;
-        } else {
-          // If the total composition equals 100%, hide the warning
-          warningMeetingOpenCollabTotal.classList.remove('d-block');
-          warningMeetingOpenCollabTotal.classList.add('d-none');
-        }
-      });
-      
-      const warningOpenCollabComps = document.getElementById('warningOpenCollabComps')
-      if (allOpenHasComposition === false) {
-        warningOpenCollabComps.classList.add('d-block');
-        warningOpenCollabComps.classList.remove('d-none');
-      } else {
-        warningOpenCollabComps.classList.add('d-none');
-        warningOpenCollabComps.classList.remove('d-block');
-      }
-
-      console.log("all open has composition: ",allOpenHasComposition)
-      console.log("all meeting has composition: ",allMeetingHasComposition)
-
-      if (allOpenHasComposition === true && allMeetingHasComposition === true ) {
-        console.log("Hiding stuff")
-        const missingInfobadge = document.querySelector('.missingCollabInfo')
-        if (openCollabCompTotal === 100 && meetingRoomCompTotal === 100) {
-          missingInfobadge.classList.add('d-none')
-          document.querySelectorAll('.missingCompInfo').forEach(badge => {
-            badge.classList.add('d-none');
-          })
-        } else {
-          missingInfobadge.classList.remove('d-none')
-          missingInfobadge.innerText = "Not fully allocated"
-        }
-      }
+      updateCompositionWarnings(areaData);
 
     })
     .then(data => {
@@ -2362,133 +2041,7 @@ function updateLevelOfSharing(value) {
 
       document.getElementById('projectedHeadcountDisplay').textContent = `${areaData.dynamicHeadcount} people | ${areaData.totalSeats} Seats`;
       
-      let meetingRoomCompTotal = 0;
-      let openCollabCompTotal = 0;
-
-      // Collab Stuff
-      //// Meeting Rooms 
-      let allMeetingHasComposition = true;
-      areaData.meetingRooms.array.forEach((meetingRoom, index) => {
-        meetingRoomCompTotal += meetingRoom.composition
-        const explainerElement = document.getElementById(`meetingRoomExplainer${index}`);
-        const qtyElement = document.getElementById(`meetingRoomQty${index}`);
-        console.log("meeting room composition:", meetingRoom.composition)
-        if (meetingRoom.composition != null && meetingRoom.composition > 0) {
-          if (explainerElement && qtyElement) {
-            explainerElement.textContent = `${meetingRoom.composition}% of meeting room seats will be a ${meetingRoom.fullName}`;
-            qtyElement.textContent = `${Math.max(1, meetingRoom.qty.initialQty)} room${meetingRoom.qty.initialQty === 1 ? '' : 's'} ${(meetingRoom.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+meetingRoom.qty.escalations+' escalation' : ''}`;
-          }
-        } else {
-          allMeetingHasComposition = false;
-        }
-        
-        const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
-        
-        if (meetingRoomCompTotal != 100) {
-          // If the total composition does not add up to 100%, show the warning and update its message
-          warningMeetingRoomCompTotal.classList.add('d-block');
-          warningMeetingRoomCompTotal.classList.remove('d-none');
-          warningMeetingRoomCompTotal.textContent = `Composition of meeting rooms does not add up to 100%. Currently: ${meetingRoomCompTotal}%`;
-        } else {
-          // If the total composition equals 100%, hide the warning
-          warningMeetingRoomCompTotal.classList.remove('d-block');
-          warningMeetingRoomCompTotal.classList.add('d-none');
-        }
-        
-      });
-
-      //// Open Collaboration
-      const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps')
-      if (allMeetingHasComposition === false) {
-        warningMeetingRoomComps.classList.add('d-block');
-        warningMeetingRoomComps.classList.remove('d-none');
-      } else {
-        warningMeetingRoomComps.classList.add('d-none');
-        warningMeetingRoomComps.classList.remove('d-block');
-      }
-
-    
-      let allOpenHasComposition = true;
-      areaData.openCollab.array.forEach((openCollab, index) => {
-        openCollabCompTotal += openCollab.composition
-        const explainerElement = document.getElementById(`openCollabExplainer${index}`);
-        const qtyElement = document.getElementById(`openCollabQty${index}`);
-        if (openCollab.composition != null && openCollab.composition > 0) {
-          if (explainerElement && qtyElement) {
-            explainerElement.textContent = `${openCollab.composition}% of meeting room seats will be a ${openCollab.fullName}`;
-            qtyElement.textContent = `${Math.max(1, openCollab.qty.initialQty)} room${openCollab.qty.initialQty === 1 ? '' : 's'} ${(openCollab.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+openCollab.qty.escalations+' escalation' : ''}`;
-          } 
-        } else {
-          allOpenHasComposition = false;
-        }
-        
-        const warningMeetingOpenCollabTotal = document.getElementById('warningOpenCollabCompTotal')
-        
-        if (openCollabCompTotal != 100) {
-          // If the total composition does not add up to 100%, show the warning and update its message
-          warningMeetingOpenCollabTotal.classList.add('d-block');
-          warningMeetingOpenCollabTotal.classList.remove('d-none');
-          warningMeetingOpenCollabTotal.textContent = `Composition of open collaboration does not add up to 100%. Currently: ${openCollabCompTotal}%`;
-        } else {
-          // If the total composition equals 100%, hide the warning
-          warningMeetingOpenCollabTotal.classList.remove('d-block');
-          warningMeetingOpenCollabTotal.classList.add('d-none');
-        }
-      });
-      
-      const warningOpenCollabComps = document.getElementById('warningOpenCollabComps')
-      if (allOpenHasComposition === false) {
-        warningOpenCollabComps.classList.add('d-block');
-        warningOpenCollabComps.classList.remove('d-none');
-      } else {
-        warningOpenCollabComps.classList.add('d-none');
-        warningOpenCollabComps.classList.remove('d-block');
-      }
-
-      // console.log("all open has composition: ",allOpenHasComposition)
-      // console.log("all meeting has composition: ",allMeetingHasComposition) 
-
-      // Remove "Missing Composition" buttons for meetingRooms with composition
-      areaData.meetingRooms.array.forEach((meetingRoom) => {
-        if (meetingRoom.composition != null && meetingRoom.composition > 0) { // Check if the meetingRoom has a composition
-          const missingCompBtn = document.getElementById(`missingCompWarning-${meetingRoom._id}`);
-          if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
-        }
-      });
-
-      // Remove "Missing Composition" buttons for openCollab spaces with composition
-      areaData.openCollab.array.forEach((openCollab) => {
-        if (openCollab.composition != null && openCollab.composition > 0 ) { // Check if the openCollab space has a composition
-          const missingCompBtn = document.getElementById(`missingCompWarning-${openCollab._id}`);
-          if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
-        }
-      });
-      // Don't forget to add event listeners !!!!!!!!!!!!!!!!!
-
-      if (allOpenHasComposition === true && allMeetingHasComposition === true ) {
-        console.log("Hiding stuff")
-        const missingInfobadge = document.querySelector('.missingCollabInfo')
-        if (openCollabCompTotal === 100 && meetingRoomCompTotal === 100) {
-          missingInfobadge.classList.add('d-none')
-          document.querySelectorAll('.missingCompInfo').forEach(badge => {
-            badge.classList.add('d-none');
-          })
-        } else {
-          missingInfobadge.classList.remove('d-none')
-          missingInfobadge.innerText = "Not fully allocated"
-        }
-      }
-
-      if (areaData.collaborationAllocation === "Allocation Ratio") {
-        const missingInfobadge = document.querySelector('.missingCollabInfo')
-        missingInfobadge.classList.add('d-none')
-        document.querySelectorAll('.missingCompInfo').forEach(badge => {
-          badge.classList.add('d-none');
-        })
-      }
-    
-      const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
-      const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+      updateCompositionWarnings(areaData);
 
       showAlert(`Collaboration composition updated`, 'success');
     })
@@ -2525,7 +2078,7 @@ function updateLevelOfSharing(value) {
         const missing = !(room.composition >= 0 && room.composition != null);
         const th = document.createElement('th');
         th.className = 'py-0 text-center bottomBorder';
-        th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${room._id}">${room.fullName}</a> <div class="p">(${room.seats} seats per room)</div>` + (missing ? "<div class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '');
+        th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${room._id}">${room.fullName}</a> <div class="p">(${room.seats} seats per room)</div>` + (missing ? `<div class='btn btn-danger btn-sm my-1 py-1' id="missingCompWarning-${room._id}">Missing Composition</div>` : '');
         headerRow.appendChild(th);
     });
     thead.appendChild(headerRow);
@@ -2549,7 +2102,7 @@ function updateLevelOfSharing(value) {
     const qtyRow = document.createElement('tr');
     qtyRow.appendChild(createFirstColumnRow('Resulting Quantity of Rooms'));
 
-    let backupComposition = missingMeetingRoomData ? (100 / meetingRooms.array.length) : 0;
+    let backupComposition = 0;
 
     meetingRooms.array.forEach((room, i) => {
         const compositionTd = document.createElement('td');
@@ -2602,7 +2155,7 @@ function updateLevelOfSharing(value) {
           const missing = !(setting.composition >= 0 && setting.composition != null);
           const th = document.createElement('th');
           th.className = 'py-0 text-center bottomBorder';
-          th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${setting._id}">${setting.fullName}</a> <div class="p">(${setting.seats} seats per setting)</div>` + (missing ? "<div class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '');
+          th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${setting._id}">${setting.fullName}</a> <div class="p">(${setting.seats} seats per setting)</div>` + (missing ? `<div class='btn btn-danger btn-sm my-1 py-1' id="missingCompWarning-${setting._id}">Missing Composition</div>` : '');
           headerRow.appendChild(th);
       });
       thead.appendChild(headerRow);
@@ -2626,7 +2179,7 @@ function updateLevelOfSharing(value) {
       const qtyRow = document.createElement('tr');
       qtyRow.appendChild(createFirstColumnRow('Resulting Quantity of Settings'));
 
-      let backupComposition = missingOpenCollabData ? (100 / openCollab.array.length) : 0;
+      let backupComposition = 0;
 
       openCollab.array.forEach((setting, i) => {
           const compositionTd = document.createElement('td');
@@ -2845,90 +2398,7 @@ function updateLevelOfSharing(value) {
         
         collaborationAllocation = areaData.collaborationAllocation;
 
-        if (collaborationAllocation === "Target Collaboration Ratio") {
-
-          let meetingRoomCompTotal = 0;
-          let openCollabCompTotal = 0;
-
-          // Collab Stuff
-          //// Meeting Rooms 
-          let allMeetingHasComposition = true;
-          areaData.meetingRooms.array.forEach((meetingRoom, index) => {
-            meetingRoomCompTotal += meetingRoom.composition
-            const explainerElement = document.getElementById(`meetingRoomExplainer${index}`);
-            const qtyElement = document.getElementById(`meetingRoomQty${index}`);
-            if (meetingRoom.composition != null) {
-              if (explainerElement && qtyElement) {
-                explainerElement.textContent = `${meetingRoom.composition}% of meeting room seats will be a ${meetingRoom.fullName}`;
-                qtyElement.textContent = `${Math.max(1, meetingRoom.qty.initialQty)} room${meetingRoom.qty.initialQty === 1 ? '' : 's'} ${(meetingRoom.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+meetingRoom.qty.escalations+' escalation' : ''}`;
-              }
-            } else {
-              allMeetingHasComposition = false;
-            }
-            
-            const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
-            
-            if (meetingRoomCompTotal != 100) {
-              // If the total composition does not add up to 100%, show the warning and update its message
-              warningMeetingRoomCompTotal.classList.add('d-block');
-              warningMeetingRoomCompTotal.classList.remove('d-none');
-              warningMeetingRoomCompTotal.textContent = `Composition of meeting rooms does not add up to 100%. Currently: ${meetingRoomCompTotal}%`;
-            } else {
-              // If the total composition equals 100%, hide the warning
-              warningMeetingRoomCompTotal.classList.remove('d-block');
-              warningMeetingRoomCompTotal.classList.add('d-none');
-            }
-            
-          });
-
-          //// Open Collaboration
-          const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps')
-          if (allMeetingHasComposition === false) {
-            warningMeetingRoomComps.classList.add('d-block');
-            warningMeetingRoomComps.classList.remove('d-none');
-          } else {
-            warningMeetingRoomComps.classList.add('d-none');
-            warningMeetingRoomComps.classList.remove('d-block');
-          }
-
-        
-          let allOpenHasComposition = true;
-          areaData.openCollab.array.forEach((openCollab, index) => {
-            openCollabCompTotal += openCollab.composition
-            const explainerElement = document.getElementById(`openCollabExplainer${index}`);
-            const qtyElement = document.getElementById(`openCollabQty${index}`);
-            if (openCollab.composition != null) {
-              if (explainerElement && qtyElement) {
-                explainerElement.textContent = `${openCollab.composition}% of open collaboration seats will be a ${openCollab.fullName}`;
-                qtyElement.textContent = `${Math.max(1, openCollab.qty.initialQty)} room${openCollab.qty.initialQty === 1 ? '' : 's'} ${(openCollab.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+openCollab.qty.escalations+' escalation' : ''}`;
-              } 
-            } else {
-              allOpenHasComposition = false;
-            }
-            
-            const warningMeetingOpenCollabTotal = document.getElementById('warningOpenCollabCompTotal')
-            
-            if (openCollabCompTotal != 100) {
-              // If the total composition does not add up to 100%, show the warning and update its message
-              warningMeetingOpenCollabTotal.classList.add('d-block');
-              warningMeetingOpenCollabTotal.classList.remove('d-none');
-              warningMeetingOpenCollabTotal.textContent = `Composition of open collaboration does not add up to 100%. Currently: ${openCollabCompTotal}%`;
-            } else {
-              // If the total composition equals 100%, hide the warning
-              warningMeetingOpenCollabTotal.classList.remove('d-block');
-              warningMeetingOpenCollabTotal.classList.add('d-none');
-            }
-          });
-          
-          const warningOpenCollabComps = document.getElementById('warningOpenCollabComps')
-          if (allOpenHasComposition === false) {
-            warningOpenCollabComps.classList.add('d-block');
-            warningOpenCollabComps.classList.remove('d-none');
-          } else {
-            warningOpenCollabComps.classList.add('d-none');
-            warningOpenCollabComps.classList.remove('d-block');
-          }
-        } 
+        updateCompositionWarnings(areaData); 
 
         let selector;
         let categoryTotals = {}
@@ -3012,138 +2482,16 @@ function updateLevelOfSharing(value) {
       Object.entries(spaces).forEach(([subcategory, spaces]) => {
         if (subcategory !== 'noSubcategory'){
           // Create Subcategory Header
-          let newSpaceElement = document.createElement('h5');
-          newSpaceElement.className = 'ms-4 mt-3';
-          newSpaceElement.innerHTML = subcategory
+          let subcategoryHeader = document.createElement('h5');
+          subcategoryHeader.className = 'ms-4 mt-3';
+          subcategoryHeader.innerHTML = subcategory
           
-          olElement.appendChild(newSpaceElement);
+          olElement.appendChild(subcategoryHeader);
         }
-        spaces.forEach(space => {
-          console.log(space)
-          const spaceElementId = `space-${space._id}`
-          
-          // let spaceElement = document.getElementById(spaceElementId);
-          // if (spaceElement) {
-          //   spaceElement.parentNode.removeChild(spaceElement);
-          // }
-        
-          let newSpaceElement = document.createElement('li');
-          newSpaceElement.className = 'list-group-item justify-content-between align-items-start';
-          newSpaceElement.id = spaceElementId;
-          
-          newSpaceElement.innerHTML = `
-              <div class="ms-2 me-auto">
-              <div class="row d-flex">
-                <div class="col-9">
-                  <div class="row">
-                    <div class="col-12">
-                      <p id="pointNineRem" class="mb-0"><span class="h6 fw-bold">${space.name}</span> ${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? `| ${space.seats} seats` : ''}</p>
-                      ${space.style && space.size.dimensionL && space.size.dimensionW ? `
-                        <div class="additional-info mt-0 mb-1">
-                          <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
-                          <span class="badge text-bg-light">${space.size.dimensionL}x${space.size.dimensionW}</span>
-                        </div>
-                      ` : space.style ? `
-                        <div class="additional-info mt-0 mb-1">
-                          <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
-                        </div>
-                      ` : space.size.dimensionL && space.size.dimensionW ? `
-                        <div class="additional-info mt-0 mb-1">
-                          <span class="badge text-bg-light">${space.size.dimensionL}x${space.size.dimensionW}</span>
-                        </div>
-                      ` : ''}
-                      ${space.category === "Collaboration" && categorySpaces.collaborationAllocation === "Target Collaboration Ratio" ? space.composition != null ? `
-                        ${space.composition}% of <u>${space.subcategory} seats</u> will be a${['a', 'e', 'i', 'o', 'u'].includes(space.name[0].toLowerCase()) ? 'n' : ''} ${space.name}
-                      ` : `
-                        <span class='btn btn-danger btn-sm m-0 p-1'>Missing Composition Info</span>
-                      ` : space.usePrimary ? `
-                        <span class="allocationDescription">${space.primaryAllocationDescription}</span>
-                      ` : `
-                        <span class="allocationDescription">${space.alternativeAllocationDescription}</span>
-                      `}
-                    </div>  
-                    <div class="col-12">
-                      <!-- Additional Info (hidden initially) -->
-                      <div class="additional-info">
-                        <div class="row">
-                          ${space.usePrimary ? space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0 ? `
-                            <hr class="mt-1 mb-0">
-                            <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.alternativeAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
-                          ` : '' : space.primaryAllocation && space.primaryAllocation.x > 0 && space.primaryAllocation.y > 0 && space.primaryAllocation.allocationUnit.length > 0 ? `
-                            <hr class="mt-1 mb-0">
-                            <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.primaryAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
-                          ` : ''}
-                        </div>
-                        
-                        <a data-bs-toggle="tooltip" title="View Space Details" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}" style="text-decoration: none" class="badge text-bg-secondary">View</a>
-                        
-                          ${!(space.category === "Collaboration") || !((space.openEnclosed === "Enclosed" && space.onByDefault === true && categorySpaces.numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && categorySpaces.numOpenCollabsOn === 1)) ? `
-                          <span class="badge btn text-bg-danger removeSpace" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
-                          ` : ''}  
-                        
-                      </div>
-                    </div>
-                  </div>  
-                </div>  
-                <div class="col-3">
-                  <div class="row align-items-center">
-                    <div class="col-12 badge-container">
-                      <i style="color: #4A90E2" class="fa-solid fa-circle-minus icon-left decrement" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Reduce quantity by 1" data-bs-placement="left"></i>
-                      <span class="badge bg-primary rounded-pill qty-badge" ${Math.abs(space.qty.escalations) > 0 ? 'data-bs-toggle="tooltip"' : ''} title="${space.qty.initialQty} ${space.qty.escalations > 0 ? ' + ' : ' '}${space.qty.escalations} = ${space.finalQty}" data-bs-placement="bottom">Qty: ${space.finalQty}</span>
-                      <i style="color: #4A90E2" class="fa-solid fa-circle-plus icon-right increment" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Increase quantity by 1" data-bs-placement="right"></i>
-                    </div>
-                    <div class="col-12 ">
-                      <span 
-                      class="badge bg-secondary rounded-pill rsf-badge"
-                      data-bs-toggle="tooltip" 
-                      title="${space.usableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "USF" : "USqM"} | ${space.netArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"}" 
-                      data-bs-placement="right">${space.rentableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-        
-          `
-          
+
+        spaces.forEach(space => {        
+          let newSpaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
           olElement.appendChild(newSpaceElement);
-  
-          const decrementButton = newSpaceElement.querySelector('.decrement');
-          if (decrementButton) {
-              decrementButton.addEventListener('click', function() {
-                  const spaceId = this.getAttribute('data-space-id');
-                  showAlert('Updating quantity...', 'primary', true);
-                  updateEscalations(projectId, scenarioId, spaceId, -1);
-              });
-          }
-  
-          const incrementButton = newSpaceElement.querySelector('.increment');
-          if (incrementButton) {
-              incrementButton.addEventListener('click', function() {
-                  const spaceId = this.getAttribute('data-space-id');
-                  showAlert('Updating quantity...', 'primary', true);
-                  updateEscalations(projectId, scenarioId, spaceId, 1);
-              });
-          }
-  
-          const toggleButton = newSpaceElement.querySelector('.toggleAllocation');
-          if (toggleButton) {
-              toggleButton.addEventListener('click', function() {
-                  const spaceId = this.getAttribute('data-space-id');
-                  showAlert('Updating allocation...', 'primary', true);
-                  togglePrimaryUse(spaceId);
-              });
-          }
-  
-          const removeSpace = newSpaceElement.querySelector('.removeSpace');
-          if (removeSpace) {
-            removeSpace.addEventListener('click', function() {
-                  const spaceId = this.getAttribute('data-space-id');
-                  showAlert('Updating space...', 'primary', true);
-                  toggleOnByDefault(spaceId);
-              });
-          }
         })
       });  
       
@@ -4509,126 +3857,9 @@ async function updateCollabSpacesCard() {
       }
       
       spaces.forEach(space => {
-        console.log(space);
-        const spaceElementId = `space-${space._id}`;
-        
-        let newSpaceElement = document.createElement('li');
-        newSpaceElement.className = 'list-group-item justify-content-between align-items-start';
-        newSpaceElement.id = spaceElementId;
-        
-        newSpaceElement.innerHTML = `
-          <div class="ms-2 me-auto">
-            <div class="row d-flex">
-              <div class="col-9">
-                <div class="row">
-                  <div class="col-12">
-                    <p id="pointNineRem" class="mb-0"><span class="h6 fw-bold">${space.name}</span> ${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? `| ${space.seats} seats` : ''}</p>
-                    ${space.style && space.size.dimensionL && space.size.dimensionW ? `
-                      <div class="additional-info mt-0 mb-1">
-                        <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
-                        <span class="badge text-bg-light">${space.size.dimensionL}x${space.size.dimensionW}</span>
-                      </div>
-                    ` : space.style ? `
-                      <div class="additional-info mt-0 mb-1">
-                        <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
-                      </div>
-                    ` : space.size.dimensionL && space.size.dimensionW ? `
-                      <div class="additional-info mt-0 mb-1">
-                        <span class="badge text-bg-light">${space.size.dimensionL}x${space.size.dimensionW}</span>
-                      </div>
-                    ` : ''}
-                    ${space.category === "Collaboration" && categorySpaces.collaborationAllocation === "Target Collaboration Ratio" ? space.composition != null ? `
-                      ${space.composition}% of <u>${space.subcategory} seats</u> will be a${['a', 'e', 'i', 'o', 'u'].includes(space.name[0].toLowerCase()) ? 'n' : ''} ${space.name}
-                    ` : `
-                      <span class='btn btn-danger btn-sm m-0 p-1'>Missing Composition Info</span>
-                    ` : space.usePrimary ? `
-                      <span class="allocationDescription">${space.primaryAllocationDescription}</span>
-                    ` : `
-                      <span class="allocationDescription">${space.alternativeAllocationDescription}</span>
-                    `}
-                  </div>  
-                  <div class="col-12">
-                    <!-- Additional Info (hidden initially) -->
-                    <div class="additional-info">
-                      <div class="row">
-                        ${space.usePrimary ? space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0 ? `
-                          <hr class="mt-1 mb-0">
-                          <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.alternativeAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
-                        ` : '' : space.primaryAllocation && space.primaryAllocation.x > 0 && space.primaryAllocation.y > 0 && space.primaryAllocation.allocationUnit.length > 0 ? `
-                          <hr class="mt-1 mb-0">
-                          <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.primaryAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
-                        ` : ''}
-                      </div>
-                      
-                      <a data-bs-toggle="tooltip" title="View Space Details" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}" style="text-decoration: none" class="badge text-bg-secondary">View</a>
-                      
-                      ${!(space.category === "Collaboration") || !((space.openEnclosed === "Enclosed" && space.onByDefault === true && categorySpaces.numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && categorySpaces.numOpenCollabsOn === 1)) ? `
-                        <span class="badge btn text-bg-danger removeSpace" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
-                      ` : ''}  
-                      
-                    </div>
-                  </div>
-                </div>  
-              </div>  
-              <div class="col-3">
-                <div class="row align-items-center">
-                  <div class="col-12 badge-container">
-                    <i style="color: #4A90E2" class="fa-solid fa-circle-minus icon-left decrement" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Reduce quantity by 1" data-bs-placement="left"></i>
-                    <span class="badge bg-primary rounded-pill qty-badge" ${Math.abs(space.qty.escalations) > 0 ? 'data-bs-toggle="tooltip"' : ''} title="${space.qty.initialQty} ${space.qty.escalations > 0 ? ' + ' : ' '}${space.qty.escalations} = ${space.finalQty}" data-bs-placement="bottom">Qty: ${space.finalQty}</span>
-                    <i style="color: #4A90E2" class="fa-solid fa-circle-plus icon-right increment" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Increase quantity by 1" data-bs-placement="right"></i>
-                  </div>
-                  <div class="col-12 ">
-                    <span 
-                      class="badge bg-secondary rounded-pill rsf-badge"
-                      data-bs-toggle="tooltip" 
-                      title="${space.usableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "USF" : "USqM"} | ${space.netArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"}" 
-                      data-bs-placement="right">${space.rentableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        `;
+        let newSpaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
         
         olElement.appendChild(newSpaceElement);
-
-        // Add event listeners
-        const decrementButton = newSpaceElement.querySelector('.decrement');
-        if (decrementButton) {
-          decrementButton.addEventListener('click', function() {
-            const spaceId = this.getAttribute('data-space-id');
-            showAlert('Updating quantity...', 'primary', true);
-            updateEscalations(projectId, scenarioId, spaceId, -1);
-          });
-        }
-
-        const incrementButton = newSpaceElement.querySelector('.increment');
-        if (incrementButton) {
-          incrementButton.addEventListener('click', function() {
-            const spaceId = this.getAttribute('data-space-id');
-            showAlert('Updating quantity...', 'primary', true);
-            updateEscalations(projectId, scenarioId, spaceId, 1);
-          });
-        }
-
-        const toggleButton = newSpaceElement.querySelector('.toggleAllocation');
-        if (toggleButton) {
-          toggleButton.addEventListener('click', function() {
-            const spaceId = this.getAttribute('data-space-id');
-            showAlert('Updating allocation...', 'primary', true);
-            togglePrimaryUse(spaceId);
-          });
-        }
-
-        const removeSpace = newSpaceElement.querySelector('.removeSpace');
-        if (removeSpace) {
-          removeSpace.addEventListener('click', function() {
-            const spaceId = this.getAttribute('data-space-id');
-            showAlert('Updating space...', 'primary', true);
-            toggleOnByDefault(spaceId);
-          });
-        }
       });
     });
     
@@ -4637,5 +3868,278 @@ async function updateCollabSpacesCard() {
     console.error('Error updating collaboration spaces card:', error);
     showAlert('Failed to update spaces. Please try again.', 'danger');
     throw error;
+  }
+}
+
+
+function createSpaceElement(space, collaborationAllocation = "Allocation Ratio", numMeetingRoomsOn = 0, numOpenCollabsOn = 0) {
+  let li = document.createElement('li');
+  li.className = 'list-group-item justify-content-between align-items-start';
+  li.id = `space-${space._id}`;
+
+  li.setAttribute("data-category", `${space.category.replace(/\s+/g, '-')}`)
+
+  if (space.subcategory.length > 0) {  
+    li.setAttribute("data-subcategory", `${space.subcategory.replace(/\s+/g, '-')}`)  
+  } else {
+    li.setAttribute("data-subcategory", `noSubcategory`)  
+  }
+  
+  li.innerHTML = `
+      <div class="row d-flex">
+        <div class="col-9">
+          <div class="row">
+            <div class="col-12">
+              <p id="pointNineRem" class="mb-0"><span class="h6 fw-bold">${space.name}</span> ${space.size.size.toLocaleString("en-US")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"} ${space.seats && space.seats > 0 ? `| ${space.seats} seats` : ''}</p>
+              ${space.style && space.size.dimension ? `
+                <div class="additional-info mt-0 mb-1">
+                  <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
+                  <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>
+                </div>
+              ` : space.style ? `
+                <div class="additional-info mt-0 mb-1">
+                  <span class="badge text-bg-light">${space.style.length > 0 ? space.style : ''}</span>
+                </div>
+              ` : space.size.dimension ? `
+                <div class="additional-info mt-0 mb-1">
+                  <span class="badge text-bg-light">${space.size.dimension.length > 0 ? space.size.dimension : ''}</span>
+                </div>
+              ` : ''}
+              ${space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" ? 
+                `<span class="allocationDescription">${space.collabCompositionDescription}</span>`
+              : planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ?
+                `<span class="allocationDescription">${space.workpointDescription}</span>`
+              : space.usePrimary ? 
+                `<span class="allocationDescription">${space.primaryAllocationDescription}</span>` 
+                : 
+                `<span class="allocationDescription">${space.alternativeAllocationDescription}</span>`
+              }
+            </div>  
+
+            <div class="col-12">
+              <!-- Additional Info (hidden initially) -->
+              <div class="additional-info">
+                ${space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio" ? `
+                  <div class="row ${planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? "d-none" : ""}">
+                    ${space.usePrimary ? 
+                      space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0 ? `
+                        <hr class="mt-1 mb-0">
+                        <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.alternativeAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
+                      ` : '' 
+                    : 
+                      space.primaryAllocation && space.primaryAllocation.x > 0 && space.primaryAllocation.y > 0 && space.primaryAllocation.allocationUnit.length > 0 ? `
+                        <hr class="mt-1 mb-0">
+                        <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription">${space.primaryAllocationDescription}</span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="${space._id}"></i></p>
+                      ` : ''
+                    }
+                  </div>
+                ` : ''}
+                
+                <a data-bs-toggle="tooltip" title="View Space Details" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${space._id}" style="text-decoration: none" class="badge text-bg-secondary">View</a>
+                
+                ${!(space.category === "Collaboration") || !((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)) ? `
+                  <span class="badge btn text-bg-danger removeSpace" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
+                ` : ''}
+              </div>
+            </div>
+
+          </div>  
+        </div>  
+        <div class="col-3">
+          <div class="row align-items-center">
+            <div class="col-12 badge-container">
+              <i style="color: #4A90E2" class="fa-solid fa-circle-minus icon-left decrement" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Reduce quantity by 1" data-bs-placement="left"></i>
+              <span class="badge bg-primary rounded-pill qty-badge" ${Math.abs(space.qty.escalations) > 0 ? 'data-bs-toggle="tooltip"' : ''} title="${space.qty.initialQty} ${space.qty.escalations > 0 ? ' + ' : ' '}${space.qty.escalations} = ${space.finalQty}" data-bs-placement="bottom">Qty: ${space.finalQty}</span>
+              <i style="color: #4A90E2" class="fa-solid fa-circle-plus icon-right increment" data-space-id="${space._id}" data-bs-toggle="tooltip" title="Increase quantity by 1" data-bs-placement="right"></i>
+            </div>
+            <div class="col-12 ">
+              <span 
+              class="badge bg-secondary rounded-pill rsf-badge"
+              data-bs-toggle="tooltip" 
+              title="${space.usableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "USF" : "USqM"} | ${space.netArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM"}" 
+              data-bs-placement="right">${space.rentableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+  `
+  
+  // Attach decrement button event listener
+  const decrementButton = li.querySelector('.decrement');
+  if (decrementButton) {
+      decrementButton.addEventListener('click', function() {
+          const spaceId = this.getAttribute('data-space-id');
+          showAlert('Updating quantity...', 'primary', true);
+          updateEscalations(projectId, scenarioId, spaceId, -1);
+      });
+  }
+
+  // Attach increment button event listener
+  const incrementButton = li.querySelector('.increment');
+  if (incrementButton) {
+      incrementButton.addEventListener('click', function() {
+          const spaceId = this.getAttribute('data-space-id');
+          showAlert('Updating quantity...', 'primary', true);
+          updateEscalations(projectId, scenarioId, spaceId, 1);
+      });
+  }
+
+  // Attach toggle button event listener
+  const toggleButton = li.querySelector('.toggleAllocation');
+  if (toggleButton) {
+      toggleButton.addEventListener('click', function() {
+          const spaceId = this.getAttribute('data-space-id');
+          showAlert('Updating allocation...', 'primary', true);
+          togglePrimaryUse(spaceId);
+      });
+  }
+
+  // Attach remove space event listener
+  const removeSpaceButton = li.querySelector('.removeSpace');
+  if (removeSpaceButton) {
+    removeSpaceButton.addEventListener('click', function() {
+          const spaceId = this.getAttribute('data-space-id');
+          
+          toggleOnByDefault(spaceId);
+      });
+  }
+
+  return li;
+}
+
+
+function updateCompositionWarnings(data) {
+  const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps')
+  const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
+  
+  const warningOpenCollabComps = document.getElementById('warningOpenCollabComps')
+  const warningMeetingOpenCollabTotal = document.getElementById('warningOpenCollabCompTotal')
+  
+  const warningActionNeeded = document.getElementById("warningActionNeeded")
+
+  const missingInfoBadge = document.querySelector('.missingCollabInfo')
+
+  if (data.collaborationAllocation === "Allocation Ratio") {
+    warningMeetingRoomComps.classList.add('d-none');
+    warningOpenCollabComps.classList.add('d-none');
+    warningMeetingRoomCompTotal.classList.add('d-none');
+    warningMeetingOpenCollabTotal.classList.add('d-none');
+    warningActionNeeded.classList.add('d-none');
+    missingInfoBadge.classList.add('d-none');
+  } else {
+    let somethingisWrong = false;
+
+    let meetingRoomCompTotal = 0;
+    let openCollabCompTotal = 0;
+  
+    // Collab Stuff
+    //// Meeting Rooms 
+    let allMeetingHasComposition = true;
+    data.meetingRooms.array.forEach((meetingRoom, index) => {
+      meetingRoomCompTotal += meetingRoom.composition
+      const explainerElement = document.getElementById(`meetingRoomExplainer${index}`);
+      const qtyElement = document.getElementById(`meetingRoomQty${index}`);
+      if (meetingRoom.composition != null && meetingRoom.composition > 0) {
+        if (explainerElement && qtyElement) {
+          explainerElement.textContent = `${meetingRoom.composition}% of meeting room seats will be a ${meetingRoom.fullName}`;
+          qtyElement.textContent = `${Math.max(1, meetingRoom.qty.initialQty)} room${meetingRoom.qty.initialQty === 1 ? '' : 's'} ${(meetingRoom.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+meetingRoom.qty.escalations+' escalation' : ''}`;
+        }
+
+        const missingCompBtn = document.getElementById(`missingCompWarning-${meetingRoom._id}`);
+        if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
+      } else {
+        allMeetingHasComposition = false;
+      }
+    });
+
+    if (meetingRoomCompTotal != 100) {
+      somethingisWrong = true;
+      console.log("Meeting Room Comp Total: ", meetingRoomCompTotal)
+      // If the total composition does not add up to 100%, show the warning and update its message
+      warningMeetingRoomCompTotal.classList.remove('d-none');
+      warningMeetingRoomCompTotal.textContent = `Composition of meeting rooms does not add up to 100%. Currently: ${meetingRoomCompTotal}%`;
+    } else {
+      // If the total composition equals 100%, hide the warning
+      warningMeetingRoomCompTotal.classList.add('d-none');
+    }
+    
+    
+    if (allMeetingHasComposition === false) {
+      console.log("Not all meeting rooms have composition set.")
+      somethingisWrong = true;
+      warningMeetingRoomComps.classList.remove('d-none');
+    } else {
+      warningMeetingRoomComps.classList.add('d-none');
+    }
+  
+    //// Open Collaboration
+    let allOpenHasComposition = true;
+    data.openCollab.array.forEach((openCollab, index) => {
+      openCollabCompTotal += openCollab.composition
+      const explainerElement = document.getElementById(`openCollabExplainer${index}`);
+      const qtyElement = document.getElementById(`openCollabQty${index}`);
+      if (openCollab.composition != null && openCollab.composition > 0) {
+        if (explainerElement && qtyElement) {
+          explainerElement.textContent = `${openCollab.composition}% of open collaboration seats will be a ${openCollab.fullName}`;
+          qtyElement.textContent = `${Math.max(1, openCollab.qty.initialQty)} room${openCollab.qty.initialQty === 1 ? '' : 's'} ${(openCollab.qty.escalations && openCollab.qty.escalations > 0) ? '+ '+openCollab.qty.escalations+' escalation' : ''}`;
+        } 
+
+        const missingCompBtn = document.getElementById(`missingCompWarning-${openCollab._id}`);
+        if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
+      } else {
+        allOpenHasComposition = false;
+      }
+    });
+    
+    if (openCollabCompTotal != 100) {
+      console.log("Open Collab Comp Total: ", openCollabCompTotal)
+      somethingisWrong = true;
+      // If the total composition does not add up to 100%, show the warning and update its message
+      warningMeetingOpenCollabTotal.classList.remove('d-none');
+      warningMeetingOpenCollabTotal.textContent = `Composition of open collaboration does not add up to 100%. Currently: ${openCollabCompTotal}%`;
+    } else {
+      // If the total composition equals 100%, hide the warning
+      warningMeetingOpenCollabTotal.classList.add('d-none');
+    }
+  
+    if (allOpenHasComposition === false) {
+      console.log("Not all open collaboration spaces have composition set.")
+      somethingisWrong = true;
+      warningOpenCollabComps.classList.remove('d-none');
+    } else {
+      warningOpenCollabComps.classList.add('d-none');
+    }
+  
+    console.log("Meeting Room Comp Total: ", meetingRoomCompTotal)
+    console.log("Open Collab Comp Total: ", openCollabCompTotal)
+    
+    // Remove "Missing Composition" buttons for meetingRooms with composition
+    // data.meetingRooms.forEach((meetingRoom) => {
+    //   if (meetingRoom.composition != null && meetingRoom.composition > 0) { // Check if the meetingRoom has a composition
+    //     const missingCompBtn = document.getElementById(`missingCompWarning-${meetingRoom._id}`);
+    //     if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
+    //   }
+    // });
+  
+    // // Remove "Missing Composition" buttons for openCollab spaces with composition
+    // data.openCollab.forEach((openCollab) => {
+    //   if (openCollab.composition != null && openCollab.composition > 0 ) { // Check if the openCollab space has a composition
+    //     const missingCompBtn = document.getElementById(`missingCompWarning-${openCollab._id}`);
+    //     if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
+    //   }
+    // });
+
+    if (somethingisWrong === true) {
+      warningActionNeeded.classList.remove('d-none');
+      missingInfoBadge.classList.remove('d-none');
+    } else {
+      warningActionNeeded.classList.add('d-none');
+      missingInfoBadge.classList.add('d-none');
+    }
+    
+    // Re-Call ToolTips
+    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
   }
 }

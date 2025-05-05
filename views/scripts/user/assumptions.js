@@ -1148,6 +1148,9 @@ function updateCollabComposition() {
       }
     });
 
+    // Update Collab Composition on Cards
+    updateCollabCardCompositions(data.meetingRooms, data.openCollab);
+
     showAlert('Updated collaboration composition successfully', 'success');
     
     // Re-Call ToolTips
@@ -1464,7 +1467,7 @@ function updateMeetingRoomsTable(meetingRooms, target) {
       const missing = !(room.composition > 0 && room.composition != null);
       const th = document.createElement('th');
       th.className = 'py-0 text-center bottomBorder';
-      th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${room._id}">${room.fullName}</a> <div class="p">(${room.seats} seats per room)</div>` + (missing ? "<div class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '');
+      th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${room._id}">${room.fullName}</a> <div class="p">(${room.seats} seats per room)</div>` + (missing ? `<div class='btn btn-danger btn-sm my-1 py-1' id="missingCompWarning-${room._id}">Missing Composition</div>` : '');
       headerRow.appendChild(th);
   });
   thead.appendChild(headerRow);
@@ -1534,7 +1537,7 @@ function updateOpenCollabTable(openCollab, target) {
         const missing = !(setting.composition > 0 && setting.composition != null);
         const th = document.createElement('th');
         th.className = 'py-0 text-center bottomBorder';
-        th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${setting._id}">${setting.fullName}</a> <div class="p">(${setting.seats} seats per setting)</div>` + (missing ? "<div class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '');
+        th.innerHTML = `<a class="h6" href="/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${setting._id}">${setting.fullName}</a> <div class="p">(${setting.seats} seats per setting)</div>` + (missing ? `<div class='btn btn-danger btn-sm my-1 py-1' id="missingCompWarning-${setting._id}">Missing Composition</div>` : '');
         headerRow.appendChild(th);
     });
     thead.appendChild(headerRow);
@@ -3416,5 +3419,24 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
       
+    }
+  }
+
+  // Added 5.1.25
+  const updateCollabCardCompositions = (meetingRooms, openCollabs) => {
+    if (meetingRooms && meetingRooms.length > 0) {
+      meetingRooms.forEach(room => {
+        const card = document.getElementById(`space-card-${room._id}`);
+        const badge = card.querySelector(".collabComposition");
+        badge.textContent = room.collabCompositionDescription
+      })
+    }
+
+    if (openCollabs && openCollabs.length > 0) {
+      openCollabs.forEach(setting => {
+        const card = document.getElementById(`space-card-${setting._id}`);
+        const badge = card.querySelector(".collabComposition");
+        badge.textContent = setting.collabCompositionDescription
+      })
     }
   }

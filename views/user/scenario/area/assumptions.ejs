@@ -14,6 +14,28 @@ numMeetingRoomsOn =  spaces.filter(space => space.category === "Collaboration" &
 numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Open" && space.onByDefault === true).length
 %>
 
+<% let missingMeetingRoomData = false %>
+<% let meetingRoomCompositionTotal = 0 %>
+<% for(let i = 0; i < meetingRooms.array.length; i++) {%>
+    <% if (!(meetingRooms.array[i].composition && meetingRooms.array[i].composition >= 0)) { %>
+    <% missingMeetingRoomData = true %>
+    <% } else { %>
+    <% const c = meetingRooms.array[i].composition %>
+    <% meetingRoomCompositionTotal += c %>
+    <% } %>
+<% } %>
+
+<% let missingOpenCollabData = false %>
+<% let openCollabCompositionTotal = 0 %>
+<% for(let i = 0; i < openCollab.array.length; i++) {%>
+    <% if (!(openCollab.array[i].composition && openCollab.array[i].composition >= 0)) { %>
+    <% missingOpenCollabData = true %>
+    <% } else { %>
+    <% const c = openCollab.array[i].composition %>
+    <% openCollabCompositionTotal += c %>
+    <% } %>
+<% } %>
+
 <div 
   id="data" 
   style="display: none;" 
@@ -175,7 +197,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
           id="collaborative-tab"
           data-bs-toggle="tab"
           href="#collaboration"
-          >Collaborative Seating</a
+          >Collaborative Seating <span class='ms-2 badge rounded-pill text-bg-danger <%= missingMeetingRoomData === true || meetingRoomCompositionTotal != 100 || missingOpenCollabData === true || openCollabCompositionTotal != 100 ? '' : 'd-none' %>' id='warningActionNeeded'>Action Needed</span></a
         >
       </li>
       <li class="nav-item">
@@ -1129,17 +1151,6 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               </div> 
                           </div>
 
-                          <% let missingMeetingRoomData = false %>
-                          <% let meetingRoomCompositionTotal = 0 %>
-                          <% for(let i = 0; i < meetingRooms.array.length; i++) {%>
-                              <% if (!(meetingRooms.array[i].composition && meetingRooms.array[i].composition >= 0)) { %>
-                              <% missingMeetingRoomData = true %>
-                              <% } else { %>
-                              <% const c = meetingRooms.array[i].composition %>
-                              <% meetingRoomCompositionTotal += c %>
-                              <% } %>
-                          <% } %>
-
                           <div class="col-12">
                               <div class="card px-2 mt-2">
                                   <h6 class="mb-0 mt-2">Meeting Rooms:</h6>
@@ -1206,16 +1217,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 
                           <hr class="my-1">
 
-                          <% let missingOpenCollabData = false %>
-                          <% let openCollabCompositionTotal = 0 %>
-                          <% for(let i = 0; i < openCollab.array.length; i++) {%>
-                              <% if (!(openCollab.array[i].composition && openCollab.array[i].composition >= 0)) { %>
-                              <% missingOpenCollabData = true %>
-                              <% } else { %>
-                              <% const c = openCollab.array[i].composition %>
-                              <% openCollabCompositionTotal += c %>
-                              <% } %>
-                          <% } %>
+                          
 
                           <div class="col-12">
                               <div class="card px-2 mt-2">
@@ -1331,84 +1333,78 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                 <% if (category.noSubcategory.length > 0) {%>
                                   <% category.noSubcategory.forEach((space) => { %>
                                     <li class="list-group-item justify-content-between align-items-start" id="space-<%= space._id %>" data-category="<%= category.categoryName.replace(/\s+/g, '-') %>" data-subcategory="noSubcategory" >
-                                      <div class="ms-2 me-auto">
-                                        <div class="row d-flex">
-                                          <div class="col-9">
-                                            <div class="row">
-                                              <div class="col-12">
-                                                <p id="pointNineRem" class="mb-0"><span class="h6 fw-bold"><%=space.name%></span> <%= space.size.size.toLocaleString("en-US") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM" %> <%= space.seats && space.seats > 0 ? "| " + space.seats + " seats" : '' %></p>
-                                                <% if (space.style && space.size.dimension) { %>
-                                                  <div class="additional-info mt-0 mb-1">
-                                                    <span class="badge text-bg-light"><%= space.style.length > 0 ? space.style : '' %></span>
-                                                    <span class="badge text-bg-light"><%= space.size.dimension.length > 0 ? space.size.dimension : '' %></span>
-                                                  </div>
-                                                <% } else if (space.style) {%>
-                                                  <div class="additional-info mt-0 mb-1">
-                                                    <span class="badge text-bg-light"><%= space.style.length > 0 ? space.style : '' %></span>
-                                                  </div>
-                                                <% } else if (space.size.dimension) {%>
-                                                  <div class="additional-info mt-0 mb-1">
-                                                    <span class="badge text-bg-light"><%= space.size.dimension.length > 0 ? space.size.dimension : '' %></span>
-                                                  </div>
-                                                <% } %>
-                                                <% if (space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio") {%>
-                                                  <% if (space.composition != null) {%>
-                                                    <%= space.composition %>% of <u><%= space.subcategory %> seats</u> will be a<%= space.name[0].toLowerCase() === 'a' || space.name[0].toLowerCase() === 'e' || space.name[0].toLowerCase() === 'o' || space.name[0].toLowerCase() === 'i' || space.name[0].toLowerCase() === 'u' ? 'n' : '' %> <%= space.name %>
-                                                  <% } else { %>
-                                                    <span class='btn btn-danger btn-sm m-0 p-1 missingCompInfo'>Missing Composition Info</span>
-                                                  <% } %>
-                                                <% } else if (planningMethodology === "Advanced" && space.allocationMethod === "Advanced") {%>
-                                                  <span class="allocationDescription"><%= space.composition %>% of <%= space.category %> workpoints will be a <%= space.name %></span>
-                                                <% } else if (space.usePrimary) {%>
-                                                  <span class="allocationDescription"><%= space.primaryAllocationDescription %></span>
-                                                <% } else {%>
-                                                  <span class="allocationDescription"><%= space.alternativeAllocationDescription %></span>
-                                                <% } %>
-                                              </div>  
-                                              <div class="col-12">
-                                                <!-- Additional Info (hidden initially) -->
-                                                <div class="additional-info">
-                                                  <% if (space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio") { %>
-                                                    <div class="row <%= planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? "d-none" : "" %>">
-                                                      <% if (space.usePrimary) { %>
-                                                        <% if (space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0) { %>
-                                                          <hr class="mt-1 mb-0">
-                                                          <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription"><%= space.alternativeAllocationDescription %></span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="<%= space._id %>"></i></p>
-                                                        <% } %>
-                                                      <% } else { %>
-                                                        <% if (space.primaryAllocation && space.primaryAllocation.x > 0 && space.primaryAllocation.y > 0 && space.primaryAllocation.allocationUnit.length > 0) { %>
-                                                          <hr class="mt-1 mb-0">
-                                                          <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription"><%= space.primaryAllocationDescription %></span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="<%= space._id %>"></i></p>
-                                                        <% } %>
-                                                      <% } %>
-                                                    </div>
-                                                  <% } %>
-                                                  
-                                                  <a data-bs-toggle="tooltip" title="View Space Details" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= space._id %>" style="text-decoration: none" class="badge text-bg-secondary">View</a>
-                                                  
-                                                    <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
-                                                    <span class="badge btn text-bg-danger removeSpace" data-space-id="<%= space._id %>" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
-                                                    <% } %>  
-                                                  
+                                      <div class="row d-flex">
+                                        <div class="col-9">
+                                          <div class="row">
+                                            <div class="col-12">
+                                              <p id="pointNineRem" class="mb-0"><span class="h6 fw-bold"><%=space.name%></span> <%= space.size.size.toLocaleString("en-US") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM" %> <%= space.seats && space.seats > 0 ? "| " + space.seats + " seats" : '' %></p>
+                                              <% if (space.style && space.size.dimension) { %>
+                                                <div class="additional-info mt-0 mb-1">
+                                                  <span class="badge text-bg-light"><%= space.style.length > 0 ? space.style : '' %></span>
+                                                  <span class="badge text-bg-light"><%= space.size.dimension.length > 0 ? space.size.dimension : '' %></span>
                                                 </div>
-                                              </div>
+                                              <% } else if (space.style) {%>
+                                                <div class="additional-info mt-0 mb-1">
+                                                  <span class="badge text-bg-light"><%= space.style.length > 0 ? space.style : '' %></span>
+                                                </div>
+                                              <% } else if (space.size.dimension) {%>
+                                                <div class="additional-info mt-0 mb-1">
+                                                  <span class="badge text-bg-light"><%= space.size.dimension.length > 0 ? space.size.dimension : '' %></span>
+                                                </div>
+                                              <% } %>
+                                              <% if (space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio") {%>
+                                              <span class="allocationDescription"><%= space.collabCompositionDescription %></span>
+                                              <% } else if (planningMethodology === "Advanced" && space.allocationMethod === "Advanced") {%>
+                                                <span class="allocationDescription"><%= space.workpointDescription %></span>
+                                              <% } else if (space.usePrimary) {%>
+                                                <span class="allocationDescription"><%= space.primaryAllocationDescription %></span>
+                                              <% } else {%>
+                                                <span class="allocationDescription"><%= space.alternativeAllocationDescription %></span>
+                                              <% } %>
                                             </div>  
+                                            <div class="col-12">
+                                              <!-- Additional Info (hidden initially) -->
+                                              <div class="additional-info">
+                                                <% if (space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio") { %>
+                                                  <div class="row <%= planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? "d-none" : "" %>">
+                                                    <% if (space.usePrimary) { %>
+                                                      <% if (space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0) { %>
+                                                        <hr class="mt-1 mb-0">
+                                                        <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription"><%= space.alternativeAllocationDescription %></span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="<%= space._id %>"></i></p>
+                                                      <% } %>
+                                                    <% } else { %>
+                                                      <% if (space.primaryAllocation && space.primaryAllocation.x > 0 && space.primaryAllocation.y > 0 && space.primaryAllocation.allocationUnit.length > 0) { %>
+                                                        <hr class="mt-1 mb-0">
+                                                        <p id="pointNineRem" class="text-secondary">Or: <span class="otherAllocationDescription"><%= space.primaryAllocationDescription %></span> <i class="fa-solid fa-shuffle toggleAllocation" data-bs-toggle="tooltip" data-bs-title="Switch to this allocation" data-space-id="<%= space._id %>"></i></p>
+                                                      <% } %>
+                                                    <% } %>
+                                                  </div>
+                                                <% } %>
+                                                
+                                                <a data-bs-toggle="tooltip" title="View Space Details" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= space._id %>" style="text-decoration: none" class="badge text-bg-secondary">View</a>
+                                                
+                                                  <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
+                                                  <span class="badge btn text-bg-danger removeSpace" data-space-id="<%= space._id %>" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
+                                                  <% } %>  
+                                                
+                                              </div>
+                                            </div>
                                           </div>  
-                                          <div class="col-3">
-                                            <div class="row align-items-center">
-                                              <div class="col-12 badge-container">
-                                                <i style="color: #4A90E2" class="fa-solid fa-circle-minus icon-left decrement" current-qty="<%= space.finalQty %>" data-space-id="<%= space._id %>" data-bs-toggle="tooltip" title="Reduce quantity by 1" data-bs-placement="left"></i>
-                                                <span class="badge bg-primary rounded-pill qty-badge" <%- Math.abs(space.qty.escalations) > 0 ? 'data-bs-toggle="tooltip"' : '' %> title="<%= space.qty.initialQty %> <%= space.qty.escalations > 0 ? ' + ' : '' %><%= space.qty.escalations %> = <%= space.finalQty %>" data-bs-placement="bottom">Qty: <%= space.finalQty %></span>
-                                                <i style="color: #4A90E2" class="fa-solid fa-circle-plus icon-right increment" data-space-id="<%= space._id %>" data-bs-toggle="tooltip" title="Increase quantity by 1" data-bs-placement="right"></i>
-                                              </div>
-                                              <div class="col-12 ">
-                                                <span 
-                                                class="badge bg-secondary rounded-pill rsf-badge"
-                                                data-bs-toggle="tooltip" 
-                                                title="<%= space.usableArea.toLocaleString("en-us") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "USF" : "USqM" %> | <%= space.netArea.toLocaleString("en-us") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM" %>" 
-                                                data-bs-placement="right"><%= space.rentableArea.toLocaleString("en-us") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM" %>
-                                                </span>
-                                              </div>
+                                        </div>  
+                                        <div class="col-3">
+                                          <div class="row align-items-center">
+                                            <div class="col-12 badge-container">
+                                              <i style="color: #4A90E2" class="fa-solid fa-circle-minus icon-left decrement" current-qty="<%= space.finalQty %>" data-space-id="<%= space._id %>" data-bs-toggle="tooltip" title="Reduce quantity by 1" data-bs-placement="left"></i>
+                                              <span class="badge bg-primary rounded-pill qty-badge" <%- Math.abs(space.qty.escalations) > 0 ? 'data-bs-toggle="tooltip"' : '' %> title="<%= space.qty.initialQty %> <%= space.qty.escalations > 0 ? ' + ' : '' %><%= space.qty.escalations %> = <%= space.finalQty %>" data-bs-placement="bottom">Qty: <%= space.finalQty %></span>
+                                              <i style="color: #4A90E2" class="fa-solid fa-circle-plus icon-right increment" data-space-id="<%= space._id %>" data-bs-toggle="tooltip" title="Increase quantity by 1" data-bs-placement="right"></i>
+                                            </div>
+                                            <div class="col-12 ">
+                                              <span 
+                                              class="badge bg-secondary rounded-pill rsf-badge"
+                                              data-bs-toggle="tooltip" 
+                                              title="<%= space.usableArea.toLocaleString("en-us") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "USF" : "USqM" %> | <%= space.netArea.toLocaleString("en-us") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM" %>" 
+                                              data-bs-placement="right"><%= space.rentableArea.toLocaleString("en-us") %> <%= space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM" %>
+                                              </span>
                                             </div>
                                           </div>
                                         </div>
@@ -1441,13 +1437,9 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                   </div>
                                                 <% } %>
                                                 <% if (space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio") {%>
-                                                  <% if (space.composition != null) {%>
-                                                    <%= space.composition %>% of <u><%= space.subcategory %> seats</u> will be a<%= space.name[0].toLowerCase() === 'a' || space.name[0].toLowerCase() === 'e' || space.name[0].toLowerCase() === 'o' || space.name[0].toLowerCase() === 'i' || space.name[0].toLowerCase() === 'u' ? 'n' : '' %> <%= space.name %>
-                                                  <% } else { %>
-                                                    <span class='btn btn-danger btn-sm m-0 p-1 missingCompInfo'>Missing Composition Info</span>
-                                                  <% } %>
+                                                  <span class="allocationDescription"><%= space.collabCompositionDescription %></span>
                                                 <% } else if (planningMethodology === "Advanced" && space.allocationMethod === "Advanced") {%>
-                                                  <span class="allocationDescription"><%= space.composition %>% of <%= space.category %> workpoints will be a <%= space.name %></span>
+                                                  <span class="allocationDescription"><%= space.workpointDescription %></span>
                                                 <% } else if (space.usePrimary) {%>
                                                   <span class="allocationDescription"><%= space.primaryAllocationDescription %></span>
                                                 <% } else {%>

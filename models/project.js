@@ -203,6 +203,26 @@ spaceSchema.virtual("alternativeAllocationDescription").get(function () {
   }
 });
 
+spaceSchema.virtual("collabCompositionDescription").get(function () {
+  if (!this.composition) {
+      return "Missing composition info";
+  }
+
+  if (this.openEnclosed === "Open") {
+    return `${this.composition}% of open collaboration seats`;
+  } else {
+    return `${this.composition}% of meeting room seats`;
+  }
+});
+
+spaceSchema.virtual("workpointDescription").get(function () {
+  if (!this.composition) {
+      return "Missing composition info";
+  }
+
+  return `${this.composition}% of ${this.category} workpoints using workpoint coverage`
+});
+
 
 spaceSchema.virtual("finalQty").get(function () {
   if (this.qty.initialQty != null && this.qty.escalations != null) {

@@ -172,26 +172,26 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                     autocomplete="off"
                     checked=""
                     class="btn-check scenario-setting"
-                    id="btnradio1"
+                    id="allocationRatioRadio"
                     name="scenario[designAssumptions][collaborationAllocation]"
                     type="radio"
                     value="Allocation Ratio"
                     <%= collaborationAllocation === "Allocation Ratio" ? "checked" : "" %>
                     />
-                  <label class="btn btn-outline-primary flex-grow-1 px-5" for="btnradio1">
+                  <label class="btn btn-outline-primary flex-grow-1 px-5" for="allocationRatioRadio">
                     Allocation Ratio
                   </label>
                   <input
                     autocomplete="off"
                     class="btn-check scenario-setting"
-                    id="btnradio2"
+                    id="targetCollaborationRatioRadio"
                     name="scenario[designAssumptions][collaborationAllocation]"
                     
                     type="radio"
                     value="Target Collaboration Ratio" 
                     <%= collaborationAllocation === "Target Collaboration Ratio" ? "checked" : "" %>
                     />
-                  <label class="btn btn-outline-primary flex-grow-1" for="btnradio2">
+                  <label class="btn btn-outline-primary flex-grow-1" for="targetCollaborationRatioRadio">
                     Target Collaboration Ratio
                   </label>
                 </div>
@@ -261,7 +261,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                 <th class="py-0" scope="col"></th>
                                                 <% for(let i = 0; i < meetingRooms.length; i++) {%>
                                                     <% const missing = !(meetingRooms[i].composition > 0 && meetingRooms[i].composition != null) %>
-                                                    <th id="" class="py-0 text-center bottomBorder" scope="col "><a class="h6" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= meetingRooms[i]._id %>"><%= meetingRooms[i].fullName%> </a> <div id="p" class="lead">(<%= meetingRooms[i].seats%> seats per room)</div> <%- missing === true ? "<div id='missingCompWarning-" + meetingRooms[i]._id + "' class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '' %> </th>
+                                                    <th id="" class="py-0 text-center bottomBorder" scope="col "><a class="h6" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= meetingRooms[i]._id %>"><%= meetingRooms[i].fullName%> </a> <div id="p" class="lead">(<%= meetingRooms[i].seats%> seats per room)</div> <%- missing === true ? `<div id='missingCompWarning-${meetingRooms[i]._id}' class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>` : '' %> </th>
                                                 <% } %>
                                             </tr>
                                         </thead>
@@ -280,7 +280,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                       <% } else {%>
                                                         <td class="table-active pb-1 leftRightBorder">
                                                         <div class="input-group">
-                                                            <input space-id="<%= meetingRooms[i]._id %>" id="missingMeetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= meetingRooms.length > 0 ? Math.round(100 / meetingRooms.length) : 0 %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                                            <input space-id="<%= meetingRooms[i]._id %>" id="missingMeetingRoomComp<%= i %>" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="0" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
                                                             <span class="input-group-text" id="basic-addon2">%</span>
                                                         </div>
                                                         <p id="meetingRoomExplainer<%= i %>" class="my-0 text-center halfP">Missing composition. Currently using a placeholder.</p>
@@ -329,7 +329,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                 <th class="py-0" scope="col"></th>
                                                 <% for(let i = 0; i < openCollab.length; i++) {%>
                                                     <% const missing = !(openCollab[i].composition > 0 && openCollab[i].composition != null) %>
-                                                    <th id="bottomBorder" class="py-0 text-center" scope="col "> <a class="h6" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= openCollab[i]._id %>"><%= openCollab[i].fullName%></a> <div id="p" class="lead">(<%= openCollab[i].seats%> seats per room)</div> <%- missing === true ? "<div id='missingCompWarning-" + openCollab[i]._id + "' class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>" : '' %></th>
+                                                    <th id="bottomBorder" class="py-0 text-center" scope="col "> <a class="h6" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= openCollab[i]._id %>"><%= openCollab[i].fullName%></a> <div id="p" class="lead">(<%= openCollab[i].seats%> seats per room)</div> <%- missing === true ? `<div id='missingCompWarning-${openCollab[i]._id}' class='btn btn-danger btn-sm my-1 py-1'>Missing Composition</div>` : '' %></th>
                                                 <% } %>
                                             </tr>
                                         </thead>
@@ -348,7 +348,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                   <% } else { %>
                                                       <td id="leftRightBorder" class="table-active pb-1">
                                                           <div class="input-group">
-                                                          <input space-id="<%= openCollab[i]._id %>" type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= openCollab.length > 0 ? Math.round(100 / openCollab.length) : 0 %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                                                          <input space-id="<%= openCollab[i]._id %>" type="number" name="spaces[<%= openCollab[i]._id %>][composition]" value="0" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                                                           <span class="input-group-text" id="basic-addon2">%</span>
                                                           </div>  
                                                           <p id="openCollabExplainer<%= i %>" class="my-0 halfP text-center">Missing composition. Currently using a placeholder.</p>
@@ -527,7 +527,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                             <div class="card-header color-cycle-header">
                               <div class="row">
                                 <div class="col-10 categoryCardHeader" data-bs-toggle="tooltip" data-bs-placement="bottom" title="<%= currentCategoryTotals ? currentCategoryTotals.usableArea.toLocaleString('en-us') : 'N/A' %> USF | <%= currentCategoryTotals ? currentCategoryTotals.netArea.toLocaleString('en-us') : 'N/A' %> NSF">
-                                  <span class="h4 m-0 p-0 "><%= category.categoryName %> </span> <span id="categoryTotal-<%= category.categoryName.replace(/\s+/g, '-') %>"><%= currentCategoryTotals ? currentCategoryTotals.rentableArea.toLocaleString("en-us") : 'N/A' %></span> <%= shortRentableUnitOfMeasurement %> <span class='btn btn-danger btn-sm m-0 px-1 py-0 <%= category.categoryName === "Collaboration" ? "missingCollabInfo" : "" %> <%= (category.categoryName === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || missingOpenCollabData === true)) ? "" : 'd-none' %>'>Missing Info</span>
+                                  <span class="h4 m-0 p-0 "><%= category.categoryName %> </span> <span id="categoryTotal-<%= category.categoryName.replace(/\s+/g, '-') %>"><%= currentCategoryTotals ? currentCategoryTotals.rentableArea.toLocaleString("en-us") : 'N/A' %></span> <%= shortRentableUnitOfMeasurement %> <span class='btn btn-danger btn-sm m-0 px-1 py-0 <%= category.categoryName === "Collaboration" ? "missingCollabInfo" : "" %> <%= (category.categoryName === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || missingOpenCollabData === true)) ? "" : 'd-none' %>'>Action Needed</span>
                                 </div>
                                 <div class="col-2 d-flex justify-content-end align-items-center" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Customize Category Color">
                                   <button class="btn btn-light btn-sm customizeColor" type="button" spaceCategory="<%=category.categoryName.replace(/\s+/g, '-')%>" categoryColor="<%= category.color ? category.color : 'none' %>" >
@@ -541,7 +541,6 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                               <% if (category.noSubcategory.length > 0) {%>
                                 <% category.noSubcategory.forEach((space) => { %>
                                   <li class="list-group-item justify-content-between align-items-start" id="space-<%= space._id %>" data-category="<%= category.categoryName.replace(/\s+/g, '-') %>" data-subcategory="noSubcategory" >
-                                    <div class="ms-2 me-auto">
                                       <div class="row d-flex">
                                         <div class="col-9">
                                           <div class="row">
@@ -562,13 +561,9 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                 </div>
                                               <% } %>
                                               <% if (space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio") {%>
-                                                <% if (space.composition != null) {%>
-                                                  <%= space.composition %>% of <u><%= space.subcategory %> seats</u> will be a<%= space.name[0].toLowerCase() === 'a' || space.name[0].toLowerCase() === 'e' || space.name[0].toLowerCase() === 'o' || space.name[0].toLowerCase() === 'i' || space.name[0].toLowerCase() === 'u' ? 'n' : '' %> <%= space.name %>
-                                                <% } else { %>
-                                                  <span class='btn btn-danger btn-sm m-0 p-1 missingCompInfo'>Missing Composition Info</span>
-                                                <% } %>
+                                                <span class="allocationDescription"><%= space.collabCompositionDescription %></span>
                                               <% } else if (planningMethodology === "Advanced" && space.allocationMethod === "Advanced") {%>
-                                                <span class="allocationDescription"><%= space.composition %>% of <%= space.category %> workpoints will be a <%= space.name %></span>
+                                                <span class="allocationDescription"><%= space.workpointDescription %></span>
                                               <% } else if (space.usePrimary) {%>
                                                 <span class="allocationDescription"><%= space.primaryAllocationDescription %></span>
                                               <% } else {%>
@@ -579,7 +574,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                               <!-- Additional Info (hidden initially) -->
                                               <div class="additional-info">
                                                 <% if (space.category !== "Collaboration" || collaborationAllocation === "Allocation Ratio") {%>
-                                                  <div class="row <%= planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? "d-none" : "" %></div>">
+                                                  <div class="row <%= planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? "d-none" : "" %>">
                                                     <% if (space.usePrimary) { %>
                                                       <% if (space.alternativeAllocation && space.alternativeAllocation.x > 0 && space.alternativeAllocation.y > 0 && space.alternativeAllocation.allocationUnit.length > 0) { %>
                                                         <hr class="mt-1 mb-0">
@@ -622,13 +617,12 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                           </div>
                                         </div>
                                       </div>
-                                    </div>
                                   </li>
                                 <% }) %>
                               <% } %>
                               <% if (Object.keys(category.subcategories).length > 0) {%>
                                 <% for (let subcategory in category.subcategories) {%>
-                                  <h5 class="ms-4 mt-3"><%=subcategory%></h5>
+                                  <h5 class="ms-3 mt-3"><%=subcategory%></h5>
                                   <% category.subcategories[subcategory].forEach((space) => { %>
                                     <li class="list-group-item justify-content-between align-items-start" id="space-<%= space._id %>" data-category="<%= category.categoryName.replace(/\s+/g, '-') %>" data-subcategory="<%= subcategory.replace(/\s+/g, '-') %>" >
                                       <div class="row d-flex">
@@ -651,13 +645,9 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                 </div>
                                               <% } %>
                                               <% if (space.category === "Collaboration" && collaborationAllocation === "Target Collaboration Ratio") {%>
-                                                <% if (space.composition != null) {%>
-                                                  <%= space.composition %>% of <u><%= space.subcategory %> seats</u> will be a<%= space.name[0].toLowerCase() === 'a' || space.name[0].toLowerCase() === 'e' || space.name[0].toLowerCase() === 'o' || space.name[0].toLowerCase() === 'i' || space.name[0].toLowerCase() === 'u' ? 'n' : '' %> <%= space.name %>
-                                                <% } else { %>
-                                                  <span class='btn btn-danger btn-sm m-0 p-1 missingCompInfo'>Missing Composition Info</span>
-                                                <% } %>
+                                                <span class="allocationDescription"><%= space.collabCompositionDescription %></span>
                                               <% } else if (planningMethodology === "Advanced" && space.allocationMethod === "Advanced") {%>
-                                                <span class="allocationDescription"><%= space.composition %>% of <%= space.category %> workpoints will be a <%= space.name %></span>
+                                                <span class="allocationDescription"><%= space.workpointDescription %></span>
                                               <% } else if (space.usePrimary) {%>
                                                 <span class="allocationDescription"><%= space.primaryAllocationDescription %></span>
                                               <% } else {%>
@@ -732,9 +722,9 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                   <% spacesNoQty.forEach((space) => { %>
                                     <% if (space.category === category.categoryName) { %>
                                       <li class="list-group-item" id="space-<%= space._id %>">
-                                        <div class="ms-2">
+                                        
                                           <div class="row">
-                                            <div class="col-10">
+                                            <div class="col-10 mx-0">
                                               <a class="h6 fw-bold" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= space._id %>"><%= space.name %></a>
                                               <span><%= space.size && space.size.size ? space.size.size.toLocaleString("en-US") : "N/A" %> <%= space.size.unitOfMeasurement === "Square Feet" ? "NSF" : "NSqM" %> <%= space.seats && space.seats > 0 ? "| " + space.seats + " seats" : '' %></span>
                                               <div class="mt-0 mb-1">
@@ -754,7 +744,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                             </div>
                                             
                                           </div>
-                                        </div>
+                                        
                                       </li>
                                     <% } %>
                                   <% }) %>
