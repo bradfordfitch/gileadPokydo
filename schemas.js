@@ -31,6 +31,7 @@ module.exports.projectSchema = Joi.object({
         currentRentable: Joi.number().allow(''),
         currentNumFloors: Joi.number().allow(''),
         name: Joi.string().required().max(50).escapeHTML(),
+        category: Joi.string().max(50).allow('').escapeHTML(),
         description: Joi.string().max(500).allow('').escapeHTML(),
         master: Joi.boolean(),
         unitOfMeasurement: Joi.string().required().valid("Square Feet", "Square Meters").escapeHTML(),

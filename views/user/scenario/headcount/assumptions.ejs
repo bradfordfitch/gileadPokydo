@@ -137,7 +137,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                 id="collaborative-tab"
                 data-bs-toggle="tab"
                 href="#collaborative"
-                >Collaborative Seating <span class='ms-2 badge rounded-pill text-bg-danger <%= (missingMeetingRoomData === false && meetingRoomCompositionTotal != 100) || (missingOpenCollabData === false && openCollabCompositionTotal != 100) ? 'd-block' : 'd-none' %>' id='warningActionNeeded'>Action Needed</span></a
+                >Collaborative Seating <span class='ms-2 badge rounded-pill text-bg-danger <%= collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || meetingRoomCompositionTotal != 100 || missingOpenCollabData === true || openCollabCompositionTotal != 100) ? '' : 'd-none' %>' id='warningActionNeeded'>Action Needed</span></a
               >
             </li>
             

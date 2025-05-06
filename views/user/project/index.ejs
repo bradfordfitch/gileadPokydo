@@ -207,7 +207,7 @@
         <h2 class="modal-title">Project Category</h2>
       </div>
       <div class="modal-body">   
-          <input type="text" class="form-control" id="categoryField" placeholder="Enter Category" list="categoryList">
+          <input type="text" maxlength="25" class="form-control" id="categoryField" placeholder="Enter Category" list="categoryList">
           <datalist id="categoryList">
             <% projectCategories.forEach(category => { %>
               <% if (!(category === "No Category")) { %>

@@ -372,20 +372,20 @@ const filterOnByDefault = (onByDefaultFilter) => {
   const category = onByDefaultFilter.getAttribute("category");
   let filterStatus = onByDefaultFilter.getAttribute("filterStatus");
 
-  console.log("Hit filter onByDefault");
-  console.log(category);
-  console.log(filterStatus);
+  // console.log("Hit filter onByDefault");
+  // console.log(category);
+  // console.log(filterStatus);
   document.querySelectorAll(`.space-card[category="${category.replace(/\s+/g, '-')}"][onByDefault="true"]`).forEach(space => {
     const subcategory = space.getAttribute("subcategory");
     const subcategoryFilter = document.querySelector(`.filterSubcategory[category="${category.replace(/\s+/g, '-')}"][subcategory="${subcategory}"]`);
     const subcategoryFilterStatus = subcategoryFilter ? subcategoryFilter.getAttribute("filterStatus") : 'on';
 
-    console.log(space.id);
+    // console.log(space.id);
     if (filterStatus === 'on') {
-      console.log("TRUE TO FALSE");
+      // console.log("TRUE TO FALSE");
       space.classList.add('d-none');
     } else if (filterStatus === 'off' && subcategoryFilterStatus === 'on') {
-      console.log("FALSE TO TRUE");
+      // console.log("FALSE TO TRUE");
       space.classList.remove('d-none');
     }
   });
@@ -406,20 +406,20 @@ const filterOffByDefault = (offByDefaultFilter) => {
   const category = offByDefaultFilter.getAttribute("category");
   let filterStatus = offByDefaultFilter.getAttribute("filterStatus");
 
-  console.log("Hit filter offByDefault");
-  console.log(category);
-  console.log(filterStatus);
+  // console.log("Hit filter offByDefault");
+  // console.log(category);
+  // console.log(filterStatus);
   document.querySelectorAll(`.space-card[category="${category.replace(/\s+/g, '-')}"][onByDefault="false"]`).forEach(space => {
     const subcategory = space.getAttribute("subcategory");
     const subcategoryFilter = document.querySelector(`.filterSubcategory[category="${category.replace(/\s+/g, '-')}"][subcategory="${subcategory}"]`);
     const subcategoryFilterStatus = subcategoryFilter ? subcategoryFilter.getAttribute("filterStatus") : 'on';
 
-    console.log(space.id);
+    // console.log(space.id);
     if (filterStatus === 'on') {
-      console.log("TRUE TO FALSE");
+      // console.log("TRUE TO FALSE");
       space.classList.add('d-none');
     } else if (filterStatus === 'off' && subcategoryFilterStatus === 'on') {
-      console.log("FALSE TO TRUE");
+      // console.log("FALSE TO TRUE");
       space.classList.remove('d-none');
     }
   });
@@ -530,16 +530,14 @@ async function saveChangesAndRedirect(scenarioId) {
     console.log("Nothing was blank")
   }
 
-
-
-  console.log("HIT SAVE CHANGES AND REDIRECT")
+  // console.log("HIT SAVE CHANGES AND REDIRECT")
     // Prevent the default form submission
     // event.preventDefault();
 
   // Prepare data for submission
   const jsonData = prepareDataForSubmission();
-  console.log("DATA")
-  console.log(jsonData)
+  // console.log("DATA")
+  // console.log(jsonData)
 
   try {
       // Perform a fetch request to send the JSON data
@@ -588,6 +586,12 @@ async function saveChangesAndRedirect(scenarioId) {
           });
         });
       } else {
+        // If collaboration allocation is my allocation ratio and planning methodology is advanced, reload page
+        if (planningMethodology === "Advanced") {
+          location.reload();
+        }
+
+        // Collaboration allocation: allocation ratio, planning methodology: standard
         collaborationSpaces.forEach(space => {
           // Find the span with the class 'collabComposition' and add the 'd-none' class
           const collabComp = space.querySelector('.collabComposition');
@@ -644,6 +648,8 @@ async function saveChangesAndRedirect(scenarioId) {
         })
         document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
       }
+
+      await updateCollabUI()
     } catch (error) {
         // Handle any errors that occur during fetch
         showAlert("Error updating assumptions", "danger")
@@ -1014,161 +1020,102 @@ const packageCollaborationCompositionData = () => {
   return data
 }
 
-function updateCollabComposition() {
-  lockInputs('collaborationComposition')
-  showAlert('Updating collaboration composition...', 'primary', true);
+// function updateCollabComposition() {
+//   lockInputs('collaborationComposition')
+//   showAlert('Updating collaboration composition...', 'primary', true);
   
-  const data = packageCollaborationCompositionData();
+//   const data = packageCollaborationCompositionData();
 
-  console.log("data")
-  console.log(data)
+//   console.log("data")
+//   console.log(data)
 
-  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/collaborationAllocation`;
+//   const url = `/user/projects/${projectId}/scenarios/${scenarioId}/collaborationAllocation`;
 
-  fetch(url, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({data}),
-  })
-  .then(response => {
-    if (!response.ok) {
-      throw new Error('Network response was not ok');
-    }
-    return response.json();
-  })
-  .then(data => {
+//   fetch(url, {
+//     method: 'PUT',
+//     headers: {
+//       'Content-Type': 'application/json',
+//     },
+//     body: JSON.stringify({data}),
+//   })
+//   .then(response => {
+//     if (!response.ok) {
+//       throw new Error('Network response was not ok');
+//     }
+//     return response.json();
+//   })
+//   .then(data => {
       
-      console.log("First get")
-      // Initial fetch to potentially allow backend processes to complete
-      const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
-      return fetch(urlGet, {
-          method: 'GET',
-          headers: {
-              'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
-          }
-      });
-  })
-  .then(response => response.json()) // Assuming this fetch is successful but might not get the latest
-  .then(data => {
-    console.log("DATA RECEIVED", data);
+//       console.log("First get")
+//       // Initial fetch to potentially allow backend processes to complete
+//       const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
+//       return fetch(urlGet, {
+//           method: 'GET',
+//           headers: {
+//               'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
+//           }
+//       });
+//   })
+//   .then(response => response.json()) // Assuming this fetch is successful but might not get the latest
+//   .then(data => {
+//     console.log("DATA RECEIVED", data);
     
-    let meetingRoomCompTotal = 0;
-    let openCollabCompTotal = 0;
+//     updateCompositionWarnings(data);
 
-    // Collab Stuff
-    //// Meeting Rooms 
-    let allMeetingHasComposition = true;
-    data.meetingRooms.forEach((meetingRoom, index) => {
-      meetingRoomCompTotal += meetingRoom.composition
-      const explainerElement = document.getElementById(`meetingRoomExplainer${index}`);
-      if (meetingRoom.composition != null && meetingRoom.composition > 0) {
-        if (explainerElement) {
-          explainerElement.textContent = `${meetingRoom.composition}% of meeting room seats will be a ${meetingRoom.fullName}`;
-        }
-      } else {
-        allMeetingHasComposition = false;
-      }
-      
-      const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
-      
-      if (meetingRoomCompTotal != 100) {
-        // If the total composition does not add up to 100%, show the warning and update its message
-        warningMeetingRoomCompTotal.classList.add('d-block');
-        warningMeetingRoomCompTotal.classList.remove('d-none');
-        warningMeetingRoomCompTotal.textContent = `Composition of meeting rooms does not add up to 100%. Currently: ${meetingRoomCompTotal}%`;
-      } else {
-        // If the total composition equals 100%, hide the warning
-        warningMeetingRoomCompTotal.classList.remove('d-block');
-        warningMeetingRoomCompTotal.classList.add('d-none');
-      }
-      
-    });
+//     // Update Collab Composition on Cards
+//     updateCollabCardCompositions(data.meetingRooms, data.openCollab);
 
-    
-    const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps')
-    if (allMeetingHasComposition === false) {
-      warningMeetingRoomComps.classList.add('d-block');
-      warningMeetingRoomComps.classList.remove('d-none');
-    } else {
-      warningMeetingRoomComps.classList.add('d-none');
-      warningMeetingRoomComps.classList.remove('d-block');
-    }
-
-    //// Open Collaboration
-    let allOpenHasComposition = true;
-    data.openCollab.forEach((openCollab, index) => {
-      openCollabCompTotal += openCollab.composition
-      const explainerElement = document.getElementById(`openCollabExplainer${index}`);
-      if (openCollab.composition != null && openCollab.composition > 0) {
-        if (explainerElement) {
-          explainerElement.textContent = `${openCollab.composition}% of open collaboration seats will be a ${openCollab.fullName}`;
-        } 
-      } else {
-        allOpenHasComposition = false;
-      }
-      
-      const warningMeetingOpenCollabTotal = document.getElementById('warningOpenCollabCompTotal')
-      
-      if (openCollabCompTotal != 100) {
-        // If the total composition does not add up to 100%, show the warning and update its message
-        warningMeetingOpenCollabTotal.classList.add('d-block');
-        warningMeetingOpenCollabTotal.classList.remove('d-none');
-        warningMeetingOpenCollabTotal.textContent = `Composition of open collaboration does not add up to 100%. Currently: ${openCollabCompTotal}%`;
-      } else {
-        // If the total composition equals 100%, hide the warning
-        warningMeetingOpenCollabTotal.classList.remove('d-block');
-        warningMeetingOpenCollabTotal.classList.add('d-none');
-      }
-    });
-    
-    const warningOpenCollabComps = document.getElementById('warningOpenCollabComps')
-    if (allOpenHasComposition === false) {
-      warningOpenCollabComps.classList.add('d-block');
-      warningOpenCollabComps.classList.remove('d-none');
-    } else {
-      warningOpenCollabComps.classList.add('d-none');
-      warningOpenCollabComps.classList.remove('d-block');
-    }
-
-    // Remove "Missing Composition" buttons for meetingRooms with composition
-    data.meetingRooms.forEach((meetingRoom) => {
-      if (meetingRoom.composition != null && meetingRoom.composition > 0) { // Check if the meetingRoom has a composition
-        const missingCompBtn = document.getElementById(`missingCompWarning-${meetingRoom._id}`);
-        if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
-      }
-    });
-
-    // Remove "Missing Composition" buttons for openCollab spaces with composition
-    data.openCollab.forEach((openCollab) => {
-      if (openCollab.composition != null && openCollab.composition > 0 ) { // Check if the openCollab space has a composition
-        const missingCompBtn = document.getElementById(`missingCompWarning-${openCollab._id}`);
-        if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
-      }
-    });
-
-    // Update Collab Composition on Cards
-    updateCollabCardCompositions(data.meetingRooms, data.openCollab);
-
-    showAlert('Updated collaboration composition successfully', 'success');
-    
-    // Re-Call ToolTips
-    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
-    const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
-  })
-  .catch(error => {
-    showAlert(`${error}`, 'danger');
-    // 'Error updating collaboration space: '
-  })
-  .finally(() => {
-    unlockInputs('collaborationComposition')
-  });
-}
+//     showAlert('Updated collaboration composition successfully', 'success');
+//   })
+//   .catch(error => {
+//     showAlert(`${error}`, 'danger');
+//     // 'Error updating collaboration space: '
+//   })
+//   .finally(() => {
+//     unlockInputs('collaborationComposition')
+//   });
+// }
 
 ///////////////////////////////////////////////
 // Event Listeners
 ///////////////////////////////////////////////
+
+async function updateCollabComposition() {
+  try {
+    lockInputs('collaborationComposition');
+    showAlert('Updating collaboration composition...', 'primary', true);
+    
+    const data = packageCollaborationCompositionData();
+    
+    console.log("data");
+    console.log(data);
+    
+    const url = `/user/projects/${projectId}/scenarios/${scenarioId}/collaborationAllocation`;
+    
+    // First PUT request to update the collaboration composition
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({data}),
+    });
+    
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    
+    await response.json();
+    
+    // Then call our updateCollabUI function to handle the GET and UI updates
+    await updateCollabUI();
+    
+  } catch (error) {
+    showAlert(`${error}`, 'danger');
+  } finally {
+    unlockInputs('collaborationComposition');
+  }
+}
 
 document.getElementById('openCircSlider').addEventListener('input', function() {
   updateOpenCircNumberInput(this.value);
@@ -1186,8 +1133,6 @@ document.addEventListener('DOMContentLoaded', function() {
       });
   });
 });
-
-
 
 // Open Circulation
   // openCircNumber
@@ -1344,6 +1289,8 @@ function toggleOnByDefault(spaceId) {
       // Add the event listeners back to new table
       updateInputEventListeners();
     }
+
+    updateCompositionWarnings(data);
   })
   .then(data => {
       console.log("Getting Space Info")
@@ -1491,7 +1438,7 @@ function updateMeetingRoomsTable(meetingRooms, target) {
   
   
 
-  let backupComposition = missingMeetingRoomData ? (100 / meetingRooms.length) : 0;
+  let backupComposition = 0;
 
   meetingRooms.forEach((room, i) => {
       const compositionTd = document.createElement('td');
@@ -1560,7 +1507,7 @@ function updateOpenCollabTable(openCollab, target) {
 
     
 
-    let backupComposition = missingOpenCollabData ? (100 / openCollab.length) : 0;
+    let backupComposition = 0;
 
     openCollab.forEach((setting, i) => {
         const compositionTd = document.createElement('td');
@@ -3195,12 +3142,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const allocationInfoSection = spaceCard.querySelector(".allocationInfo")
   
     if (allocationMethod === 'Advanced') {
-      allocationInfoSection.innerHTML = `<span class="badge text-bg-light"><u>${space.composition}%</u> of ${space.category} workpoints will be a ${space.name}</span>`
+      allocationInfoSection.innerHTML = `<span class="badge text-bg-light"><u>Composition:</u> ${space.workpointDescription}</span>`
     } else {
       if (space.usePrimary === true) {
-        allocationInfoSection.innerHTML = `<span class="badge text-bg-light">${space.primaryAllocationDescription}</span>`
+        allocationInfoSection.innerHTML = `<span class="badge text-bg-light"><u>Primary Qty Allocation:</u> ${space.primaryAllocationDescription}</span>`
       } else {
-        allocationInfoSection.innerHTML = `<span class="badge text-bg-light">${space.alternativeAllocationDescription}</span>`
+        allocationInfoSection.innerHTML = `<span class="badge text-bg-light"><u>Alternative Qty Allocation:</u> ${space.alternativeAllocationDescription}</span>`
       }
     }
   }
@@ -3438,5 +3385,145 @@ document.addEventListener("DOMContentLoaded", () => {
         const badge = card.querySelector(".collabComposition");
         badge.textContent = setting.collabCompositionDescription
       })
+    }
+  }
+
+  function updateCompositionWarnings(data) {
+    const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps')
+    const warningMeetingRoomCompTotal = document.getElementById('warningMeetingRoomCompTotal')
+    
+    const warningOpenCollabComps = document.getElementById('warningOpenCollabComps')
+    const warningMeetingOpenCollabTotal = document.getElementById('warningOpenCollabCompTotal')
+    
+    const warningActionNeeded = document.getElementById("warningActionNeeded")
+  
+    if (data.collaborationAllocation === "Allocation Ratio") {
+      warningMeetingRoomComps.classList.add('d-none');
+      warningOpenCollabComps.classList.add('d-none');
+      warningMeetingRoomCompTotal.classList.add('d-none');
+      warningMeetingOpenCollabTotal.classList.add('d-none');
+      warningActionNeeded.classList.add('d-none');
+    } else {
+      let somethingisWrong = false;
+  
+      let meetingRoomCompTotal = 0;
+      let openCollabCompTotal = 0;
+    
+      // Collab Stuff
+      //// Meeting Rooms 
+      let allMeetingHasComposition = true;
+      data.meetingRooms.forEach((meetingRoom, index) => {
+        meetingRoomCompTotal += meetingRoom.composition
+        const explainerElement = document.getElementById(`meetingRoomExplainer${index}`);
+        if (meetingRoom.composition != null && meetingRoom.composition > 0) {
+          if (explainerElement) {
+            explainerElement.textContent = `${meetingRoom.composition}% of meeting room seats will be a ${meetingRoom.fullName}`;
+          }
+  
+          const missingCompBtn = document.getElementById(`missingCompWarning-${meetingRoom._id}`);
+          if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
+        } else {
+          allMeetingHasComposition = false;
+        }
+      });
+  
+      if (meetingRoomCompTotal != 100) {
+        somethingisWrong = true;
+        console.log("Meeting Room Comp Total: ", meetingRoomCompTotal)
+        // If the total composition does not add up to 100%, show the warning and update its message
+        warningMeetingRoomCompTotal.classList.remove('d-none');
+        warningMeetingRoomCompTotal.textContent = `Composition of meeting rooms does not add up to 100%. Currently: ${meetingRoomCompTotal}%`;
+      } else {
+        // If the total composition equals 100%, hide the warning
+        warningMeetingRoomCompTotal.classList.add('d-none');
+      }
+      
+      
+      if (allMeetingHasComposition === false) {
+        console.log("Not all meeting rooms have composition set.")
+        somethingisWrong = true;
+        warningMeetingRoomComps.classList.remove('d-none');
+      } else {
+        warningMeetingRoomComps.classList.add('d-none');
+      }
+    
+      //// Open Collaboration
+      let allOpenHasComposition = true;
+      data.openCollab.forEach((openCollab, index) => {
+        openCollabCompTotal += openCollab.composition
+        const explainerElement = document.getElementById(`openCollabExplainer${index}`);
+        if (openCollab.composition != null && openCollab.composition > 0) {
+          if (explainerElement) {
+            explainerElement.textContent = `${openCollab.composition}% of open collaboration seats will be a ${openCollab.fullName}`;
+          } 
+  
+          const missingCompBtn = document.getElementById(`missingCompWarning-${openCollab._id}`);
+          if (missingCompBtn) missingCompBtn.remove(); // Remove the button if it exists
+        } else {
+          allOpenHasComposition = false;
+        }
+      });
+      
+      if (openCollabCompTotal != 100) {
+        console.log("Open Collab Comp Total: ", openCollabCompTotal)
+        somethingisWrong = true;
+        // If the total composition does not add up to 100%, show the warning and update its message
+        warningMeetingOpenCollabTotal.classList.remove('d-none');
+        warningMeetingOpenCollabTotal.textContent = `Composition of open collaboration does not add up to 100%. Currently: ${openCollabCompTotal}%`;
+      } else {
+        // If the total composition equals 100%, hide the warning
+        warningMeetingOpenCollabTotal.classList.add('d-none');
+      }
+    
+      if (allOpenHasComposition === false) {
+        console.log("Not all open collaboration spaces have composition set.")
+        somethingisWrong = true;
+        warningOpenCollabComps.classList.remove('d-none');
+      } else {
+        warningOpenCollabComps.classList.add('d-none');
+      }
+    
+      // console.log("Meeting Room Comp Total: ", meetingRoomCompTotal)
+      // console.log("Open Collab Comp Total: ", openCollabCompTotal)
+  
+      if (somethingisWrong === true) {
+        warningActionNeeded.classList.remove('d-none');
+      } else {
+        warningActionNeeded.classList.add('d-none');
+      }
+      
+      // Re-Call ToolTips
+      const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+      const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+    }
+  }
+
+
+  async function updateCollabUI() {
+    try {
+      // First get
+      console.log("First get");
+      
+      // Initial fetch to potentially allow backend processes to complete
+      const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
+      const response = await fetch(urlGet, {
+        method: 'GET',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
+        }
+      });
+      
+      const data = await response.json();
+      console.log("DATA RECEIVED", data);
+      
+      updateCompositionWarnings(data);
+      
+      // Update Collab Composition on Cards
+      updateCollabCardCompositions(data.meetingRooms, data.openCollab);
+      
+      showAlert('Updated collaboration composition successfully', 'success');
+    } catch (error) {
+      console.error("Error updating collaboration UI:", error);
+      showAlert('Failed to update collaboration composition', 'error');
     }
   }

@@ -2289,7 +2289,34 @@ app.put("/user/projects/:projectId/updateStatus", checkSession, isLoggedIn, vali
 
 // New Project Page
 app.get("/user/projects/new", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
-  res.render("user/project/new");
+  const id = res.locals.currentUser._id;
+
+  // Find the user and set up project filter based on ownership
+  const user = await User.findById(id).populate({
+    path: 'account',
+    populate: { path: 'projects' }
+  });
+
+  let projectFilter = { master: false }; // Added phase filter
+  if (user.owner) {
+    projectFilter['_id'] = { $in: user.account.projects };
+  } else {
+    projectFilter['_id'] = { $in: user.projects };
+  }
+
+  // Fetch sorted and paginated projects by `dateCreated`
+  const projects = await Project.find(projectFilter)
+
+  let projectCategories = [];
+  projects.forEach(p => {
+    if (p.category && p.category.length > 0) {
+      if (!projectCategories.includes(p.category)) {
+        projectCategories.push(p.category);
+      }
+    } 
+  });
+  
+  res.render("user/project/new", {projectCategories});
 }));
 
 // Create new project
@@ -2351,7 +2378,34 @@ app.get("/user/projects/:projectId/edit", checkSession, isLoggedIn, validateObje
     const { projectId } = req.params;
     const project = await Project.findById(projectId)
 
-    res.render("user/project/edit", { project, projectId })
+    const id = res.locals.currentUser._id;
+
+    // Find the user and set up project filter based on ownership
+    const user = await User.findById(id).populate({
+      path: 'account',
+      populate: { path: 'projects' }
+    });
+
+    let projectFilter = { master: false}; // Added phase filter
+    if (user.owner) {
+      projectFilter['_id'] = { $in: user.account.projects };
+    } else {
+      projectFilter['_id'] = { $in: user.projects };
+    }
+
+    // Fetch sorted and paginated projects by `dateCreated`
+    const projects = await Project.find(projectFilter)
+
+    let projectCategories = [];
+    projects.forEach(p => {
+      if (p.category && p.category.length > 0) {
+        if (!projectCategories.includes(p.category)) {
+          projectCategories.push(p.category);
+        }
+      } 
+    });
+
+    res.render("user/project/edit", { project, projectId, projectCategories })
   } catch (err) {
     console.error(err);
     res.status(500).render("error", { error: err }); // Render an error page or handle the error as needed
@@ -9256,7 +9310,31 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, validateObj
     })
   }
 
-  
+  // Calculate totals for open collaboration spaces
+  let missingOpenCollabData = false;
+  let openCollabCompositionTotal = 0;
+
+  for(let i = 0; i < openCollab.length; i++) {
+    if (!(openCollab[i].composition && openCollab[i].composition >= 0)) {
+      missingOpenCollabData = true;
+    } else {
+      const c = openCollab[i].composition;
+      openCollabCompositionTotal += c;
+    }
+  }
+
+  // Calculate totals for meeting rooms
+  let missingMeetingRoomData = false;
+  let meetingRoomCompositionTotal = 0;
+
+  for(let i = 0; i < meetingRooms.length; i++) {
+    if (!(meetingRooms[i].composition && meetingRooms[i].composition >= 0)) {
+      missingMeetingRoomData = true;
+    } else {
+      const c = meetingRooms[i].composition;
+      meetingRoomCompositionTotal += c;
+    }
+  }
 
   // console.log("categories")
   // console.log(workpoingCategories)
@@ -9302,7 +9380,12 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, validateObj
     percentEnclosedCollaboration: masterScenario.designAssumptions.percentEnclosedCollaboration,
     workpointCategories,
     planningMethodology: masterScenario.designAssumptions.planningMethodology,
-    planningShowUpRate: masterScenario.designAssumptions.planningShowUpRate
+    planningShowUpRate: masterScenario.designAssumptions.planningShowUpRate,
+    collaborationAllocation: masterScenario.designAssumptions.collaborationAllocation,
+    missingMeetingRoomData,
+    meetingRoomCompositionTotal,
+    missingOpenCollabData,
+    openCollabCompositionTotal
   });
 }));
 
@@ -10051,25 +10134,6 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, valid
     hasWorkpoints = false
   }
 
-  // scenario.spaces.forEach(space => {
-  //   let efficiency = 100;
-  //   let workpointCoverageIndex = 20;
-  //   let useCoverage = true;
-  //   if (space.onByDefault && space.seats) {
-  //     if (space.seats > 0 && !workpointCategories.some(category => category.name === space.category)) {
-  //       console.log("Category not yet in categories array")
-  //       if (hasWorkpoints) {
-  //         if (scenario.workpoints.has(space.category)) {
-  //           efficiency = scenario.workpoints.get(space.category).efficiency 
-  //           workpointCoverageIndex = scenario.workpoints.get(space.category).workpointCoverageIndex
-  //           useCoverage = scenario.workpoints.get(space.category).useCoverage 
-  //         }
-  //       }
-  //       workpointCategories.push({ name: space.category, efficiency, workpointCoverageIndex, useCoverage })
-  //     }
-  //   }
-  // })
-
   if (hasWorkpoints) {
     scenario.spaces.forEach(space => {
       let efficiency = 100;
@@ -10126,6 +10190,32 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, valid
   }
 
 
+  // Calculate totals for open collaboration spaces
+  let missingOpenCollabData = false;
+  let openCollabCompositionTotal = 0;
+
+  for(let i = 0; i < openCollab.length; i++) {
+    if (!(openCollab[i].composition && openCollab[i].composition >= 0)) {
+      missingOpenCollabData = true;
+    } else {
+      const c = openCollab[i].composition;
+      openCollabCompositionTotal += c;
+    }
+  }
+
+  // Calculate totals for meeting rooms
+  let missingMeetingRoomData = false;
+  let meetingRoomCompositionTotal = 0;
+
+  for(let i = 0; i < meetingRooms.length; i++) {
+    if (!(meetingRooms[i].composition && meetingRooms[i].composition >= 0)) {
+      missingMeetingRoomData = true;
+    } else {
+      const c = meetingRooms[i].composition;
+      meetingRoomCompositionTotal += c;
+    }
+  }
+
   const programHelper = programFunctions.organizeSpaces(spaces);
 
   res.render("user/assumptions", {
@@ -10161,7 +10251,12 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, valid
     percentAssigned: scenario.defaultSeating.percentAssigned,
     workpointCategories,
     planningMethodology: scenario.designAssumptions.planningMethodology,
-    planningShowUpRate: scenario.designAssumptions.planningShowUpRate
+    planningShowUpRate: scenario.designAssumptions.planningShowUpRate,
+    collaborationAllocation: scenario.designAssumptions.collaborationAllocation,
+    missingMeetingRoomData,
+    meetingRoomCompositionTotal,
+    missingOpenCollabData,
+    openCollabCompositionTotal
   });
 
 }));

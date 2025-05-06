@@ -721,6 +721,14 @@ async function updateScenarioSettings() {
       return response.json(); // This fetch should have the latest data
   })
   .then(data => {
+    console.log("Collab Allocation", data.collaborationAllocation);
+    console.log("Planning Methodology: ", planningMethodology)
+
+    // If new collaboration allocation is "Allocation Ratio" and old planning methodology was "Advanced", reload the page
+    if (data.collaborationAllocation === "Allocation Ratio" && planningMethodology === "Advanced") {
+      location.reload();
+    }
+
     if (document.getElementById("targetCollaborationRatioRadio").checked) {
       console.log("Update collab tables")
       collaborationAllocation = data.collaborationAllocation;

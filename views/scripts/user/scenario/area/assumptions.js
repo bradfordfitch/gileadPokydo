@@ -2508,6 +2508,7 @@ function updateLevelOfSharing(value) {
       unlockInputs('advancedIndividual')
       endOperation();
 
+      // If new collaboration allocation is "Allocation Ratio" and old planning methodology was "Advanced", reload the page
       if (newCollaborationAllocation === "Allocation Ratio" && planningMethodology === "Advanced") {
         location.reload();
       }

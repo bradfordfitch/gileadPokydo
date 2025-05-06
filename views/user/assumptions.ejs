@@ -1,10 +1,5 @@
 <% layout('/layouts/boilerplate') %>
 
-
-
-
-
-
 <%
   // Get Unique Subcategories for Filter Buttons
   function getUniqueSubcategories(spaces, category) {
@@ -167,7 +162,7 @@
         id="collaborative-tab"
         data-bs-toggle="tab"
         href="#collaborative"
-        >Collaborative Seats</a
+        >Collaborative Seats <span class='ms-2 badge rounded-pill text-bg-danger <%= collaborationAllocation === "Target Collaboration Ratio" && (missingMeetingRoomData === true || meetingRoomCompositionTotal != 100 || missingOpenCollabData === true || openCollabCompositionTotal != 100) ? '' : 'd-none' %>' id='warningActionNeeded'>Action Needed</span></a
       >
     </li>
     <li class="nav-item">
@@ -371,26 +366,26 @@
                               </div>
                               <% if (space.category !== "Individual") { %>
                                 <div class="col-12 mt-0 mb-1 allocationInfo">
-                                  <% if (space.category === "Collaboration" && space.composition) { %>
-                                    <span class="badge text-bg-light collabComposition <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
+                                  <% if (space.category === "Collaboration") { %>
+                                    <span class="badge text-bg-light collabComposition <% space.composition ? '' : 'd-none' %> <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
                                       <%= space.collabCompositionDescription %>
                                     </span>
                                   <% } %>
                                   
-                                  <% if (scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced") { %>
-                                    <span class="badge text-bg-light workpointComposition">
-                                      <u><%= space.composition %>%</u> of <%= space.category %> workpoints will be a <%= space.name %>
+                                  
+                                  <span class="badge text-bg-light workpointComposition <%= scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? '' : 'd-none' %>">
+                                    <u>Composition:</u> <%= space.workpointDescription %>
+                                  </span>
+                                  
+                                  <span class="badge text-bg-light traditionalAllocation <%= scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? 'd-none' : '' %> <%= (space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
+                                    <u>Primary Qty Allocation:</u> <%= space.primaryAllocationDescription %>
+                                  </span>
+                                  <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
+                                    <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
+                                      <u>Alternative Qty Allocation:</u> <%= space.alternativeAllocationDescription %>
                                     </span>
-                                  <% } else { %>
-                                    <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
-                                      <u>Primary Qty Allocation:</u> <%= space.primaryAllocationDescription %>
-                                    </span>
-                                    <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
-                                      <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
-                                        <u>Alternative Qty Allocation:</u> <%= space.alternativeAllocationDescription %>
-                                      </span>
-                                    <% } %>
                                   <% } %>
+                                  
                                 </div>
                               <% } %>
                               <div class="col-12">
@@ -533,26 +528,26 @@
                                 </div>
                                 <% if (space.category !== "Individual") { %>
                                   <div class="col-12 mt-0 mb-1 allocationInfo">
-                                    <% if (space.category === "Collaboration" && space.composition) { %>
-                                      <span class="badge text-bg-light collabComposition <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
+                                    <% if (space.category === "Collaboration") { %>
+                                      <span class="badge text-bg-light collabComposition <% space.composition ? '' : 'd-none' %> <%= scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio" ? '' : 'd-none' %>">
                                         <%= space.collabCompositionDescription %>
                                       </span>
                                     <% } %>
                                     
-                                    <% if (scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced") { %>
-                                      <span class="badge text-bg-light workpointComposition">
-                                        <u><%= space.composition %>%</u> of <%= space.category %> workpoints will be a <%= space.name %>
+                                    
+                                    <span class="badge text-bg-light workpointComposition <%= scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? '' : 'd-none' %>">
+                                      <u>Composition:</u> <%= space.workpointDescription %>
+                                    </span>
+                                    
+                                    <span class="badge text-bg-light traditionalAllocation <%= scenario.designAssumptions.planningMethodology === "Advanced" && space.allocationMethod === "Advanced" ? 'd-none' : '' %> <%= (space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
+                                      <u>Primary Qty Allocation:</u> <%= space.primaryAllocationDescription %>
+                                    </span>
+                                    <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
+                                      <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
+                                        <u>Alternative Qty Allocation:</u> <%= space.alternativeAllocationDescription %>
                                       </span>
-                                    <% } else { %>
-                                      <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
-                                        <u>Primary Qty Allocation:</u> <%= space.primaryAllocationDescription %>
-                                      </span>
-                                      <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
-                                        <span class="badge text-bg-light traditionalAllocation <%= (space.category === "Collaboration" && space.composition && scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") ? 'd-none' : '' %>">
-                                          <u>Alternative Qty Allocation:</u> <%= space.alternativeAllocationDescription %>
-                                        </span>
-                                      <% } %>
                                     <% } %>
+                                    
                                   </div>
                                 <% } %>
                                 <div class="col-12">
@@ -1120,7 +1115,7 @@
                                       <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="advanced" space-id="<%= space._id %>" category="<%= category.name %>" checked>
                                     </div>
                                   </div>
-                                  <div class="col ps-2 my-auto twoThirdP"><%= space.name %></div>
+                                  <div class="col ps-2 my-auto twoThirdP"><%= space.fullName %></div>
                                   <div class="col-xxl-3 col-lg-4 col-5">
                                     <div class="input-group mx-auto">
                                       <input min="0" max="100" step="1" type="number" 
@@ -1153,7 +1148,7 @@
                                       <input class="form-check-input allocationTypeSwitch" type="checkbox" role="switch" status="standard" space-id="<%= space._id %>" category="<%= category.name %>" <%= category.useCoverage ? '' : 'disabled' %>>
                                     </div>
                                   </div>
-                                  <div class="col ps-2 my-auto twoThirdP"><%= space.name %></div>
+                                  <div class="col ps-2 my-auto twoThirdP"><%= space.fullName %></div>
                                   <div class="col-6">
                                     <div class="row halfP text-end me-1">
                                       <div class="px-0"><strong>Primary:</strong> <%= space.primaryAllocationDescription %></div>
@@ -1266,17 +1261,6 @@
                         </div> 
                     </div>
 
-                    <% let missingMeetingRoomData = false %>
-                    <% let meetingRoomCompositionTotal = 0 %>
-                    <% for(let i = 0; i < meetingRooms.length; i++) { %>
-                        <% if (!(meetingRooms[i].composition && meetingRooms[i].composition >= 0)) { %>
-                        <% missingMeetingRoomData = true %>
-                        <% } else { %>
-                        <% const c = meetingRooms[i].composition %>
-                        <% meetingRoomCompositionTotal += c %>
-                        <% } %>
-                    <% } %>
-
                     <div class="col-12">
                         <div class="card px-2 mt-2">
                             <h6 class="mb-0 mt-2">Meeting Rooms:</h6>
@@ -1311,7 +1295,7 @@
                                                       <% } else {%>
                                                         <td class="table-active pb-1 leftRightBottomBorder">
                                                         <div class="input-group">
-                                                            <input space-id="<%= meetingRooms[i]._id %>" id="missingMeetingRoomComp<%= i %>" min="0" max="100" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="<%= meetingRooms.length > 0 ? Math.round(100 / meetingRooms.length) : 0 %>" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
+                                                            <input space-id="<%= meetingRooms[i]._id %>" id="missingMeetingRoomComp<%= i %>" min="0" max="100" type="number" name="spaces[<%= meetingRooms[i]._id %>][composition]" value="0" data-space-id="<%= meetingRooms[i]._id %>" class="form-control text-end collabComposition collaborationComposition"  aria-label="compositionMeetingRoomS1" aria-describedby="basic-addon2">
                                                             <span class="input-group-text" id="basic-addon2">%</span>
                                                         </div>
                                                         <p id="meetingRoomExplainer<%= i %>" class="my-0 text-center halfP">Missing composition. Currently using a placeholder.</p>
@@ -1327,17 +1311,6 @@
                     </div>    
 
                     <hr class="my-1">
-
-                    <% let missingOpenCollabData = false %>
-                    <% let openCollabCompositionTotal = 0 %>
-                    <% for(let i = 0; i < openCollab.length; i++) {%>
-                        <% if (!(openCollab[i].composition && openCollab[i].composition >= 0)) { %>
-                        <% missingOpenCollabData = true %>
-                        <% } else { %>
-                        <% const c = openCollab[i].composition %>
-                        <% openCollabCompositionTotal += c %>
-                        <% } %>
-                    <% } %>
 
                     <div class="col-12">
                         <div class="card px-2 mt-2">
@@ -1373,7 +1346,7 @@
                                                   <% } else { %>
                                                       <td class="table-active pb-1 leftRightBottomBorder">
                                                           <div class="input-group">
-                                                          <input space-id="<%= openCollab[i]._id %>" type="number" min="0" max="100" name="spaces[<%= openCollab[i]._id %>][composition]" value="<%= openCollab.length > 0 ? Math.round(100 / openCollab.length) : 0 %>" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition  collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
+                                                          <input space-id="<%= openCollab[i]._id %>" type="number" min="0" max="100" name="spaces[<%= openCollab[i]._id %>][composition]" value="0" data-space-id="<%= openCollab[i]._id %>" class="form-control text-end collabComposition  collaborationComposition"  aria-label="compositionOpenCollabS1" aria-describedby="basic-addon2">
                                                           <span class="input-group-text" id="basic-addon2">%</span>
                                                           </div>  
                                                           <p id="openCollabExplainer<%= i %>" class="my-0 halfP text-center">Missing composition. Currently using a placeholder.</p>
