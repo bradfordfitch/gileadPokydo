@@ -460,7 +460,7 @@ module.exports.generateAssumptionsExcel = (scenario) => {
             
             // Create sheet for advanced planning methodology
             const advancedPlanningData = [
-                ['Category with Seats', 'Use Coverage', 'Workpoint Coverage Index', 'Efficiency', 'Adjusted Workpoint Coverage Index']
+                ['Categories with Seats', 'Use Coverage', 'Workpoint Coverage Index', 'Efficiency', 'Adjusted Workpoint Coverage Index']
             ];
             
             // Add advanced planning methodology data
@@ -469,9 +469,9 @@ module.exports.generateAssumptionsExcel = (scenario) => {
                 advancedPlanningData.push([
                     category.name,
                     category.useCoverage ? 'Yes' : 'No',
-                    `${category.workpointCoverageIndex}%`,
-                    `${category.efficiency}%`,
-                    `${adjustedWorkpointCoverageIndex}%`
+                    category.useCoverage ? `${category.workpointCoverageIndex}%` : '',
+                    category.useCoverage ? `${category.efficiency}%` : '',
+                    category.useCoverage ? `${adjustedWorkpointCoverageIndex}%` : ''
                 ]);
             });
             
