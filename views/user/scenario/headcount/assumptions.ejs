@@ -205,8 +205,9 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                 <div class="row">
                                     <label class="col-12 h5 form-label " for="targetCollaborationRatio">Target Collaboration Ratio</label>                                  
                                     <div class="col-4">
+                                        <a class="btn btn-warning mb-3 <%= planningMethodology === 'Advanced' ? '' : 'd-none' %>" id="iWantToAdjustCollaborationRatio" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seats#workpoints">I want to adjust the collaboration ratio</a> 
                                         <div class="input-group">
-                                            <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".01" type="number" value="<%= targetCollaborationRatio ? targetCollaborationRatio : 0.8 %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting text-end"  aria-label="compositionMeetingRoomS1" aria-describedby="targetCollaborationRatioLabel">
+                                            <input name="scenario[designAssumptions][targetCollaborationRatio]" step=".01" type="number" <%= planningMethodology === 'Advanced' ? 'disabled' : '' %> value="<%= targetCollaborationRatio ? targetCollaborationRatio : 0.8 %>" id="targetCollaborationRatio" class="form-control text-end scenario-setting text-end"  aria-label="compositionMeetingRoomS1" aria-describedby="targetCollaborationRatioLabel">
                                             <span class="input-group-text" id="targetCollaborationRatioLabel">: 1.00</span>
                                         </div>    
                                     </div>

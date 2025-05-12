@@ -4,11 +4,12 @@
 
 
 <div class="col-xxl-8 offset-xxl-2 col-12">
-    <h1><a class="me-3" href="/user/assumptions/presets/"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Create New Assumption Preset</h1>
+    <h1><a class="me-3" href="/user/assumptions/presets"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Create New Assumption Preset <span class="btn btn-sm btn-secondary">Beta</span></h1> 
     <div class="card px-4 pt-2 justify-content-center shadow">
         <form
-            action=""
+            action="/user/assumptions/presets/newCustomPreset"
             method="POST"
+            id="newPresetForm"
             class="my-2 needs-validation"
             novalidate>
 
@@ -19,7 +20,7 @@
                 <input
                 type="text"
                 class="form-control noSpecialCharacter"
-                name="scenario[name]"
+                name="name"
                 id="presetName"
                 maxlength="50"
                 required />
@@ -30,7 +31,7 @@
             <div class="col-lg-6 col-12">
                 <label for="category" class="form-label">Category <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
                 
-                <input type="text" name="scenario[category]" maxlength="50" class="form-control" id="category" placeholder="Client Name, Industry, Office Type, etc." list="categoryList">
+                <input type="text" name="category" maxlength="50" class="form-control" id="category" placeholder="Client Name, Industry, Office Type, etc." list="categoryList">
                 <datalist id="categoryList">
                     <% presetCategories.forEach(category => { %>
                         <% if (!(category === "No Category")) { %>
@@ -45,40 +46,54 @@
 
             <!-- Preset Selection Related Stuff -->
             <div class="row mt-4">
-            <!-- Unit of Measurement -->
-            <div class="col-lg-6 col-12">
-                <label class="form-label" for="unitofMeasurement">Unit of Measurement</label>
-                <div aria-label="Basic radio toggle button group" class="btn-group d-flex" role="group" id="unitofMeasurement">
-                    <input
-                    autocomplete="off"
-                    checked
-                    class="btn-check"
-                    id="unitofMeasurementSF" 
-                    name="scenario[designAssumptions][unitOfMeasurement]"
-                    type="radio"
-                    value="Square Feet" />
-                    <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurementSF">SF</label>
-                    <input
-                    autocomplete="off"
-                    class="btn-check"
-                    id="unitofMeasurementSqM" 
-                    name="scenario[designAssumptions][unitOfMeasurement]"
-                    type="radio"
-                    value="Square Meters" />
-                    <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurementSqM">SqM</label>
-                </div>
+              <!-- Unit of Measurement -->
+              <div class="col-lg-6 col-12">
+                  <label class="form-label" for="unitofMeasurement">Unit of Measurement</label>
+                  <div aria-label="Basic radio toggle button group" class="btn-group d-flex" role="group" id="unitofMeasurement">
+                      <input
+                      autocomplete="off"
+                      checked
+                      class="btn-check"
+                      id="unitofMeasurementSF" 
+                      name="unitOfMeasurement"
+                      type="radio"
+                      value="Square Feet" />
+                      <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurementSF">SF</label>
+                      <input
+                      autocomplete="off"
+                      class="btn-check"
+                      id="unitofMeasurementSqM" 
+                      name="unitOfMeasurement"
+                      type="radio"
+                      value="Square Meters" />
+                      <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurementSqM">SqM</label>
+                  </div>
+              </div>
+              <!-- Reference Preset -->
+              <div class="col-lg-6 col-12">
+                  <label class="mb-2" for="assumptions">Reference Preset <i class="fas fa-info-circle" data-bs-toggle="tooltip" title="Select an existing preset to build off of"></i></label>
+                  <select name="assumptions" class="form-select form-select-md mb-3" aria-label="Which assumption preset do you want to build off of?">
+                      <option selected>Select</option>
+                      <option value="<%= defaultSF %>">Default</option>
+                      <% for (const [id, name] of Object.entries(restOfSFPresets)) { %>
+                          <option value="<%= id %>"><%= name %></option>
+                      <% } %>
+                  </select>
+              </div>
             </div>
-            <!-- Reference Preset -->
-            <div class="col-lg-6 col-12">
-                <label class="mb-2" for="assumptions">Reference Preset <i class="fas fa-info-circle" data-bs-toggle="tooltip" title="Select an existing preset to build off of"></i></label>
-                <select name="assumptions" class="form-select form-select-md mb-3" aria-label="Which assumption preset do you want to build off of?">
-                    <option selected>Select</option>
-                    <option value="<%= defaultSF %>">Default</option>
-                    <% for (const [id, name] of Object.entries(restOfSFPresets)) { %>
-                        <option value="<%= id %>"><%= name %></option>
-                    <% } %>
-                </select>
-            </div>
+
+            <!-- Description Textarea -->
+            <div class="col-12 mt-2">
+              <label for="scenarioDescription" class="form-label">Description <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
+              <textarea
+                class="form-control"
+                name="description"
+                id="scenarioDescription"
+                rows="3"
+                placeholder="Enter preset description"
+                maxlength="500"
+                ></textarea>
+              <div class="invalid-feedback">Please provide a project description.</div>
             </div>
           
             <!-- Checklist of what to take -->
@@ -88,33 +103,34 @@
             <div class="row mt-4 hideUntilPresetSelected" id="spaceLibrarySection">
                 <hr>
                 <h5 class="mb-3">Space Library</h5>
-                <p class="text-muted mb-4">Choose whether to copy the space library from the reference preset or upload your own Excel file.</p>
+                <p class="text-muted my-0">Choose whether to copy the space library from the reference preset or upload your own Excel file.</p>
                 
-                <div class="row g-3">
+                <div class="row g-3 mt-1">
                     <!-- Copy Space Library Card -->
                     <div class="col-md-6">
                         <div class="card h-100 option-card bg-light" id="copyCard">
-                        <div class="card-body d-flex flex-column">
-                            <!-- Moved radio button and label to be on the same line -->
-                            <div class="d-flex align-items-center mb-3">
-                            <input class="form-check-input me-2" type="radio" name="spaceLibraryOption" id="copySpaceLibrary" checked>
-                            <label class="form-check-label fw-bold mb-0" for="copySpaceLibrary">
-                                Copy from Reference Preset
-                            </label>
-                            </div>
-                            <div class="text-center my-4 flex-grow-1 d-flex flex-column justify-content-center">
-                            <div class="option-icon-container mb-3">
-                                <!-- Added the copy icon as requested -->
-                                <i class="bi bi-copy fs-1 text-primary"></i>
-                            </div>
-                            <p class="text-muted">
-                                Use the space library from the preset you selected above.
-                            </p>
-                            </div>
-                            <div class="text-center mt-auto">
-                            <span class="btn btn-outline-primary w-75 option-btn" data-target="copySpaceLibrary">Selected</span>
-                            </div>
-                        </div>
+                          <div class="card-body d-flex flex-column">
+                              <!-- Moved radio button and label to be on the same line -->
+                              <div class="d-flex align-items-center mb-3">
+                                <input class="form-check-input me-2" type="radio" name="spaceLibraryOption" id="copySpaceLibrary" checked>
+                                <label class="form-check-label fw-bold mb-0" for="copySpaceLibrary">
+                                    Copy from Reference Preset
+                                </label>
+                              </div>
+
+                              <div class="text-center flex-grow-1">
+                                <div class="option-icon-container mb-3">
+                                    <!-- Added the copy icon as requested -->
+                                    <i class="fa-solid fa-clone fs-1 text-primary"></i>
+                                </div>
+                                <p class="text-muted">
+                                    Use the space library from the preset you selected above.
+                                </p>
+                              </div>
+                              <div class="text-center mt-auto">
+                                <span class="btn btn-outline-primary w-75 option-btn" data-target="copySpaceLibrary">Selected</span>
+                              </div>
+                          </div>
                         </div>
                     </div>
                     
@@ -124,32 +140,32 @@
                         <div class="card-body d-flex flex-column">
                             <!-- Moved radio button and label to be on the same line -->
                             <div class="d-flex align-items-center mb-3">
-                            <input class="form-check-input me-2" type="radio" name="spaceLibraryOption" id="uploadSpaceLibrary">
-                            <label class="form-check-label fw-bold mb-0" for="uploadSpaceLibrary">
-                                Upload Excel File
-                            </label>
+                              <input class="form-check-input me-2" type="radio" name="spaceLibraryOption" id="uploadSpaceLibrary">
+                              <label class="form-check-label fw-bold mb-0" for="uploadSpaceLibrary">
+                                  Upload Excel File
+                              </label>
                             </div>
                             
                             <div class="text-center flex-grow-1" id="uploadCardContent">
-                            <div class="option-icon-container mb-3">
-                                <i class="bi bi-file-earmark-excel fs-1 text-success"></i>
-                            </div>
-                            <p class="text-muted">
-                                Upload your own Excel file with space library data.
-                            </p>
+                              <div class="option-icon-container mb-3">
+                                  <i class="bi bi-file-earmark-excel fs-1 text-success"></i>
+                              </div>
+                              <p class="text-muted">
+                                  Upload your own Excel file with space library data.
+                              </p>
                             </div>
                             
                             <div id="uploadArea" class="mt-3 border rounded border-2 border-dashed p-4 text-center d-none">
                             <input type="file" class="d-none" id="spaceLibraryFile" name="spaceLibraryFile" accept=".xlsx,.xls">
                             <label for="spaceLibraryFile" class="mb-0 w-100 cursor-pointer">
                                 <div class="d-flex flex-column align-items-center">
-                                <i class="bi bi-file-earmark-excel fs-1 text-success mb-2"></i>
-                                <p class="mb-1">Drag & drop an Excel file here</p>
-                                <p class="text-muted small mb-2">- or -</p>
-                                <button type="button" class="btn btn-outline-success btn-sm" onclick="document.getElementById('spaceLibraryFile').click()">
+                                  <i class="bi bi-file-earmark-excel fs-1 text-success mb-2"></i>
+                                  <p class="mb-1">Drag & drop an Excel file here</p>
+                                  <p class="text-muted small mb-2">- or -</p>
+                                  <button type="button" class="btn btn-outline-success btn-sm" id="browseFilesBtn">
                                     Browse Files
-                                </button>
-                                <p id="selectedFileDisplay" class="mt-3 mb-0 text-success fw-bold d-none"></p>
+                                  </button>
+                                  <p id="selectedFileDisplay" class="mt-3 mb-0 text-success fw-bold d-none"></p>
                                 </div>
                             </label>
                             </div>
@@ -163,23 +179,11 @@
                 </div>
             </div>
             
-          <!-- Description Textarea -->
-          <div class="col-12 mt-4 d-none hideUntilPresetSelected">
-            <label for="scenarioDescription" class="form-label">Description <span class="badge bg-secondary rounded-pill shrinkBadge">Optional</span></label>
-            <textarea
-              class="form-control"
-              name="scenario[description]"
-              id="scenarioDescription"
-              rows="3"
-              placeholder="Enter preset description"
-              maxlength="500"
-              ></textarea>
-            <div class="invalid-feedback">Please provide a project description.</div>
-          </div>
+            <div id="spacesContainer"></div>
     
           <!-- Submit Button -->
           <div class="col-12 my-3">
-            <button type="submit" class="btn btn-success" disabled>Create Preset</button>
+            <button type="submit" class="btn btn-success" disabled id="submitPreset">Create Preset</button>
           </div>
         </form>
     </div>
@@ -329,6 +333,83 @@
   width: 100%;
   cursor: pointer;
 }
+
+/* Space Table */
+  #spacesContainer .table-responsive {
+      max-height: 600px;
+      overflow-y: auto;
+      overflow-x: auto;
+  }
+  
+  #spacesContainer thead {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  
+  #spacesContainer .form-control-sm, 
+  #spacesContainer .form-select-sm {
+    padding: 0.2rem 0.5rem;
+    font-size: 0.875rem;
+  }
+  
+  #spacesContainer .table > :not(caption) > * > * {
+    padding: 0.5rem 0.5rem;
+    border-bottom-width: 1px;
+    border-bottom-color: #dee2e6;
+    border-top-width: 0;
+  }
+  
+  #spacesContainer .table > tbody > tr {
+    border-bottom: 1px solid #dee2e6;
+  }
+  
+  #spacesContainer .table > tbody > tr:hover {
+    background-color: rgba(0,0,0,.075);
+  }
+  
+  #spacesContainer .table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  
+  #spacesContainer .table .border-end {
+    border-right: 1px solid #dee2e6 !important;
+  }
+  
+  #spacesContainer .btn-group {
+    width: 120px; /* Size for fixed/variable buttons */
+  }
+  
+  #spacesContainer thead th {
+    background-color: #f8f9fa;
+    font-weight: 500;
+    text-align: center;
+    vertical-align: middle;
+  }
+  
+  /* Style for the yellow rows badge */
+  #spacesContainer .badge.bg-warning {
+    background-color: #ffc107 !important;
+  }
+  
+  /* On by default switch alignment */
+  #spacesContainer .form-switch {
+    display: flex;
+    justify-content: center;
+    padding-left: 0;
+  }
+  
+  #spacesContainer .form-switch .form-check-input {
+    margin-left: 0;
+    margin-right: 0;
+  }
+  
+  /* Size type toggle styling to match screenshot */
+  #spacesContainer .btn-check:checked + .btn-outline-primary {
+    background-color: #0d6efd;
+    color: white;
+  }
 </style>
 
 <script src="/scripts/user/presets/new.js"></script>

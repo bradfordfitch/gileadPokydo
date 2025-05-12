@@ -6,7 +6,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const submitButton = form.querySelector('button[type="submit"]');
         let isSubmitting = false;
     
-    
         form.addEventListener('submit', function (event) {
             if (isSubmitting) {
                 event.preventDefault();

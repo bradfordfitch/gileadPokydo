@@ -244,7 +244,7 @@ const createSpecialtySpaceFormCard = (space, departments) => {
   
   let optionsHtml;
   for (const department of departments) {
-    optionsHtml += `<option headcount="${department.planningHeadcount}" value="${department._id}">${department.name}</option>`;
+    optionsHtml += `<option headcount="${department.planningHeadcount}" value="${department._id}">${department.name}${department.role && department.role.length > 0 ? ` (${department.role})` : ''}</option>`;
   }
 
   card.innerHTML = `

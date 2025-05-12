@@ -2319,6 +2319,8 @@ app.get("/user/projects/new", checkSession, isLoggedIn, isActive, catchAsync(asy
   res.render("user/project/new", {projectCategories});
 }));
 
+
+
 // Create new project
 app.post("/user/projects", checkSession, isLoggedIn, isActive, checkProjectCap, validateProject, catchAsync(async (req, res) => {
   if(!req.body.project) throw new ExpressError('Invalid project', 400);
@@ -9957,24 +9959,282 @@ app.get("/user/assumptions/presets/new", checkSession, isLoggedIn, catchAsync(as
   });
 }));
 
-// app.get("/user/assumptions/presets/:scenarioId/retrieve", checkSession, isLoggedIn, verifyUser, catchAsync(async (req, res) => {
-//   const { scenarioId } = req.params;
+app.post("/user/assumptions/presets/newCustomPreset", checkSession, isLoggedIn, catchAsync(async (req, res) => {
+  console.log("Hit new custom preset")
+  console.log(req.body)
 
-//   const scenario = await Scenario.findById(scenarioId);
+  const userId = req.user._id; 
 
-//   if (!scenario) {
-//     return res.status(404).json({ 
-//       success: false, 
-//       message: "Preset not found" 
-//     });
-//   }
+  const user = await User.findById(userId).populate("account")
+  // Get account via account id and populate scenarios WITHIN assumptions project
+  const account = await Company.findById(user.account._id).populate({
+                                                            path: 'assumptions',
+                                                            populate: {
+                                                              path: 'scenarios'
+                                                            }
+                                                          });
 
-//   // Return the scenario object as JSON
-//   res.json({
-//     success: true,
-//     data: scenario
-//   });
-// }));
+  const accountAssumptions = account.assumptions
+
+  if (!accountAssumptions) {
+    req.flash('error', `Couldn't find account assumptions.`)
+    res.redirect(`/user/assumptions/presets`);
+  }
+
+  const referenceScenario = accountAssumptions.scenarios.find(scenario => scenario._id.toString() === req.body.assumptions);
+
+  if (!referenceScenario) {
+    req.flash('error', `Couldn't find reference scenario.`)
+    res.redirect(`/user/assumptions/presets`);
+  }
+
+  // Scenario
+  const newScenario = new Scenario();
+
+  const spaceLibraryMethod = req.body.spaceLibraryOption.includes("upload") ? "upload" : "copy";
+
+  let spaces = [];
+
+  if (spaceLibraryMethod === "copy") {
+    spaces = referenceScenario.spaces;
+  } else {
+    // Handle uploaded spaces with proper size objects
+    if (req.body.spaces && Array.isArray(req.body.spaces)) {
+      for (const space of req.body.spaces) {
+        console.log("Space: ", space)
+        // Convert fixed to boolean - it comes as a string 'true'/'false' from form
+        const isFixed = space.size.fixed === 'true' || space.size.fixed === true;
+        
+        console.log("Is Fixed: ", isFixed)
+
+        // Create the base size object
+        const sizeObj = {
+          fixed: isFixed,
+          unitOfMeasurement: req.body.unitOfMeasurement
+        };
+        
+        // For fixed size spaces
+        if (isFixed === true) {
+          // Only add size if it has a valid value
+          const sizeValue = parseFloat(space.size.size);
+          if (!isNaN(sizeValue)) {
+            sizeObj.size = sizeValue;
+          }
+
+          sizeObj.variableSize = {
+            x: '',
+            y: '',
+            allocationUnit: 'individual seats'
+          }
+        } else {
+        // For variable size spaces
+          // Only add min/max if they have valid values
+          const minValue = parseFloat(space.size.min);
+          if (!isNaN(minValue) && minValue > 0) {
+            sizeObj.min = minValue;
+          }
+          
+          const maxValue = parseFloat(space.size.max);
+          if (!isNaN(maxValue) && maxValue > 0) {
+            sizeObj.max = maxValue;
+          }
+          
+          // Add variable size allocation info
+          sizeObj.variableSize = {
+            x: parseFloat(space.size.variableSize.x) || 1,
+            y: parseFloat(space.size.variableSize.y) || 1,
+            allocationUnit: space.size.variableSize.allocationUnit || 'building'
+          };
+        }
+        
+        // Add dimensions only if they have valid values
+        const dimensionL = parseFloat(space.size.dimensionL);
+        if (!isNaN(dimensionL) && dimensionL > 0) {
+          sizeObj.dimensionL = dimensionL;
+        }
+        
+        const dimensionW = parseFloat(space.size.dimensionW);
+        if (!isNaN(dimensionW) && dimensionW > 0) {
+          sizeObj.dimensionW = dimensionW;
+        }
+        
+        // Check if the space is in the "Individual" category
+        const isIndividualCategory = space.category.toLowerCase() === "individual";
+        
+        // Create space object
+        const spaceObject = {
+          name: space.name,
+          category: space.category,
+          subcategory: space.subcategory || "",
+          openEnclosed: space.openEnclosed || "Open",
+          onByDefault: space.onByDefault !== false,
+          seats: space.seats || '',
+          composition: parseFloat(space.composition) || 0,
+          
+          // Use our properly constructed size object
+          size: sizeObj,
+          
+          // Create primary allocation object based on category
+          primaryAllocation: isIndividualCategory 
+            ? {
+                // For Individual spaces, use minimal default allocation
+                x: 1,
+                y: 1,
+                allocationUnit: "individual seats",
+                round: "Nearest"
+              }
+            : {
+                // For non-Individual spaces, use values from the form
+                x: parseFloat(space.primaryAllocation.x) || 1,
+                y: parseFloat(space.primaryAllocation.y) || 1,
+                allocationUnit: space.primaryAllocation.allocationUnit || 'building',
+                round: space.primaryAllocation.round || "Nearest"
+              },
+
+          alternativeAllocation: {
+            x: '',
+            y: '',
+            allocationUnit: 'individual seats',
+            round: 'Nearest'
+          }
+        };
+        
+        const newSpace = new Space(spaceObject);
+        spaces.push(newSpace);
+      }
+    }
+  }
+
+  let defaultSeating = referenceScenario.defaultSeating;
+  let designAssumptions = referenceScenario.designAssumptions;
+
+  if (spaceLibraryMethod === "upload") {
+    const defaultWorkstation = spaces.find(space => space.category === "Individual" && space.subcategory === "Workstation");
+    const defaultOffice = spaces.find(space => space.category === "Individual" && space.subcategory === "Office");
+
+    defaultSeating.defaultWorkstation = defaultWorkstation;
+    defaultSeating.defaultOffice = defaultOffice;
+
+  }
+
+  designAssumptions.collaborationAllocation = "Allocation Ratio";
+  designAssumptions.planningMethodology = "Standard";
+  designAssumptions.individualAllocation = "Standard";
+
+  // const defaultSpaces = await scenarios.grabDefaultSpaces(unitOfMeasurement, userId);
+  // const defaultAssumptions = await scenarios.grabDefaultAssumptions(unitOfMeasurement, userId);
+  // const defaultSeating = await scenarios.grabDefaultSeating(unitOfMeasurement, userId);
+  // const attributes = await scenarios.grabAttributes(unitOfMeasurement, userId);
+  // const categoryColors = await scenarios.grabColors(unitOfMeasurement, userId);
+  // const categoryOrder = await scenarios.grabCategoryOrder(unitOfMeasurement, userId);
+
+  newScenario.name = req.body.name;
+  newScenario.spaces = spaces;
+  newScenario.designAssumptions = referenceScenario.designAssumptions;
+  newScenario.designAssumptions.unitOfMeasurement = req.body.unitOfMeasurement;
+  newScenario.defaultSeating = defaultSeating;
+  newScenario.flow = "Headcount";
+  newScenario.description = req.body.description;
+  newScenario.attributes = referenceScenario.attributes;
+  newScenario.categoryColors = referenceScenario.categoryColors;
+  newScenario.categoryOrder = referenceScenario.categoryOrder;
+  
+  // May need to be updated
+  newScenario.workpoints = referenceScenario.workpoints;
+
+  // Attribute Image Accounting:
+  if (newScenario.attributes.length > 0) {
+    for (const attribute of newScenario.attributes) {
+      if (attribute && attribute.images) {
+        for (const image of attribute.images) {
+          if (image.hash) {
+            await imageFunctions.incrementImageReference(image.hash);
+          }
+        }
+      }
+    }
+  }
+
+  await newScenario.save();
+  await calculator.exportCalculateWorkpoints(newScenario._id);
+  accountAssumptions.scenarios.push(newScenario);
+  await accountAssumptions.save();
+
+  req.flash('success', `${newScenario.name} successfully created.`)
+  res.redirect(`/user/assumptions/presets/${newScenario._id}`);
+
+  // req.flash('success', `New custom preset successfully created.`)
+  // res.redirect(`/user/assumptions/presets`);
+}))
+
+app.post("/user/assumptions/presets/spaceLibrary/upload", checkSession, isLoggedIn, fileStorage.single('spaceLibraryFile'), catchAsync(async (req, res) => {
+  console.log("Processing space library upload");
+  
+  // Check if file was uploaded
+  if (!req.file) {
+    return res.status(400).json({ success: false, error: "No file was uploaded" });
+  }
+  
+  // 1. Process the uploaded Excel file
+  try {
+    const workbook = XLSX.readFile(req.file.path);
+    const sheetName = workbook.SheetNames[0]; // Use first sheet
+    const worksheet = workbook.Sheets[sheetName];
+    
+    // Convert to JSON for processing
+    const sheetData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+    
+    // Quick validation check
+    if (sheetData.length > 150) {
+      return res.status(400).json({ 
+        success: false, 
+        error: "File contains too many rows (maximum: 150). Please reduce the number of spaces." 
+      });
+    }
+    
+    // 2. Call the API to validate and understand structure
+    const validationResponse = await uploadAssumptions.validateSpaceLibrary(sheetData);
+
+    // console.log("Validation Response:", validationResponse);
+
+    const parsedValidation = JSON.parse(validationResponse);
+    
+    if (!parsedValidation.valid) {
+      return res.status(400).json({ 
+        success: false, 
+        error: parsedValidation.message 
+      });
+    }
+    
+    // 3. If valid or partially valid, parse into space objects
+    const parseResponse = await uploadAssumptions.parseSpaceLibrary(sheetData, parsedValidation.structure);
+    const parsedSpaces = JSON.parse(parseResponse);
+
+    // console.log("Parsed Spaces:", parsedSpaces);
+    
+    // 4. Return results to client
+    res.json({
+      success: true,
+      message: parsedValidation.quality === "full" ? 
+        "Space library successfully processed." : 
+        "Space library partially processed. Some spaces may need additional information.",
+      spaces: parsedSpaces.validSpaces,
+      partialSpaces: parsedSpaces.partialSpaces || []
+    });
+    
+    // Clean up the file after processing
+    fs.unlinkSync(req.file.path);
+    
+  } catch (error) {
+    console.error("Error processing space library:", error);
+    res.status(500).json({ success: false, error: "Error processing file. Please try again." });
+    
+    // Ensure file cleanup in case of error
+    if (req.file && req.file.path) {
+      fs.unlinkSync(req.file.path);
+    }
+  }
+}));
 
 // Details - Preset Page
 app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
@@ -10507,6 +10767,8 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, v
 
     console.log("Hit space post route. body: ")
     console.log(req.body)
+
+    console.log("Variable Size: ", req.body.space.size.variableSize)
 
     if(!req.body.space) throw new ExpressError('Invalid space', 400);   
 

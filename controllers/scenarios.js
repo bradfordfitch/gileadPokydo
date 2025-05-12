@@ -202,7 +202,7 @@ module.exports.generateAssumptionsExcel = (scenario) => {
             
         // Filter spaces with quantity
         const spacesWithQty = scenario.spaces.filter(space => {
-        return space.onByDefault === true;
+            return space.onByDefault === true;
         });
 
         // Create sheet for space assumptions
@@ -214,6 +214,7 @@ module.exports.generateAssumptionsExcel = (scenario) => {
         'Subcategory', 
         'Name', 
         'Size', 
+        'Seats',
         'Allocation Method',
         'Rounding'
         ]);
@@ -244,6 +245,7 @@ module.exports.generateAssumptionsExcel = (scenario) => {
                 space.subcategory || "",
                 space.name,
                 space.size && space.size.size ? space.size.size : 0,
+                space.seats || "",
                 allocationInfo,
                 space.primaryAllocation.round
             ]);
