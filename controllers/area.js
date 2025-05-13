@@ -916,7 +916,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
 
   while (dynamicArea < targetArea) {
     // console.log("*********************")
-    // console.log("Dynamic Headcount at start of a loop: ", dynamicHeadcount);
+    console.log("Dynamic Headcount at start of a loop: ", dynamicHeadcount);
     // Reset Space Totals
       individualSpace = 0;
       collaborationSpace = 0;
@@ -1019,9 +1019,9 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
           // console.log("Individual Seats: ", individualSeats)
         } else {
           assignedPopulation = Math.ceil(dynamicHeadcount * percentAssigned / 100);
-          //console.log("assigned population: ", assignedPopulation)
+          // console.log("assigned population: ", assignedPopulation)
           sharingPopulation = dynamicHeadcount - assignedPopulation;
-          //console.log("sharing population: ", sharingPopulation)
+          // console.log("sharing population: ", sharingPopulation)
 
           assignedSeats = assignedPopulation;
           //console.log("assignedPopulation: ", assignedSeats)
@@ -1140,8 +1140,8 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       // console.log("Individual Space: ", individualSpace)
       // console.log("Collaboration Space: ", collaborationSpace)
       // console.log("Rest of Space: ", restOfSpace)
-      // console.log("Dynamic Area at end of loop: ", dynamicArea);
-      // console.log("************************************");
+      console.log("Dynamic Area at end of loop: ", dynamicArea);
+      console.log("************************************");
 
       // Increment headcount at the end
       dynamicHeadcount += 1;
@@ -1149,13 +1149,13 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       planningPopulation = planningMethodology === "Advanced" ? Math.round(dynamicHeadcount * scenario.designAssumptions.planningShowUpRate / 100) : 0;
 
   }
-  // console.log("*******************")
-  // console.log("OUT of While Loop")
+  console.log("*******************")
+  console.log("OUT of While Loop")
   // Reduce Headcount By 2 Person So that you're not over your target because dynamicHeadcount is incremented by 1 even after you go over target.
   dynamicHeadcount -= 2;
   planningPopulation = planningMethodology === "Advanced" ? Math.round(dynamicHeadcount * scenario.designAssumptions.planningShowUpRate / 100) : 0;
   
-  // console.log("Dynamic Headcount: ", dynamicHeadcount)
+  console.log("Dynamic Headcount: ", dynamicHeadcount)
 
   // Then recalculate everything
   // Reset Space Totals
@@ -1304,7 +1304,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       workstationsWithAssignedComposition.forEach(space => {
         // console.log(space.name)
         const composition = space.individualComposition.assignedComposition / 100
-        const qty = Math.floor(composition * assignedSeats)
+        const qty = Math.round(composition * assignedSeats)
 
         // console.log("composition", composition)
         // console.log("qty", qty)
@@ -1326,7 +1326,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       officesWithAssignedComposition.forEach(space => {
         // console.log(space.name)
         const composition = space.individualComposition.assignedComposition / 100
-        const qty = Math.ceil(composition * assignedSeats)
+        const qty = Math.round(composition * assignedSeats)
         
         // console.log("composition", composition)
         // console.log("qty", qty)
@@ -1348,7 +1348,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       workstationsWithSharedComposition.forEach(space => {
         // console.log(space.name)
         const composition = space.individualComposition.sharedComposition / 100
-        const qty = Math.floor(composition * sharedSeats)
+        const qty = Math.round(composition * sharedSeats)
 
         // console.log("composition", composition)
         // console.log("qty", qty)
@@ -1370,7 +1370,7 @@ module.exports.solveForHeadcount = async (targetArea, scenarioId) => {
       officesWithSharedComposition.forEach(space => {
         // console.log(space.name)
         const composition = space.individualComposition.sharedComposition / 100
-        const qty = Math.ceil(composition * sharedSeats)
+        const qty = Math.round(composition * sharedSeats)
         
         // console.log("composition", composition)
         // console.log("qty", qty)
