@@ -49,56 +49,57 @@
           </div>
           <button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#newPreset">+</button>
         </div>
-        <div class="collapse" id="newPreset">
-          <div class="card card-body my-2">
-            <form method="POST" action="/user/assumptions/presets/new">
-              <div class="row g-3 align-items-center">
-                <div class="col-4">
-                  <label for="newPresetName" class="col-form-label">Preset Name</label>
-                </div>
-                <div class="col-8">
-                  <input type="text" id="newPresetName" name="presetName" class="form-control noSpecialCharacter">
-                </div>
-              </div>
-              <div class="row mt-3">
-                <div class="col-4">
-                  <label class="form-label" for="unitofMeasurement">Unit</label>  
-                </div>
-                <div class="col-8">
-                  <div
-                  aria-label="Basic radio toggle button group"
-                  class="btn-group d-flex"
-                  role="group">
-                  <input
-                    autocomplete="off"
-                    checked
-                    class="btn-check"
-                    id="unitofMeasurement"
-                    name="unitOfMeasurement"
-                    type="radio"
-                    value="Square Feet" />
-                  <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurement">SF</label>
-                  <input
-                    autocomplete="off"
-                    class="btn-check"
-                    id="meters"
-                    name="unitOfMeasurement"
-                    type="radio"
-                    value="Square Meters" />
-                  <label class="btn btn-outline-primary flex-grow-1" for="meters">SqM</label>
-                </div>
-                </div>
-                
-              </div>
-              <div class="d-grid mt-3">
-                <button type="submit" class="btn btn-sm btn-success">Create Preset</button>
-              </div>
-            </form>
-          </div>
-        </div>
+        
       </div>
     <% } %>
-    
+  </div>
+
+  <div class="collapse col-xxl-6 offset-xxl-6" id="newPreset">
+    <div class="card card-body my-2">
+      <form method="POST" action="/user/assumptions/presets/new">
+        <div class="row g-3 align-items-center">
+          <div class="col-4">
+            <label for="newPresetName" class="col-form-label">Preset Name</label>
+          </div>
+          <div class="col-8">
+            <input type="text" id="newPresetName" name="presetName" class="form-control noSpecialCharacter" required>
+          </div>
+        </div>
+        <div class="row mt-3">
+          <div class="col-4">
+            <label class="form-label" for="unitofMeasurement">Unit</label>  
+          </div>
+          <div class="col-8">
+            <div
+            aria-label="Basic radio toggle button group"
+            class="btn-group d-flex"
+            role="group">
+            <input
+              autocomplete="off"
+              checked
+              class="btn-check"
+              id="unitofMeasurement"
+              name="unitOfMeasurement"
+              type="radio"
+              value="Square Feet" />
+            <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurement">SF</label>
+            <input
+              autocomplete="off"
+              class="btn-check"
+              id="meters"
+              name="unitOfMeasurement"
+              type="radio"
+              value="Square Meters" />
+            <label class="btn btn-outline-primary flex-grow-1" for="meters">SqM</label>
+          </div>
+          </div>
+          
+        </div>
+        <div class="d-grid mt-3">
+          <button type="submit" class="btn btn-sm btn-success">Create Preset</button>
+        </div>
+      </form>
+    </div>
   </div>
 
 
@@ -761,7 +762,7 @@
                 <hr class="my-0">
                 <div class="collapse px-1" id="prosConsStandard">
                   <div class="row mt-2">
-                    <div class="col-lg-6">
+                    <div class="col-xl-6">
                       <strong>Pro's</strong>
                       <hr class="my-0">
                       <ul class="mb-4">
@@ -769,7 +770,7 @@
                         <li>Better for more in-office approaches</li>
                       </ul>
                     </div>
-                    <div class="col-lg-6">
+                    <div class="col-xl-6">
                       <strong>Con's</strong>
                       <hr class="my-0">
                       <ul class="mb-4">

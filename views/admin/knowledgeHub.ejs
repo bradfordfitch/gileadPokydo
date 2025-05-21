@@ -1,0 +1,111 @@
+<% layout('layouts/boilerplate') %>
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="mb-0">Knowledge Hub</h1>
+        <a href="/admin/knowledge/new" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> Add New Knowledge
+        </a>
+    </div>
+
+    <% if (knowledgeItems && knowledgeItems.length > 0) { %>
+        <!-- Knowledge filters -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="input-group">
+                    <input type="text" id="knowledgeSearch" class="form-control" placeholder="Search knowledge items...">
+                    <button class="btn btn-outline-secondary" type="button">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select id="categoryFilter" class="form-select">
+                    <option value="">All Categories</option>
+                    <option value="definition">Definitions</option>
+                    <option value="validation">Validations</option>
+                    <option value="process">Processes</option>
+                    <option value="philosophy">Philosophy</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="tagFilter" class="form-select">
+                    <option value="">All Tags</option>
+                    <!-- We'll populate this dynamically with JavaScript -->
+                </select>
+            </div>
+        </div>
+
+        <!-- Knowledge items list -->
+        <div class="row" id="knowledgeGrid">
+            <% knowledgeItems.forEach(item => { %>
+                <div class="col-md-6 mb-4 knowledge-item" 
+                     data-category="<%= item.category %>"
+                     data-tags="<%= item.tags.join(',') %>">
+                    <div class="card h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span class="badge rounded-pill 
+                                <%= item.category === 'definition' ? 'bg-primary' : 
+                                   item.category === 'validation' ? 'bg-success' : 
+                                   item.category === 'process' ? 'bg-warning' : 'bg-info' %>">
+                                <%= item.category.charAt(0).toUpperCase() + item.category.slice(1) %>
+                            </span>
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" 
+                                        type="button" id="dropdownMenuButton<%= item._id %>" 
+                                        data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-three-dots"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end" 
+                                    aria-labelledby="dropdownMenuButton<%= item._id %>">
+                                    <li><a class="dropdown-item" href="/admin/knowledge/<%= item._id %>/edit">Edit</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <form action="/admin/knowledge/<%= item._id %>?_method=DELETE" method="POST" class="d-inline">
+                                            <button class="dropdown-item text-danger" type="submit">Delete</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <h5 class="card-title"><%= item.title %></h5>
+                            <p class="card-text"><%= item.summary %></p>
+                            <% if (item.tags && item.tags.length > 0) { %>
+                                <div class="mt-2">
+                                    <% item.tags.forEach(tag => { %>
+                                        <span class="badge bg-secondary me-1"><%= tag %></span>
+                                    <% }) %>
+                                </div>
+                            <% } %>
+                        </div>
+                        <div class="card-footer text-muted">
+                            Created: <%= new Date(item.createdAt).toLocaleDateString() %>
+                        </div>
+                    </div>
+                </div>
+            <% }) %>
+        </div>
+    <% } else { %>
+        <div class="alert alert-info">
+            <p>No knowledge items found. Start by adding some knowledge to your database.</p>
+            <a href="/admin/knowledge/new" class="btn btn-primary mt-2">
+                <i class="bi bi-plus-circle"></i> Add New Knowledge
+            </a>
+        </div>
+    <% } %>
+</div>
+
+
+<style>
+    .knowledge-item .card {
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    
+    .knowledge-item .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+</style>
+
+<script src="/scripts/admin/knowledgeHub.js"></script>

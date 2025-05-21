@@ -5,6 +5,7 @@ const numOfficesOn = document.getElementById("data").getAttribute("data-numOffic
 const numMeetingRoomsOn = document.getElementById("data").getAttribute("data-numMeetingRoomsOn");
 const numOpenCollabsOn = document.getElementById("data").getAttribute("data-numOpenCollabsOn"); 
 
+const pageId = "preset";
 
 const categoryColorsString = document.getElementById("data").getAttribute("categoryColors");
 let categoryColors = JSON.parse(categoryColorsString);
@@ -139,7 +140,7 @@ function updateScenarioName(scenarioId) {
 
 
 // This adds the query string or whatever
-document.querySelectorAll('.nav-link').forEach(tab => {
+document.querySelectorAll('.menu.nav-link').forEach(tab => {
   tab.addEventListener('click', function() {
     const selectedTab = this.getAttribute('href').substring(1); // Get the tab name from href attribute
     window.history.pushState({}, '', `#${selectedTab}`);

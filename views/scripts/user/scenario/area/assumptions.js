@@ -2,6 +2,8 @@ const projectId = document.querySelector(".mainContainer").getAttribute("data-pr
 const scenarioId = document.querySelector(".mainContainer").getAttribute("data-scenario-id");
 const specialtySpaceModalBody = document.getElementById("specialtySpaceModalBody");
 
+const pageId = "areaAssumptions";
+
 const categoryColorsString = document.getElementById("data").getAttribute("categoryColors");
 let categoryColors = JSON.parse(categoryColorsString);
 
@@ -583,7 +585,7 @@ function updateLevelOfSharing(value) {
   });
 
   // MAKE SURE THE CURRENT NAV CARD IS OPEN ON REFRESH FROM AJAX PUT, NOT ALWAYS FIRST
-  document.querySelectorAll('.nav-link').forEach(tab => {
+  document.querySelectorAll('.menu.nav-link').forEach(tab => {
     tab.addEventListener('click', function() {
       const selectedTab = this.getAttribute('href').substring(1); // Get the tab name from href attribute
       window.history.pushState({}, '', `#${selectedTab}`);

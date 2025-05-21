@@ -21,7 +21,7 @@
    
 
 <div class="p-lg-3 p-1">
-  <h1 class="mt-3"><a class="me-3" href="/user/projects/<%= projectId %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Define Planning Population</h1>
+  <h1 class="mt-3"><a class="me-3" href="/user/projects/<%= projectId %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Define Projected Headcount</h1>
   <p class="mb-0">Define your employee groups, accounting for headcount growth, if desired.<p></p>
     
   <div class="row">
@@ -180,7 +180,7 @@
             <hr>
           </div>
           <div class="col-12">
-            <h5 id="totalPlanningHeadcount">Planning Population: <%= planningPopulation.toLocaleString('en-US'); %> <span class="fw-light" id="totalPlusMinus"> <%= scenario.populationPlusMinus >= 0 ? `(+${scenario.populationPlusMinus})` : `(${scenario.populationPlusMinus})` %></span></h5>
+            <h5 id="totalPlanningHeadcount">Projected Headcount: <%= planningPopulation.toLocaleString('en-US'); %> <span class="fw-light" id="totalPlusMinus"> <%= scenario.populationPlusMinus >= 0 ? `(+${scenario.populationPlusMinus})` : `(${scenario.populationPlusMinus})` %></span></h5>
           </div>
           <div class="col-12">
             <hr>

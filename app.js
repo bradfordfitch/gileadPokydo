@@ -26,6 +26,8 @@ const presentation = require("./controllers/presentation.js");
 const chartHelper = require("./controllers/chartHelper.js");
 const poky = require("./controllers/poky.js");
 const uploadAssumptions = require("./controllers/uploadAssumptions.js")
+const userAccount = require("./controllers/userAccount.js");
+const openAIController = require("./controllers/chatGPT.js");
 // const survey = require("./controllers/survey")
 
 const methodOverride = require("method-override");
@@ -76,6 +78,9 @@ const {
   Bug,
   BlockedIPAddress
 } = require('./models/bugLog.js');
+const {
+  KnowledgeItem
+} = require('./models/knowledge.js');
 const {
   Message,
   Conversation
@@ -4651,28 +4656,17 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
 
   await scenario.save();
 
-  const userId = req.user._id;
-  const user = await User.findById(userId).populate("account")
-  // Get account via account id and populate scenarios WITHIN assumptions project
-  const account = await Company.findById(user.account._id).populate({
-                                                            path: 'assumptions',
-                                                            populate: {
-                                                              path: 'scenarios'
-                                                            }
-                                                          });
-
-  const presets = account.assumptions.scenarios     
-  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+  const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
   if (!isAssumptionPreset) {
     if (scenario.flow === "Area") {
-      console.log("Hit area flow funnel")
+      // console.log("Hit area flow funnel")
       scenario = await Scenario.findById(scenarioId)
-      console.log("Workpoints")
+      // console.log("Workpoints")
       console.log(scenario.workpoints)
-      console.log("Made it past regrabbing scenario")
+      // console.log("Made it past regrabbing scenario")
       const comboMombo = await area.solveForHeadcount(scenario.targetArea.area, scenarioId)
-      console.log("Made it past combo mombo")
+      // console.log("Made it past combo mombo")
       const { workstations, offices, meetingRooms, openCollab } = comboMombo;
 
       scenario = await Scenario.findById(scenarioId)
@@ -4697,10 +4691,10 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/removeSp
       await calculator.calcProgramFromSeats(scenarioId);
     }
   } else {
-    console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
+    // console.log("THIS IS AN ASSUMPTION SET DON'T CALCULATE ")
   }
   
-  console.log("End remove space / toggle onByDefault")
+  // console.log("End remove space / toggle onByDefault")
   res.json({ status: "success" });
   
 }));
@@ -9599,18 +9593,7 @@ app.put("/user/updateAssumptions/planningMethodology/:scenarioId", isLoggedIn, v
       await scenario.save();
 
       // Recalculate Scenario
-      const userId = req.user._id;
-      const user = await User.findById(userId).populate("account")
-      // Get account via account id and populate scenarios WITHIN assumptions project
-      const account = await Company.findById(user.account._id).populate({
-                                                                path: 'assumptions',
-                                                                populate: {
-                                                                  path: 'scenarios'
-                                                                }
-                                                              });
-
-      const presets = account.assumptions.scenarios     
-      const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+      const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
       if (!isAssumptionPreset) {
         if (scenario.flow === "Area") {
@@ -9689,18 +9672,7 @@ app.put("/user/updateAssumptions/:scenarioId/advancedIndividualSeating", isLogge
     scenario.markModified("spaces")
     scenario.save();
 
-    const userId = req.user._id;
-    const user = await User.findById(userId).populate("account")
-    // Get account via account id and populate scenarios WITHIN assumptions project
-    const account = await Company.findById(user.account._id).populate({
-                                                              path: 'assumptions',
-                                                              populate: {
-                                                                path: 'scenarios'
-                                                              }
-                                                            });
-
-    const presets = account.assumptions.scenarios     
-    const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+    const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
     if (!isAssumptionPreset) {
       if (scenario.flow === "Area") {
@@ -10765,10 +10737,19 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, v
     let scenario = await Scenario.findById(scenarioId);
     const project = await Project.findById(projectId);
 
-    console.log("Hit space post route. body: ")
-    console.log(req.body)
+    // console.log("Hit space post route. body: ")
+    // console.log(req.body)
 
-    console.log("Variable Size: ", req.body.space.size.variableSize)
+    // console.log("Variable Size: ", req.body.space.size.variableSize)
+    
+    // Check if the min and max size values are valid
+    if (req.body.space.size.min && req.body.space.size.max) {
+      if (req.body.space.size.min > 0 && req.body.space.size.max > 0) {
+        if (req.body.space.size.min > req.body.space.size.max) {
+          req.body.space.size.max = (req.body.space.size.min + 1);
+        }
+      }
+    }
 
     if(!req.body.space) throw new ExpressError('Invalid space', 400);   
 
@@ -11066,6 +11047,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
     });
   }
 
+  const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId); 
+
   // console.log("Needs advanced inputs:")
   // console.log(usesAdvancedPlanningMethod && categoryUsesCoverage && space.category !== 'Individual' && space.category !== 'Collaboration')
 
@@ -11088,7 +11071,8 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", check
     unlinkedAttributes,
     needsAdvancedInputs: usesAdvancedPlanningMethod && categoryUsesCoverage && space.category !== 'Individual' && space.category !== 'Collaboration',
     categoriesUsingWorkpointCoverage,
-    planningMethodology: scenario.designAssumptions.planningMethodology
+    planningMethodology: scenario.designAssumptions.planningMethodology,
+    isAssumptionPreset
   });
 
 }));
@@ -11542,8 +11526,8 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/attribu
 
 // Update a specific space
 app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, validateObjectIds, verifyUser, validateSpace, catchAsync(async (req, res) => {
-  console.log("Hit space put")
-  console.log(req.body)
+  // console.log("Hit space put")
+  // console.log(req.body)
   
   if(!req.body.space) throw new ExpressError('Invalid space', 400);
 
@@ -11571,6 +11555,15 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLog
   const space = scenario.spaces.id(spaceId);
   if (!space) {
     return res.status(404).send("Space not found");
+  }
+
+  // Check if the min and max size values are valid
+  if (req.body.space.size.min && req.body.space.size.max) {
+    if (req.body.space.size.min > 0 && req.body.space.size.max > 0) {
+      if (req.body.space.size.min > req.body.space.size.max) {
+        req.body.space.size.max = (req.body.space.size.min + 1);
+      }
+    }
   }
 
   if (req.body.space.onByDefault === 'false') {
@@ -11617,18 +11610,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLog
   await calculator.updateCategoryOrder(scenarioId);
 
   // Check to see if these are an assumption preset or a scenario, if scenario calc program
-  const userId = req.user._id;
-  const user = await User.findById(userId).populate("account")
-  // Get account via account id and populate scenarios WITHIN assumptions project
-  const account = await Company.findById(user.account._id).populate({
-                                                            path: 'assumptions',
-                                                            populate: {
-                                                              path: 'scenarios'
-                                                            }
-                                                          });
-
-  const presets = account.assumptions.scenarios     
-  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+  const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
   if (!isAssumptionPreset) {
     if (scenario.flow === "Area") {
@@ -11819,18 +11801,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/collaborationAllocation
   scenario.markModified("spaces")
   await scenario.save();
 
-  const userId = req.user._id;
-  const user = await User.findById(userId).populate("account")
-  // Get account via account id and populate scenarios WITHIN assumptions project
-  const account = await Company.findById(user.account._id).populate({
-                                                            path: 'assumptions',
-                                                            populate: {
-                                                              path: 'scenarios'
-                                                            }
-                                                          });
-
-  const presets = account.assumptions.scenarios     
-  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+  const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
   if (!isAssumptionPreset) {
     if (scenario.flow === "Area") {
@@ -11905,18 +11876,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/collabo
   // Save the updated scenario
   await scenario.save();
 
-  const userId = req.user._id;
-  const user = await User.findById(userId).populate("account")
-  // Get account via account id and populate scenarios WITHIN assumptions project
-  const account = await Company.findById(user.account._id).populate({
-                                                            path: 'assumptions',
-                                                            populate: {
-                                                              path: 'scenarios'
-                                                            }
-                                                          });
-
-  const presets = account.assumptions.scenarios     
-  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+  const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
   if (!isAssumptionPreset) {
     if (scenario.flow === "Area") {
@@ -11990,18 +11950,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/toggleO
     await scenario.save();
 
     // Check to see if these are an assumption preset or a scenario, if scenario calc program
-    const userId = req.user._id;
-    const user = await User.findById(userId).populate("account")
-    // Get account via account id and populate scenarios WITHIN assumptions project
-    const account = await Company.findById(user.account._id).populate({
-                                                              path: 'assumptions',
-                                                              populate: {
-                                                                path: 'scenarios'
-                                                              }
-                                                            });
-
-    const presets = account.assumptions.scenarios     
-    const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+    const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
     if (!isAssumptionPreset) {
       if (scenario.flow === "Area") {
@@ -12086,18 +12035,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullyAssigned", isLoggedIn
   await scenario.save();
 
   // Check to see if these are an assumption preset or a scenario, if scenario calc program
-  const userId = req.user._id;
-  const user = await User.findById(userId).populate("account")
-  // Get account via account id and populate scenarios WITHIN assumptions project
-  const account = await Company.findById(user.account._id).populate({
-                                                            path: 'assumptions',
-                                                            populate: {
-                                                              path: 'scenarios'
-                                                            }
-                                                          });
-
-  const presets = account.assumptions.scenarios     
-  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+  const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
   if (!isAssumptionPreset) {
     if (scenario.flow === "Area") {
@@ -14538,18 +14476,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/saveSharingRatio", isLogge
   await scenario.save();
 
   // Check to see if these are an assumption preset or a scenario, if scenario calc program
-  const userId = req.user._id;
-  const user = await User.findById(userId).populate("account")
-  // Get account via account id and populate scenarios WITHIN assumptions project
-  const account = await Company.findById(user.account._id).populate({
-                                                            path: 'assumptions',
-                                                            populate: {
-                                                              path: 'scenarios'
-                                                            }
-                                                          });
-
-  const presets = account.assumptions.scenarios     
-  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+  const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
   if (!isAssumptionPreset) {
     if (scenario.flow === "Area") {
@@ -14642,18 +14569,7 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/savePlanningShowUp", isLog
   await scenario.save();
 
   // Check to see if these are an assumption preset or a scenario, if scenario calc program
-  const userId = req.user._id;
-  const user = await User.findById(userId).populate("account")
-  // Get account via account id and populate scenarios WITHIN assumptions project
-  const account = await Company.findById(user.account._id).populate({
-                                                            path: 'assumptions',
-                                                            populate: {
-                                                              path: 'scenarios'
-                                                            }
-                                                          });
-
-  const presets = account.assumptions.scenarios     
-  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+  const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
   if (!isAssumptionPreset) {
     if (scenario.flow === "Area") {
@@ -16016,18 +15932,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", checkSession, isL
   //////////////////////// 
   // Recalculate Scenario
   ////////////////////////
-  const userId = req.user._id;
-  const user = await User.findById(userId).populate("account")
-  // Get account via account id and populate scenarios WITHIN assumptions project
-  const account = await Company.findById(user.account._id).populate({
-                                                            path: 'assumptions',
-                                                            populate: {
-                                                              path: 'scenarios'
-                                                            }
-                                                          });
-
-  const presets = account.assumptions.scenarios     
-  const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+  const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
   if (!isAssumptionPreset) {
     if (scenario.flow === "Area") {
@@ -16105,18 +16010,7 @@ app.put('/api/scenarios/:scenarioId/updateAllocationTypes', checkSession, isLogg
 
     ///////////////////////
     // Recalculate Program
-    const userId = req.user._id;
-    const user = await User.findById(userId).populate("account")
-    // Get account via account id and populate scenarios WITHIN assumptions project
-    const account = await Company.findById(user.account._id).populate({
-                                                              path: 'assumptions',
-                                                              populate: {
-                                                                path: 'scenarios'
-                                                              }
-                                                            });
-
-    const presets = account.assumptions.scenarios     
-    const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+    const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
     if (!isAssumptionPreset) {
       if (scenario.flow === "Area") {
@@ -16187,18 +16081,7 @@ app.put('/api/scenarios/:scenarioId/updateCompositions', checkSession, isLoggedI
 
     ///////////////////////
     // Recalculate Program
-    const userId = req.user._id;
-    const user = await User.findById(userId).populate("account")
-    // Get account via account id and populate scenarios WITHIN assumptions project
-    const account = await Company.findById(user.account._id).populate({
-                                                              path: 'assumptions',
-                                                              populate: {
-                                                                path: 'scenarios'
-                                                              }
-                                                            });
-
-    const presets = account.assumptions.scenarios     
-    const isAssumptionPreset = presets.some(preset => preset._id.toString() === scenarioId); 
+    const isAssumptionPreset = await userAccount.isAssumptionPreset(req.user._id, scenarioId);
 
     if (!isAssumptionPreset) {
       if (scenario.flow === "Area") {
@@ -16274,6 +16157,702 @@ app.get('/user/projects/:projectId/scenarios/:scenarioId/export-assumptions', ch
     res.status(500).json({ error: 'Failed to generate Excel file' });
   }
 }));
+
+/////////////////////////////
+app.get('/admin/knowledge', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+    try {
+        // Get all knowledge items, sorted by creation date (newest first)
+        const knowledgeItems = await KnowledgeItem.find({})
+            .sort({ createdAt: -1 });
+            
+        res.render('admin/knowledgeHub', { knowledgeItems });
+    } catch (error) {
+        console.error('Error fetching knowledge items:', error);
+        res.status(500).render('error', { error });
+    }
+}));
+
+app.get("/admin/knowledge/new", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  // Get all knowledge items
+  const allKnowledgeItems = await KnowledgeItem.find({}).sort({ title: 1 });
+  
+  // Extract all unique relevant pages
+  const uniquePagesMap = new Map();
+  
+  allKnowledgeItems.forEach(item => {
+    if (item.relevantPages && item.relevantPages.length > 0) {
+      item.relevantPages.forEach(page => {
+        if (page.pageId && page.pageName) {
+          uniquePagesMap.set(page.pageId, {
+            pageId: page.pageId,
+            pageName: page.pageName
+          });
+        }
+      });
+    }
+  });
+  
+  // Convert map to array and sort by pageName
+  const uniqueRelevantPages = Array.from(uniquePagesMap.values())
+    .sort((a, b) => a.pageName.localeCompare(b.pageName));
+  
+  res.render('admin/knowledgeForm', {
+    allKnowledgeItems,
+    uniqueRelevantPages
+  });
+}));
+
+// Update this section in your app.js file where the POST route handler is defined
+
+app.post('/admin/knowledge', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  console.log("Hit create knowledge item");
+  console.log(req.body);
+  
+  // 1. Process the form data from req.body
+  const {
+    title,
+    summary,
+    category,
+    detailedContent,
+    relationships = [],
+    tags = "[]",
+    synonyms = "[]",
+  } = req.body;
+
+  // Handle relevantPages which might be an array or a string
+  let relevantPagesData = req.body.relevantPages;
+  if (Array.isArray(relevantPagesData)) {
+    // If it's an array, take the first non-empty element
+    relevantPagesData = relevantPagesData.find(item => item && item.trim() !== '') || "[]";
+  } else if (!relevantPagesData) {
+    relevantPagesData = "[]";
+  }
+
+  // Safely parse JSON strings with fallbacks
+  let parsedTags = [];
+  let parsedSynonyms = [];
+  let parsedRelevantPages = [];
+  
+  try {
+      parsedTags = tags ? JSON.parse(tags) : [];
+  } catch (jsonError) {
+      console.error('Error parsing tags JSON:', jsonError);
+      parsedTags = [];
+  }
+  
+  try {
+      parsedSynonyms = synonyms ? JSON.parse(synonyms) : [];
+  } catch (jsonError) {
+      console.error('Error parsing synonyms JSON:', jsonError);
+      parsedSynonyms = [];
+  }
+  
+  try {
+      // Parse the JSON string from our hidden field
+      parsedRelevantPages = relevantPagesData ? JSON.parse(relevantPagesData) : [];
+  } catch (jsonError) {
+      console.error('Error parsing relevantPages JSON:', jsonError);
+      parsedRelevantPages = [];
+  }
+
+  // 3. Create actual embeddings using OpenAI
+  const summaryVector = await openAIController.createEmbedding(openai, summary);
+  const contentVector = await openAIController.createEmbedding(openai, detailedContent);
+  
+  // 4. Create chunks from the detailed content for more granular search
+  const chunks = [];
+  const chunkSize = 1000; // Characters per chunk
+  let chunkOrder = 0;
+  
+  for (let i = 0; i < detailedContent.length; i += chunkSize) {
+      const chunkText = detailedContent.substring(i, i + chunkSize);
+      if (chunkText.trim()) {
+          const chunkVector = await openAIController.createEmbedding(openai, chunkText);
+          chunks.push({
+              content: chunkText,
+              chunkVector: chunkVector,
+              chunkOrder: chunkOrder++
+          });
+      }
+  }
+
+  // 5. Create the knowledge item
+  const knowledgeItem = new KnowledgeItem({
+      title,
+      summary,
+      category,
+      detailedContent,
+      summaryVector: summaryVector,
+      contentVector: contentVector,
+      chunks: chunks, // Add the content chunks with their vectors
+      tags: parsedTags,
+      // Add other fields based on category
+      ...(category === 'definition' && {
+          conceptName: req.body.conceptName,
+          synonyms: parsedSynonyms
+      }),
+      // Add validation ranges if present
+      ...(category === 'validation' && req.body.validationRanges && {
+          validationRanges: {
+              min: req.body.validationRanges.min,
+              max: req.body.validationRanges.max,
+              typical: req.body.validationRanges.typical,
+              unit: req.body.validationRanges.unit
+          }
+      }),
+      // Use our parsed relevant pages array
+      relevantPages: parsedRelevantPages,
+      
+      // Process relationships
+      relationships: Object.keys(req.body)
+          .filter(key => key.startsWith('relationships['))
+          .reduce((relations, key) => {
+              const match = key.match(/relationships\[(\d+)\]\.(\w+)/);
+              if (match) {
+                  const [, index, field] = match;
+                  if (!relations[index]) relations[index] = {};
+                  relations[index][field] = req.body[key];
+              }
+              return relations;
+          }, [])
+          .filter(relation => relation.relatedItem && relation.relationshipType)
+  });
+
+  await knowledgeItem.save();
+  
+  // Redirect to the knowledge list
+  res.redirect('/admin/knowledge');
+}));
+
+app.get("/admin/knowledge/:id/edit", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  // Get the knowledge item to edit
+  const knowledgeItem = await KnowledgeItem.findById(req.params.id);
+  if (!knowledgeItem) {
+    return res.status(404).render('error', { error: 'Knowledge item not found' });
+  }
+  
+  // Get all knowledge items for relationships
+  const allKnowledgeItems = await KnowledgeItem.find({}).sort({ title: 1 });
+  
+  // Extract all unique relevant pages
+  const uniquePagesMap = new Map();
+  
+  allKnowledgeItems.forEach(item => {
+    if (item.relevantPages && item.relevantPages.length > 0) {
+      item.relevantPages.forEach(page => {
+        if (page.pageId && page.pageName) {
+          uniquePagesMap.set(page.pageId, {
+            pageId: page.pageId,
+            pageName: page.pageName
+          });
+        }
+      });
+    }
+  });
+  
+  // Convert map to array and sort by pageName
+  const uniqueRelevantPages = Array.from(uniquePagesMap.values())
+    .sort((a, b) => a.pageName.localeCompare(b.pageName));
+  
+  res.render('admin/editKnowledgeForm', {
+    knowledgeItem,
+    allKnowledgeItems,
+    uniqueRelevantPages
+  });
+}));
+
+// PUT route to update knowledge item
+app.put('/admin/knowledge/:id', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+    console.log("Hit update knowledge item");
+    console.log(req.body);
+
+    // Find the knowledge item first
+    const knowledgeItem = await KnowledgeItem.findById(req.params.id);
+    if (!knowledgeItem) {
+        req.flash('error', 'Knowledge item not found');
+        return res.redirect('/admin/knowledge');
+    }
+
+    // Process the form data
+    const {
+        title,
+        summary,
+        category,
+        detailedContent,
+        tags = "[]",
+        synonyms = "[]",
+    } = req.body;
+
+    // Parse JSON strings
+    let parsedTags, parsedSynonyms;
+    try {
+        parsedTags = JSON.parse(tags);
+        parsedSynonyms = JSON.parse(synonyms);
+    } catch (e) {
+        console.error('Error parsing JSON data:', e);
+        parsedTags = [];
+        parsedSynonyms = [];
+    }
+
+    // Only regenerate embeddings if content has changed
+    let summaryVector = knowledgeItem.summaryVector;
+    let contentVector = knowledgeItem.contentVector;
+    let chunks = knowledgeItem.chunks || [];
+
+    if (summary !== knowledgeItem.summary) {
+        summaryVector = await openAIController.createEmbedding(openai, summary);
+    }
+
+    if (detailedContent !== knowledgeItem.detailedContent) {
+        contentVector = await openAIController.createEmbedding(openai, detailedContent);
+        
+        // Recreate chunks for more granular search
+        chunks = [];
+        const chunkSize = 1000; // Characters per chunk
+        let chunkOrder = 0;
+        
+        for (let i = 0; i < detailedContent.length; i += chunkSize) {
+            const chunkText = detailedContent.substring(i, i + chunkSize);
+            if (chunkText.trim()) {
+                const chunkVector = await openAIController.createEmbedding(openai, chunkText);
+                chunks.push({
+                    content: chunkText,
+                    chunkVector: chunkVector,
+                    chunkOrder: chunkOrder++
+                });
+            }
+        }
+    }
+
+    // Process relevant pages
+    // Process relevant pages
+    let relevantPages = [];
+        
+    // Check if relevantPages is a JSON string
+    if (req.body.relevantPages) {
+        try {
+            // First try to parse it as JSON (new approach)
+            relevantPages = JSON.parse(req.body.relevantPages);
+        } catch (e) {
+            console.error('Error parsing relevantPages JSON:', e);
+            
+            // Fall back to the old approach if JSON parsing fails
+            const pageKeys = Object.keys(req.body).filter(key => key.startsWith('relevantPages['));
+            const pageMap = new Map();
+            
+            pageKeys.forEach(key => {
+                const match = key.match(/relevantPages\[(\d+)\]\.(.+)/);
+                if (match) {
+                    const [, index, field] = match;
+                    if (!pageMap.has(index)) {
+                        pageMap.set(index, {});
+                    }
+                    pageMap.get(index)[field] = req.body[key];
+                }
+            });
+            
+            pageMap.forEach(page => {
+                if (page.pageName && page.pageId) {
+                    relevantPages.push({
+                        pageName: page.pageName,
+                        pageId: page.pageId,
+                        relevanceScore: parseInt(page.relevanceScore) || 5
+                    });
+                }
+            });
+        }
+    }
+    
+    // For debugging - log the extracted relevant pages
+    console.log('Processed relevant pages:', relevantPages);
+    
+    // Similarly process relationships
+    const relationships = [];
+    const relationshipKeys = Object.keys(req.body).filter(key => key.startsWith('relationships['));
+    const relationshipMap = new Map();
+    
+    relationshipKeys.forEach(key => {
+        const match = key.match(/relationships\[(\d+)\]\.(.+)/);
+        if (match) {
+            const [, index, field] = match;
+            if (!relationshipMap.has(index)) {
+                relationshipMap.set(index, {});
+            }
+            relationshipMap.get(index)[field] = req.body[key];
+        }
+    });
+    
+    relationshipMap.forEach(relation => {
+        if (relation.relatedItem && relation.relationshipType) {
+            relationships.push({
+                relatedItem: relation.relatedItem,
+                relationshipType: relation.relationshipType
+            });
+        }
+    });
+
+    // Process category-specific fields and build the update object
+    const updateData = {
+        title,
+        summary,
+        category,
+        detailedContent,
+        summaryVector,
+        contentVector,
+        chunks,
+        tags: parsedTags,
+        relevantPages, // Using our processed array
+        relationships, // Using our processed array
+        // Add other fields based on category
+        ...(category === 'definition' && {
+            conceptName: req.body.conceptName,
+            synonyms: parsedSynonyms
+        }),
+    };
+
+    // Add validation ranges if present for validation category
+    if (category === 'validation') {
+        updateData.validationRanges = {
+            min: req.body.validationRanges?.min || null,
+            max: req.body.validationRanges?.max || null,
+            typical: req.body.validationRanges?.typical || null,
+            unit: req.body.validationRanges?.unit || ''
+        };
+    }
+
+    // Update the knowledge item
+    await KnowledgeItem.findByIdAndUpdate(req.params.id, updateData);
+    
+    req.flash('success', 'Knowledge item updated successfully');
+    res.redirect('/admin/knowledge');
+}));
+
+app.delete('/admin/knowledge/:id', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  const { id } = req.params;
+  
+  // Find the knowledge item and verify it exists
+  const knowledgeItem = await KnowledgeItem.findById(id);
+  if (!knowledgeItem) {
+      req.flash('error', 'Knowledge item not found');
+      return res.redirect('/admin/knowledge');
+  }
+  
+  // Delete the knowledge item
+  await KnowledgeItem.findByIdAndDelete(id);
+  
+  // Flash success message
+  req.flash('success', 'Successfully deleted knowledge item');
+  
+  // Redirect back to the knowledge list
+  res.redirect('/admin/knowledge');
+}));
+
+// Definition Search
+app.get('/api/knowledge/definitions/text-search', catchAsync(async (req, res) => {
+  try {
+    console.log("Hit definition text search");
+
+    const { query, pageId } = req.query;
+    
+    if (!query || query.trim() === '') {
+      return res.json({ results: [] });
+    }
+    
+    // Find all potential matches, restricted to "definition" category
+    const knowledgeItems = await KnowledgeItem.find({
+      category: 'definition', // Add this filter to restrict to definitions only
+      $or: [
+        { title: { $regex: query, $options: 'i' } },
+        { conceptName: { $regex: query, $options: 'i' } },
+        { summary: { $regex: query, $options: 'i' } },
+        { synonyms: { $in: [new RegExp(query, 'i')] } }
+      ]
+    })
+    .select('_id title summary category conceptName synonyms tags relevantPages')
+    .limit(20);
+    
+    // Rest of the function remains the same
+    const scoredResults = knowledgeItems.map(item => {
+      // Create a copy we can modify with a score
+      const result = item.toObject();
+      
+      // Initialize score
+      let score = 0;
+      
+      // Check for exact matches in title/conceptName (highest priority)
+      if (item.title && item.title.toLowerCase() === query.toLowerCase()) {
+        score += 100; // Highest score for exact title match
+      } else if (item.title && item.title.toLowerCase().startsWith(query.toLowerCase())) {
+        score += 80; // High score for title starting with query
+      } else if (item.title && item.title.toLowerCase().includes(query.toLowerCase())) {
+        score += 60; // Medium score for title containing query
+      }
+      
+      // Check for conceptName exact matches (also high priority)
+      if (item.conceptName && item.conceptName.toLowerCase() === query.toLowerCase()) {
+        score += 90; // Very high score for exact concept name match
+      } else if (item.conceptName && item.conceptName.toLowerCase().startsWith(query.toLowerCase())) {
+        score += 70; // High score for concept name starting with query
+      } else if (item.conceptName && item.conceptName.toLowerCase().includes(query.toLowerCase())) {
+        score += 50; // Medium score for concept name containing query
+      }
+      
+      // Check for exact matches in synonyms
+      if (item.synonyms && item.synonyms.length > 0) {
+        for (const synonym of item.synonyms) {
+          if (synonym.toLowerCase() === query.toLowerCase()) {
+            score += 85; // Very high score for exact synonym match
+            break;
+          } else if (synonym.toLowerCase().startsWith(query.toLowerCase())) {
+            score += 65; // High score for synonym starting with query
+            break;
+          } else if (synonym.toLowerCase().includes(query.toLowerCase())) {
+            score += 45; // Medium score for synonym containing query
+            break;
+          }
+        }
+      }
+      
+      // Check for matches in summary (lower priority)
+      if (item.summary && item.summary.toLowerCase().includes(query.toLowerCase())) {
+        score += 30; // Lower score for summary matches
+      }
+      
+      // Boost score for items relevant to current page if pageId provided
+      if (pageId && item.relevantPages && item.relevantPages.some(page => page.pageId === pageId)) {
+        const relevantPage = item.relevantPages.find(page => page.pageId === pageId);
+        if (relevantPage && relevantPage.relevanceScore) {
+          score += relevantPage.relevanceScore * 5; // Boost based on relevance score (0-50)
+        } else {
+          score += 20; // Default boost if relevance score not available
+        }
+      }
+      
+      // Add score to result
+      result.score = score;
+      return result;
+    });
+    
+    // Sort by score (descending)
+    scoredResults.sort((a, b) => b.score - a.score);
+    
+    // Filter out items with zero score (optional)
+    const filteredResults = scoredResults.filter(result => result.score > 0);
+    
+    // Return top 10 results by default
+    res.json({ results: filteredResults.slice(0, 10) });
+  } catch (error) {
+    console.error('Text search error:', error);
+    res.status(500).json({ error: 'An error occurred during search' });
+  }
+}));
+
+app.post('/api/knowledge/definitions/vector-search', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  try {
+    const { query, limit = 10, pageId } = req.body;
+    
+    if (!query || query.trim() === '') {
+      return res.json({ results: [] });
+    }
+    
+    // Perform vector search
+    const results = await openAIController.performDefinitionVectorSearch(openai, query, {
+      limit,
+      pageId
+    });
+    
+    res.json({ results });
+  } catch (error) {
+    console.error('Vector search error:', error);
+    res.status(500).json({ 
+      error: 'Error during semantic search',
+      message: error.message
+    });
+  }
+}));
+
+// Get definitions for a specific pageId
+app.get('/api/knowledge/definitions/:pageId', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+    try {
+        const { pageId } = req.params;
+        
+        if (!pageId) {
+            return res.status(400).json({ error: "Page ID is required" });
+        }
+        
+        // Find knowledge items that have this pageId in their relevantPages array
+        // and are of category 'definition'
+        // Notice we're now including _id but not detailedContent for initial load
+        const definitions = await KnowledgeItem.find({
+            'relevantPages.pageId': pageId,
+            'category': 'definition'
+        })
+        .select('_id title summary category conceptName synonyms tags relevantPages')
+        .sort({ title: 1 });
+        
+        // Return the definitions as JSON
+        res.json(definitions);
+    } catch (error) {
+        console.error('Error fetching definitions for page:', error);
+        res.status(500).json({ 
+            error: "Failed to fetch definitions",
+            details: error.message
+        });
+    }
+}));
+
+// Regular text-based search for knowledge items
+// Text search API
+// Updated text search API
+app.get('/api/knowledge/text-search', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  try {
+    const { query, pageId } = req.query;
+    
+    if (!query || query.trim() === '') {
+      return res.json({ results: [] });
+    }
+    
+    // First, find all potential matches
+    // Note: Now including _id but still not including detailedContent to keep response size manageable
+    const knowledgeItems = await KnowledgeItem.find({
+      $or: [
+        { title: { $regex: query, $options: 'i' } },
+        { conceptName: { $regex: query, $options: 'i' } },
+        { summary: { $regex: query, $options: 'i' } },
+        { synonyms: { $in: [new RegExp(query, 'i')] } }
+      ]
+    })
+    .select('_id title summary category conceptName synonyms tags relevantPages')
+    .limit(20); // Increase limit to get more potential matches
+    
+    // Rest of the function remains the same
+    const scoredResults = knowledgeItems.map(item => {
+      // Create a copy we can modify with a score
+      const result = item.toObject();
+      
+      // Initialize score
+      let score = 0;
+      
+      // Check for exact matches in title/conceptName (highest priority)
+      if (item.title && item.title.toLowerCase() === query.toLowerCase()) {
+        score += 100; // Highest score for exact title match
+      } else if (item.title && item.title.toLowerCase().startsWith(query.toLowerCase())) {
+        score += 80; // High score for title starting with query
+      } else if (item.title && item.title.toLowerCase().includes(query.toLowerCase())) {
+        score += 60; // Medium score for title containing query
+      }
+      
+      // Check for conceptName exact matches (also high priority)
+      if (item.conceptName && item.conceptName.toLowerCase() === query.toLowerCase()) {
+        score += 90; // Very high score for exact concept name match
+      } else if (item.conceptName && item.conceptName.toLowerCase().startsWith(query.toLowerCase())) {
+        score += 70; // High score for concept name starting with query
+      } else if (item.conceptName && item.conceptName.toLowerCase().includes(query.toLowerCase())) {
+        score += 50; // Medium score for concept name containing query
+      }
+      
+      // Check for exact matches in synonyms
+      if (item.synonyms && item.synonyms.length > 0) {
+        for (const synonym of item.synonyms) {
+          if (synonym.toLowerCase() === query.toLowerCase()) {
+            score += 85; // Very high score for exact synonym match
+            break;
+          } else if (synonym.toLowerCase().startsWith(query.toLowerCase())) {
+            score += 65; // High score for synonym starting with query
+            break;
+          } else if (synonym.toLowerCase().includes(query.toLowerCase())) {
+            score += 45; // Medium score for synonym containing query
+            break;
+          }
+        }
+      }
+      
+      // Check for matches in summary (lower priority)
+      if (item.summary && item.summary.toLowerCase().includes(query.toLowerCase())) {
+        score += 30; // Lower score for summary matches
+      }
+      
+      // Boost score for items relevant to current page if pageId provided
+      if (pageId && item.relevantPages && item.relevantPages.some(page => page.pageId === pageId)) {
+        const relevantPage = item.relevantPages.find(page => page.pageId === pageId);
+        if (relevantPage && relevantPage.relevanceScore) {
+          score += relevantPage.relevanceScore * 5; // Boost based on relevance score (0-50)
+        } else {
+          score += 20; // Default boost if relevance score not available
+        }
+      }
+      
+      // Add score to result
+      result.score = score;
+      return result;
+    });
+    
+    // Sort by score (descending)
+    scoredResults.sort((a, b) => b.score - a.score);
+    
+    // Filter out items with zero score (optional)
+    const filteredResults = scoredResults.filter(result => result.score > 0);
+    
+    // Return top 10 results by default
+    res.json({ results: filteredResults.slice(0, 10) });
+  } catch (error) {
+    console.error('Text search error:', error);
+    res.status(500).json({ error: 'An error occurred during search' });
+  }
+}));
+
+
+
+app.get('/api/knowledge/item/:id', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (!id) {
+      return res.status(400).json({ error: "Item ID is required" });
+    }
+    
+    // Find the knowledge item by ID, only select detailedContent
+    const knowledgeItem = await KnowledgeItem.findById(id).select('detailedContent');
+    
+    if (!knowledgeItem) {
+      return res.status(404).json({ error: "Knowledge item not found" });
+    }
+    
+    // Return just the detailed content
+    res.json({ detailedContent: knowledgeItem.detailedContent });
+  } catch (error) {
+    console.error('Error fetching knowledge item:', error);
+    res.status(500).json({ error: 'An error occurred while fetching the knowledge item' });
+  }
+}));
+
+// Vector search API
+// Vector search API endpoint
+app.post('/api/knowledge/vector-search', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  try {
+    const { query, limit = 10, pageId } = req.body;
+    
+    if (!query || query.trim() === '') {
+      return res.json({ results: [] });
+    }
+    
+    // Perform vector search
+    const results = await openAIController.performVectorSearch(openai, query, {
+      limit,
+      pageId
+    });
+    
+    res.json({ results });
+  } catch (error) {
+    console.error('Vector search error:', error);
+    res.status(500).json({ 
+      error: 'Error during semantic search',
+      message: error.message
+    });
+  }
+}));
+
+
 
 /////////////////////////////
 
@@ -16405,6 +16984,11 @@ app.delete('/admin/blockedIPs/:id', isLoggedIn, isAdmin, catchAsync(async (req, 
 // app.all('*', (req, res, next) => {
 //   next(new ExpressError('Page Not Found', 404))
 // })
+
+app.get('/.well-known/appspecific/com.chrome.devtools.json', (req, res) => {
+  // console.log("Hit devtools.json");
+  res.json({}); // Return an empty JSON object
+});
 
 app.all('*', invalidRouteLimiter, (req, res, next) => {
   console.warn(`Invalid route: ${req.method} ${req.originalUrl} from ${req.ip}`);

@@ -3,6 +3,7 @@
 const projectId = document.getElementById("data").getAttribute("data-project-id");
 const scenarioId = document.getElementById("data").getAttribute("data-scenario-id");
 
+const pageId = "headcountAssumptions"
 
 const highlightSpace = document.getElementById("data").getAttribute("data-highlight-space");
 const needMoreInfo = document.getElementById("data").getAttribute("needMoreInfo");
@@ -1128,7 +1129,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // MAKE SURE THE RIGHT NAV CARD IS OPEN ON REFRESH FROM AJAX PUT
 document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll('.nav-link').forEach(tab => {
+  document.querySelectorAll('.menu.nav-link').forEach(tab => {
     tab.addEventListener('click', function() {
       const selectedTab = this.getAttribute('href').substring(1); // Get the tab name from href attribute
       console.log(selectedTab)

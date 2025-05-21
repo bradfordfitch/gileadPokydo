@@ -9,6 +9,8 @@ const bottomNavigation = document.getElementById("bottomNavigation");
 
 let navButtonsAlreadyVisible = false;
 
+const pageId = "headcountSetup"
+
 // Breadcrumb Stuff
 const projectName = document.getElementById("data").getAttribute("projectName");
 const scenarioName = document.getElementById("data").getAttribute("scenarioName");

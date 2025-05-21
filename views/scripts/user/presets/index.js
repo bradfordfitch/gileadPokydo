@@ -333,3 +333,17 @@ document.getElementById('helpButton').addEventListener('click', function() {
 
   })
   
+document.addEventListener('DOMContentLoaded', function() {
+  // Get references to the input field and button
+  const inputField = document.getElementById('presetCategoryField');
+  const confirmButton = document.getElementById('confirmUpdatePresetCategoryButton');
+  
+  // Set initial button state (in case there's a default value)
+  confirmButton.disabled = !inputField.value.trim();
+  
+  // Add event listener to check input value on every change
+  inputField.addEventListener('input', function() {
+    // Enable button if input has non-whitespace content, disable otherwise
+    confirmButton.disabled = !this.value.trim();
+  });
+});

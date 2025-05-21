@@ -1,6 +1,8 @@
 const projectId = document.getElementById("data").getAttribute("data-project-id");
 const scenarioId = document.getElementById("data").getAttribute("data-scenario-id");
 
+const pageId = "headcountSeats";
+
 // Breadcrumb Stuff
 const projectName = document.getElementById("data").getAttribute("projectName");
 const scenarioName = document.getElementById("data").getAttribute("scenarioName");
@@ -1129,7 +1131,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // Track what tab you were on last
-document.querySelectorAll('.nav-link').forEach(tab => {
+document.querySelectorAll('.menu.nav-link').forEach(tab => {
   tab.addEventListener('click', function() {
     const selectedTab = this.getAttribute('href').substring(1); // Get the tab name from href attribute
     window.history.pushState({}, '', `#${selectedTab}`);

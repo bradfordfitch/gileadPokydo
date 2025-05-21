@@ -5,6 +5,8 @@ const missingCollaborationData = document.getElementById("data").getAttribute("m
 const totalRentable = document.getElementById("data").getAttribute("totalRentable");
 const totalUsable = document.getElementById("data").getAttribute("totalUsable");
 
+const pageId = "areaProgram";
+
 const headcountModal = document.getElementById('headcountModal');
 const myModal = new bootstrap.Modal(headcountModal);
 

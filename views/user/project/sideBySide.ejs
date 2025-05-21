@@ -87,7 +87,7 @@
                 <%= measure.name %> <span class="badge text-bg-danger remove-btn d-none" measure-id="<%= measure.measureId %>"><i class="bi bi-x-circle"></i></span>
             </td>
             <td class="currentStateColumn text-center">
-                <% if(measure.currentState) { %>
+                <% if(measure.currentState && measure.currentState.trim().length > 0) { %>
                     <span class="currentStateSpan " data-measure-id="<%= measure.measureId %>"><%= measure.currentState %></span>
                 <% } else { %>
                     <input type="text" class="form-control text-center noSpecialCharacter" name="currentState-<%= measure.measureId %>" placeholder="Enter current state">

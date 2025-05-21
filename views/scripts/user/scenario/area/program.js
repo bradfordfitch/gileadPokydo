@@ -4,6 +4,8 @@ const missingCollaborationData = document.getElementById("data").getAttribute("m
 const totalRentable = document.getElementById("data").getAttribute("totalRentable");
 const totalUsable = document.getElementById("data").getAttribute("totalUsable");
 
+const pageId = "areaProgram";
+
 const categoryColorsString = document.getElementById("data").getAttribute("categoryColors");
 let categoryColors = JSON.parse(categoryColorsString);
 

@@ -1,0 +1,248 @@
+<% layout('layouts/boilerplate') %>
+
+ <form id="knowledgeForm" action="/admin/knowledge" method="POST" class="needs-validation" novalidate>
+    <!-- Basic Information -->
+    <div class="form-section">
+        <h3 class="section-title">Basic Information</h3>
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="title" class="form-label">Title</label>
+                <input type="text" class="form-control" id="title" name="title" required>
+                <div class="invalid-feedback">Please provide a title.</div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label for="category" class="form-label">Category</label>
+                <select class="form-select" id="category" name="category" required>
+                    <option value="definition" selected>Definition</option>
+                    <option value="validation">Validation</option>
+                    <option value="process">Process</option>
+                    <option value="philosophy">Philosophy</option>
+                </select>
+                <div class="invalid-feedback">Please select a category.</div>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label for="summary" class="form-label">Summary (1-2 sentences)</label>
+            <textarea class="form-control" id="summary" name="summary" rows="2" required></textarea>
+            <div class="invalid-feedback">Please provide a summary.</div>
+            <div class="form-text">This will be used for vector search, so be descriptive but concise.</div>
+        </div>
+    </div>
+
+    <!-- Content Section -->
+    <div class="form-section">
+        <h3 class="section-title">Detailed Content</h3>
+        <div class="mb-3">
+            <label for="detailedContent" class="form-label">Content</label>
+            <div id="editorContainer">
+                <textarea class="form-control" id="detailedContent" name="detailedContent" rows="10" required></textarea>
+            </div>
+            <div class="invalid-feedback">Please provide content.</div>
+        </div>
+    </div>
+
+    <!-- Category-specific fields that show/hide based on category selection -->
+    <div id="definitionFields" class="form-section">
+        <h3 class="section-title">Definition Details</h3>
+        <div class="mb-3">
+            <label for="conceptName" class="form-label">Concept Name</label>
+            <input type="text" class="form-control" id="conceptName" name="conceptName">
+            <div class="form-text">The exact term being defined.</div>
+        </div>
+        <div class="mb-3">
+            <label for="synonyms" class="form-label">Synonyms</label>
+            <div class="input-group">
+                <input type="text" class="form-control" id="synonymInput">
+                <button class="btn btn-outline-secondary" type="button" id="addSynonymBtn">Add</button>
+            </div>
+            <div class="tag-input" id="synonymTags"></div>
+            <input type="hidden" id="synonyms" name="synonyms">
+            <div class="form-text">Alternative terms for this concept.</div>
+        </div>
+    </div>
+
+    <div id="validationFields" class="form-section d-none">
+        <h3 class="section-title">Validation Details</h3>
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <label for="validationMin" class="form-label">Minimum</label>
+                <input type="number" step="any" class="form-control" id="validationMin" name="validationRanges.min">
+            </div>
+            <div class="col-md-3 mb-3">
+                <label for="validationMax" class="form-label">Maximum</label>
+                <input type="number" step="any" class="form-control" id="validationMax" name="validationRanges.max">
+            </div>
+            <div class="col-md-3 mb-3">
+                <label for="validationTypical" class="form-label">Typical Value</label>
+                <input type="number" step="any" class="form-control" id="validationTypical" name="validationRanges.typical">
+            </div>
+            <div class="col-md-3 mb-3">
+                <label for="validationUnit" class="form-label">Unit</label>
+                <input type="text" class="form-control" id="validationUnit" name="validationRanges.unit">
+            </div>
+        </div>
+    </div>
+
+    <!-- Page Relevance -->
+    <div class="form-section">
+        <h3 class="section-title">Page Relevance</h3>
+        <p class="text-muted">Indicate which pages this knowledge is most relevant to</p>
+        
+        <datalist id="pageNamesList">
+        <% if (uniqueRelevantPages && uniqueRelevantPages.length > 0) { %>
+            <% uniqueRelevantPages.forEach(page => { %>
+            <option value="<%= page.pageName %>" data-pageid="<%= page.pageId %>">
+            <% }) %>
+        <% } %>
+        </datalist>
+
+        <datalist id="pageIdsList">
+        <% if (uniqueRelevantPages && uniqueRelevantPages.length > 0) { %>
+            <% uniqueRelevantPages.forEach(page => { %>
+            <option value="<%= page.pageId %>" data-pagename="<%= page.pageName %>">
+            <% }) %>
+        <% } %>
+        </datalist>
+
+        <!-- Hidden field for structured relevantPages data - this is the ONLY field with name="relevantPages" -->
+        <input type="hidden" id="relevantPagesHidden" name="relevantPages">
+
+        <div id="pagesContainer">
+            <div class="page-input">
+                <div class="row">
+                <div class="col-md-5 mb-2">
+                    <label class="form-label">Page Name</label>
+                    <input type="text" class="form-control page-name-input" data-field="pageName" list="pageNamesList">
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Page ID</label>
+                    <input type="text" class="form-control page-id-input" data-field="pageId" list="pageIdsList">
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label class="form-label">Relevance (1-10)</label>
+                    <input type="number" class="form-control" data-field="relevanceScore" min="1" max="10" value="10">
+                </div>
+                <div class="col-md-1 d-flex align-items-end mb-2">
+                    <button type="button" class="btn btn-outline-danger remove-page">
+                    <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+                </div>
+            </div>
+        </div>
+        
+        <button type="button" class="btn btn-outline-primary mt-2" id="addPageBtn">
+            <i class="bi bi-plus-circle"></i> Add Page
+        </button>
+    </div>
+
+    <!-- Knowledge Graph Relationships -->
+    <div class="form-section">
+        <h3 class="section-title">Related Knowledge</h3>
+        <p class="text-muted">Connect this knowledge item to other related items in the knowledge base</p>
+        
+        <div id="relationshipsContainer">
+            <div class="relationship-input">
+                <div class="row">
+                    <div class="col-md-6 mb-2">
+                        <label class="form-label">Related Item</label>
+                        <select class="form-select related-item-select" name="relationships[0].relatedItem">
+                            <option value="" selected disabled>Select a knowledge item...</option>
+                            <!-- This will be populated from existing knowledge items via AJAX/fetch -->
+                             <% allKnowledgeItems.forEach(item => { %>
+                                
+                                <option value="<%= item._id %>"><%= item.title %></option>
+                                
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="col-md-5 mb-2">
+                        <label class="form-label">Relationship Type</label>
+                        <select class="form-select" name="relationships[0].relationshipType">
+                            <option value="" selected disabled>Select relationship...</option>
+                            <option value="prerequisite">Prerequisite (required before)</option>
+                            <option value="similar">Similar concept</option>
+                            <option value="contrasts_with">Contrasts with</option>
+                            <option value="part_of">Part of</option>
+                            <option value="example_of">Example of</option>
+                        </select>
+                    </div>
+                    <div class="col-md-1 d-flex align-items-end mb-2">
+                        <button type="button" class="btn btn-outline-danger remove-relationship">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <button type="button" class="btn btn-outline-primary mt-2" id="addRelationshipBtn">
+            <i class="bi bi-plus-circle"></i> Add Relationship
+        </button>
+    </div>
+
+    <!-- Tags -->
+    <div class="form-section">
+        <h3 class="section-title">Tags</h3>
+        <div class="mb-3">
+            <label for="tagInput" class="form-label">Add Tags</label>
+            <div class="input-group">
+                <input type="text" class="form-control" id="tagInput">
+                <button class="btn btn-outline-secondary" type="button" id="addTagBtn">Add</button>
+            </div>
+            <div class="tag-input" id="tagContainer"></div>
+            <input type="hidden" id="tags" name="tags">
+            <div class="form-text">Keywords to help categorize this knowledge item.</div>
+        </div>
+    </div>
+
+    <div class="d-grid gap-2 d-md-flex justify-content-md-end mb-5">
+        <a href="/admin/knowledge" class="btn btn-outline-secondary me-md-2">Cancel</a>
+        <button type="submit" class="btn btn-primary">Create Knowledge Item</button>
+    </div>
+</form>
+
+<script src="/scripts/admin/knowledgeForm.js"></script>
+<script src="/js/preventDoubleClick.js"></script>
+
+<style>
+    .form-section {
+        margin-bottom: 2rem;
+        padding: 1.5rem;
+        border-radius: 0.5rem;
+        background-color: #f8f9fa;
+    }
+    .section-title {
+        margin-bottom: 1rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid #dee2e6;
+    }
+    .tag-input {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+    }
+    .tag-badge {
+        display: inline-flex;
+        align-items: center;
+        background-color: #e9ecef;
+        padding: 0.25rem 0.75rem;
+        border-radius: 1rem;
+    }
+    .tag-badge .remove-tag {
+        margin-left: 0.5rem;
+        cursor: pointer;
+        font-size: 0.75rem;
+    }
+    .page-input {
+        margin-bottom: 1rem;
+        padding: 1rem;
+        border: 1px solid #dee2e6;
+        border-radius: 0.25rem;
+    }
+    #editorContainer {
+        height: 400px;
+        margin-bottom: 1rem;
+    }
+</style>

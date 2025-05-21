@@ -1,45 +1,4 @@
-<style>
-    .theNav.nav-link.active {
-        color: #838586 !important; /* Ensures this color overrides other color declarations */
-    }
 
-    .theNav.nav-link {
-        color: white !important; /* Ensures this color overrides other color declarations */
-    } 
-
-    .nav-link.align-items-end {
-        margin-top: auto;
-        
-    }
-
-    .sidebar {
-        position: fixed;
-        width: 225px;
-        height: 100vh;
-        left: -225px; /* Start off-screen */
-        transition: left 0.5s; /* Smooth slide animation */
-        z-index: 1050;
-    }
-
-    .sidebar.active {
-        left: 0 !important; /* Slide in */
-        
-    }
-
-    #helpButton, #reportBug, #pokyButton {
-        text-align: left; /* Aligns text to the left */
-        display: flex; /* Makes the button's contents flex items */
-        align-items: center; /* Vertically centers the items, optional */
-        justify-content: flex-start; /* Aligns items to the start (left) */
-    }
-
-    a.disabled {
-        pointer-events: none; /* Disables click events */
-        color: grey; /* Changes color to grey to look disabled */
-        cursor: default; /* Shows default cursor instead of pointer */
-    }
-
-</style>
 
 <!-- Normal Navbar for Mobile! -->
 <nav class="navbar sticky-top navbar-expand-lg mt-2">
@@ -156,6 +115,10 @@
 
             <button id="whatsNewButton" class="nav-link ps-2 theNav text-white align-items-end text-start">
                 <i class="bi bi-plus-circle me-2 pb-1"></i>What's New
+            </button>
+
+            <button id="showGlossaryButton" class="nav-link ps-2 theNav text-white align-items-end text-start">
+                <i class="bi bi-search me-2"></i>Glossary
             </button>
             
             <button id="helpButton" class="nav-link ps-2 theNav text-white align-items-end">
@@ -284,7 +247,67 @@
     </div>
 </div>
 
+<!-- Glossary Modal -->
+<div class="modal fade" id="glossaryModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+
+            <div class="modal-header" style="background-color: #88d8f5; color: white;">
+                <h5 class="modal-title">Glossary</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body pt-1">
+                <!-- Chat Input -->
+                <div class="chat-input-container mb-3">
+                    <div class="mx-auto">
+                        <div class="input-group">
+                            <input
+                                type="text"
+                                placeholder="Search for a term..."
+                                class="form-control"
+                                aria-label="Search input"
+                                id="glossaryMessageInput"
+                            />
+                            <button class="btn btn-primary" id="aiSearchBtn">
+                                <span id="searchBtnText">AI Search</span>
+                                <div class="spinner-grow spinner-grow-sm d-none" id="aiSpinner" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="searchResults" class="mt-3 d-none"></div>
+
+                <a class="toggle h5 mt-4 d-none btn btn-outline-secondary" data-bs-toggle="collapse" href="#termsOnThisPage" role="button" aria-expanded="true" style="text-decoration: none; color: inherit;">
+                    <i class="bi bi-caret-right me-1"></i>Definitions on this page:
+                </a>
+                <div class="collapse" id="termsOnThisPage">
+                    
+                </div>                
+            </div>
+                          
+        </div>
+    </div> 
+</div>
+
 <style>
+    .toggle i {
+        display: inline-block;
+        transition: transform 0.3s ease; /* applies to both adding and removing .rotated-90 */
+    }
+
+    .toggle i.rotated-90 {
+        transform: rotate(90deg);
+    }
+
+    .toggle:hover {
+        background-color: rgb(241, 241, 241);
+    }
+
+
     .whatsNewUpdate i {
         display: inline-block;
         transition: transform 0.3s ease; /* applies to both adding and removing .rotated-90 */
@@ -302,7 +325,69 @@
     .whatsNewUpdate:hover {
         background-color: rgb(241, 241, 241);
     }
+
+    .theNav.nav-link.active {
+        color: #838586 !important; /* Ensures this color overrides other color declarations */
+    }
+
+    .theNav.nav-link {
+        color: white !important; /* Ensures this color overrides other color declarations */
+    } 
+
+    .nav-link.align-items-end {
+        margin-top: auto;
+        
+    }
+
+    .sidebar {
+        position: fixed;
+        width: 225px;
+        height: 100vh;
+        left: -225px; /* Start off-screen */
+        transition: left 0.5s; /* Smooth slide animation */
+        z-index: 1050;
+    }
+
+    .sidebar.active {
+        left: 0 !important; /* Slide in */
+        
+    }
+
+    #helpButton, #reportBug, #pokyButton {
+        text-align: left; /* Aligns text to the left */
+        display: flex; /* Makes the button's contents flex items */
+        align-items: center; /* Vertically centers the items, optional */
+        justify-content: flex-start; /* Aligns items to the start (left) */
+    }
+
+    a.disabled {
+        pointer-events: none; /* Disables click events */
+        color: grey; /* Changes color to grey to look disabled */
+        cursor: default; /* Shows default cursor instead of pointer */
+    }
+
+    .detail-content {
+        max-height: 300px;
+        overflow-y: auto;
+        font-size: 0.9rem;
+    }
+    
+    .card .card-body {
+        padding: 1rem;
+    }
+    
+    .btn-outline-primary:focus {
+        box-shadow: none;
+    }
+    
+    .more-info-icon {
+        transition: transform 0.3s ease;
+    }
+    
+    .more-info-btn[aria-expanded="true"] .more-info-icon.bi-chevron-up {
+        transform: rotate(180deg);
+    }
+
 </style>
-  
   
 <script src="/scripts/sidebar.js"></script> 

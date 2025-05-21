@@ -1,9 +1,14 @@
 const unitOfMeasurement = document.getElementById("data-container").getAttribute("data-unitOfMeasurement");
 
+const pageId = "spaceNew";
+
 const categoryMapString = document.getElementById("data-container").getAttribute("categoryMap");
 const categoryMap = JSON.parse(categoryMapString);
 
 const spaceName = document.getElementById('name')
+
+const minInput = document.getElementById("minSize")
+const maxInput = document.getElementById("maxSize")
 
 // Primary Allocation
 const primaryXInput = document.getElementById("x");
@@ -687,3 +692,47 @@ document.querySelectorAll(".sizeInput").forEach(input => {
     input.value = val
   })
 })
+
+// Debounce function
+function debounce(func, delay) {
+  let timeoutId;
+  return function(...args) {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => {
+      func.apply(this, args);
+    }, delay);
+  };
+}
+
+
+// Prevent Min Size From Being Greater Than Max Size
+minInput.addEventListener("input", debounce(function() {
+  const minVal = parseFloat(minInput.value);
+  const maxVal = parseFloat(maxInput.value);
+
+  if (minVal > maxVal) {
+    showAlert("Min size cannot be greater than max size.", 'warning');
+    minInput.value = maxVal - 1;
+  }
+
+  if (minVal === maxVal) {
+    showAlert("Min size cannot be equal to max size.", 'warning');
+    maxInput.value = minVal + 1;
+  }
+}, 2000)); // 2 seconds delay
+
+// Prevent Max Size From Being Less Than Min Size
+maxInput.addEventListener("input", debounce(function() {
+  const minVal = parseFloat(minInput.value);
+  const maxVal = parseFloat(maxInput.value);
+
+  if (maxVal < minVal) {
+    showAlert("Max size cannot be less than min size.", 'warning');
+    maxInput.value = minVal + 1;
+  }
+
+  if (maxVal === minVal) {
+    showAlert("Max size cannot be equal to min size.", 'warning');
+    maxInput.value = minVal + 1;
+  }
+}, 2000)); // 2 seconds delay

@@ -695,7 +695,7 @@
         </div>
         </form>
         
-        
+        <% if (isAssumptionPreset === true) { %>
         <form
             action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= spaceId %>?_method=DELETE" 
             method="POST"
@@ -704,6 +704,7 @@
               <button type="submit" class="btn btn-danger ">Delete Permanently</button>
           </div>
         </form>
+        <% } %>
         
       </div>
     </div>
