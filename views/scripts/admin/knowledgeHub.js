@@ -46,4 +46,18 @@ document.addEventListener('DOMContentLoaded', function() {
         knowledgeSearch.addEventListener('input', filterItems);
         categoryFilter.addEventListener('change', filterItems);
         tagFilter.addEventListener('change', filterItems);
+
+        // const searchInput = document.getElementById('knowledgeSearch');
+        
+        // // When filters change, reset to page 1
+        // [searchInput, categoryFilter, tagFilter].forEach(element => {
+        //     if (element) {
+        //         element.addEventListener('change', function() {
+        //             // Update URL to go back to page 1 when filtering
+        //             const currentUrl = new URL(window.location);
+        //             currentUrl.searchParams.set('page', '1');
+        //             // Don't navigate immediately - let the existing filter logic handle it
+        //         });
+        //     }
+        // });
 });

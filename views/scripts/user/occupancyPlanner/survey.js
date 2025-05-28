@@ -3,6 +3,7 @@ const scenarioId = document.getElementById("data").getAttribute("scenario-id");
 const currentSelectedPolicy = document.getElementById("data").getAttribute("current-selected-policy");
 let operationInProgress = false;
 
+const pageId = "occupancyPlanner";
 
 document.addEventListener("DOMContentLoaded", () => {
     

@@ -150,6 +150,7 @@
                 <% if (currentUser.admin) { %>
                     <li><a class="dropdown-item" href="/admin">Users</a></li>      
                     <li><a class="dropdown-item" href="/admin/accounts">Accounts</a></li>      
+                    <li><a class="dropdown-item" href="/admin/knowledge">Knowledge</a></li>      
                     <li><a class="dropdown-item" href="/admin/buglogs">Bug Logs</a></li>      
                     <li><a class="dropdown-item" href="/admin/blockedIPs">Blocked IP Addresses</a></li>      
                 <% } %>
@@ -259,8 +260,8 @@
 
             <div class="modal-body pt-1">
                 <!-- Chat Input -->
-                <div class="chat-input-container mb-3">
-                    <div class="mx-auto">
+                <div class="chat-input-container col-12 mb-3">
+                    
                         <div class="input-group">
                             <input
                                 type="text"
@@ -271,12 +272,12 @@
                             />
                             <button class="btn btn-primary" id="aiSearchBtn">
                                 <span id="searchBtnText">AI Search</span>
-                                <div class="spinner-grow spinner-grow-sm d-none" id="aiSpinner" role="status">
+                                <div class="spinner-grow spinner-grow-sm d-none" id="glossaryAiSpinner" role="status">
                                 <span class="visually-hidden">Loading...</span>
                                 </div>
                             </button>
                         </div>
-                    </div>
+                    
                 </div>
 
                 <div id="searchResults" class="mt-3 d-none"></div>

@@ -1007,34 +1007,39 @@ tr:hover td {
 }
 
 #chatMessagesContainer {
-  /* border: 1px solid #ddd;
-  border-radius: 10px; */
-  padding: 15px;
+  height: calc(70vh - 110px); /* Adjusted to account for input container */
+  overflow-y: auto;
+  padding: 15px 20px; /* Match horizontal padding with input container */
+  border-bottom: none; /* Remove since we're adding border-top to input */
 }
 
 #chartChatMessagesContainer {
-  /* border: 1px solid #ddd;
-  border-radius: 10px; */
   padding: 15px;
 }
 
 .chat-input-container {
+  height: 70px;
   width: 100%;
-  margin-top: 10px;
+  background-color: white;
+  padding: 10px 20px; /* Increased horizontal padding for better spacing */
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  
 }
 
 .chat-input-container input {
-background-color: transparent; /* Transparent background */
-border: none;
-outline: none;
+  background-color: transparent;
+  border: none;
+  outline: none;
 }
 
 .chat-input-container input:focus {
-background-color: transparent; /* Maintain transparent background */
-border: none; /* Optional: Remove border */
-outline: none; /* Removes the blue focus ring */
-box-shadow: none; /* Removes any additional focus shadow */
-} 
+  background-color: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+}
 
 .chat-input-box {
   display: flex;
@@ -1043,13 +1048,16 @@ box-shadow: none; /* Removes any additional focus shadow */
   border-radius: 30px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   padding: 5px 15px;
+  width: 100%; /* Ensure full width */
+  flex: 1;
 }
 
 .chat-input-box input {
   border: none;
   outline: none;
-  flex-grow: 1;
+  flex: 1; /* Take up all available space in the input box */
   background-color: transparent;
+  min-width: 0;
 }
 
 .chat-input-box button {
@@ -1066,6 +1074,8 @@ box-shadow: none; /* Removes any additional focus shadow */
   cursor: pointer;
   border-radius: 50%;
   transition: background-color 0.3s ease, color 0.3s ease;
+  flex-shrink: 0;
+  margin-left: 5px; /* Small gap between input and button */
 }
 
 .chat-input-box button:hover {
@@ -1103,7 +1113,6 @@ box-shadow: none; /* Removes any additional focus shadow */
   margin-right: auto;
 }
 
-/* Get rid of the blue outline */
 #messageInput:focus {
   outline: none;
   box-shadow: none;
@@ -1115,8 +1124,23 @@ box-shadow: none; /* Removes any additional focus shadow */
 }
 
 #pokyAssistantModal .modal-body {
-  overflow-y: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 70vh;
+  padding: 0;
+  overflow: hidden;
 }
+
+#pokyAssistantModal .modal-body > .col-12 {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+
+
+
 
 .border-primary {
   border-color: #7AC8E5 !important; 

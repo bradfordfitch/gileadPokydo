@@ -557,9 +557,21 @@ const retrieveDefinitionsOnThisPage = async () => {
 
 document.getElementById("showGlossaryButton").addEventListener("click", () => {
     glossaryModal.show();
+    
+    // Use Bootstrap's modal event to focus after it's fully shown
+    glossaryModal._element.addEventListener('shown.bs.modal', function () {
+        document.getElementById('glossaryMessageInput').focus();
+    }, { once: true }); // { once: true } ensures it only runs once
+
+    // Your existing code for retrieving definitions
+    if (typeof pageId !== 'undefined') {
+        console.log("Page name is:", pageId);
+    } else {
+        console.log("pageName is not defined");
+    }
+    
     retrieveDefinitionsOnThisPage();
 })
-
 function rotateIcon(element) {
     const icon = element.querySelector("i");
     icon.classList.toggle('rotated-90');
@@ -707,7 +719,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // Show spinner and disable the AI Search button
             if (aiSearchButton) {
                 const btnText = aiSearchButton.querySelector('#searchBtnText') || aiSearchButton.querySelector('span');
-                const spinner = aiSearchButton.querySelector('.spinner-grow') || aiSearchButton.querySelector('#aiSpinner');
+                const spinner = aiSearchButton.querySelector('.spinner-grow') || aiSearchButton.querySelector('#glossaryAiSpinner');
                 
                 if (btnText) btnText.classList.add('d-none');
                 if (spinner) spinner.classList.remove('d-none');
@@ -759,7 +771,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // Restore the AI Search button
             if (aiSearchButton) {
                 const btnText = aiSearchButton.querySelector('#searchBtnText') || aiSearchButton.querySelector('span');
-                const spinner = aiSearchButton.querySelector('.spinner-grow') || aiSearchButton.querySelector('#aiSpinner');
+                const spinner = aiSearchButton.querySelector('.spinner-grow') || aiSearchButton.querySelector('#glossaryAiSpinner');
                 
                 if (btnText) btnText.classList.remove('d-none');
                 if (spinner) spinner.classList.add('d-none');
@@ -799,12 +811,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
 });
 
-// Your existing code for retrieving definitions
-if (typeof pageId !== 'undefined') {
-    console.log("Page name is:", pageId);
-} else {
-    console.log("pageName is not defined");
-}
+
 
 
 // const glossaryMessageInput = document.getElementById("glossaryMessageInput")

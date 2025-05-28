@@ -2,6 +2,8 @@ const scenarioId = document.getElementById("data").getAttribute("scenario-id");
 let saveOperationInProgress = false;
 let calculationOperationInProgress = false;
 
+const pageId = "betaDistribution";
+
 function beginSaveOperation() {
     if (saveOperationInProgress) {
         console.log('Please wait for the save operation to finish.');

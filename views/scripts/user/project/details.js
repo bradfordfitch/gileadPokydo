@@ -7,6 +7,8 @@ const myNewScenarioModal = new bootstrap.Modal(newScenarioModal);
 const updateScenarioNameModal = document.getElementById("updateScenarioNameModal");
 const myUpdateScenarioNameModal = new bootstrap.Modal(updateScenarioNameModal);
 
+const pageId = "projectDetails"; // Assuming this is the page ID for the project details page
+
 // const shareAccessToScenarioModal = document.getElementById("shareAccessToScenarioModal");
 // const myShareAccessToScenarioModal = new bootstrap.Modal(shareAccessToScenarioModal);
 

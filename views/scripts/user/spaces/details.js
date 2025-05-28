@@ -4,6 +4,8 @@ const spaceHasDepartments = document.getElementById("data-container").getAttribu
 
 const protect = document.getElementById("data-container").getAttribute("protect");
 
+const pageId = "spaceDetails";
+
 const collaborationAllocation = document.getElementById("data-container").getAttribute("collaborationAllocation");
 const planningMethodology = document.getElementById("data-container").getAttribute("planningMethodology");
 const categoriesUsingWorkpointCoverage = JSON.parse(document.getElementById("data-container").getAttribute("categoriesUsingWorkpointCoverage"));

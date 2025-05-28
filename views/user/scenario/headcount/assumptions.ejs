@@ -908,11 +908,10 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
       </div>
       <div class="modal-body pt-1">
         <!-- Chat Messages Container -->
-        <div class="col-12   px-1">
+        <div class="col-12 px-0">
             <div
                 id="chatMessagesContainer"
                 class="d-flex flex-column py-0"
-                style="max-height: 700px; overflow-y: auto;"
             >
                 <!-- Messages will appear here dynamically -->
             </div>
@@ -920,24 +919,23 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
     
         <!-- Chat Input -->
         <div class="chat-input-container">
-            <div class="mx-auto">
-                <div class="chat-input-box">
-                    <input
-                        type="text"
-                        placeholder="Message Poky"
-                        class="form-control"
-                        aria-label="Chat input"
-                        id="messageInput"
-                    />
-                    <button>
-                        <i id="sendButton" class="fa-regular fa-paper-plane"></i>
-                        <div class="spinner-grow spinner-grow-sm d-none" id="aiSpinner" role="status">
-                          <span class="visually-hidden">Loading...</span>
-                        </div>
-                    </button>
-                </div>
-            </div>
+          <div class="chat-input-box">
+              <input
+                  type="text"
+                  placeholder="Message Poky"
+                  class="form-control"
+                  aria-label="Chat input"
+                  id="messageInput"
+              />
+              <button>
+                  <i id="sendButton" class="fa-regular fa-paper-plane"></i>
+                  <div class="spinner-grow spinner-grow-sm d-none" id="aiSpinner" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                  </div>
+              </button>
+          </div>
         </div>
+
       </div>
     
     </div>

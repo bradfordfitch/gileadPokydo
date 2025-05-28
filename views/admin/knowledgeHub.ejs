@@ -9,6 +9,15 @@
     </div>
 
     <% if (knowledgeItems && knowledgeItems.length > 0) { %>
+        <!-- Pagination info -->
+        <div class="row mb-3">
+            <div class="col-12">
+                <p class="text-muted mb-0">
+                    Showing <%= pagination.startItem %>-<%= pagination.endItem %> of <%= pagination.totalItems %> knowledge items
+                </p>
+            </div>
+        </div>
+
         <!-- Knowledge filters -->
         <div class="row mb-4">
             <div class="col-md-6">
@@ -86,6 +95,78 @@
                 </div>
             <% }) %>
         </div>
+
+        <!-- Bootstrap Pagination -->
+        <% if (pagination.totalPages > 1) { %>
+            <nav aria-label="Knowledge items pagination" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    <!-- Previous button -->
+                    <li class="page-item <%= !pagination.hasPrevPage ? 'disabled' : '' %>">
+                        <a class="page-link" href="<%= pagination.hasPrevPage ? '/admin/knowledge?page=' + pagination.prevPage : '#' %>" 
+                           <%= !pagination.hasPrevPage ? 'tabindex="-1" aria-disabled="true"' : '' %>>
+                            <i class="bi bi-chevron-left"></i> Previous
+                        </a>
+                    </li>
+
+                    <!-- First page -->
+                    <% if (pagination.currentPage > 3) { %>
+                        <li class="page-item">
+                            <a class="page-link" href="/admin/knowledge?page=1">1</a>
+                        </li>
+                        <% if (pagination.currentPage > 4) { %>
+                            <li class="page-item disabled">
+                                <span class="page-link">...</span>
+                            </li>
+                        <% } %>
+                    <% } %>
+
+                    <!-- Page numbers around current page -->
+                    <% 
+                        const startPage = Math.max(1, pagination.currentPage - 2);
+                        const endPage = Math.min(pagination.totalPages, pagination.currentPage + 2);
+                    %>
+                    <% for (let i = startPage; i <= endPage; i++) { %>
+                        <li class="page-item <%= i === pagination.currentPage ? 'active' : '' %>">
+                            <a class="page-link" href="/admin/knowledge?page=<%= i %>">
+                                <%= i %>
+                                <% if (i === pagination.currentPage) { %>
+                                    <span class="visually-hidden">(current)</span>
+                                <% } %>
+                            </a>
+                        </li>
+                    <% } %>
+
+                    <!-- Last page -->
+                    <% if (pagination.currentPage < pagination.totalPages - 2) { %>
+                        <% if (pagination.currentPage < pagination.totalPages - 3) { %>
+                            <li class="page-item disabled">
+                                <span class="page-link">...</span>
+                            </li>
+                        <% } %>
+                        <li class="page-item">
+                            <a class="page-link" href="/admin/knowledge?page=<%= pagination.totalPages %>"><%= pagination.totalPages %></a>
+                        </li>
+                    <% } %>
+
+                    <!-- Next button -->
+                    <li class="page-item <%= !pagination.hasNextPage ? 'disabled' : '' %>">
+                        <a class="page-link" href="<%= pagination.hasNextPage ? '/admin/knowledge?page=' + pagination.nextPage : '#' %>"
+                           <%= !pagination.hasNextPage ? 'tabindex="-1" aria-disabled="true"' : '' %>>
+                            Next <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+
+            <!-- Page size info -->
+            <div class="text-center mt-3">
+                <small class="text-muted">
+                    Page <%= pagination.currentPage %> of <%= pagination.totalPages %> 
+                    (<%= pagination.totalItems %> total items)
+                </small>
+            </div>
+        <% } %>
+
     <% } else { %>
         <div class="alert alert-info">
             <p>No knowledge items found. Start by adding some knowledge to your database.</p>
@@ -105,6 +186,30 @@
     .knowledge-item .card:hover {
         transform: translateY(-5px);
         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    /* Pagination styling */
+    .pagination .page-link {
+        color: #0d6efd;
+        border: 1px solid #dee2e6;
+    }
+
+    .pagination .page-item.active .page-link {
+        background-color: #0d6efd;
+        border-color: #0d6efd;
+        color: white
+    }
+
+    .pagination .page-item.disabled .page-link {
+        color: #6c757d;
+        background-color: #fff;
+        border-color: #dee2e6;
+    }
+
+    .pagination .page-link:hover {
+        color: #0a58ca;
+        background-color: #e9ecef;
+        border-color: #dee2e6;
     }
 </style>
 

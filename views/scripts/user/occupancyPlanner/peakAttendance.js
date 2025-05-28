@@ -2,6 +2,8 @@ const scenarioId = document.getElementById("data").getAttribute("scenario-id");
 const policyVariation = document.getElementById("data").getAttribute("policy-variation");
 let currentMethod = '';
 
+const pageId = "peakAttendance";
+
 let sharingRatio;
 let planningShowUpRate = 100;
 

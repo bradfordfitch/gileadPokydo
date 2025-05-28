@@ -16159,17 +16159,56 @@ app.get('/user/projects/:projectId/scenarios/:scenarioId/export-assumptions', ch
 }));
 
 /////////////////////////////
-app.get('/admin/knowledge', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
-    try {
-        // Get all knowledge items, sorted by creation date (newest first)
-        const knowledgeItems = await KnowledgeItem.find({})
-            .sort({ createdAt: -1 });
+// app.get("/admin/knowledge", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+//     try {
+//         // Get all knowledge items, sorted by creation date (newest first)
+//         const knowledgeItems = await KnowledgeItem.find({})
+//             .sort({ createdAt: -1 });
             
-        res.render('admin/knowledgeHub', { knowledgeItems });
-    } catch (error) {
-        console.error('Error fetching knowledge items:', error);
-        res.status(500).render('error', { error });
-    }
+//         res.render('admin/knowledgeHub', { knowledgeItems });
+//     } catch (error) {
+//         console.error('Error fetching knowledge items:', error);
+//         res.status(500).render('error', { error });
+//     }
+// }));
+
+app.get("/admin/knowledge", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  try {
+      const page = parseInt(req.query.page) || 1;
+      const limit = 20; // Items per page
+      const skip = (page - 1) * limit;
+      
+      // Get total count for pagination
+      const totalItems = await KnowledgeItem.countDocuments({});
+      const totalPages = Math.ceil(totalItems / limit);
+      
+      // Get paginated knowledge items, sorted by creation date (newest first)
+      const knowledgeItems = await KnowledgeItem.find({})
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit);
+      
+      // Calculate pagination info
+      const pagination = {
+          currentPage: page,
+          totalPages: totalPages,
+          totalItems: totalItems,
+          hasNextPage: page < totalPages,
+          hasPrevPage: page > 1,
+          nextPage: page < totalPages ? page + 1 : null,
+          prevPage: page > 1 ? page - 1 : null,
+          startItem: skip + 1,
+          endItem: Math.min(skip + limit, totalItems)
+      };
+          
+      res.render('admin/knowledgeHub', { 
+          knowledgeItems,
+          pagination 
+      });
+  } catch (error) {
+      console.error('Error fetching knowledge items:', error);
+      res.status(500).render('error', { error });
+  }
 }));
 
 app.get("/admin/knowledge/new", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
@@ -16548,7 +16587,7 @@ app.delete('/admin/knowledge/:id', checkSession, isLoggedIn, isAdmin, catchAsync
 }));
 
 // Definition Search
-app.get('/api/knowledge/definitions/text-search', catchAsync(async (req, res) => {
+app.get('/api/knowledge/definitions/text-search', checkSession, isLoggedIn, catchAsync(async (req, res) => {
   try {
     console.log("Hit definition text search");
 
@@ -16647,7 +16686,7 @@ app.get('/api/knowledge/definitions/text-search', catchAsync(async (req, res) =>
   }
 }));
 
-app.post('/api/knowledge/definitions/vector-search', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.post('/api/knowledge/definitions/vector-search', checkSession, isLoggedIn, catchAsync(async (req, res) => {
   try {
     const { query, limit = 10, pageId } = req.body;
     
@@ -16672,7 +16711,7 @@ app.post('/api/knowledge/definitions/vector-search', checkSession, isLoggedIn, i
 }));
 
 // Get definitions for a specific pageId
-app.get('/api/knowledge/definitions/:pageId', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get('/api/knowledge/definitions/:pageId', checkSession, isLoggedIn, catchAsync(async (req, res) => {
     try {
         const { pageId } = req.params;
         
@@ -16704,7 +16743,7 @@ app.get('/api/knowledge/definitions/:pageId', checkSession, isLoggedIn, isAdmin,
 // Regular text-based search for knowledge items
 // Text search API
 // Updated text search API
-app.get('/api/knowledge/text-search', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get('/api/knowledge/text-search', checkSession, isLoggedIn, catchAsync(async (req, res) => {
   try {
     const { query, pageId } = req.query;
     
@@ -16801,9 +16840,7 @@ app.get('/api/knowledge/text-search', checkSession, isLoggedIn, isAdmin, catchAs
   }
 }));
 
-
-
-app.get('/api/knowledge/item/:id', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get('/api/knowledge/item/:id', checkSession, isLoggedIn, catchAsync(async (req, res) => {
   try {
     const { id } = req.params;
     
@@ -16828,7 +16865,7 @@ app.get('/api/knowledge/item/:id', checkSession, isLoggedIn, isAdmin, catchAsync
 
 // Vector search API
 // Vector search API endpoint
-app.post('/api/knowledge/vector-search', checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.post('/api/knowledge/vector-search', checkSession, isLoggedIn, catchAsync(async (req, res) => {
   try {
     const { query, limit = 10, pageId } = req.body;
     

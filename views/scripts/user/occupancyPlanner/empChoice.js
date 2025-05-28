@@ -4,6 +4,8 @@ let wfhDataIsValid = true;
 let sharingRatio = 1;
 let planningShowUpRate = 100;
 
+const pageId = "empSeg_empChoice";
+
 let saveInputsInProgress = false;
 
 let dsrIsValid = true; // Data Sharing Ratio validity flag

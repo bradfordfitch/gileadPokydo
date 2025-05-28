@@ -5,6 +5,8 @@ let weightedAverageDays = document.getElementById("data").getAttribute("weighted
 let wfhDataIsValid = true;
 let portionsAreValid = true
 
+const pageId = "empSeg_specDays";
+
 let sharingRatio = 1;
 let planningShowUpRate = 100;
 

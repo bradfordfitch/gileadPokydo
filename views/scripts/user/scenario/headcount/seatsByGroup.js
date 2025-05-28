@@ -10,6 +10,8 @@ const resetDepartmentButton = document.getElementById("resetDepartmentButton");
 const saveDepartmentButton = document.getElementById("saveDepartmentButton");
 const backToDefaultButton = document.getElementById("backToDefaultButton");
 
+const pageId = "headcountSeatsByGroup";
+
 const planningHeadcount = document.getElementById("planningHeadcount");
 const percentAssigned = document.getElementById("percentAssigned");
 const assignedPopulation = document.getElementById("assignedPopulation");
