@@ -347,3 +347,124 @@ document.addEventListener('DOMContentLoaded', function() {
     confirmButton.disabled = !this.value.trim();
   });
 });
+
+
+// Preset Search Functionality
+document.addEventListener("DOMContentLoaded", function () {
+    const searchInput = document.getElementById("presetSearchInput");
+    const resultsContainer = document.createElement("div");
+
+    // Set up the results container
+    resultsContainer.id = "searchResults";
+    resultsContainer.style.position = "absolute";
+    resultsContainer.style.backgroundColor = "white";
+    resultsContainer.style.maxHeight = "300px";
+    resultsContainer.style.overflowY = "auto";
+    resultsContainer.style.border = "1px solid #ccc";
+    resultsContainer.style.borderRadius = "0.375rem";
+    resultsContainer.style.boxShadow = "0 0.125rem 0.25rem rgba(0, 0, 0, 0.075)";
+    resultsContainer.style.display = "none";
+    resultsContainer.style.zIndex = "1050";
+    
+    // Position it below the search input
+    function updatePosition() {
+        const rect = searchInput.getBoundingClientRect();
+        resultsContainer.style.top = `${rect.bottom + window.scrollY}px`;
+        resultsContainer.style.left = `${rect.left + window.scrollX}px`;
+        resultsContainer.style.width = `${rect.width}px`;
+    }
+    
+    updatePosition();
+    document.body.appendChild(resultsContainer);
+
+    let searchTimeout;
+
+    searchInput.addEventListener("input", function (e) {
+        const searchTerm = e.target.value.trim();
+        
+        // Clear previous timeout
+        clearTimeout(searchTimeout);
+        
+        if (searchTerm.length === 0) {
+            resultsContainer.style.display = "none";
+            return;
+        }
+
+        // Debounce search requests
+        searchTimeout = setTimeout(() => {
+            fetch(`/api/user/assumptions/presets/search?q=${encodeURIComponent(searchTerm)}`)
+                .then((response) => response.json())
+                .then((presets) => {
+                    console.log("Search Results:", presets);
+                    resultsContainer.innerHTML = "";
+                    
+                    if (presets.length === 0) {
+                        resultsContainer.innerHTML = '<div style="padding: 15px; color: #6c757d;">No presets found</div>';
+                    } else {
+                        presets.forEach((preset) => {
+                            const resultDiv = document.createElement("div");
+                            resultDiv.style.padding = "12px 15px";
+                            resultDiv.style.cursor = "pointer";
+                            resultDiv.style.borderBottom = "1px solid #eee";
+                            
+                            // Create the preset name with unit and category badges
+                            let displayHTML = `<div style="font-weight: 600;">${preset.name}`;
+                            
+                            // Add unit of measurement badge
+                            const unitAbbrev = preset.unitOfMeasurement === 'Square Meters' ? 'SqM' : 'SF';
+                            displayHTML += ` <span style="background-color: #0d6efd; color: white; padding: 2px 6px; border-radius: 0.375rem; font-size: 0.7rem; font-weight: normal; margin-left: 6px;">${unitAbbrev}</span>`;
+                            
+                            // Add category badge if it exists
+                            if (preset.category) {
+                                displayHTML += ` <span style="background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 0.375rem; font-size: 0.75rem; font-weight: normal; margin-left: 6px;">${preset.category}</span>`;
+                            }
+                            displayHTML += '</div>';
+                            
+                            resultDiv.innerHTML = displayHTML;
+                            
+                            // Add hover effect
+                            resultDiv.addEventListener("mouseenter", function() {
+                                this.style.backgroundColor = "#f8f9fa";
+                            });
+                            
+                            resultDiv.addEventListener("mouseleave", function() {
+                                this.style.backgroundColor = "";
+                            });
+                            
+                            resultDiv.addEventListener("click", () => {
+                                window.location.href = `/user/assumptions/presets/${preset._id}`;
+                            });
+                            
+                            resultsContainer.appendChild(resultDiv);
+                        });
+                    }
+                    
+                    updatePosition(); // Update position before showing
+                    resultsContainer.style.display = "block";
+                })
+                .catch(error => {
+                    console.error('Search error:', error);
+                    resultsContainer.style.display = "none";
+                });
+        }, 300);
+    });
+
+    // Hide results when clicking outside
+    document.addEventListener("click", function (e) {
+        if (!searchInput.contains(e.target) && !resultsContainer.contains(e.target)) {
+            resultsContainer.style.display = "none";
+        }
+    });
+
+    // Hide results on escape key
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+            resultsContainer.style.display = "none";
+            searchInput.blur();
+        }
+    });
+
+    // Update position on window resize or scroll
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition);
+});

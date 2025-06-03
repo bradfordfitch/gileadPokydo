@@ -534,7 +534,15 @@
 
             <!-- Preset Dropdown -->
             <div class="col-lg-6 col-12">
-              <label class="mb-2" for="assumptions">Assumption Presets</label>
+              <label class="mb-2" for="assumptions">Assumption Presets <span class="btn btn-sm btn-outline-secondary halfP py-0" href="#searchBarPreset" data-bs-toggle="collapse" role="button">Search <i class="bi bi-search"></i></span></label>
+              <div id="searchBarPreset" class="collapse">
+                <input
+                  type="text"
+                  class="form-control mb-3"
+                  id="searchPreset"
+                  placeholder="Search Presets"
+                  aria-label="Search Presets" />
+              </div>
               <select name="assumptions" class="form-select form-select-md mb-3" aria-label="Which assumptions do you want to use?">
                 <option value="default.default" selected>Default Assumptions</option>
                 <% if (presets && presets.length > 0) {%>

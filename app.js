@@ -9872,6 +9872,88 @@ app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async 
   });
 }));
 
+// Search Preset API
+app.get("/api/user/assumptions/presets/search", checkSession, isLoggedIn, catchAsync(async (req, res) => {
+  const { q } = req.query; // Search query
+  const userId = req.user._id;
+
+  if (!q || q.trim().length === 0) {
+    return res.json([]);
+  }
+
+  const user = await User.findById(userId).populate("account");
+  const account = await Company.findById(user.account._id).populate({
+    path: 'assumptions',
+    populate: {
+      path: 'scenarios'
+    }
+  });
+
+  const allPresets = account.assumptions.scenarios;
+  
+  // Filter presets based on search query (case-insensitive)
+  const searchTerm = q.toLowerCase().trim();
+  const filteredPresets = allPresets.filter(preset => 
+    preset.name.toLowerCase().includes(searchTerm) ||
+    (preset.category && preset.category.toLowerCase().includes(searchTerm))
+  );
+
+  // Map to the format needed for frontend
+  const searchResults = filteredPresets.map(preset => ({
+    _id: preset._id,
+    name: preset.name,
+    category: preset.category || null,
+    unitOfMeasurement: preset.designAssumptions?.unitOfMeasurement || 'Square Feet'
+  }));
+
+  res.json(searchResults);
+}));
+
+// Search Preset by Specific Unit of Measurement
+app.get("/api/user/assumptions/presets/search/:unit", checkSession, isLoggedIn, catchAsync(async (req, res) => {
+  console.log("Hit search presets by unit of measurement")
+  const { q } = req.query; // Search query
+  const userId = req.user._id;
+
+  if (!q || q.trim().length === 0) {
+    return res.json([]);
+  }
+
+  if (!req.params.unit || !['squareFeet', 'squareMeters'].includes(req.params.unit)) {
+    return res.status(400).json({ error: 'Invalid unit of measurement' });
+  }
+
+  // Convert unit parameter to a readable format
+  const unitOfMeasurement = req.params.unit === 'squareFeet' ? 'Square Feet' : 'Square Meters';
+
+  const user = await User.findById(userId).populate("account");
+  const account = await Company.findById(user.account._id).populate({
+    path: 'assumptions',
+    populate: {
+      path: 'scenarios'
+    }
+  });
+
+  const allPresets = account.assumptions.scenarios;
+  
+  // Filter presets based on search query (case-insensitive)
+  const searchTerm = q.toLowerCase().trim();
+  const filteredPresets = allPresets.filter(preset => 
+    preset.designAssumptions.unitOfMeasurement === unitOfMeasurement 
+    && 
+    (preset.name.toLowerCase().includes(searchTerm) || preset.category.toLowerCase().includes(searchTerm))
+  );
+
+  // Map to the format needed for frontend
+  const searchResults = filteredPresets.map(preset => ({
+    _id: preset._id,
+    name: preset.name,
+    category: preset.category || null
+  }));
+
+  res.json(searchResults);
+}))
+
 app.get("/user/assumptions/presets/new", checkSession, isLoggedIn, catchAsync(async (req, res) => {
   const user = await User.findById(req.user._id).populate("account");
 

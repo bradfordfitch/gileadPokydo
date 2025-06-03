@@ -637,3 +637,290 @@ document.getElementById('helpButton').addEventListener('click', function() {
     const startingLocation = document.getElementById("startingLocation")
     
   })
+
+// Preset Search Functionality for Project Details
+document.addEventListener("DOMContentLoaded", function () {
+    const searchInput = document.getElementById("searchPreset");
+    
+    // Only initialize if search input exists on this page
+    if (!searchInput) return;
+    
+    const resultsContainer = document.createElement("div");
+    
+    // Convert unitOfMeasurement to camelCase for API route
+    function convertUnitToCamelCase(unit) {
+        if (unit.toLowerCase() === 'square feet') {
+            return 'squareFeet';
+        } else if (unit.toLowerCase() === 'square meters') {
+            return 'squareMeters';
+        }
+        return 'squareFeet'; // default fallback
+    }
+    
+    // Set up the results container
+    resultsContainer.id = "presetSearchResults";
+    resultsContainer.className = "position-absolute w-100 bg-white border border-top-0 shadow-sm";
+    resultsContainer.style.zIndex = "1000";
+    resultsContainer.style.display = "none";
+    resultsContainer.style.maxHeight = "300px";
+    resultsContainer.style.overflowY = "auto";
+    resultsContainer.style.top = "100%";
+    resultsContainer.style.left = "0";
+    
+    // Insert results container after the search input
+    searchInput.parentNode.style.position = "relative";
+    searchInput.parentNode.appendChild(resultsContainer);
+
+    // Auto-focus search input when search bar is shown
+    const searchButton = document.querySelector('[data-bs-toggle="collapse"][href="#searchBarPreset"]');
+    if (searchButton) {
+        searchButton.addEventListener('click', function() {
+            // Wait for the collapse animation to complete, then focus
+            setTimeout(() => {
+                searchInput.focus();
+            }, 350); // Bootstrap collapse animation is ~350ms
+        });
+    }
+
+    // Also listen for the Bootstrap collapse show event for more reliability
+    const searchCollapse = document.getElementById("searchBarPreset");
+    if (searchCollapse) {
+        searchCollapse.addEventListener('shown.bs.collapse', function() {
+            searchInput.focus();
+        });
+    }
+
+    let searchTimeout;
+    const unitParam = convertUnitToCamelCase(unitOfMeasurement);
+
+    searchInput.addEventListener("input", function (e) {
+        const searchTerm = e.target.value.trim();
+        
+        // Clear previous timeout
+        clearTimeout(searchTimeout);
+        
+        if (searchTerm.length === 0) {
+            resultsContainer.style.display = "none";
+            return;
+        }
+        
+        if (searchTerm.length < 2) {
+            resultsContainer.style.display = "none";
+            return;
+        }
+
+        // Debounce search requests (300ms delay)
+        searchTimeout = setTimeout(async () => {
+            try {
+                const response = await fetch(`/api/user/assumptions/presets/search/${unitParam}?q=${encodeURIComponent(searchTerm)}`);
+                
+                if (!response.ok) {
+                    throw new Error('Search failed');
+                }
+                
+                const presets = await response.json();
+                console.log("Search Results:", presets);
+                resultsContainer.innerHTML = "";
+                
+                if (presets.length === 0) {
+                    resultsContainer.innerHTML = '<div class="px-3 py-2 text-muted">No presets found</div>';
+                } else {
+                    presets.forEach((preset) => {
+                        const resultDiv = document.createElement("div");
+                        resultDiv.className = "px-3 py-2 border-bottom preset-search-result";
+                        resultDiv.style.cursor = "pointer";
+                        
+                        // Create the preset display
+                        let displayHTML = `<div class="fw-semibold">${escapeHtml(preset.name)}`;
+                        
+                        // Add category badge if it exists
+                        if (preset.category) {
+                            displayHTML += ` <span class="badge bg-secondary ms-2">${escapeHtml(preset.category)}</span>`;
+                        }
+                        displayHTML += '</div>';
+                        
+                        resultDiv.innerHTML = displayHTML;
+                        
+                        // Add hover effect
+                        resultDiv.addEventListener("mouseenter", function() {
+                            this.classList.add("bg-light");
+                        });
+                        
+                        resultDiv.addEventListener("mouseleave", function() {
+                            this.classList.remove("bg-light");
+                        });
+                        
+                        // Handle selection - update the main dropdown
+                        resultDiv.addEventListener("click", () => {
+                            addPresetToDropdownAndSelect(preset);
+                        });
+                        
+                        resultsContainer.appendChild(resultDiv);
+                    });
+                }
+                
+                resultsContainer.style.display = "block";
+            } catch (error) {
+                console.error('Search error:', error);
+                resultsContainer.innerHTML = '<div class="px-3 py-2 text-danger">Search failed. Please try again.</div>';
+                resultsContainer.style.display = "block";
+            }
+        }, 300);
+    });
+    
+    // Function to add preset to dropdown and select it
+    function addPresetToDropdownAndSelect(preset) {
+        // Look for the dropdown by name attribute since it doesn't have an ID
+        const mainSelect = document.querySelector('select[name="assumptions"]');
+        
+        if (!mainSelect) {
+            console.error('Main assumptions dropdown not found. Available selects:', 
+                         Array.from(document.querySelectorAll('select')).map(s => ({id: s.id, name: s.name, classes: s.className})));
+            return;
+        }
+        
+        const presetValue = `preset.${preset._id}`;
+        const presetText = `Preset: ${preset.name}${preset.category ? ` (${preset.category})` : ''}`;
+        
+        // Check if option already exists
+        let option = mainSelect.querySelector(`option[value="${presetValue}"]`);
+        
+        if (!option) {
+            // Create new option
+            option = document.createElement("option");
+            option.value = presetValue;
+            option.textContent = presetText;
+            
+            // Find the right place to insert it (after default, before scenarios)
+            const allOptions = Array.from(mainSelect.options);
+            let insertIndex = -1;
+            
+            // Find the last preset option or default option
+            for (let i = 0; i < allOptions.length; i++) {
+                if (allOptions[i].value === 'default.default' || allOptions[i].value.startsWith('preset.')) {
+                    insertIndex = i + 1;
+                } else if (allOptions[i].value.startsWith('scenario.')) {
+                    break;
+                }
+            }
+            
+            if (insertIndex >= 0 && insertIndex < allOptions.length) {
+                mainSelect.insertBefore(option, allOptions[insertIndex]);
+            } else {
+                mainSelect.appendChild(option);
+            }
+        }
+        
+        // Select the option
+        mainSelect.value = presetValue;
+        
+        // Clear search and hide results
+        searchInput.value = "";
+        resultsContainer.style.display = "none";
+        resultsContainer.innerHTML = ""; // Clear the results content too
+        
+        // Collapse the search bar
+        const searchCollapse = document.getElementById("searchBarPreset");
+        if (searchCollapse && window.bootstrap && bootstrap.Collapse) {
+            const bsCollapse = bootstrap.Collapse.getInstance(searchCollapse) || new bootstrap.Collapse(searchCollapse);
+            bsCollapse.hide();
+        }
+        
+        // Trigger change event on main select
+        const changeEvent = new Event('change', { bubbles: true });
+        mainSelect.dispatchEvent(changeEvent);
+    }
+    
+    // Function to show success message
+    function showSuccessMessage(message) {
+        // Create a temporary success message
+        const successDiv = document.createElement("div");
+        successDiv.className = "alert alert-success alert-dismissible fade show mt-2";
+        successDiv.innerHTML = `
+            ${escapeHtml(message)}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        // Insert after the search bar
+        const searchBarContainer = document.getElementById("searchBarPreset");
+        searchBarContainer.parentNode.insertBefore(successDiv, searchBarContainer.nextSibling);
+        
+        // Auto-dismiss after 3 seconds
+        setTimeout(() => {
+            if (successDiv.parentNode) {
+                successDiv.remove();
+            }
+        }, 3000);
+    }
+
+    // Hide results when clicking outside
+    document.addEventListener("click", function (e) {
+        if (!searchInput.contains(e.target) && !resultsContainer.contains(e.target)) {
+            resultsContainer.style.display = "none";
+            resultsContainer.innerHTML = ""; // Clear results when hiding
+        }
+    });
+
+    // Hide results on escape key
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+            resultsContainer.style.display = "none";
+            resultsContainer.innerHTML = ""; // Clear results when hiding
+            searchInput.blur();
+        }
+    });
+    
+    // Handle keyboard navigation
+    let currentHighlight = -1;
+    
+    searchInput.addEventListener("keydown", function (e) {
+        const results = resultsContainer.querySelectorAll(".preset-search-result");
+        
+        if (results.length === 0) return;
+        
+        switch (e.key) {
+            case "ArrowDown":
+                e.preventDefault();
+                currentHighlight = Math.min(currentHighlight + 1, results.length - 1);
+                updateHighlight(results);
+                break;
+                
+            case "ArrowUp":
+                e.preventDefault();
+                currentHighlight = Math.max(currentHighlight - 1, 0);
+                updateHighlight(results);
+                break;
+                
+            case "Enter":
+                e.preventDefault();
+                if (currentHighlight >= 0 && results[currentHighlight]) {
+                    results[currentHighlight].click();
+                }
+                break;
+        }
+    });
+    
+    function updateHighlight(results) {
+        results.forEach((result, index) => {
+            if (index === currentHighlight) {
+                result.classList.add("bg-primary", "text-white");
+                result.scrollIntoView({ block: "nearest" });
+            } else {
+                result.classList.remove("bg-primary", "text-white", "bg-light");
+            }
+        });
+    }
+    
+    // Reset highlight when results change
+    const observer = new MutationObserver(() => {
+        currentHighlight = -1;
+    });
+    observer.observe(resultsContainer, { childList: true });
+    
+    // Helper function to escape HTML
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text || '';
+        return div.innerHTML;
+    }
+});

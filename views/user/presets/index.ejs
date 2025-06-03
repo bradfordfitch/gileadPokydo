@@ -19,7 +19,7 @@
     <div class="row">
       <div class="col-xl-8">
         <div class="card card-body my-2">
-          <form method="POST" action="/user/assumptions/presets/new">
+          <form method="POST" novalidate class="needs-validation" action="/user/assumptions/presets/new">
             <div class="row g-3 align-items-center">
               <div class="col-4">
                 <label for="newPresetName" class="col-form-label">Preset Name</label>
@@ -241,19 +241,43 @@
 
   
 
+<hr>
 
-<!-- Filter by Category -->
-<% if (presetCategories.length > 1) { %>
-  <hr>
-  <button class="btn btn-md btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#presetFilterCollapse">
-    Filter by Category
-  </button>  
-  <div class="collapse mt-2" id="presetFilterCollapse" style="overflow-x: auto;">
-    <% presetCategories.forEach(category => { %>
-      <span class="btn btn-md btn-secondary me-1 presetFilter" preset-category="<%= category.replace(/\s+/g, '-') %>" filter-on="true"><%= category %></span>
-    <% }) %>
+<!-- Search and Filter Section -->
+<div class="mb-3">
+  <!-- Filter and Search Container -->
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <!-- Filter by Category -->
+    <% if (presetCategories.length > 1) { %>
+      <button class="btn btn-md btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#presetFilterCollapse">
+        Filter by Category
+      </button>
+    <% } %>
+
+    <!-- Search Bar -->
+    <div class="position-relative" style="min-width: 300px; flex-grow: 1; max-width: 400px;">
+      <input 
+        type="text" 
+        id="presetSearchInput" 
+        class="form-control" 
+        placeholder="Search presets by name or category..."
+      >
+      <div id="searchResults" class="position-absolute w-100 bg-white border border-top-0 shadow-sm" style="z-index: 1000; display: none; max-height: 300px; overflow-y: auto;">
+        <!-- Search results will be populated here -->
+      </div>
+    </div>
   </div>
-<% } %>
+  
+  <!-- Category Filter Collapse -->
+  <% if (presetCategories.length > 1) { %>
+    <div class="collapse" id="presetFilterCollapse" style="overflow-x: auto;">
+      <% presetCategories.forEach(category => { %>
+        <span class="btn btn-md btn-secondary me-1 mb-1 presetFilter" preset-category="<%= category.replace(/\s+/g, '-') %>" filter-on="true"><%= category %></span>
+      <% }) %>
+    </div>
+  <% } %>
+</div>
+
 
 <!-- Presets Display -->
 <div class="row mb-2">
@@ -478,8 +502,6 @@
   p {
     margin: 0;
   }
-
-
 
 </style>
 
