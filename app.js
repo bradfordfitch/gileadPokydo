@@ -1124,6 +1124,23 @@ const checkSession = async (req, res, next) => {
   next();
 };
 
+const requirePasswordUpdate = catchAsync(async (req, res, next) => {
+  if (req.user) {
+    const user = await User.findById(req.user._id);
+    const threeMonthsAgo = new Date();
+    threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+    
+    // If lastPasswordUpdate doesn't exist (old users) or is older than 3 months
+    if (!user.lastPasswordUpdate || user.lastPasswordUpdate < threeMonthsAgo) {
+      // Store the original URL they were trying to access
+      req.session.returnTo = req.originalUrl;
+      req.flash('error', 'Your password is older than 3 months. Please update your password to continue.');
+      return res.redirect('/user/updatePassword?required=true');
+    }
+  }
+  next();
+});
+
 
 const handleLogout = (req, res, message) => {
   req.logout((err) => {
@@ -1161,20 +1178,49 @@ app.post('/force-checkout/:projectId/:scenarioId', checkSession, isLoggedIn, val
   }
 }));
 
+app.get('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
+  // Render the password update page
+  res.render('user/updatePassword');
+}));
+
+// Verify current password
+app.post('/verify-current-password', isLoggedIn, catchAsync(async (req, res) => {
+  const { currentPassword } = req.body;
+  
+  try {
+    const user = await User.findById(req.user._id);
+    
+    // Use passport's authenticate method to verify password
+    user.authenticate(currentPassword, (err, result) => {
+      if (err) {
+        return res.json({ success: false, message: 'Error verifying password' });
+      }
+      
+      if (result) {
+        res.json({ success: true });
+      } else {
+        res.json({ success: false, message: 'Current password is incorrect' });
+      }
+    });
+  } catch (error) {
+    res.json({ success: false, message: 'Error verifying password' });
+  }
+}));
+
 // Update Password
 app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
   const { newPassword, confirmNewPassword } = req.body;
 
   if (newPassword !== confirmNewPassword) {
-    req.flash('error', 'Passwords do not match.');
-    return res.redirect('/user/update-password'); // Redirect back to the password reset page
+    return res.json({ success: false, message: 'Passwords do not match.' });
   }
 
   try {
-    const user = await User.findById(req.user._id); // Get the user from the session
+    const user = await User.findById(req.user._id);
 
-    await user.setPassword(newPassword); // Set the new password
-    await user.save(); // Save the user with the new password
+    await user.setPassword(newPassword);
+    user.lastPasswordUpdate = new Date(); // Track when password was updated
+    await user.save();
 
     const userLog = new UserLog({
       user: req.user._id,
@@ -1182,13 +1228,40 @@ app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
     });
     await userLog.save();
 
-    req.flash('success', 'Your password has been updated successfully!');
-    res.redirect('/user/settings'); // Redirect to the profile page or a confirmation page
+    res.json({ success: true, message: 'Password updated successfully!' });
   } catch (error) {
-    req.flash('error', 'Error updating your password.');
-    res.redirect('/user/settings');
+    res.json({ success: false, message: 'Error updating your password.' });
   }
 }));
+
+
+// app.post('/user/updatePassword', isLoggedIn, catchAsync(async (req, res) => {
+//   const { newPassword, confirmNewPassword } = req.body;
+
+//   if (newPassword !== confirmNewPassword) {
+//     req.flash('error', 'Passwords do not match.');
+//     return res.redirect('/user/update-password'); // Redirect back to the password reset page
+//   }
+
+//   try {
+//     const user = await User.findById(req.user._id); // Get the user from the session
+
+//     await user.setPassword(newPassword); // Set the new password
+//     await user.save(); // Save the user with the new password
+
+//     const userLog = new UserLog({
+//       user: req.user._id,
+//       action: 'password_change'
+//     });
+//     await userLog.save();
+
+//     req.flash('success', 'Your password has been updated successfully!');
+//     res.redirect('/user/settings'); // Redirect to the profile page or a confirmation page
+//   } catch (error) {
+//     req.flash('error', 'Error updating your password.');
+//     res.redirect('/user/settings');
+//   }
+// }));
 
 app.post('/report-issue', isLoggedIn, catchAsync(async (req, res) => {
   const { message, currentUrl } = req.body;
@@ -1223,7 +1296,7 @@ app.post('/request-reset', validateEmail, catchAsync(async (req, res) => {
 
   const user = await User.findOne({ email: email.toLowerCase() });
   if (!user) {
-      req.flash('error', 'No account with that email address exists.');
+      req.flash('success', 'If there is an account associated with that email, a password reset link has been sent.');
       return res.redirect('/login');
   }
 
@@ -1232,7 +1305,7 @@ app.post('/request-reset', validateEmail, catchAsync(async (req, res) => {
       // console.log('Password reset attempt blocked for admin account:', email);
       // res.status(403).send('Password reset request is not allowed for this account.');
       // return;
-      req.flash('success', 'Password reset request is not allowed for this account.');
+      req.flash('success', 'If there is an account associated with that email, a password reset link has been sent.');
       return res.redirect('/login');
   }
 
@@ -1258,7 +1331,7 @@ app.post('/request-reset', validateEmail, catchAsync(async (req, res) => {
 
   try {
       await sgMail.send(message);
-      req.flash('success', 'A link to reset your password has been sent to your email address.');
+      req.flash('success', 'If there is an account associated with that email, a password reset link has been sent.');
       return res.redirect('/login');
   } catch (error) {
       console.error('Failed to send the password reset email', error);
@@ -1845,7 +1918,7 @@ app.put("/admin/:userId/toggleStatus", isLoggedIn, isAdmin, validateObjectIds, c
 // USER ROUTES
 ////////////////
 
-app.get("/user", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
+app.get("/user", checkSession, isLoggedIn, requirePasswordUpdate, isActive, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
   const limit = 10; // Projects per page
   const id = res.locals.currentUser._id;
@@ -2047,7 +2120,7 @@ app.post("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
 //   res.render("user/project/index", { projects: showProjects, userId: id.toString() });
 // }));
 
-app.get("/user/projects", checkSession, isLoggedIn, isActive, catchAsync(async (req, res) => {
+app.get("/user/projects", checkSession, isLoggedIn, requirePasswordUpdate, isActive, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
   const limit = 10; // Projects per page
   const id = res.locals.currentUser._id;

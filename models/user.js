@@ -136,7 +136,11 @@
               ref: "Conversation",
             },
         ],
-        chartHistory: [{ type: String }]
+        chartHistory: [{ type: String }],
+        lastPasswordUpdate: {
+            type: Date,
+            default: Date.now
+        }
     }, opts);
 
     UserSchema.virtual("fullName").get(function () {

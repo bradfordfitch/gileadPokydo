@@ -2,7 +2,8 @@
 
 <div class="container">
     <h2>User Settings: <span><u><%= user.fullName %></u> <%= user.admin === true ? "(Admin)" : (user.owner ? "(Owner)" : "") %> </span></h2>
-    <h5>Email: <%= user.email %></h5>
+    
+    <h5>Email: <%= user.email %> <a href="/user/updatePassword" class="btn btn-primary btn-sm ms-3">Update Password</a></h5>
     <hr>
     
     
@@ -10,7 +11,7 @@
     <!-- Update Password Form -->
      <div class="row">
         
-        <div class="col-12 col-md-6 col-lg-4 col-xxl-3">
+        <!-- <div class="col-12 col-md-6 col-lg-4 col-xxl-3">
             <h3>Reset Password</h3>
             <form action="/user/updatePassword" method="POST">
                 <div class="form-group mb-3 ">
@@ -23,7 +24,7 @@
                 </div>
                 <button type="submit" class="btn btn-primary">Update Password</button>
             </form>
-        </div>
+        </div> -->
 
         
 
