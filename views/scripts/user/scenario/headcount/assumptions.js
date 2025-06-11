@@ -487,70 +487,70 @@ function updateLossFactorSliderInput(value) {
 // }
 
 // Open Circulation
-  // openCircNumber
-  document.getElementById('openCircNumber').addEventListener('input', function() {
-    updateOpenCircSliderInput(this.value);
-  });
+// openCircNumber
+document.getElementById('openCircNumber').addEventListener('input', function() {
+  updateOpenCircSliderInput(this.value);
+});
 
-  // openCircSlider
-  document.getElementById('openCircSlider').addEventListener('input', function() {
-    updateOpenCircNumberInput(this.value);
-  });
+// openCircSlider
+document.getElementById('openCircSlider').addEventListener('input', function() {
+  updateOpenCircNumberInput(this.value);
+});
 
 // Enclosed Circulation
-  // enclosedCircNumber
-  document.getElementById('enclosedCircNumber').addEventListener('input', function() {
-    updateEnclosedCircSliderInput(this.value);
-  });
+// enclosedCircNumber
+document.getElementById('enclosedCircNumber').addEventListener('input', function() {
+  updateEnclosedCircSliderInput(this.value);
+});
 
-  // enclosedCircSlider
-  document.getElementById('enclosedCircSlider').addEventListener('input', function() {
-    updateEnclosedCircNumberInput(this.value);
-  });
+// enclosedCircSlider
+document.getElementById('enclosedCircSlider').addEventListener('input', function() {
+  updateEnclosedCircNumberInput(this.value);
+});
 
 // Loss Factor
-  // Number
-  document.getElementById('lossFactorNumber').addEventListener('input', function() {
-    updateLossFactorSliderInput(this.value);
-  });
+// Number
+document.getElementById('lossFactorNumber').addEventListener('input', function() {
+  updateLossFactorSliderInput(this.value);
+});
 
-  // Slider
-  document.getElementById('lossFactorSlider').addEventListener('input', function() {
-    updateLossFactorNumberInput(this.value);
-  });
+// Slider
+document.getElementById('lossFactorSlider').addEventListener('input', function() {
+  updateLossFactorNumberInput(this.value);
+});
 
 
 // On-Click Evewnt Listeners
-document.querySelectorAll('.decrement').forEach(element => {
-    element.addEventListener('click', function() {
-      const spaceId = this.getAttribute('data-space-id');
-      showAlert('Updating quantity...', 'primary', true);
-      updateEscalations(projectId, scenarioId, spaceId, -1);
-    });
-  });
+// document.querySelectorAll('.decrement').forEach(element => {
+//     element.addEventListener('click', function() {
+//       const spaceId = this.getAttribute('data-space-id');
+//       showAlert('Updating quantity...', 'primary', true);
+//       updateEscalations(projectId, scenarioId, spaceId, -1);
+//     });
+//   });
 
-  document.querySelectorAll('.increment').forEach(element => {
-    element.addEventListener('click', function() {
-      const spaceId = this.getAttribute('data-space-id');
-      showAlert('Updating quantity...', 'primary', true);
-      updateEscalations(projectId, scenarioId, spaceId, 1);
-    });
-  });
+  // document.querySelectorAll('.increment').forEach(element => {
+  //   element.addEventListener('click', function() {
+  //     const spaceId = this.getAttribute('data-space-id');
+  //     showAlert('Updating quantity...', 'primary', true);
+  //     updateEscalations(projectId, scenarioId, spaceId, 1);
+  //   });
+  // });
 
-  document.querySelectorAll('.toggleAllocation').forEach(element => {
-    element.addEventListener('click', function() {
-      const spaceId = this.getAttribute('data-space-id');
-      showAlert('Updating allocation...', 'primary', true);
-      togglePrimaryUse(spaceId);
-    });
+document.querySelectorAll('.toggleAllocation').forEach(element => {
+  element.addEventListener('click', function() {
+    const spaceId = this.getAttribute('data-space-id');
+    showAlert('Updating allocation...', 'primary', true);
+    togglePrimaryUse(spaceId);
   });
+});
 
-  document.querySelectorAll('.removeSpace').forEach(element => {
-    element.addEventListener('click', function() {
-      const spaceId = this.getAttribute('data-space-id');
-      toggleOnByDefault(spaceId);
-    });
-  });
+// document.querySelectorAll('.removeSpace').forEach(element => {
+//   element.addEventListener('click', function() {
+//     const spaceId = this.getAttribute('data-space-id');
+//     toggleOnByDefault(spaceId);
+//   });
+// });
 
 // UPDATE SCENARIO ASSUMPTIONS AUTO IN SCENARIO
 let scenarioDebounceTimer;
@@ -1706,133 +1706,420 @@ document.addEventListener('DOMContentLoaded', function() {
 });
     
 // ESCALATIONS
-function updateEscalations(projectId, scenarioId, spaceId, delta) {
+// function updateEscalations(projectId, scenarioId, spaceId, delta) {
+//   if (!beginOperation()) {
+//     // If beginOperation returns false, it means an operation is already in progress.
+//     return;
+//   }
+
+//   if (delta === -1) {
+//     const decrementButton = document.querySelector(`.decrement[data-space-id="${spaceId}"]`)
+
+//     if (decrementButton.getAttribute("current-qty") === "1") {
+//       showAlert("Can't deduct below a quantity of 1. Click red 'Remove' button if you desire to remove it.", 'danger');
+//       endOperation();
+//       return
+//     }
+//   }
+
+//   let collaborationAllocation;
+//   // Here we construct the URL based on the IDs passed to the function.
+//   const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/escalations`;
+  
+//   fetch(url, {
+//     method: 'PUT',
+//     headers: {
+//       'Content-Type': 'application/json',
+//     },
+//     body: JSON.stringify({ delta: delta }),
+//   })
+//   .then(response => {
+//     if (!response.ok) {
+//       throw new Error('Network response was not ok');
+//     }
+//     return response.json();
+//   })
+//   .then(data => {
+//       return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`, {
+//           method: 'GET',
+//           headers: {
+//               'X-Requested-With': 'XMLHttpRequest'
+//           }
+//       });
+//   })
+//   .then(response => {
+//       if (!response.ok) {
+//           throw new Error('Network response was not ok');
+//       }
+//       return response.json(); // This fetch should have the latest data
+//   })
+//   .then(areaData => {
+    
+//     console.log("AREA DATA RECEIVED", areaData);
+   
+//     collaborationAllocation = areaData.collaborationAllocation;
+
+//     if (collaborationAllocation === "Target Collaboration Ratio") {
+      
+//       areaData.meetingRooms.forEach((meetingRoom, index) => {
+//         const qtyElement = document.getElementById(`meetingRoomQty${index}`);    
+//         qtyElement.textContent = `${Math.max(1, meetingRoom.qty.initialQty)} room${meetingRoom.qty.initialQty === 1 ? '' : 's'} ${(meetingRoom.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+meetingRoom.qty.escalations+' escalation' : ''}`;
+//       })
+
+//       areaData.openCollab.forEach((openCollab, index) => {
+//         const qtyElement = document.getElementById(`openCollabQty${index}`);
+//         qtyElement.textContent = `${Math.max(1, openCollab.qty.initialQty)} room${openCollab.qty.initialQty === 1 ? '' : 's'} ${(openCollab.qty.escalations && openCollab.qty.escalations > 0) ? '+ '+openCollab.qty.escalations+' escalation' : ''}`;
+//       })
+      
+//     }
+
+//   })
+//   .then(data => {
+//       // Optional: process or log the first GET request data
+//       console.log("Get Space Info")
+//       // Second fetch, hoping backend processing has completed
+//       return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}`, {
+//           method: 'GET',
+//           headers: {
+//               'X-Requested-With': 'XMLHttpRequest'
+//           }
+//       });
+//   })
+//   .then(response => {
+//       if (!response.ok) {
+//           throw new Error('Network response was not ok');
+//       }
+//       return response.json(); // This fetch should have the latest data
+//   })
+//   .then(space => {
+//     console.log("Space Data:")
+//     console.log(space)
+    
+//     let categoryTotalId = `categoryTotal-${space.space.category.replace(/\s+/g, '-')}`;
+//     let categoryTotalElement = document.getElementById(categoryTotalId);
+//     if (categoryTotalElement) {
+//       categoryTotalElement.innerText = space.categoryTotal.toLocaleString("en-us");
+//     }
+
+//     let selector = `#space-${spaceId} .qty-badge`;
+//     let qtyBadgeElement = document.querySelector(selector);
+//     qtyBadgeElement.textContent = `Qty: ${space.space.finalQty}`
+
+//     selector = `#space-${spaceId} .rsf-badge`;
+//     let rsfBadgeElement = document.querySelector(selector);
+//     rsfBadgeElement.textContent = `${(space.space.rentableArea).toLocaleString("en-us")} ${space.space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}`
+//     // const spaceElementId = `space-${spaceData._id}`;
+//     // let spaceElement = document.getElementById(spaceElementId);
+
+//     // // Remove the existing space element if it's already in the DOM
+//     // if (spaceElement) {
+//     //     spaceElement.parentNode.removeChild(spaceElement);
+//     // }
+
+//     const decrementButton = document.querySelector(`.decrement[data-space-id="${spaceId}"]`)
+//     decrementButton.setAttribute("current-qty", space.space.finalQty)
+
+//     showAlert('Quantity updated', 'success');
+
+//     // Re-Call ToolTips
+//     const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+//     const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+//   })
+//   .catch(error => {
+//     console.error('There has been a problem with your fetch operation:', error);
+//     showAlert('Error updating quantity', 'danger');
+//   })
+//   .finally(() => {
+//     endOperation();
+//   });
+// }
+
+// Bunched Escalations
+// Batching configuration
+const BATCH_DELAY = 1200; // 1 second delay before sending batch
+let batchTimeout = null;
+let pendingEscalations = new Map(); // spaceId -> accumulated delta
+let currentQuantities = new Map(); // spaceId -> current quantity
+
+// Initialize current quantities from DOM
+function initializeQuantities() {
+  document.querySelectorAll('.decrement[data-space-id]').forEach(button => {
+    const spaceId = button.getAttribute('data-space-id');
+    const currentQty = parseInt(button.getAttribute('current-qty')) || 1;
+    currentQuantities.set(spaceId, currentQty);
+  });
+}
+
+// Update UI elements immediately for responsive feel
+function updateUIElements(spaceId, delta) {
+  const currentQty = currentQuantities.get(spaceId) || 1;
+  const newQty = currentQty + delta;
+  
+  // Update our tracking
+  currentQuantities.set(spaceId, newQty);
+  
+  // Update quantity badge
+  const qtyBadgeElement = document.querySelector(`#space-${spaceId} .qty-badge`);
+  if (qtyBadgeElement) {
+    qtyBadgeElement.textContent = `Qty: ${newQty}`;
+  }
+  
+  // Update decrement button's current-qty attribute
+  const decrementButton = document.querySelector(`.decrement[data-space-id="${spaceId}"]`);
+  if (decrementButton) {
+    decrementButton.setAttribute('current-qty', newQty);
+  }
+  
+  // Update button states
+  updateButtonStates(spaceId);
+}
+
+// Update button states based on current quantity
+function updateButtonStates(spaceId) {
+  const currentQty = currentQuantities.get(spaceId) || 1;
+  const decrementButton = document.querySelector(`.decrement[data-space-id="${spaceId}"]`);
+  const incrementButton = document.querySelector(`.increment[data-space-id="${spaceId}"]`);
+  
+  if (decrementButton) {
+    decrementButton.disabled = currentQty <= 1;
+    decrementButton.style.opacity = currentQty <= 1 ? '0.5' : '1';
+  }
+}
+
+// Add escalation to pending batch
+function addToBatch(spaceId, delta) {
+  // Check if decrement would go below 1
+  const currentQty = currentQuantities.get(spaceId) || 1;
+  if (delta === -1 && currentQty <= 1) {
+    showAlert("Can't deduct below a quantity of 1. Click red 'Remove' button if you desire to remove it.", 'danger');
+    return false;
+  }
+  
+  // Add to pending escalations
+  const currentPending = pendingEscalations.get(spaceId) || 0;
+  pendingEscalations.set(spaceId, currentPending + delta);
+  
+  // Update UI immediately
+  updateUIElements(spaceId, delta);
+  
+  // Reset timeout
+  if (batchTimeout) {
+    clearTimeout(batchTimeout);
+  }
+  
+  // Set new timeout to send batch
+  batchTimeout = setTimeout(() => {
+    if (pendingEscalations.size > 0) {
+      sendBatchedEscalations();
+    }
+  }, BATCH_DELAY);
+  
+  return true;
+}
+
+// Send batched escalations to server
+async function sendBatchedEscalations() {
   if (!beginOperation()) {
-    // If beginOperation returns false, it means an operation is already in progress.
+    // Retry after a short delay if operation is in progress
+    setTimeout(() => sendBatchedEscalations(), 100);
     return;
   }
-
-  if (delta === -1) {
-    const decrementButton = document.querySelector(`.decrement[data-space-id="${spaceId}"]`)
-
-    if (decrementButton.getAttribute("current-qty") === "1") {
-      showAlert("Can't deduct below a quantity of 1. Click red 'Remove' button if you desire to remove it.", 'danger');
-      endOperation();
-      return
-    }
-  }
-
-  let collaborationAllocation;
-  // Here we construct the URL based on the IDs passed to the function.
-  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}/escalations`;
   
-  fetch(url, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ delta: delta }),
-  })
-  .then(response => {
-    if (!response.ok) {
+  // Convert Map to array format expected by API
+  const escalations = Array.from(pendingEscalations.entries()).map(([spaceId, delta]) => ({
+    spaceId,
+    delta
+  }));
+  
+  // Clear pending escalations
+  const sentEscalations = new Map(pendingEscalations);
+  pendingEscalations.clear();
+  batchTimeout = null;
+  
+  console.log('Sending batched escalations:', escalations);
+  showAlert('Updating quantities...', 'primary', true);
+  
+  try {
+    // Send to bulk escalations endpoint
+    const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/escalations/bulk`;
+    
+    const escalationResponse = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ escalations }),
+    });
+    
+    if (!escalationResponse.ok) {
       throw new Error('Network response was not ok');
     }
-    return response.json();
-  })
-  .then(data => {
-      return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`, {
-          method: 'GET',
-          headers: {
-              'X-Requested-With': 'XMLHttpRequest'
-          }
-      });
-  })
-  .then(response => {
-      if (!response.ok) {
-          throw new Error('Network response was not ok');
-      }
-      return response.json(); // This fetch should have the latest data
-  })
-  .then(areaData => {
     
+    const escalationData = await escalationResponse.json();
+    console.log('Bulk escalation response:', escalationData);
+    
+    // Get updated headcount data
+    const headcountResponse = await fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`, {
+      method: 'GET',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    });
+    
+    if (!headcountResponse.ok) {
+      throw new Error('Network response was not ok');
+    }
+    
+    const areaData = await headcountResponse.json();
     console.log("AREA DATA RECEIVED", areaData);
-   
-    collaborationAllocation = areaData.collaborationAllocation;
+    
+    const collaborationAllocation = areaData.collaborationAllocation;
 
     if (collaborationAllocation === "Target Collaboration Ratio") {
-      
       areaData.meetingRooms.forEach((meetingRoom, index) => {
         const qtyElement = document.getElementById(`meetingRoomQty${index}`);    
-        qtyElement.textContent = `${Math.max(1, meetingRoom.qty.initialQty)} room${meetingRoom.qty.initialQty === 1 ? '' : 's'} ${(meetingRoom.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+meetingRoom.qty.escalations+' escalation' : ''}`;
-      })
+        if (qtyElement) {
+          qtyElement.textContent = `${Math.max(1, meetingRoom.qty.initialQty)} room${meetingRoom.qty.initialQty === 1 ? '' : 's'} ${(meetingRoom.qty.escalations && meetingRoom.qty.escalations > 0) ? '+ '+meetingRoom.qty.escalations+' escalation' : ''}`;
+        }
+      });
 
       areaData.openCollab.forEach((openCollab, index) => {
         const qtyElement = document.getElementById(`openCollabQty${index}`);
-        qtyElement.textContent = `${Math.max(1, openCollab.qty.initialQty)} room${openCollab.qty.initialQty === 1 ? '' : 's'} ${(openCollab.qty.escalations && openCollab.qty.escalations > 0) ? '+ '+openCollab.qty.escalations+' escalation' : ''}`;
-      })
-      
-    }
-
-  })
-  .then(data => {
-      // Optional: process or log the first GET request data
-      console.log("Get Space Info")
-      // Second fetch, hoping backend processing has completed
-      return fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}`, {
-          method: 'GET',
-          headers: {
-              'X-Requested-With': 'XMLHttpRequest'
-          }
+        if (qtyElement) {
+          qtyElement.textContent = `${Math.max(1, openCollab.qty.initialQty)} room${openCollab.qty.initialQty === 1 ? '' : 's'} ${(openCollab.qty.escalations && openCollab.qty.escalations > 0) ? '+ '+openCollab.qty.escalations+' escalation' : ''}`;
+        }
       });
-  })
-  .then(response => {
-      if (!response.ok) {
-          throw new Error('Network response was not ok');
-      }
-      return response.json(); // This fetch should have the latest data
-  })
-  .then(space => {
-    console.log("Space Data:")
-    console.log(space)
-    
-    let categoryTotalId = `categoryTotal-${space.space.category.replace(/\s+/g, '-')}`;
-    let categoryTotalElement = document.getElementById(categoryTotalId);
-    if (categoryTotalElement) {
-      categoryTotalElement.innerText = space.categoryTotal.toLocaleString("en-us");
     }
+    
+    // Get updated space data for all affected spaces
+    const spacePromises = escalations.map(({ spaceId }) => 
+      fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/spaces/${spaceId}`, {
+        method: 'GET',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+    );
+    
+    const spaceResponses = await Promise.all(spacePromises);
+    
+    // Convert all responses to JSON
+    const spaceDataArray = await Promise.all(
+      spaceResponses.map(response => response.json())
+    );
+    
+    // Update UI for each space with server data
+    spaceDataArray.forEach(spaceResponse => {
+      const space = spaceResponse.space;
+      const spaceId = space._id;
+      
+      // Update our tracking with server data
+      currentQuantities.set(spaceId, space.finalQty);
+      
+      // Update category total
+      let categoryTotalId = `categoryTotal-${space.category.replace(/\s+/g, '-')}`;
+      let categoryTotalElement = document.getElementById(categoryTotalId);
+      if (categoryTotalElement) {
+        categoryTotalElement.innerText = spaceResponse.categoryTotal.toLocaleString("en-us");
+      }
 
-    let selector = `#space-${spaceId} .qty-badge`;
-    let qtyBadgeElement = document.querySelector(selector);
-    qtyBadgeElement.textContent = `Qty: ${space.space.finalQty}`
+      // Update quantity badge
+      let qtyBadgeElement = document.querySelector(`#space-${spaceId} .qty-badge`);
+      if (qtyBadgeElement) {
+        qtyBadgeElement.textContent = `Qty: ${space.finalQty}`;
+      }
 
-    selector = `#space-${spaceId} .rsf-badge`;
-    let rsfBadgeElement = document.querySelector(selector);
-    rsfBadgeElement.textContent = `${(space.space.rentableArea).toLocaleString("en-us")} ${space.space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}`
-    // const spaceElementId = `space-${spaceData._id}`;
-    // let spaceElement = document.getElementById(spaceElementId);
+      // Update RSF badge
+      let rsfBadgeElement = document.querySelector(`#space-${spaceId} .rsf-badge`);
+      if (rsfBadgeElement) {
+        rsfBadgeElement.textContent = `${space.rentableArea.toLocaleString("en-us")} ${space.size.unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}`;
+      }
 
-    // // Remove the existing space element if it's already in the DOM
-    // if (spaceElement) {
-    //     spaceElement.parentNode.removeChild(spaceElement);
-    // }
+      // Update decrement button
+      const decrementButton = document.querySelector(`.decrement[data-space-id="${spaceId}"]`);
+      if (decrementButton) {
+        decrementButton.setAttribute("current-qty", space.finalQty);
+      }
+      
+      // Update button states
+      updateButtonStates(spaceId);
+    });
 
-    const decrementButton = document.querySelector(`.decrement[data-space-id="${spaceId}"]`)
-    decrementButton.setAttribute("current-qty", space.space.finalQty)
+    showAlert(`${escalations.length} space${escalations.length === 1 ? '' : 's'} updated successfully`, 'success');
 
-    showAlert('Quantity updated', 'success');
-
-    // Re-Call ToolTips
+    // Re-initialize tooltips
     const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
     const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
-  })
-  .catch(error => {
-    console.error('There has been a problem with your fetch operation:', error);
-    showAlert('Error updating quantity', 'danger');
-  })
-  .finally(() => {
+    
+  } catch (error) {
+    console.error('Error with batched escalations:', error);
+    
+    // Revert UI changes on error
+    sentEscalations.forEach((delta, spaceId) => {
+      const currentQty = currentQuantities.get(spaceId) || 1;
+      const revertedQty = currentQty - delta;
+      currentQuantities.set(spaceId, revertedQty);
+      
+      // Update UI elements
+      const qtyBadgeElement = document.querySelector(`#space-${spaceId} .qty-badge`);
+      if (qtyBadgeElement) {
+        qtyBadgeElement.textContent = `Qty: ${revertedQty}`;
+      }
+      
+      const decrementButton = document.querySelector(`.decrement[data-space-id="${spaceId}"]`);
+      if (decrementButton) {
+        decrementButton.setAttribute('current-qty', revertedQty);
+      }
+      
+      updateButtonStates(spaceId);
+    });
+    
+    showAlert('Error updating quantities', 'danger');
+  } finally {
     endOperation();
-  });
+  }
 }
+
+// Event listeners
+document.querySelectorAll('.decrement').forEach(element => {
+  element.addEventListener('click', function() {
+    const spaceId = this.getAttribute('data-space-id');
+    addToBatch(spaceId, -1);
+  });
+});
+
+document.querySelectorAll('.increment').forEach(element => {
+  element.addEventListener('click', function() {
+    const spaceId = this.getAttribute('data-space-id');
+    addToBatch(spaceId, 1);
+  });
+});
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+  initializeQuantities();
+  
+  // Update button states initially
+  currentQuantities.forEach((qty, spaceId) => {
+    updateButtonStates(spaceId);
+  });
+});
+
+// Handle page unload - send any pending escalations immediately
+window.addEventListener('beforeunload', function() {
+  if (pendingEscalations.size > 0) {
+    // Use sendBeacon for reliable delivery during page unload
+    const escalations = Array.from(pendingEscalations.entries()).map(([spaceId, delta]) => ({
+      spaceId,
+      delta
+    }));
+    
+    const url = `/user/projects/${projectId}/scenarios/${scenarioId}/spaces/escalations/bulk`;
+    const data = JSON.stringify({ escalations });
+    
+    navigator.sendBeacon(url, data);
+  }
+});
     
     
     
@@ -2733,8 +3020,7 @@ function createSpaceElement(space, collaborationAllocation = "Allocation Ratio",
   if (decrementButton) {
       decrementButton.addEventListener('click', function() {
           const spaceId = this.getAttribute('data-space-id');
-          showAlert('Updating quantity...', 'primary', true);
-          updateEscalations(projectId, scenarioId, spaceId, -1);
+          addToBatch(spaceId, -1); // Use batched function instead
       });
   }
 
@@ -2743,8 +3029,7 @@ function createSpaceElement(space, collaborationAllocation = "Allocation Ratio",
   if (incrementButton) {
       incrementButton.addEventListener('click', function() {
           const spaceId = this.getAttribute('data-space-id');
-          showAlert('Updating quantity...', 'primary', true);
-          updateEscalations(projectId, scenarioId, spaceId, 1);
+          addToBatch(spaceId, 1); // Use batched function instead
       });
   }
 
@@ -2763,8 +3048,7 @@ function createSpaceElement(space, collaborationAllocation = "Allocation Ratio",
   if (removeSpaceButton) {
     removeSpaceButton.addEventListener('click', function() {
           const spaceId = this.getAttribute('data-space-id');
-          
-          toggleOnByDefault(spaceId);
+          addToggleToBatch(spaceId); // Use batched function instead
       });
   }
 
@@ -2803,56 +3087,59 @@ function createTurnedOffSpaceElement(space) {
   const removeSpace = newTurnedOffSpace.querySelector('.removeSpace');
   if (removeSpace) {
     console.log("Adding event listener to test")
+    // removeSpace.addEventListener('click', function() {
+    //   toggleOnByDefault(space.id);
+    // });
     removeSpace.addEventListener('click', function() {
-      toggleOnByDefault(space.id);
+      addToggleToBatch(space.id);
     });
   }
 
   return newTurnedOffSpace;
 }
 
-function addSpaceEventListeners(newSpaceElement) {
-  // console.log("Adding event listeners to new space element...");
-  // Add decrement button listener
-  const decrementButton = newSpaceElement.querySelector('.decrement');
-  if (decrementButton) {
-    decrementButton.addEventListener('click', function() {
-      const spaceId = this.getAttribute('data-space-id');
-      showAlert('Updating quantity...', 'primary', true);
-      updateEscalations(projectId, scenarioId, spaceId, -1);
-    });
-  }
+// function addSpaceEventListeners(newSpaceElement) {
+//   // console.log("Adding event listeners to new space element...");
+//   // Add decrement button listener
+//   const decrementButton = newSpaceElement.querySelector('.decrement');
+//   if (decrementButton) {
+//     decrementButton.addEventListener('click', function() {
+//       const spaceId = this.getAttribute('data-space-id');
+//       showAlert('Updating quantity...', 'primary', true);
+//       updateEscalations(projectId, scenarioId, spaceId, -1);
+//     });
+//   }
 
-  // Add increment button listener
-  const incrementButton = newSpaceElement.querySelector('.increment');
-  if (incrementButton) {
-    incrementButton.addEventListener('click', function() {
-      const spaceId = this.getAttribute('data-space-id');
-      showAlert('Updating quantity...', 'primary', true);
-      updateEscalations(projectId, scenarioId, spaceId, 1);
-    });
-  }
+//   // Add increment button listener
+//   const incrementButton = newSpaceElement.querySelector('.increment');
+//   if (incrementButton) {
+//     incrementButton.addEventListener('click', function() {
+//       const spaceId = this.getAttribute('data-space-id');
+//       showAlert('Updating quantity...', 'primary', true);
+//       updateEscalations(projectId, scenarioId, spaceId, 1);
+//     });
+//   }
 
-  // Add toggle allocation button listener
-  const toggleButton = newSpaceElement.querySelector('.toggleAllocation');
-  if (toggleButton) {
-    toggleButton.addEventListener('click', function() {
-      const spaceId = this.getAttribute('data-space-id');
-      showAlert('Updating allocation...', 'primary', true);
-      togglePrimaryUse(spaceId);
-    });
-  }
+//   // Add toggle allocation button listener
+//   const toggleButton = newSpaceElement.querySelector('.toggleAllocation');
+//   if (toggleButton) {
+//     toggleButton.addEventListener('click', function() {
+//       const spaceId = this.getAttribute('data-space-id');
+//       showAlert('Updating allocation...', 'primary', true);
+//       togglePrimaryUse(spaceId);
+//     });
+//   }
 
-  // Add remove space button listener
-  const removeSpace = newSpaceElement.querySelector('.removeSpace');
-  if (removeSpace) {
-    removeSpace.addEventListener('click', function() {
-      const spaceId = this.getAttribute('data-space-id');
-      showAlert('Updating space...', 'primary', true);
-      toggleOnByDefault(spaceId);
-    });
-  }
-}
+//   // Add remove space button listener
+//   const removeSpace = newSpaceElement.querySelector('.removeSpace');
+//   if (removeSpace) {
+//     removeSpace.addEventListener('click', function() {
+//       const spaceId = this.getAttribute('data-space-id');
+//       showAlert('Updating space...', 'primary', true);
+//       toggleOnByDefault(spaceId);
+//     });
+//   }
+// }
 
 function updateCompositionWarnings(data) {
   const warningMeetingRoomComps = document.getElementById('warningMeetingRoomComps')
@@ -2982,3 +3269,761 @@ function updateCompositionWarnings(data) {
     const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
   }
 }
+
+// Batched Toggle On By Default
+// Batching configuration for toggles
+const TOGGLE_BATCH_DELAY = 1200; // 800ms delay before sending batch
+let toggleBatchTimeout = null;
+let pendingToggles = new Set(); // Set of spaceIds to toggle
+
+// Add space toggle to pending batch
+function addToggleToBatch(spaceId) {
+  // If already pending, remove it (cancel the toggle)
+  if (pendingToggles.has(spaceId)) {
+    pendingToggles.delete(spaceId);
+  } else {
+    pendingToggles.add(spaceId);
+  }
+  
+  // Update UI immediately for responsive feel
+  updateToggleUIImmediate(spaceId);
+  
+  // Reset timeout
+  if (toggleBatchTimeout) {
+    clearTimeout(toggleBatchTimeout);
+  }
+  
+  // Set new timeout to send batch
+  toggleBatchTimeout = setTimeout(() => {
+    if (pendingToggles.size > 0) {
+      sendBatchedToggles();
+    }
+  }, TOGGLE_BATCH_DELAY);
+}
+
+// Update UI immediately when toggle is clicked
+function updateToggleUIImmediate(spaceId) {
+  const spaceElement = document.getElementById(`space-${spaceId}`);
+  if (spaceElement) {
+    // Add a visual indicator that this space is pending toggle
+    if (pendingToggles.has(spaceId)) {
+      spaceElement.classList.add('pending-toggle');
+      spaceElement.style.opacity = '0.6';
+    } else {
+      spaceElement.classList.remove('pending-toggle');
+      spaceElement.style.opacity = '1';
+    }
+  }
+}
+
+// Send batched toggles to server
+// Send batched toggles to server - FIXED VERSION
+async function sendBatchedToggles() {
+  if (!beginOperation()) {
+    // Retry after a short delay if operation is in progress
+    setTimeout(() => sendBatchedToggles(), 100);
+    return;
+  }
+  
+  // Convert Set to array
+  const spaceIds = Array.from(pendingToggles);
+  
+  // Clear pending toggles
+  const sentToggles = new Set(pendingToggles);
+  pendingToggles.clear();
+  toggleBatchTimeout = null;
+  
+  console.log('Sending batched toggles:', spaceIds);
+  showAlert('Updating spaces...', 'primary', true);
+  
+  try {
+    // Send to bulk toggle endpoint
+    const url = `/api/projects/${projectId}/scenarios/${scenarioId}/spaces/toggleBulk`;
+    
+    const toggleResponse = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ spaceIds }),
+    });
+    
+    if (!toggleResponse.ok) {
+      throw new Error('Network response was not ok');
+    }
+    
+    const toggleData = await toggleResponse.json();
+    console.log('Bulk toggle response:', toggleData);
+    
+    // Get updated headcount data
+    console.log("Hit headcount get");
+    const headcountResponse = await fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`, {
+      method: 'GET',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    });
+    
+    if (!headcountResponse.ok) {
+      throw new Error('Network response was not ok');
+    }
+    
+    const headcountData = await headcountResponse.json();
+    console.log("Headcount data received", headcountData);
+    
+    const collaborationAllocation = headcountData.collaborationAllocation;
+
+    if (collaborationAllocation === "Target Collaboration Ratio") {
+      // Recreate Tables
+      updateMeetingRoomsTable(headcountData.meetingRooms, headcountData.meetingRoomTarget);
+      updateOpenCollabTable(headcountData.openCollab, headcountData.openCollabTarget);
+
+      // Update Target Seat Counts
+      updateCollabSeatTargets(headcountData.meetingRoomSeatsTarget, headcountData.openCollabSeatsTarget);
+
+      // Add the event listeners back to new table
+      updateInputEventListeners();
+    }
+
+    updateCompositionWarnings(headcountData);
+    
+    // Process each toggled space
+    const spacePromises = spaceIds.map(spaceId => 
+      fetch(`/api/user/projects/${projectId}/scenarios/${scenarioId}/categorySpaces/${spaceId}`, {
+        method: 'GET',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      })
+    );
+    
+    const spaceResponses = await Promise.all(spacePromises);
+    const categorySpacesArray = await Promise.all(
+      spaceResponses.map(response => response.json())
+    );
+    
+    // Track if any collaboration spaces were toggled for alert
+    let collaborationToggled = false;
+    
+    // FIXED: Group spaces by category AND track which categories need complete rebuilds
+    const categoriesThatNeedRebuild = new Set();
+    const categoriesThatNeedTurnedOffHandling = new Set();
+    const spacesByCategory = {};
+    
+    categorySpacesArray.forEach(categorySpaces => {
+      const category = categorySpaces.category;
+      const space = categorySpaces.space;
+      
+      if (!spacesByCategory[category]) {
+        spacesByCategory[category] = [];
+      }
+      spacesByCategory[category].push(categorySpaces);
+      
+      // If space is being turned on and allOff was true, entire category needs rebuild
+      if (space.onByDefault === true) {
+        categoriesThatNeedRebuild.add(category);
+      }
+      
+      // If space is being turned off and allOff becomes true, category needs turned off handling  
+      if (space.onByDefault === false && categorySpaces.allOff === true) {
+        categoriesThatNeedTurnedOffHandling.add(category);
+      }
+    });
+    
+    // FIXED: First, remove individual spaces from turned-off sections for spaces being turned on
+    categorySpacesArray.forEach(categorySpaces => {
+      const space = categorySpaces.space;
+      
+      if (space.onByDefault === true) {
+        // Remove this space from turned-off section if it exists
+        const turnedOffSpaceElement = document.getElementById(`space-${space._id}`);
+        if (turnedOffSpaceElement && turnedOffSpaceElement.closest('#turnedOffSpaces-' + space.category.replace(/\s+/g, '-'))) {
+          console.log("Removing space from turned off section:", space.name);
+          turnedOffSpaceElement.remove();
+        }
+        
+        // Also remove from category-level turned off accordion if it exists there
+        const categoryTurnedOffSpaceElement = document.querySelector(`#turned-off-list-group-${space.category.replace(/\s+/g, '-')} #space-${space._id}`);
+        if (categoryTurnedOffSpaceElement) {
+          console.log("Removing space from category turned off accordion:", space.name);
+          categoryTurnedOffSpaceElement.remove();
+        }
+      }
+    });
+    
+    // FIXED: Process categories that need complete rebuild (spaces being turned on)
+    categoriesThatNeedRebuild.forEach(category => {
+      const categoryData = spacesByCategory[category][0]; // Get category data
+      
+      // Remove turned off accordion for this category if it exists
+      const turnedOffAccordion = document.getElementById(`turnedOffAccordion-${category.replace(/\s+/g, '-')}`);
+      if (turnedOffAccordion) {
+        turnedOffAccordion.remove();
+      }
+      
+      // Check if category card already exists
+      let cardElement = document.getElementById(`card-${category.replace(/\s+/g, '-')}`);
+      
+      if (!cardElement) {
+        // Create new category card
+        createNewCategoryCard(categoryData);
+      } else {
+        // Rebuild existing category with all current spaces
+        rebuildExistingCategory(categoryData);
+      }
+    });
+    
+    // FIXED: Process categories that are being completely turned off
+    categoriesThatNeedTurnedOffHandling.forEach(category => {
+      const categoryData = spacesByCategory[category][0];
+      
+      // Only create turned off section if it doesn't already exist
+      const existingTurnedOffAccordion = document.getElementById(`turnedOffAccordion-${category.replace(/\s+/g, '-')}`);
+      if (!existingTurnedOffAccordion) {
+        handleCategoryCompletelyTurnedOff(categoryData);
+      }
+    });
+    
+    // Handle individual space removals (not complete category turnoffs)
+    categorySpacesArray.forEach(categorySpaces => {
+      const space = categorySpaces.space;
+      const category = space.category;
+      
+      if (space.onByDefault === false && !categoriesThatNeedTurnedOffHandling.has(category)) {
+        // Individual space being turned off, not entire category
+        handleIndividualSpaceRemovedFromScenario(space);
+      }
+    });
+    
+    // Update category totals for all affected categories
+    Object.entries(spacesByCategory).forEach(([category, categorySpacesArray]) => {
+      const categoryData = categorySpacesArray[0];
+      let categoryTotalId = `categoryTotal-${category.replace(/\s+/g, '-')}`;
+      let categoryTotalElement = document.getElementById(categoryTotalId);
+      if (categoryTotalElement) {
+        categoryTotalElement.innerText = categoryData.categoryTotal.toLocaleString("en-us");
+      }
+      
+      // Check for collaboration spaces and specialty modals
+      categorySpacesArray.forEach(categorySpaces => {
+        const space = categorySpaces.space;
+        if (space.category === 'Collaboration' && categorySpaces.collaborationAllocation === "Target Collaboration Ratio") {
+          collaborationToggled = true;
+        }
+        
+        // Handle specialty modal if needed
+        if (space.onByDefault === true && 
+            ((space.usePrimary === true && space.primaryAllocation.allocationUnit === "specific departments") || 
+             (space.usePrimary === false && space.alternativeAllocation.allocationUnit === "specific departments"))) {
+          const spaceInfo = {
+            id: space._id,
+            name: space.name,
+            description: space.specialtySpaceDescription 
+          };
+          refillSpecialtyModal(spaceInfo);
+          myModal.show();
+        }
+      });
+    });
+    
+    // Apply color cycling
+    letThereBeColor();
+    
+    // Show appropriate alert and handle collaboration tab
+    if (collaborationToggled) {
+      const tabs = document.querySelectorAll('.nav-link');
+      console.log("Should display collaborative");
+      tabs.forEach(tab => {
+        if (tab.getAttribute('href') === "#collaborative") {
+          console.log("Found it");
+          new bootstrap.Tab(tab).show();
+          showAlert("Important: Make sure to update your composition of collaboration space.", "warning");
+        }
+      });
+    } else {
+      showAlert(`${spaceIds.length} space${spaceIds.length === 1 ? '' : 's'} updated successfully`, 'success');
+    }
+    
+  } catch (error) {
+    console.error('Error with batched toggles:', error);
+    
+    // Revert UI changes on error
+    sentToggles.forEach(spaceId => {
+      const spaceElement = document.getElementById(`space-${spaceId}`);
+      if (spaceElement) {
+        spaceElement.classList.remove('pending-toggle');
+        spaceElement.style.opacity = '1';
+      }
+    });
+    
+    showAlert('Error updating spaces', 'danger');
+  } finally {
+    endOperation();
+  }
+}
+
+// FIXED: New helper function to create a completely new category card
+function createNewCategoryCard(categorySpaces) {
+  console.log("Creating new category card for:", categorySpaces.category);
+  
+  let newCategoryCard = document.createElement('div');
+  newCategoryCard.className = 'col-xl-4 col-lg-6 col-12';
+  newCategoryCard.id = `parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`;
+  newCategoryCard.innerHTML = `
+    <div class="card mb-4 categoryCard" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}"  id="card-${categorySpaces.category.replace(/\s+/g, '-')}">
+      <div class="card-header color-cycle-header">
+        <div class="row">
+          <div class="col-10 categoryCardHeader" >
+            <span class="h4 m-0 p-0 ">${categorySpaces.category}</span> <span id="categoryTotal-${categorySpaces.category.replace(/\s+/g, '-')}">${categorySpaces.categoryTotal.toLocaleString("en-us")}</span> ${unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
+          </div>
+          <div class="col-2 d-flex justify-content-end align-items-center">
+            <button class="btn btn-light btn-sm customizeColor" type="button" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}" categoryColor="none" >
+                <i style="color: darkgrey;" class="fa-solid fa-palette"></i>
+            </button>
+          </div>
+        </div>
+      </div>  
+      <ol class="list-group" id="list-group-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 350px; max-height: 350px">
+      </ol>
+      <a 
+      data-bs-toggle="collapse"
+      href="#collapse-${categorySpaces.category.replace(/\s+/g, '-')}" 
+      role="button" 
+      aria-expanded="false" 
+      data-category-id="${categorySpaces.category.replace(/\s+/g, '-')}"
+      class="card-footer custom-link color-cycle-footer text-center text-body-secondary show-off-spaces-link">
+      <span class="categoryCardFooter">Show turned off spaces</span> 
+      </a>
+      <div class="collapse" id="collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
+          <ol class="list-group" id="turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 200px; max-height: 200px">
+          </ol>
+      </div>
+    </div>
+  `;
+
+  categoryRow.appendChild(newCategoryCard);
+  
+  // Populate the new category with all active spaces
+  populateCategoryWithSpaces(categorySpaces);
+  
+  // Add turned off spaces
+  const turnedOffSpaceCollapse = document.getElementById(`turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}`);
+  if (categorySpaces.turnedOffSpaces && categorySpaces.turnedOffSpaces.length > 0) {
+    categorySpaces.turnedOffSpaces.forEach(space => {
+      const newTurnedOffSpace = createTurnedOffSpaceElement(space);
+      turnedOffSpaceCollapse.appendChild(newTurnedOffSpace);
+    });
+  }
+  
+  // Ensure turned off categories section is at the bottom
+  turnedOffCategories.remove();
+  categoryRow.appendChild(turnedOffCategories);
+}
+
+// FIXED: New helper function to rebuild existing category with all current spaces
+function rebuildExistingCategory(categorySpaces) {
+  console.log("Rebuilding existing category:", categorySpaces.category);
+  
+  let olId = `list-group-${categorySpaces.category.replace(/\s+/g, '-')}`;
+  let olElement = document.getElementById(olId);
+  
+  if (olElement) {
+    olElement.remove();
+  }
+  
+  let cardElement = document.getElementById(`card-${categorySpaces.category.replace(/\s+/g, '-')}`);
+  
+  let newOlElement = document.createElement('ol');
+  newOlElement.className = 'list-group';
+  newOlElement.id = olId;
+  newOlElement.style.overflowY = 'auto';
+  newOlElement.style.minHeight = '350px';
+  newOlElement.style.maxHeight = '350px';
+
+  // Add the new ol element
+  cardElement.insertBefore(newOlElement, cardElement.firstElementChild.nextElementSibling);
+  
+  // Populate with all active spaces
+  populateCategoryWithSpaces(categorySpaces);
+}
+
+// FIXED: New helper function to populate category with all active spaces
+function populateCategoryWithSpaces(categorySpaces) {
+  const spaces = categorySpaces.spaces;
+  let olElement = document.getElementById(`list-group-${categorySpaces.category.replace(/\s+/g, '-')}`);
+  
+  // Add spaces without subcategory
+  if (spaces.noSubcategory && spaces.noSubcategory.length) {
+    spaces.noSubcategory.forEach(space => {
+      let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
+      olElement.appendChild(spaceElement);
+    });
+  }
+
+  // Add spaces with subcategories
+  let hasSubcategories = Object.keys(spaces).some(key => key !== 'noSubcategory');
+
+  if (hasSubcategories) {
+    Object.entries(spaces).forEach(([subcategory, spaceList]) => {
+      if (subcategory.length > 0 && subcategory !== "noSubcategory") {
+        // Create subcategory header
+        let subcategoryListItem = document.createElement('li');
+        subcategoryListItem.className = 'subcategory-header';
+        let subcategoryHeader = document.createElement('h5');
+        subcategoryHeader.className = 'ms-3 mt-3';
+        subcategoryHeader.innerText = subcategory;
+        subcategoryListItem.appendChild(subcategoryHeader);
+        olElement.appendChild(subcategoryListItem);
+      }
+      spaceList.forEach(space => {
+        if (space.subcategory.length > 0) {
+          let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
+          olElement.appendChild(spaceElement);
+        }
+      });
+    });
+  }
+}
+
+// FIXED: New helper function to handle category being completely turned off
+function handleCategoryCompletelyTurnedOff(categorySpaces) {
+  console.log("Handling category completely turned off:", categorySpaces.category);
+  
+  const parentCategoryCard = document.getElementById(`parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`);
+  if (parentCategoryCard) {
+    parentCategoryCard.remove();
+  }
+  
+  // Make sure the turned off categories card is visible
+  turnedOffCategories.classList.remove('d-none');
+  const categoryAccordion = document.getElementById('categoryAccordion');
+
+  // Create the accordion item for the new turned off category
+  const newAccordionItem = document.createElement('div');
+  newAccordionItem.classList = 'accordion-item';
+  newAccordionItem.id = `turnedOffAccordion-${categorySpaces.category.replace(/\s+/g, '-')}`;
+  newAccordionItem.innerHTML = `
+    <h2 class="accordion-header">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" aria-expanded="false" aria-controls="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
+          ${categorySpaces.category}
+        </button>
+    </h2>
+    <div id="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" class="accordion-collapse collapse" data-bs-parent="#accordionFlushExample">
+        <div class="accordion-body p-0">
+          <ol class="list-group" style="overflow-y: auto; min-height: 200px; max-height: 335px" id="turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}">
+          </ol>
+        </div>
+    </div>
+  `;
+  
+  categoryAccordion.appendChild(newAccordionItem);
+
+  const accordionItem = document.getElementById(`turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}`);
+
+  if (categorySpaces.turnedOffSpaces && categorySpaces.turnedOffSpaces.length > 0) {
+    categorySpaces.turnedOffSpaces.forEach(space => {
+      const turnedOffSpace = createTurnedOffSpaceElement(space);
+      accordionItem.appendChild(turnedOffSpace);
+    });
+  }
+}
+
+// FIXED: New helper function to handle individual space removal (not entire category)
+function handleIndividualSpaceRemovedFromScenario(space) {
+  console.log("Handling individual space removal:", space.name);
+  
+  // Remove the space element from the active list
+  const spaceElementId = `space-${space._id}`;
+  let spaceElement = document.getElementById(spaceElementId);
+
+  if (spaceElement) {
+    spaceElement.parentNode.removeChild(spaceElement);
+  }
+
+  // Add to turned off section
+  let newSpaceElement = createTurnedOffSpaceElement(space);
+  let turnedOffSpacesList = document.getElementById(`turnedOffSpaces-${space.category.replace(/\s+/g, '-')}`);
+  if (turnedOffSpacesList) {
+    turnedOffSpacesList.appendChild(newSpaceElement);
+  }
+}
+
+// New helper function to handle category rebuilding
+// function handleCategoryRebuild(categorySpaces) {
+//   const space = categorySpaces.space;
+//   const spaces = categorySpaces.spaces;
+  
+//   // Find the list group for said category
+//   let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
+//   let olElement = document.getElementById(olId);
+//   let cardId = `card-${space.category.replace(/\s+/g, '-')}`;
+//   let cardElement = document.getElementById(cardId);
+
+//   if (cardElement) {
+//     // Category card exists, rebuild the space list
+//     if (olElement) {
+//       olElement.remove();
+//     }
+
+//     let newOlElement = document.createElement('ol');
+//     newOlElement.className = 'list-group';
+//     newOlElement.id = olId;
+//     newOlElement.style.overflowY = 'auto';
+//     newOlElement.style.minHeight = '350px';
+//     newOlElement.style.maxHeight = '350px';
+
+//     // Add spaces without subcategory
+//     if (spaces.noSubcategory && spaces.noSubcategory.length) {
+//       spaces.noSubcategory.forEach(space => {
+//         let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
+//         newOlElement.appendChild(spaceElement);
+//       });
+//     }
+
+//     // Add spaces with subcategories
+//     let hasSubcategories = Object.keys(spaces).some(key => key !== 'noSubcategory');
+
+//     if (hasSubcategories) {
+//       Object.entries(spaces).forEach(([subcategory, spaceList]) => {
+//         if (subcategory.length > 0 && subcategory !== "noSubcategory") {
+//           // Create subcategory header
+//           let subcategoryListItem = document.createElement('li');
+//           subcategoryListItem.className = 'subcategory-header';
+//           let subcategoryHeader = document.createElement('h5');
+//           subcategoryHeader.className = 'ms-3 mt-3';
+//           subcategoryHeader.innerText = subcategory;
+//           subcategoryListItem.appendChild(subcategoryHeader);
+//           newOlElement.appendChild(subcategoryListItem);
+//         }
+//         spaceList.forEach(space => {
+//           if (space.subcategory.length > 0) {
+//             let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
+//             newOlElement.appendChild(spaceElement);
+//           }
+//         });
+//       });
+//     }
+
+//     // Add the new ol in replacement of the old
+//     cardElement.insertBefore(newOlElement, cardElement.firstElementChild.nextElementSibling);
+//   } else {
+//     // Need to create category card - use the existing handleSpaceAddedToScenario logic
+//     handleSpaceAddedToScenario(space, spaces, categorySpaces);
+//   }
+// }
+
+// Helper function to handle space being added to scenario
+function handleSpaceAddedToScenario(space, spaces, categorySpaces) {
+  // Remove space from turned off spaces
+  const spaceListGroupItemId = `space-${space._id}`;
+  const spaceElementToRemove = document.getElementById(spaceListGroupItemId);
+  if (spaceElementToRemove) {
+    console.log("Found space to remove from turned off spaces: ", spaceElementToRemove);
+    spaceElementToRemove.remove();
+  }
+  
+  // Find the list group for said category
+  let olId = `list-group-${space.category.replace(/\s+/g, '-')}`;
+  let olElement = document.getElementById(olId);
+  let cardId = `card-${space.category.replace(/\s+/g, '-')}`;
+  let cardElement = document.getElementById(cardId);
+
+  if (cardElement) {
+    // Category card exists, rebuild the space list
+    if (olElement) {
+      olElement.remove();
+    }
+
+    let newOlElement = document.createElement('ol');
+    newOlElement.className = 'list-group';
+    newOlElement.id = olId;
+    newOlElement.style.overflowY = 'auto';
+    newOlElement.style.minHeight = '350px';
+    newOlElement.style.maxHeight = '350px';
+
+    // Add spaces without subcategory
+    if (spaces.noSubcategory && spaces.noSubcategory.length) {
+      spaces.noSubcategory.forEach(space => {
+        let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
+        newOlElement.appendChild(spaceElement);
+      });
+    }
+
+    // Add spaces with subcategories
+    let hasSubcategories = Object.keys(spaces).some(key => key !== 'noSubcategory');
+
+    if (hasSubcategories) {
+      Object.entries(spaces).forEach(([subcategory, spaceList]) => {
+        if (subcategory.length > 0 && subcategory !== "noSubcategory") {
+          // Create subcategory header
+          let subcategoryListItem = document.createElement('li');
+          subcategoryListItem.className = 'subcategory-header';
+          let subcategoryHeader = document.createElement('h5');
+          subcategoryHeader.className = 'ms-3 mt-3';
+          subcategoryHeader.innerText = subcategory;
+          subcategoryListItem.appendChild(subcategoryHeader);
+          newOlElement.appendChild(subcategoryListItem);
+        }
+        spaceList.forEach(space => {
+          if (space.subcategory.length > 0) {
+            let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
+            newOlElement.appendChild(spaceElement);
+          }
+        });
+      });
+    }
+
+    // Add the new ol in replacement of the old
+    cardElement.insertBefore(newOlElement, cardElement.firstElementChild.nextElementSibling);
+  } else {
+    // Need to create category card
+    console.log("Need to create a category card");
+    
+    // Remove accordion section for this category from turnedOffSpaces
+    const turnedOffAccordion = document.getElementById(`turnedOffAccordion-${categorySpaces.category.replace(/\s+/g, '-')}`);
+    if (turnedOffAccordion) {
+      turnedOffAccordion.remove();
+    }
+
+    let newCategoryCard = document.createElement('div');
+    newCategoryCard.className = 'col-xl-4 col-lg-6 col-12';
+    newCategoryCard.id = `parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`;
+    newCategoryCard.innerHTML = `
+      <div class="card mb-4 categoryCard" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}"  id="card-${categorySpaces.category.replace(/\s+/g, '-')}">
+        <div class="card-header color-cycle-header">
+          <div class="row">
+            <div class="col-10 categoryCardHeader" >
+              <span class="h4 m-0 p-0 ">${categorySpaces.category}</span> <span id="categoryTotal-${categorySpaces.category.replace(/\s+/g, '-')}">${categorySpaces.categoryTotal.toLocaleString("en-us")}</span> ${unitOfMeasurement === "Square Feet" ? "RSF" : "RSqM"}
+            </div>
+            <div class="col-2 d-flex justify-content-end align-items-center">
+              <button class="btn btn-light btn-sm customizeColor" type="button" spaceCategory="${categorySpaces.category.replace(/\s+/g, '-')}" categoryColor="none" >
+                  <i style="color: darkgrey;" class="fa-solid fa-palette"></i>
+              </button>
+            </div>
+          </div>
+        </div>  
+        <ol class="list-group" id="list-group-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 350px; max-height: 350px">
+        </ol>
+        <a 
+        data-bs-toggle="collapse"
+        href="#collapse-${categorySpaces.category.replace(/\s+/g, '-')}" 
+        role="button" 
+        aria-expanded="false" 
+        data-category-id="${categorySpaces.category.replace(/\s+/g, '-')}"
+        class="card-footer custom-link color-cycle-footer text-center text-body-secondary show-off-spaces-link">
+        <span class="categoryCardFooter">Show turned off spaces</span> 
+        </a>
+        <div class="collapse" id="collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
+            <ol class="list-group" id="turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}" style="overflow-y: auto; min-height: 200px; max-height: 200px">
+            </ol>
+        </div>
+      </div>
+    `;
+
+    categoryRow.appendChild(newCategoryCard);
+
+    const turnedOffSpaceCollapse = document.getElementById(`turnedOffSpaces-${categorySpaces.category.replace(/\s+/g, '-')}`);
+    
+    if (categorySpaces.turnedOffSpaces.length > 0) {
+      categorySpaces.turnedOffSpaces.forEach(space => {
+        const newTurnedOffSpace = createTurnedOffSpaceElement(space);
+        turnedOffSpaceCollapse.appendChild(newTurnedOffSpace);
+      });
+    }
+
+    let spaceElement = createSpaceElement(space, categorySpaces.collaborationAllocation, categorySpaces.numMeetingRoomsOn, categorySpaces.numOpenCollabsOn);
+    let olElement = document.getElementById(`list-group-${space.category.replace(/\s+/g, '-')}`);
+    olElement.appendChild(spaceElement);
+    
+    // These make sure the turned off spaces accordion is at the bottom
+    turnedOffCategories.remove();
+    categoryRow.appendChild(turnedOffCategories);
+  }
+
+  // Handle specialty modal if needed
+  if ((space.usePrimary === true && space.primaryAllocation.allocationUnit === "specific departments") || 
+      (space.usePrimary === false && space.alternativeAllocation.allocationUnit === "specific departments")) {
+    const spaceInfo = {
+      id: space._id,
+      name: space.name,
+      description: space.specialtySpaceDescription 
+    };
+    refillSpecialtyModal(spaceInfo);
+    myModal.show();
+  }
+}
+
+// Helper function to handle space being removed from scenario
+function handleSpaceRemovedFromScenario(space, categorySpaces) {
+  // If all spaces are turned off, add category to turned off spaces
+  if (categorySpaces.allOff === true) {
+    const parentCategoryCard = document.getElementById(`parentCategoryCard-${categorySpaces.category.replace(/\s+/g, '-')}`);
+    if (parentCategoryCard) {
+      parentCategoryCard.remove();
+    }
+    
+    // Make sure the turned off categories card is visible
+    turnedOffCategories.classList.remove('d-none');
+    const categoryAccordion = document.getElementById('categoryAccordion');
+
+    // Create the accordion item for the new turned off category
+    const newAccordionItem = document.createElement('div');
+    newAccordionItem.classList = 'accordion-item';
+    newAccordionItem.id = `turnedOffAccordion-${categorySpaces.category.replace(/\s+/g, '-')}`;
+    newAccordionItem.innerHTML = `
+      <h2 class="accordion-header">
+          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" aria-expanded="false" aria-controls="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}">
+            ${categorySpaces.category}
+          </button>
+      </h2>
+      <div id="flush-collapse-${categorySpaces.category.replace(/\s+/g, '-')}" class="accordion-collapse collapse" data-bs-parent="#accordionFlushExample">
+          <div class="accordion-body p-0">
+            <ol class="list-group" style="overflow-y: auto; min-height: 200px; max-height: 335px" id="turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}">
+            </ol>
+          </div>
+      </div>
+    `;
+    
+    categoryAccordion.appendChild(newAccordionItem);
+
+    const accordionItem = document.getElementById(`turned-off-list-group-${categorySpaces.category.replace(/\s+/g, '-')}`);
+
+    categorySpaces.turnedOffSpaces.forEach(space => {
+      const turnedOffSpace = createTurnedOffSpaceElement(space);
+      accordionItem.appendChild(turnedOffSpace);
+    });
+  } else {
+    // Just move this space to turned off section
+    const spaceElementId = `space-${space._id}`;
+    let spaceElement = document.getElementById(spaceElementId);
+
+    if (spaceElement) {
+      spaceElement.parentNode.removeChild(spaceElement);
+    }
+
+    let newSpaceElement = createTurnedOffSpaceElement(space);
+    let turnedOffSpacesList = document.getElementById(`turnedOffSpaces-${space.category.replace(/\s+/g, '-')}`);
+    if (turnedOffSpacesList) {
+      turnedOffSpacesList.appendChild(newSpaceElement);
+    }
+  }
+}
+
+// Updated event listeners for batched toggles
+document.querySelectorAll('.removeSpace').forEach(element => {
+  element.addEventListener('click', function() {
+    const spaceId = this.getAttribute('data-space-id');
+    addToggleToBatch(spaceId);
+  });
+});
+
+// Handle page unload - send any pending toggles immediately
+window.addEventListener('beforeunload', function() {
+  if (pendingToggles.size > 0) {
+    const spaceIds = Array.from(pendingToggles);
+    const url = `/api/projects/${projectId}/scenarios/${scenarioId}/spaces/toggleBulk`;
+    const data = JSON.stringify({ spaceIds });
+    
+    navigator.sendBeacon(url, data);
+  }
+});
