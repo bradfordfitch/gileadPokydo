@@ -801,7 +801,8 @@ const projectSchema = new Schema(
       required: true
     },
     measures: [measureSchema],
-    category: { type: String }
+    category: { type: String },
+    isInterviewPreset: { type: Boolean, default: false }
   },
   opts
 );

@@ -8,7 +8,7 @@
 <div id="mobileAlertPlaceholder" style="position: fixed; top: 60px; left: 50%; z-index: 1050; transform: translateX(-50%); z-index: 1050; width: 90%; max-width: 500px; padding: 10px; box-sizing: border-box; text-align: center;"></div>
 
 <div class="container">
-  <h1>Assumption Presets
+  <h1><%= isInterviewPresets === true ? 'AI Interview Presets' : 'Assumption Presets' %>
     <span>
       <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#newPreset">
         +
@@ -19,7 +19,7 @@
     <div class="row">
       <div class="col-xl-8">
         <div class="card card-body my-2">
-          <form method="POST" novalidate class="needs-validation" action="/user/assumptions/presets/new">
+          <form method="POST" novalidate class="needs-validation" action="<%= isInterviewPresets === true ? '/admin/interview/presets/new' : '/user/assumptions/presets/new' %>">
             <div class="row g-3 align-items-center">
               <div class="col-4">
                 <label for="newPresetName" class="col-form-label">Preset Name</label>

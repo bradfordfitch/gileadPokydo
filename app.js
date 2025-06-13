@@ -458,7 +458,9 @@ const verifyUser = async (req, res, next) => {
     isOwnerInCompany = project.users.some(projectUser => projectUser.account.toString() === account._id.toString());
   }
 
-  if (isUserAssociated || isAccountAssociated || (req.user.owner && isOwnerInCompany)) {
+  const isAdminAccessingInterviewPreset = req.user.admin === true && project.isInterviewPreset === true;
+
+  if (isUserAssociated || isAccountAssociated || (req.user.owner && isOwnerInCompany) || isAdminAccessingInterviewPreset) {
     next(); // User has access
   } else {
     req.flash('error', 'You do not have access to this project.');
@@ -9497,6 +9499,8 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, validateObj
 
   // console.log(masterScenario.categoryOrder)
 
+  const isAdminAccessingInterviewPreset = req.user.admin === true && project.isInterviewPreset === true;
+
   // Render the assumptions EJS template and pass the spaces, project, and scenario to it
   res.render("user/assumptions", {
     spaces,
@@ -9534,7 +9538,8 @@ app.get("/user/assumptions/default/:unit", checkSession, isLoggedIn, validateObj
     missingMeetingRoomData,
     meetingRoomCompositionTotal,
     missingOpenCollabData,
-    openCollabCompositionTotal
+    openCollabCompositionTotal,
+    isAdminAccessingInterviewPreset
   });
 }));
 
@@ -9974,6 +9979,223 @@ app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, validateObjectIds, 
 }));
 
 // PRESETS
+// app.post("/user/assumptions/copy-project", checkSession, isLoggedIn, catchAsync(async (req, res) => {
+//   const userId = req.user._id;
+
+//   // Get user and populate account with assumptions project and scenarios
+//   const user = await User.findById(userId).populate("account");
+  
+//   const account = await Company.findById(user.account._id).populate({
+//     path: 'assumptions',
+//     populate: {
+//       path: 'scenarios'
+//     }
+//   });
+
+//   // Check if assumptions project exists
+//   if (!account.assumptions) {
+//     return res.status(404).json({ 
+//       success: false, 
+//       message: "No assumptions project found for this account" 
+//     });
+//   }
+
+//   const accountAssumptions = account.assumptions;
+
+//   try {
+//     // Find the master scenarios for Square Feet and Square Meters
+//     const masterScenarioSF = accountAssumptions.scenarios.find(scenario => 
+//       scenario.master === true && scenario.designAssumptions.unitOfMeasurement === "Square Feet"
+//     );
+    
+//     const masterScenarioSM = accountAssumptions.scenarios.find(scenario => 
+//       scenario.master === true && scenario.designAssumptions.unitOfMeasurement === "Square Meters"
+//     );
+
+//     if (!masterScenarioSF || !masterScenarioSM) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Master scenarios for Square Feet and/or Square Meters not found"
+//       });
+//     }
+
+//     // Create copies of both master scenarios
+//     const copiedScenarios = [];
+//     const masterScenarios = [masterScenarioSF, masterScenarioSM];
+    
+//     for (const masterScenario of masterScenarios) {
+//       // Create new scenario using the same pattern as your working route
+//       const newScenario = new Scenario();
+      
+//       newScenario.name = masterScenario.name;
+//       newScenario.spaces = masterScenario.spaces;
+//       newScenario.designAssumptions = masterScenario.designAssumptions;
+//       newScenario.defaultSeating = masterScenario.defaultSeating;
+//       newScenario.flow = masterScenario.flow;
+//       newScenario.description = masterScenario.description;
+//       newScenario.attributes = masterScenario.attributes;
+//       newScenario.categoryColors = masterScenario.categoryColors;
+//       newScenario.categoryOrder = masterScenario.categoryOrder;
+//       newScenario.workpoints = masterScenario.workpoints;
+//       newScenario.master = masterScenario.master;
+      
+//       // Copy any other properties that might exist
+//       if (masterScenario.category) newScenario.category = masterScenario.category;
+//       // Temporarily skip policySurvey to debug validation issue
+//       // if (masterScenario.policySurvey) newScenario.policySurvey = masterScenario.policySurvey;
+
+//       // Handle attribute image accounting (from your working route)
+//       if (newScenario.attributes.length > 0) {
+//         for (const attribute of newScenario.attributes) {
+//           if (attribute && attribute.images) {
+//             for (const image of attribute.images) {
+//               if (image.hash) {
+//                 await imageFunctions.incrementImageReference(image.hash);
+//               }
+//             }
+//           }
+//         }
+//       }
+
+//       await newScenario.save();
+//       copiedScenarios.push(newScenario._id);
+//     }
+
+//     // Create a copy of the assumptions project
+//     const newProject = new Project(); // Adjust model name as needed
+    
+//     // Copy project properties manually (avoiding validation issues)
+//     newProject.name = accountAssumptions.name;
+//     newProject.description = accountAssumptions.description;
+//     newProject.scenarios = copiedScenarios;
+//     newProject.isInterviewPreset = true; // Set the key flag
+//     newProject.datePlanning = new Date(); // Set to current date
+    
+//     // Copy any other project properties that exist
+//     if (accountAssumptions.settings) newProject.settings = accountAssumptions.settings;
+//     if (accountAssumptions.metadata) newProject.metadata = accountAssumptions.metadata;
+
+//     await newProject.save();
+
+//     // Note: The original assumptions project and scenarios remain completely untouched
+//     // This new project exists independently and can be retrieved later using isInterviewPreset: true
+    
+//     res.json({
+//       success: true,
+//       message: "Assumptions project copied successfully",
+//       projectId: newProject._id,
+//       scenariosCopied: copiedScenarios.length
+//     });
+
+//   } catch (error) {
+//     console.error("Error copying assumptions project:", error);
+//     res.status(500).json({
+//       success: false,
+//       message: "Failed to copy assumptions project",
+//       error: error.message
+//     });
+//   }
+// }));
+
+// Admin Hub for the Presets Used in AI Interviews
+app.get("/admin/interview/presets", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  // Find the interview preset project
+  const interviewProject = await Project.findOne({ isInterviewPreset: true }).populate('scenarios');
+
+  if (!interviewProject) {
+    return res.status(404).send("Interview preset project not found.");
+  }
+
+  const allPresets = interviewProject.scenarios;
+  const defaults = allPresets.filter(preset => preset.master === true);
+
+  // Build preset categories
+  let presetCategories = [];
+  let noCategory = 0;
+  allPresets.forEach(p => {
+      if (p.category && p.category.length > 0) {
+          if (!presetCategories.includes(p.category)) {
+              presetCategories.push(p.category);
+          }
+      } else {
+          if (noCategory === 0) {
+              presetCategories.push("No Category");
+          }
+          noCategory += 1;
+      }
+  });
+
+  res.render("user/presets/index", {
+      presets: allPresets, // No pagination, show all
+      defaults,
+      presetCategories,
+      currentPage: 1, // Set to 1 since no pagination
+      totalPages: 1, // Set to 1 since no pagination
+      projectId: interviewProject._id,
+      isInterviewPresets: true // Flag to indicate this is for interview presets
+  });
+}));
+
+// New Interview Preset
+app.post("/admin/interview/presets/new", checkSession, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+  if(!req.body.unitOfMeasurement) throw new ExpressError('Invalid unit of measurement', 400);   
+  if(!req.body.presetName) throw new ExpressError('Invalid preset name', 400);  
+  
+  const unitOfMeasurement = req.body.unitOfMeasurement;
+
+  // Find the interview preset project instead of user's account assumptions
+  const interviewProject = await Project.findOne({ isInterviewPreset: true }).populate('scenarios');
+
+  if (!interviewProject) {
+    return res.status(404).send("Interview preset project not found.");
+  }
+
+  // Find the master scenario related to the unit of measurement within the interview project
+  const masterScenario = interviewProject.scenarios.find(scenario => 
+    scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement
+  );
+
+  if (!masterScenario) {
+    throw new Error('No default scenario found for the given unit of measurement.');
+  }
+
+  // Create new scenario using the same pattern as the working route
+  const newScenario = new Scenario();
+
+  newScenario.name = req.body.presetName;
+  newScenario.spaces = masterScenario.spaces;
+  newScenario.designAssumptions = masterScenario.designAssumptions;
+  newScenario.designAssumptions.unitOfMeasurement = unitOfMeasurement;
+  newScenario.defaultSeating = masterScenario.defaultSeating;
+  newScenario.flow = "Headcount";
+  newScenario.description = "Description Here";
+  newScenario.attributes = masterScenario.attributes;
+  newScenario.categoryColors = masterScenario.categoryColors;
+  newScenario.categoryOrder = masterScenario.categoryOrder;
+  newScenario.workpoints = masterScenario.workpoints;
+
+  // Attribute Image Accounting:
+  if (newScenario.attributes.length > 0) {
+    for (const attribute of newScenario.attributes) {
+      if (attribute && attribute.images) {
+        for (const image of attribute.images) {
+          if (image.hash) {
+            await imageFunctions.incrementImageReference(image.hash);
+          }
+        }
+      }
+    }
+  }
+
+  // Add to interview project instead of account assumptions
+  interviewProject.scenarios.push(newScenario);
+
+  await newScenario.save();
+  await interviewProject.save();
+  
+  req.flash('success', `${newScenario.name} interview preset successfully created.`)
+  res.redirect(`/user/assumptions/presets/${newScenario._id}`);
+}));
 
 // Preset Hub
 app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async (req, res) => {
@@ -9988,7 +10210,7 @@ app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async 
   const account = await Company.findById(user.account._id).populate({
       path: 'assumptions',
       populate: {
-          path: 'scenarios'
+        path: 'scenarios'
       }
   });
 
@@ -10022,7 +10244,8 @@ app.get("/user/assumptions/presets", checkSession, isLoggedIn, catchAsync(async 
       presetCategories,
       currentPage: parseInt(page),
       totalPages,
-      projectId: account.assumptions._id
+      projectId: account.assumptions._id,
+      isInterviewPresets: false
   });
 }));
 
@@ -10686,6 +10909,8 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, valid
 
   const programHelper = programFunctions.organizeSpaces(spaces);
 
+  const isAdminAccessingInterviewPreset = req.user.admin === true && project.isInterviewPreset === true;
+
   res.render("user/assumptions", {
     targetCollaborationRatio,
     percentEnclosedCollaboration,
@@ -10724,7 +10949,8 @@ app.get("/user/assumptions/presets/:scenarioId", checkSession, isLoggedIn, valid
     missingMeetingRoomData,
     meetingRoomCompositionTotal,
     missingOpenCollabData,
-    openCollabCompositionTotal
+    openCollabCompositionTotal,
+    isAdminAccessingInterviewPreset
   });
 
 }));
