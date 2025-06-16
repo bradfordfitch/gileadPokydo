@@ -12,6 +12,7 @@ const fs = require('fs');
 const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema, attributeSchema } = require('./schemas.js')
 
 const catchAsync = require('./utils/catchAsync');
+const deviceUtils = require('./utils/deviceUtils.js');
 
 // Controllers
 const scenarios = require("./controllers/scenarios");

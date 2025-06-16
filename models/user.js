@@ -140,7 +140,19 @@
         lastPasswordUpdate: {
             type: Date,
             default: Date.now
-        }
+        },
+        devices: [{
+            deviceToken: String,        // Primary identifier (from cookie)
+            deviceFingerprint: String,  // Secondary verification
+            deviceName: String,         // User-friendly name
+            customName: String,        // User-defined name
+            lastActivity: Date,
+            isActive: Boolean,
+            registeredAt: Date,
+            userAgent: String          // For auto-naming
+        }],
+        activeDevice: String,      // Current active device ID
+        lastActivity: Date         // Global user activity
     }, opts);
 
     UserSchema.virtual("fullName").get(function () {
