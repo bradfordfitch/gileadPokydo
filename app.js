@@ -978,6 +978,48 @@ app.get('/favicon.ico', (req, res) => {
 
 
 // Log In
+// app.post('/login', storeReturnTo, catchAsync(async (req, res, next) => {
+//   passport.authenticate('local', async (err, user, info) => {
+//     if (err) {
+//       return next(err);
+//     }
+
+//     if (!user) {
+//       return res.json({ success: false, message: 'Invalid username or password' });
+//     }
+
+//     const userIp = getClientIp(req); // Get the user's IP address using the new function
+//     // console.log("User IP: ", userIp);
+//     // console.log("Stored IP: ", user.ipAddress);
+
+//     if (user.ipAddress && user.ipAddress !== userIp) {
+//       const oneTimeToken = crypto.randomBytes(32).toString('hex');
+//       user.oneTimeToken = oneTimeToken;
+//       user.oneTimeTokenExpires = Date.now() + 10 * 60 * 1000; // 10 minutes expiration
+//       await user.save();
+//       return res.json({ showModal: true, userId: user._id });
+//     }
+
+//     user.ipAddress = userIp; // Update the user's IP address
+//     await user.save();
+
+//     const userLog = new UserLog({
+//       user: user._id,
+//       action: 'login',
+//       details: userIp
+//     });
+//     await userLog.save();
+
+//     req.logIn(user, async (err) => {
+//       if (err) {
+//         return next(err);
+//       }
+
+//       res.json({ success: true });
+//     });
+//   })(req, res, next);
+// }));
+
 app.post('/login', storeReturnTo, catchAsync(async (req, res, next) => {
   passport.authenticate('local', async (err, user, info) => {
     if (err) {
@@ -988,51 +1030,257 @@ app.post('/login', storeReturnTo, catchAsync(async (req, res, next) => {
       return res.json({ success: false, message: 'Invalid username or password' });
     }
 
-    const userIp = getClientIp(req); // Get the user's IP address using the new function
-    // console.log("User IP: ", userIp);
-    // console.log("Stored IP: ", user.ipAddress);
+    try {
+      // Check for existing device token in cookies
+      let deviceToken = req.cookies.deviceToken;
+      let isNewDevice = false;
+      let existingDevice = null;
+      let deviceName = 'Unknown Device'; // Initialize with default value
 
-    if (user.ipAddress && user.ipAddress !== userIp) {
-      const oneTimeToken = crypto.randomBytes(32).toString('hex');
-      user.oneTimeToken = oneTimeToken;
-      user.oneTimeTokenExpires = Date.now() + 10 * 60 * 1000; // 10 minutes expiration
-      await user.save();
-      return res.json({ showModal: true, userId: user._id });
-    }
-
-    user.ipAddress = userIp; // Update the user's IP address
-    await user.save();
-
-    const userLog = new UserLog({
-      user: user._id,
-      action: 'login',
-      details: userIp
-    });
-    await userLog.save();
-
-    req.logIn(user, async (err) => {
-      if (err) {
-        return next(err);
+      if (deviceToken) {
+        // Check if this device token exists for this user
+        existingDevice = user.devices.find(d => d.deviceToken === deviceToken);
+        
+        if (!existingDevice) {
+          // Device token exists but not for this user - treat as new device
+          isNewDevice = true;
+          deviceToken = null;
+        } else {
+          // Use existing device name for logging
+          deviceName = existingDevice.customName || existingDevice.deviceName;
+        }
+      } else {
+        // No device token in cookies - definitely new device
+        isNewDevice = true;
       }
 
-      res.json({ success: true });
-    });
+      // Handle new device registration
+      if (isNewDevice) {
+        // Check device limit (3 devices max)
+        if (deviceUtils.isDeviceLimitReached(user)) {
+          // Store user info in session for device limit modal
+          req.session.pendingLogin = {
+            userId: user._id,
+            message: 'You have reached the maximum number of devices (3). Please remove a device to continue.'
+          };
+          return res.json({ 
+            showDeviceLimitModal: true, 
+            userId: user._id,
+            devices: user.devices.map(d => ({
+              deviceName: d.customName || d.deviceName,
+              lastActivity: d.lastActivity,
+              isActive: d.isActive
+            }))
+          });
+        }
+
+        // Generate new device token and prepare device entry (BUT DON'T ADD YET!)
+        deviceToken = deviceUtils.generateDeviceToken();
+        const deviceFingerprint = deviceUtils.generateDeviceFingerprint(req);
+        deviceName = deviceUtils.generateDeviceName(req.headers['user-agent']);
+
+        const newDevice = {
+          deviceToken: deviceToken,
+          deviceFingerprint: deviceFingerprint,
+          deviceName: deviceName,
+          customName: null,
+          lastActivity: new Date(),
+          isActive: false, // Will be set to true by setActiveDevice
+          registeredAt: new Date(),
+          userAgent: req.headers['user-agent'] || ''
+        };
+
+        // Check if there's a device conflict BEFORE adding the new device
+        const activeDevice = user.devices.find(d => d.isActive);
+        
+        if (activeDevice) {
+          // Another device is active - check timing
+          const ONE_HOUR = 60 * 60 * 1000;
+          const timeSinceActiveDevice = Date.now() - new Date(activeDevice.lastActivity).getTime();
+
+          if (timeSinceActiveDevice < ONE_HOUR) {
+            // Active device was used recently - show switch confirmation
+            // Store the new device info in session for later creation
+            req.session.pendingDeviceSwitch = {
+              userId: user._id,
+              fromToken: activeDevice.deviceToken,
+              toToken: deviceToken,
+              fromDeviceName: activeDevice.customName || activeDevice.deviceName,
+              toDeviceName: deviceName,
+              newDeviceData: newDevice // Store the device data for later
+            };
+            
+            // DON'T save the user yet - device will be added when user confirms
+            
+            return res.json({ 
+              showModal: true, 
+              userId: user._id,
+              message: `You are logged in on "${activeDevice.customName || activeDevice.deviceName}". Do you want to switch to this device?`
+            });
+          } else {
+            // Active device is stale - auto-switch, proceed with device creation
+            console.log('Auto-switching from stale device');
+          }
+        }
+
+        // No conflict or auto-switching - add device to user's array
+        user.devices.push(newDevice);
+      }
+
+      // Handle device switching logic for existing devices
+      const currentDevice = user.devices.find(d => d.deviceToken === deviceToken);
+      const activeDevice = user.devices.find(d => d.isActive);
+
+      if (activeDevice && activeDevice.deviceToken !== deviceToken && !isNewDevice) {
+        // Another device is active and this is an existing device
+        const ONE_HOUR = 60 * 60 * 1000;
+        const timeSinceActiveDevice = Date.now() - new Date(activeDevice.lastActivity).getTime();
+
+        if (timeSinceActiveDevice < ONE_HOUR) {
+          // Active device was used recently - show switch confirmation
+          req.session.pendingDeviceSwitch = {
+            userId: user._id,
+            fromToken: activeDevice.deviceToken,
+            toToken: deviceToken,
+            fromDeviceName: activeDevice.customName || activeDevice.deviceName,
+            toDeviceName: currentDevice.customName || currentDevice.deviceName
+          };
+          
+          // Save user changes first (for existing device, no new device added)
+          await user.save();
+          
+          return res.json({ 
+            showModal: true, 
+            userId: user._id,
+            message: `You are logged in on "${activeDevice.customName || activeDevice.deviceName}". Do you want to switch to this device?`
+          });
+        } else {
+          // Active device is stale - auto-switch
+          console.log('Auto-switching from stale device');
+        }
+      }
+
+      // Set this device as active
+      await deviceUtils.setActiveDevice(user, deviceToken);
+
+      // Set device token cookie (1 year expiration)
+      const oneYear = 365 * 24 * 60 * 60 * 1000;
+      res.cookie('deviceToken', deviceToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production', // Only HTTPS in production
+        maxAge: oneYear,
+        sameSite: 'strict'
+      });
+
+      // Log the login activity - deviceName is now always defined
+      const userIp = getClientIp(req);
+      const userLog = new UserLog({
+        user: user._id,
+        action: 'login',
+        details: `${deviceName} - ${userIp}`
+      });
+      await userLog.save();
+
+      // Log user in
+      req.logIn(user, async (err) => {
+        if (err) {
+          return next(err);
+        }
+
+        res.json({ success: true });
+      });
+
+    } catch (error) {
+      console.error('Login error:', error);
+      res.json({ success: false, message: 'Login failed. Please try again.' });
+    }
   })(req, res, next);
 }));
 
+// app.post('/force-login', catchAsync(async (req, res) => {
+//   const { userId } = req.body;
+
+//   const user = await User.findById(userId);
+//   if (!user) {
+//     return res.status(400).json({ error: 'User not found' });
+//   }
+
+//   const userIp = getClientIp(req); // Get the user's IP address using the new function
+//   user.ipAddress = userIp; // Update the user's IP address
+//   await user.save();
+
+//   res.json({ success: true });
+// }));
+
 app.post('/force-login', catchAsync(async (req, res) => {
-  const { userId } = req.body;
+  try {
+    const { userId } = req.body;
+    
+    // Get pending device switch info from session
+    const pendingSwitch = req.session.pendingDeviceSwitch;
+    
+    if (!pendingSwitch || pendingSwitch.userId !== userId) {
+      return res.json({ success: false, message: 'Invalid device switch request.' });
+    }
 
-  const user = await User.findById(userId);
-  if (!user) {
-    return res.status(400).json({ error: 'User not found' });
+    // Find the user
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.json({ success: false, message: 'User not found.' });
+    }
+
+    // If there's new device data, add it to the user's devices
+    if (pendingSwitch.newDeviceData) {
+      user.devices.push(pendingSwitch.newDeviceData);
+    }
+
+    // Switch to the new device
+    const success = await deviceUtils.setActiveDevice(user, pendingSwitch.toToken);
+    
+    if (!success) {
+      return res.json({ success: false, message: 'Failed to switch devices.' });
+    }
+
+    // Set the device token cookie
+    const oneYear = 365 * 24 * 60 * 60 * 1000;
+    res.cookie('deviceToken', pendingSwitch.toToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: oneYear,
+      sameSite: 'strict'
+    });
+
+    // Log the device switch
+    const fromDevice = user.devices.find(d => d.deviceToken === pendingSwitch.fromToken);
+    const toDevice = user.devices.find(d => d.deviceToken === pendingSwitch.toToken);
+    
+    const userLog = new UserLog({
+      user: user._id,
+      action: 'login',
+      details: `Device switch: ${fromDevice?.deviceName || 'Unknown'} → ${toDevice?.deviceName || 'Unknown'}`
+    });
+    await userLog.save();
+
+    // LOG THE USER INTO THE SESSION - This was the missing piece!
+    req.logIn(user, (err) => {
+      if (err) {
+        console.error('Session login error after device switch:', err);
+        return res.json({ success: false, message: 'Device switched but session login failed.' });
+      }
+
+      // Clear session data
+      delete req.session.pendingDeviceSwitch;
+
+      res.json({ 
+        success: true, 
+        message: 'Device switched successfully. You are now logged in on this device.' 
+      });
+    });
+
+  } catch (error) {
+    console.error('Force login error:', error);
+    res.json({ success: false, message: 'Failed to switch devices.' });
   }
-
-  const userIp = getClientIp(req); // Get the user's IP address using the new function
-  user.ipAddress = userIp; // Update the user's IP address
-  await user.save();
-
-  res.json({ success: true });
 }));
 
 // Middleware ensuring only 1 user is poking at a scenario at a time
@@ -1107,23 +1355,39 @@ app.get('/logout', catchAsync(async(req, res) => {
   });
 }));
 
+// const checkSession = async (req, res, next) => {
+//   if (!req.isAuthenticated() || !req.user.ipAddress) {
+//     req.flash('error', 'Please sign in.');
+//     return res.redirect('/login');
+//   }
+
+//   // console.log("Check Session Middleware!")
+//   // console.log("User Object IP: ", req.user.ipAddress)
+//   // console.log("Current IP: ", getClientIp(req))
+
+//   const userIp = getClientIp(req);
+
+//   if (req.user.ipAddress !== userIp) {
+//     console.error('IP address mismatch');
+//     return handleLogout(req, res, 'You were logged out of this device and must sign back in.');
+//   }
+
+//   next();
+// };
+
 const checkSession = async (req, res, next) => {
-  if (!req.isAuthenticated() || !req.user.ipAddress) {
+  if (!req.isAuthenticated()) {
     req.flash('error', 'Please sign in.');
     return res.redirect('/login');
   }
 
-  // console.log("Check Session Middleware!")
-  // console.log("User Object IP: ", req.user.ipAddress)
-  // console.log("Current IP: ", getClientIp(req))
-
-  const userIp = getClientIp(req);
-
-  if (req.user.ipAddress !== userIp) {
-    console.error('IP address mismatch');
-    return handleLogout(req, res, 'You were logged out of this device and must sign back in.');
-  }
-
+  // TEMPORARY: Remove the ipAddress requirement for device-based auth
+  // The old code checked: !req.user.ipAddress
+  // But device auth doesn't set ipAddress anymore
+  
+  // Skip IP checking for now - device auth handles this differently
+  // TODO: Replace this middleware with checkDevice when ready
+  
   next();
 };
 
@@ -1921,7 +2185,7 @@ app.put("/admin/:userId/toggleStatus", isLoggedIn, isAdmin, validateObjectIds, c
 // USER ROUTES
 ////////////////
 
-app.get("/user", checkSession, isLoggedIn, requirePasswordUpdate, isActive, catchAsync(async (req, res) => {
+app.get("/user", isLoggedIn, deviceUtils.checkDevice, requirePasswordUpdate, isActive, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
   const limit = 10; // Projects per page
   const id = res.locals.currentUser._id;
@@ -2123,7 +2387,7 @@ app.post("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
 //   res.render("user/project/index", { projects: showProjects, userId: id.toString() });
 // }));
 
-app.get("/user/projects", checkSession, isLoggedIn, requirePasswordUpdate, isActive, catchAsync(async (req, res) => {
+app.get("/user/projects", isLoggedIn, deviceUtils.checkDevice, requirePasswordUpdate, isActive, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
   const limit = 10; // Projects per page
   const id = res.locals.currentUser._id;
@@ -2997,7 +3261,7 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, va
 }));
 
 // Project Details Page
-app.get("/user/projects/:projectId", checkSession, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { projectId } = req.params;
     const userId = req.user._id; 
 

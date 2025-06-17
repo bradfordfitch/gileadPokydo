@@ -38,11 +38,18 @@ document.addEventListener('DOMContentLoaded', () => {
         // Redirect to a protected route or handle login success
         window.location.href = '/user/projects';
       } else if (data.showModal) {
-        // Show the modal for concurrent login
+        // Show the modal for device switching
         sessionModal.show();
         confirmLoginButton.dataset.userId = data.userId;
         
         // Re-enable login button on modal show
+        loginButton.disabled = false;
+        loginButton.textContent = 'Login';
+      } else if (data.showDeviceLimitModal) {
+        // NEW: Handle device limit reached
+        showDeviceLimitModal(data);
+        
+        // Re-enable login button
         loginButton.disabled = false;
         loginButton.textContent = 'Login';
       } else {
@@ -70,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
       confirmLoginButton.disabled = true;
       confirmLoginButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...';
       
-      const userId = confirmLoginButton.dataset.userId; // Get userId from data attribute
+      const userId = confirmLoginButton.dataset.userId;
       fetch('/force-login', {
         method: 'POST',
         headers: {
@@ -82,13 +89,26 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(data => {
           if (data.success) {
             sessionModal.hide();
-            showAlert("The other device has been logged out. Please log in again for security purposes.", 'warning');
+            
+            // Updated message for device switching
+            showAlert(data.message || "Device switched successfully. You are now logged in on this device.", 'success');
             
             // Re-enable both buttons
             confirmLoginButton.disabled = false;
             confirmLoginButton.textContent = 'Log In';
             loginButton.disabled = false;
             loginButton.textContent = 'Login';
+            
+            // Redirect after successful device switch
+            setTimeout(() => {
+              window.location.href = '/user/projects';
+            }, 1500);
+          } else {
+            showAlert(data.message || "Failed to switch devices.", 'danger');
+            
+            // Re-enable confirm button on error
+            confirmLoginButton.disabled = false;
+            confirmLoginButton.textContent = 'Log In';
           }
         })
         .catch(error => {
@@ -103,6 +123,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+// NEW: Function to handle device limit modal (placeholder for Phase 2)
+function showDeviceLimitModal(data) {
+  // For now, just show an alert since Phase 2 will implement the full UI
+  showAlert('You have reached the maximum number of devices (3). Device management will be available in the next update.', 'warning');
+  
+  // Log the devices for debugging
+  console.log('User devices:', data.devices);
+  
+  // TODO: In Phase 2, this will show a modal with:
+  // - List of current devices
+  // - Option to remove a device
+  // - Email verification for device removal
+}
 
 function showAlert(message, type) {
   const alertPlaceholder = document.getElementById('alertPlaceholder');

@@ -565,6 +565,111 @@ function formatDeviceDate(date) {
   }
 }
 
+// Helper function for device-related logouts
+// Helper function for device-related logouts
+const handleDeviceLogout = (req, res, message) => {
+  // DON'T clear device token cookie - preserve device identity
+  // This allows the browser to re-login to the same device entry
+  
+  // Just log out the session
+  if (req.isAuthenticated()) {
+    req.logout((err) => {
+      if (err) console.error('Logout error:', err);
+    });
+  }
+  
+  req.flash('error', message);
+  return res.redirect('/login');
+};
+
+// Middleware to check device token and handle device verification
+const checkDevice = async (req, res, next) => {
+  // Check if user is authenticated first
+  if (!req.isAuthenticated()) {
+    req.flash('error', 'Please sign in.');
+    return res.redirect('/login');
+  }
+
+  try {
+    // Get device token from httpOnly cookie
+    const deviceToken = req.cookies.deviceToken;
+    
+    if (!deviceToken) {
+      console.log('No device token found in cookies');
+      return handleDeviceLogout(req, res, 'Please sign in again to verify your device.');
+    }
+
+    // Find user by device token
+    const user = await findUserByDeviceToken(deviceToken);
+    
+    if (!user) {
+      console.log('No user found for device token');
+      return handleDeviceLogout(req, res, 'Device not recognized. Please sign in again.');
+    }
+
+    // Verify this is the same user as the authenticated session
+    if (user._id.toString() !== req.user._id.toString()) {
+      console.log('Device token belongs to different user');
+      return handleDeviceLogout(req, res, 'Device verification failed. Please sign in again.');
+    }
+
+    // Find the specific device
+    const device = user.devices.find(d => d.deviceToken === deviceToken);
+    
+    if (!device) {
+      console.log('Device not found in user devices array');
+      return handleDeviceLogout(req, res, 'Device not found. Please sign in again.');
+    }
+
+    // Check activity timer (1 hour = 3600000 milliseconds)
+    const ONE_HOUR = 60 * 60 * 1000;
+    const timeSinceLastActivity = Date.now() - new Date(device.lastActivity).getTime();
+    
+    // If current device is not active
+    if (!device.isActive) {
+      // Check if another device became active recently (< 1 hour)
+      const activeDevice = user.devices.find(d => d.isActive);
+      
+      if (activeDevice) {
+        const timeSinceActiveDevice = Date.now() - new Date(activeDevice.lastActivity).getTime();
+        
+        if (timeSinceActiveDevice < ONE_HOUR) {
+          // Another device is active and was used recently - force logout
+          console.log('Another device is active and was used recently - logging out this device');
+          return handleDeviceLogout(req, res, 'You were logged out because another device is actively using your account.');
+        } else {
+          // Active device is stale (> 1 hour), auto-switch to this device
+          console.log('Auto-switching from stale active device');
+          await setActiveDevice(user, deviceToken);
+        }
+      } else {
+        // No active device, make this one active
+        console.log('No active device found, making this device active');
+        await setActiveDevice(user, deviceToken);
+      }
+    } else {
+      // This device is active, check if it's been too long since last activity
+      if (timeSinceLastActivity > ONE_HOUR) {
+        // Device was inactive for too long, but we'll keep it active for now
+        // This is where you could implement additional security measures
+        console.log('Device was inactive for over an hour but keeping active');
+      }
+    }
+
+    // Update device activity
+    await updateDeviceActivity(user, deviceToken);
+    
+    // Refresh user object in session with latest data
+    req.user = user;
+    
+    next();
+
+  } catch (error) {
+    console.error('Device check error:', error);
+    return handleDeviceLogout(req, res, 'Device verification failed. Please sign in again.');
+  }
+};
+
 module.exports = {
   generateDeviceToken,
   generateDeviceFingerprint,
@@ -575,5 +680,6 @@ module.exports = {
   deactivateAllDevices,
   setActiveDevice,
   updateDeviceActivity,
-  removeDevice
+  removeDevice,
+  checkDevice
 };
