@@ -22,7 +22,7 @@
         },
         action: {
             type: String,
-            enum: ['login', 'logout', 'password_change', 'project_creation', 'project_deletion', 'status_change', 'profile_update'],
+            enum: ['login', 'logout', 'password_change', 'project_creation', 'project_deletion', 'status_change', 'profile_update', 'device_swap'],
             required: true
         },
         details: {

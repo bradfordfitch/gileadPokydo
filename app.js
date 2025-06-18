@@ -1058,11 +1058,29 @@ app.post('/login', storeReturnTo, catchAsync(async (req, res, next) => {
       if (isNewDevice) {
         // Check device limit (3 devices max)
         if (deviceUtils.isDeviceLimitReached(user)) {
-          // Store user info in session for device limit modal
+          // Generate new device token and prepare device entry (for device limit scenario)
+          deviceToken = deviceUtils.generateDeviceToken();
+          const deviceFingerprint = deviceUtils.generateDeviceFingerprint(req);
+          deviceName = deviceUtils.generateDeviceName(req.headers['user-agent']);
+
+          const newDevice = {
+            deviceToken: deviceToken,
+            deviceFingerprint: deviceFingerprint,
+            deviceName: deviceName,
+            customName: null,
+            lastActivity: new Date(),
+            isActive: false,
+            registeredAt: new Date(),
+            userAgent: req.headers['user-agent'] || ''
+          };
+
+          // Store user info in session for device limit modal INCLUDING the new device data
           req.session.pendingLogin = {
             userId: user._id,
-            message: 'You have reached the maximum number of devices (3). Please remove a device to continue.'
+            message: 'You have reached the maximum number of devices (3). Please remove a device to continue.',
+            newDeviceData: newDevice // ← THIS WAS MISSING!
           };
+          
           return res.json({ 
             showDeviceLimitModal: true, 
             userId: user._id,
@@ -1074,7 +1092,7 @@ app.post('/login', storeReturnTo, catchAsync(async (req, res, next) => {
           });
         }
 
-        // Generate new device token and prepare device entry (BUT DON'T ADD YET!)
+        // If we get here, device limit not reached - continue with normal device creation
         deviceToken = deviceUtils.generateDeviceToken();
         const deviceFingerprint = deviceUtils.generateDeviceFingerprint(req);
         deviceName = deviceUtils.generateDeviceName(req.headers['user-agent']);
@@ -1283,6 +1301,226 @@ app.post('/force-login', catchAsync(async (req, res) => {
   }
 }));
 
+// 2. NEW: Request device removal + send email verification
+app.post('/request-device-removal', catchAsync(async (req, res) => {
+  const { userId, deviceIndex } = req.body;
+  
+  // Validate request
+  const pendingLogin = req.session.pendingLogin;
+  if (!pendingLogin || pendingLogin.userId !== userId) {
+    return res.json({ success: false, message: 'Invalid request' });
+  }
+  
+  const user = await User.findById(userId);
+  if (!user || !user.devices[deviceIndex]) {
+    return res.json({ success: false, message: 'Invalid device selection' });
+  }
+  
+  // Rate limiting check (max 3 codes per 15 minutes)
+  const now = Date.now();
+  const fifteenMinutes = 15 * 60 * 1000;
+  
+  if (req.session.emailCodes) {
+    const recentCodes = req.session.emailCodes.filter(code => 
+      now - code.timestamp < fifteenMinutes
+    );
+    if (recentCodes.length >= 3) {
+      return res.json({ 
+        success: false, 
+        message: 'Too many verification requests. Please wait 15 minutes.' 
+      });
+    }
+  }
+  
+  // Generate 6-digit verification code
+  const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+  
+  // Store verification data in session
+  req.session.deviceRemovalVerification = {
+    userId,
+    deviceIndex,
+    code: verificationCode,
+    expires: now + fifteenMinutes, // 15 minutes
+    pendingDeviceData: pendingLogin.newDeviceData // Store the new device info
+  };
+  
+  // Track email codes for rate limiting
+  if (!req.session.emailCodes) req.session.emailCodes = [];
+  req.session.emailCodes.push({ timestamp: now });
+  
+  // Send email with SendGrid
+  const deviceToRemove = user.devices[deviceIndex];
+  const message = {
+    to: user.email,
+    from: 'contact@pokydo.com',
+    subject: 'Device Removal Verification - New Device Login',
+    text: `Your verification code is: ${verificationCode}`,
+    html: `
+      <h2>Device Verification Required</h2>
+      <p>You're trying to log in on a new device, but you've reached your device limit (3 devices).</p>
+      <p><strong>Device to be removed:</strong> ${deviceToRemove.customName || deviceToRemove.deviceName}</p>
+      <p><strong>Your verification code is: ${verificationCode}</strong></p>
+      <p>This code expires in 15 minutes.</p>
+      <p>If you didn't request this, please secure your account immediately.</p>
+    `
+  };
+  
+  try {
+    await sgMail.send(message);
+    res.json({ 
+      success: true, 
+      message: 'Verification code sent to your email',
+      deviceName: deviceToRemove.customName || deviceToRemove.deviceName
+    });
+  } catch (error) {
+    console.error('Email send error:', error);
+    res.json({ success: false, message: 'Failed to send verification email' });
+  }
+}));
+
+// 3. NEW: Verify code and complete device swap
+// TEMPORARY DEBUG VERSION - Replace your verify-device-swap route with this:
+// ENHANCED DEBUG VERSION - Replace your verify-device-swap route:
+app.post('/verify-device-swap', catchAsync(async (req, res) => {
+  try {
+    console.log('=== VERIFY DEVICE SWAP START ===');
+    console.log('Request body:', req.body);
+    
+    const { userId, verificationCode } = req.body;
+    const verification = req.session.deviceRemovalVerification;
+    
+    console.log('Verification data exists:', !!verification);
+    
+    // Validate verification data
+    if (!verification) {
+      console.log('ERROR: No verification data in session');
+      return res.json({ success: false, message: 'No verification data found' });
+    }
+    
+    if (verification.userId !== userId) {
+      console.log('ERROR: User ID mismatch', { expected: verification.userId, received: userId });
+      return res.json({ success: false, message: 'User ID mismatch' });
+    }
+    
+    if (verification.code !== verificationCode) {
+      console.log('ERROR: Code mismatch', { expected: verification.code, received: verificationCode });
+      return res.json({ success: false, message: 'Invalid verification code' });
+    }
+    
+    if (Date.now() > verification.expires) {
+      console.log('ERROR: Code expired', { expires: verification.expires, now: Date.now() });
+      return res.json({ success: false, message: 'Verification code expired' });
+    }
+    
+    console.log('All validations passed, finding user...');
+    
+    const user = await User.findById(userId);
+    if (!user) {
+      console.log('ERROR: User not found');
+      return res.json({ success: false, message: 'User not found' });
+    }
+    
+    console.log('User found:', user.email);
+    
+    // Check if pendingDeviceData exists
+    if (!verification.pendingDeviceData) {
+      console.log('ERROR: No pendingDeviceData found');
+      return res.json({ success: false, message: 'Missing device data for new device' });
+    }
+    
+    console.log('Device data found, proceeding with removal...');
+    
+    // Remove the selected device
+    const removedDevice = user.devices[verification.deviceIndex];
+    if (!removedDevice) {
+      console.log('ERROR: Device to remove not found at index', verification.deviceIndex);
+      return res.json({ success: false, message: 'Device to remove not found' });
+    }
+    
+    console.log('Removing device:', removedDevice.deviceName);
+    user.devices.splice(verification.deviceIndex, 1);
+    
+    // Add the new device
+    const newDeviceData = verification.pendingDeviceData;
+    console.log('Adding new device:', newDeviceData.deviceName);
+    user.devices.push(newDeviceData);
+    
+    console.log('Setting active device...');
+    
+    // Set new device as active - ADD ERROR HANDLING
+    try {
+      const setActiveSuccess = await deviceUtils.setActiveDevice(user, newDeviceData.deviceToken);
+      if (!setActiveSuccess) {
+        console.log('ERROR: setActiveDevice returned false');
+        return res.json({ success: false, message: 'Failed to activate new device' });
+      }
+      console.log('Active device set successfully');
+    } catch (setActiveError) {
+      console.error('ERROR in setActiveDevice:', setActiveError);
+      return res.json({ success: false, message: 'Error setting active device: ' + setActiveError.message });
+    }
+    
+    console.log('Setting device token cookie...');
+    
+    // Set device token cookie
+    const oneYear = 365 * 24 * 60 * 60 * 1000;
+    res.cookie('deviceToken', newDeviceData.deviceToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: oneYear,
+      sameSite: 'strict'
+    });
+    
+    console.log('Creating user log...');
+    
+    // Log the device swap - ADD ERROR HANDLING
+    try {
+      const userLog = new UserLog({
+        user: user._id,
+        action: 'device_swap',
+        details: `Removed: ${removedDevice.deviceName}, Added: ${newDeviceData.deviceName}`
+      });
+      await userLog.save();
+      console.log('User log saved successfully');
+    } catch (logError) {
+      console.error('ERROR saving user log:', logError);
+      // Continue anyway - logging failure shouldn't break the flow
+    }
+    
+    console.log('Logging user in...');
+    
+    // Log user in
+    req.logIn(user, (err) => {
+      if (err) {
+        console.error('Login error after device swap:', err);
+        return res.json({ success: false, message: 'Device swapped but login failed: ' + err.message });
+      }
+      
+      console.log('Login successful, clearing session data...');
+      
+      // Clear session data
+      delete req.session.deviceRemovalVerification;
+      delete req.session.pendingLogin;
+      delete req.session.emailCodes;
+      
+      console.log('=== VERIFY DEVICE SWAP SUCCESS ===');
+      
+      res.json({ 
+        success: true, 
+        message: 'Device successfully added. You are now logged in.',
+        removedDevice: removedDevice.deviceName,
+        addedDevice: newDeviceData.deviceName
+      });
+    });
+    
+  } catch (error) {
+    console.error('=== VERIFY DEVICE SWAP ERROR ===');
+    console.error('Error details:', error);
+    console.error('Stack trace:', error.stack);
+    res.status(500).json({ success: false, message: 'Internal server error: ' + error.message });
+  }
+}));
+
 // Middleware ensuring only 1 user is poking at a scenario at a time
 const scenarioCheckout = catchAsync(async (req, res, next) => {
   const { scenarioId, projectId } = req.params;
@@ -1328,23 +1566,91 @@ const scenarioCheckout = catchAsync(async (req, res, next) => {
 
 
 
+// app.get('/logout', catchAsync(async(req, res) => {
+//   if (!req.user) {
+//     req.flash('error', 'There is no user to logout!');
+//     return res.redirect('/');
+//   }
+  
+//   const userLog = new UserLog({
+//     user: req.user._id,
+//     action: 'logout',
+//     details: req.user.ipAddress
+//   });
+  
+//   await userLog.save();
+  
+//   req.user.ipAddress = '';
+
+//   req.user.save().then(() => {
+//     req.logout((err) => {
+//       if (err) {
+//         return next(err);
+//       }
+//       req.flash('success', 'Successfully logged out');
+//       res.redirect('/');
+//     });
+//   });
+// }));
+
 app.get('/logout', catchAsync(async(req, res) => {
   if (!req.user) {
     req.flash('error', 'There is no user to logout!');
     return res.redirect('/');
   }
   
-  const userLog = new UserLog({
-    user: req.user._id,
-    action: 'logout',
-    details: req.user.ipAddress
-  });
-  
-  await userLog.save();
-  
-  req.user.ipAddress = '';
+  try {
+    // Get device token before logging out
+    const deviceToken = req.cookies.deviceToken;
+    const user = req.user;
+    
+    // Device-based logout handling
+    if (deviceToken) {
+      console.log('Manual logout - deactivating device for user:', user.email);
+      
+      // Find and deactivate the current device
+      const device = user.devices.find(d => d.deviceToken === deviceToken);
+      if (device) {
+        device.isActive = false;
+        device.lastActivity = new Date(); // Update last activity to logout time
+        
+        // Clear active device if this was the active one
+        if (user.activeDevice === deviceToken) {
+          user.activeDevice = null;
+        }
+        
+        console.log('Device deactivated:', device.deviceName);
+      } else {
+        console.log('Device not found for deactivation, deactivating all devices');
+        // Fallback: deactivate all devices if current device not found
+        await deviceUtils.deactivateAllDevices(user);
+      }
+    } else {
+      console.log('No device token found, deactivating all devices');
+      // No device token, deactivate all devices as fallback
+      await deviceUtils.deactivateAllDevices(user);
+    }
+    
+    // Create user log with device info instead of IP
+    const deviceName = deviceToken ? 
+      user.devices.find(d => d.deviceToken === deviceToken)?.deviceName || 'Unknown Device' :
+      'Unknown Device';
+      
+    const userLog = new UserLog({
+      user: user._id,
+      action: 'logout',
+      details: `Manual logout: ${deviceName}` // Updated to show device instead of IP
+    });
+    
+    await userLog.save();
+    
+    // Clear the old IP address field (legacy cleanup)
+    req.user.ipAddress = '';
 
-  req.user.save().then(() => {
+    // Save user changes
+    await req.user.save();
+    
+    // Perform logout
     req.logout((err) => {
       if (err) {
         return next(err);
@@ -1352,7 +1658,12 @@ app.get('/logout', catchAsync(async(req, res) => {
       req.flash('success', 'Successfully logged out');
       res.redirect('/');
     });
-  });
+    
+  } catch (error) {
+    console.error('Logout error:', error);
+    req.flash('error', 'Logout failed');
+    res.redirect('/');
+  }
 }));
 
 // const checkSession = async (req, res, next) => {
