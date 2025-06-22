@@ -182,7 +182,6 @@ async function findUserByDeviceToken(token) {
     // Find user with device that has the matching token
     // Using MongoDB's dot notation to search in array subdocuments
     const user = await User.findOne({ 'devices.deviceToken': token })
-      .populate('account') // Populate company info if needed
       .exec();
     
     if (!user) {
