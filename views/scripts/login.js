@@ -85,12 +85,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (confirmLoginButton) {
     confirmLoginButton.addEventListener('click', () => {
-      // Disable both buttons and show loading states
+      // Disable confirm button and add spinner
       confirmLoginButton.disabled = true;
       confirmLoginButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...';
-      
-      loginButton.disabled = true;
-      loginButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Switching...';
       
       const userId = confirmLoginButton.dataset.userId;
       fetch('/force-login', {
@@ -105,32 +102,33 @@ document.addEventListener('DOMContentLoaded', () => {
           if (data.success) {
             sessionModal.hide();
             
-            // Keep buttons disabled during redirect - don't re-enable
+            // Updated message for device switching
             showAlert(data.message || "Device switched successfully. You are now logged in on this device.", 'success');
             
-            // Redirect after successful device switch (buttons stay disabled)
+            // Re-enable both buttons
+            confirmLoginButton.disabled = false;
+            confirmLoginButton.textContent = 'Log In';
+            loginButton.disabled = true;
+            loginButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...';
+            
+            // Redirect after successful device switch
             setTimeout(() => {
               window.location.href = '/user/projects';
             }, 1500);
           } else {
-            // Only re-enable on error
             showAlert(data.message || "Failed to switch devices.", 'danger');
             
-            // Re-enable both buttons on error
+            // Re-enable confirm button on error
             confirmLoginButton.disabled = false;
             confirmLoginButton.textContent = 'Log In';
-            loginButton.disabled = false;
-            loginButton.textContent = 'Login';
           }
         })
         .catch(error => {
           console.error('Force Login Error:', error);
           
-          // Re-enable both buttons on error
+          // Re-enable confirm button on error
           confirmLoginButton.disabled = false;
           confirmLoginButton.textContent = 'Log In';
-          loginButton.disabled = false;
-          loginButton.textContent = 'Login';
           
           showAlert("An error occurred. Please try again.", 'danger');
         });
@@ -154,6 +152,10 @@ document.addEventListener('DOMContentLoaded', () => {
       button.disabled = true;
       button.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Verifying...';
       
+      // Also disable the main login button during verification
+      loginButton.disabled = true;
+      loginButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...';
+      
       fetch('/verify-device-swap', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -162,29 +164,60 @@ document.addEventListener('DOMContentLoaded', () => {
           verificationCode: code 
         })
       })
-      .then(response => response.json())
+      .then(response => {
+        console.log('Response status:', response.status);
+        console.log('Response headers:', response.headers.get('content-type'));
+        
+        // Check if response is actually JSON
+        if (!response.ok) {
+          return response.text().then(text => {
+            console.error('Server error response:', text);
+            throw new Error(`Server error: ${response.status}`);
+          });
+        }
+        
+        if (!response.headers.get('content-type')?.includes('application/json')) {
+          return response.text().then(text => {
+            console.error('Non-JSON response:', text);
+            throw new Error('Server returned non-JSON response');
+          });
+        }
+        
+        return response.json();
+      })
       .then(data => {
         if (data.success) {
           if (deviceLimitModal) {
             deviceLimitModal.hide();
           }
+          
+          // Keep verification button disabled during redirect - don't re-enable
           showAlert(`Device "${data.addedDevice}" added successfully!`, 'success');
           
-          // Redirect after success
+          // Redirect after success (button stays disabled)
           setTimeout(() => {
             window.location.href = '/user/projects';
           }, 2000);
         } else {
+          // Only re-enable on error
           showAlert(data.message || 'Invalid verification code', 'danger');
           button.disabled = false;
           button.textContent = 'Verify & Login';
+          
+          // Re-enable main login button on error
+          loginButton.disabled = false;
+          loginButton.textContent = 'Login';
         }
       })
       .catch(error => {
         console.error('Verification error:', error);
         showAlert('An error occurred. Please try again.', 'danger');
+        
+        // Re-enable both buttons on error
         button.disabled = false;
         button.textContent = 'Verify & Login';
+        loginButton.disabled = false;
+        loginButton.textContent = 'Login';
       });
     });
   }

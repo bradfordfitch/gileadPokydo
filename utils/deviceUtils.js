@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { UAParser } = require('ua-parser-js');
 const { User } = require('../models/user'); // Import User model
+const sgMail = require('@sendgrid/mail');
 
 /**
  * Generates a cryptographically secure device token
@@ -670,6 +671,124 @@ const checkDevice = async (req, res, next) => {
   }
 };
 
+async function sendNewDeviceNotification(user, newDevice, userIp) {
+  try {
+    const message = {
+      to: user.email,
+      from: 'contact@pokydo.com',
+      subject: 'New Device Added to Your Account',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">New Device Added to Your Account</h2>
+          
+          <p>Hello ${user.firstName},</p>
+          
+          <p>A new device has been added to your Pokydo account:</p>
+          
+          <div style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; margin: 20px 0;">
+            <strong>Device Details:</strong><br>
+            <strong>Device:</strong> ${newDevice.deviceName}<br>
+            <strong>IP Address:</strong> ${userIp}<br>
+            <strong>Time:</strong> ${new Date().toLocaleString()}<br>
+          </div>
+          
+          <p><strong>Was this you?</strong></p>
+          <ul>
+            <li>If this was you, no action is needed.</li>
+            <li>If this wasn't you, please contact support immediately and change your password.</li>
+          </ul>
+          
+          <p>You can manage your devices by logging into your account and visiting your device settings.</p>
+          
+          <hr style="margin: 30px 0;">
+          <p style="color: #666; font-size: 14px;">
+            This email was sent because a new device was added to your Pokydo account. 
+            If you didn't make this change, please contact support immediately.
+          </p>
+        </div>
+      `,
+      text: `
+        New Device Added to Your Account
+        
+        Hello ${user.firstName},
+        
+        A new device has been added to your Pokydo account:
+        
+        Device: ${newDevice.deviceName}
+        IP Address: ${userIp}
+        Time: ${new Date().toLocaleString()}
+        
+        If this was you, no action is needed. If this wasn't you, please contact support immediately and change your password.
+      `
+    };
+
+    await sgMail.send(message);
+    console.log('New device notification sent to:', user.email);
+  } catch (error) {
+    console.error('Failed to send new device notification:', error);
+  }
+}
+
+async function sendDeviceSwitchNotification(user, fromDevice, toDevice, userIp) {
+  try {
+    const message = {
+      to: user.email,
+      from: 'contact@pokydo.com',
+      subject: 'Device Switch on Your Account',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">Device Switch Detected</h2>
+          
+          <p>Hello ${user.firstName},</p>
+          
+          <p>Your account was accessed from a different device:</p>
+          
+          <div style="background-color: #fff3cd; padding: 15px; border-radius: 5px; margin: 20px 0; border-left: 4px solid #ffc107;">
+            <strong>Device Switch Details:</strong><br>
+            <strong>From:</strong> ${fromDevice?.deviceName || 'Unknown Device'}<br>
+            <strong>To:</strong> ${toDevice?.deviceName || 'Unknown Device'}<br>
+            <strong>IP Address:</strong> ${userIp}<br>
+            <strong>Time:</strong> ${new Date().toLocaleString()}
+          </div>
+          
+          <p><strong>Was this you?</strong></p>
+          <ul>
+            <li>If this was you switching devices, no action is needed.</li>
+            <li>If this wasn't you, please contact support immediately and change your password.</li>
+          </ul>
+          
+          <p>For your security, you can only be logged in on one device at a time. Your previous device has been automatically logged out.</p>
+          
+          <hr style="margin: 30px 0;">
+          <p style="color: #666; font-size: 14px;">
+            This email was sent because your account was accessed from a different device. 
+            If you didn't make this change, please contact support immediately.
+          </p>
+        </div>
+      `,
+      text: `
+        Device Switch Detected
+        
+        Hello ${user.firstName},
+        
+        Your account was accessed from a different device:
+        
+        From: ${fromDevice?.deviceName || 'Unknown Device'}
+        To: ${toDevice?.deviceName || 'Unknown Device'}
+        IP Address: ${userIp}
+        Time: ${new Date().toLocaleString()}
+        
+        If this was you switching devices, no action is needed. If this wasn't you, please contact support immediately.
+      `
+    };
+
+    await sgMail.send(message);
+    console.log('Device switch notification sent to:', user.email);
+  } catch (error) {
+    console.error('Failed to send device switch notification:', error);
+  }
+}
+
 module.exports = {
   generateDeviceToken,
   generateDeviceFingerprint,
@@ -681,5 +800,7 @@ module.exports = {
   setActiveDevice,
   updateDeviceActivity,
   removeDevice,
-  checkDevice
+  checkDevice,
+  sendDeviceSwitchNotification,
+  sendNewDeviceNotification
 };
