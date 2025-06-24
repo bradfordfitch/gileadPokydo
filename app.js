@@ -1535,7 +1535,7 @@ const handleLogout = (req, res, message) => {
 };
 
 // Boots someone out of a scenario if they are currently checked out
-app.post('/force-checkout/:projectId/:scenarioId', deviceUtils.checkDevice, isLoggedIn, validateObjectIds, catchAsync(async (req, res) => {
+app.post('/force-checkout/:projectId/:scenarioId', isLoggedIn, deviceUtils.checkDevice, validateObjectIds, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   try {
@@ -1863,7 +1863,7 @@ app.get("/privacyPolicy", (req, res) => {
 //   res.render('admin/index', { users, companies });
 // }));
 
-app.get("/admin", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   const users = await User.find({})
     .populate({
       path: 'account',
@@ -1888,7 +1888,7 @@ app.get("/admin", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async
   res.render('admin/users', { users, companies, userCountByCompany });
 }));
 
-app.get("/admin/users", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/users", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   const users = await User.find({})
     .populate({
       path: 'account',
@@ -1916,7 +1916,7 @@ app.get("/admin/users", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync
   res.render('admin/users', { users, companies, userCountByCompany });
 }));
 
-app.get("/admin/accounts", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/accounts", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   const accounts = await Company.find({}).populate('assumptions').populate('projects');
 
   res.render('admin/accounts', { accounts });
@@ -2009,7 +2009,7 @@ app.delete("/user/owner/:userId", isLoggedIn, isOwner, validateObjectIds, catchA
 }));
 
 // New User Page
-app.get("/admin/newAccount", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/newAccount", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
 
  
  res.render('admin/newAccount');
@@ -2140,7 +2140,7 @@ app.post("/admin/newAccount", isLoggedIn, isAdmin, catchAsync(async (req, res) =
 //   res.redirect('/admin/accounts');
 // }));
 
-app.get("/admin/account/:accountId", deviceUtils.checkDevice, isLoggedIn, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
+app.get("/admin/account/:accountId", isLoggedIn, deviceUtils.checkDevice, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
   const { accountId } = req.params;
   const account = await Company.findById(accountId)
  
@@ -2171,7 +2171,7 @@ app.put("/admin/account/:accountId", isLoggedIn, isAdmin, validateObjectIds, cat
 }))
 
 // New User Page
-app.get("/admin/newUser", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/newUser", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   //  // Fetch all users
   //  const users = await User.find({});
 
@@ -2187,7 +2187,7 @@ app.get("/admin/newUser", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsy
 }))
 
 // Edit User Page
-app.get("/admin/editUser/:userId", deviceUtils.checkDevice, isLoggedIn, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
+app.get("/admin/editUser/:userId", isLoggedIn, deviceUtils.checkDevice, isAdmin, validateObjectIds, catchAsync(async (req, res) => {
   const { userId } = req.params;
   const user = await User.findById(userId)
   const accounts = await Company.find({})
@@ -2351,7 +2351,7 @@ app.get("/user", isLoggedIn, deviceUtils.checkDevice, requirePasswordUpdate, isA
   });
 }));
 
-app.get("/user/settings", deviceUtils.checkDevice, isLoggedIn, isActive, catchAsync(async (req, res) => {
+app.get("/user/settings", isLoggedIn, deviceUtils.checkDevice, isActive, catchAsync(async (req, res) => {
   const id = res.locals.currentUser._id; // or req.user._id
   const user = await User.findById(id).populate("account");
 
@@ -2553,7 +2553,7 @@ app.get("/user/projects", isLoggedIn, deviceUtils.checkDevice, requirePasswordUp
   });
 }));
 
-app.get("/user/projects/construction", deviceUtils.checkDevice, isLoggedIn, isActive, catchAsync(async (req, res) => {
+app.get("/user/projects/construction", isLoggedIn, deviceUtils.checkDevice, isActive, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
   const limit = 10; // Projects per page
   const id = res.locals.currentUser._id;
@@ -2604,7 +2604,7 @@ app.get("/user/projects/construction", deviceUtils.checkDevice, isLoggedIn, isAc
   });
 }));
 
-app.get("/user/projects/completed", deviceUtils.checkDevice, isLoggedIn, isActive, catchAsync(async (req, res) => {
+app.get("/user/projects/completed", isLoggedIn, deviceUtils.checkDevice, isActive, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
   const limit = 10; // Projects per page
   const id = res.locals.currentUser._id;
@@ -2657,7 +2657,7 @@ app.get("/user/projects/completed", deviceUtils.checkDevice, isLoggedIn, isActiv
 
 
 
-app.get("/user/projects/:projectId/getUserDetails", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/getUserDetails", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
 
   try {
@@ -2691,7 +2691,7 @@ app.get("/user/projects/:projectId/getUserDetails", deviceUtils.checkDevice, isL
   }
 }));
 
-app.put("/user/projects/:projectId/updateProjectAccess", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/updateProjectAccess", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
   const { userIds = [] } = req.body; // Extract userIds from req.body, default to an empty array if not present
 
@@ -2734,7 +2734,7 @@ app.put("/user/projects/:projectId/updateProjectAccess", deviceUtils.checkDevice
   res.redirect("/user/projects");
 }));
 
-app.put("/user/projects/:projectId/updateStatus", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId/updateStatus", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log(req.body.phase)
 
   const { projectId } = req.params;
@@ -2748,7 +2748,7 @@ app.put("/user/projects/:projectId/updateStatus", deviceUtils.checkDevice, isLog
 }));
 
 // New Project Page
-app.get("/user/projects/new", deviceUtils.checkDevice, isLoggedIn, isActive, catchAsync(async (req, res) => {
+app.get("/user/projects/new", isLoggedIn, deviceUtils.checkDevice, isActive, catchAsync(async (req, res) => {
   const id = res.locals.currentUser._id;
 
   // Find the user and set up project filter based on ownership
@@ -2782,7 +2782,7 @@ app.get("/user/projects/new", deviceUtils.checkDevice, isLoggedIn, isActive, cat
 
 
 // Create new project
-app.post("/user/projects", deviceUtils.checkDevice, isLoggedIn, isActive, checkProjectCap, validateProject, catchAsync(async (req, res) => {
+app.post("/user/projects", isLoggedIn, deviceUtils.checkDevice, isActive, checkProjectCap, validateProject, catchAsync(async (req, res) => {
   if(!req.body.project) throw new ExpressError('Invalid project', 400);
 
   // Check if datePlanning is in the past
@@ -2835,7 +2835,7 @@ app.post("/user/projects", deviceUtils.checkDevice, isLoggedIn, isActive, checkP
 }));
 
 // Edit a project
-app.get("/user/projects/:projectId/edit", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/edit", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   try {
     const { projectId } = req.params;
     const project = await Project.findById(projectId)
@@ -2875,7 +2875,7 @@ app.get("/user/projects/:projectId/edit", deviceUtils.checkDevice, isLoggedIn, v
 }));
 
 // Update a Project
-app.put("/user/projects/:projectId", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, validateProject, catchAsync(async (req, res) => {
+app.put("/user/projects/:projectId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, validateProject, catchAsync(async (req, res) => {
   if(!req.body.project) throw new ExpressError('Invalid project', 400);
   const { projectId } = req.params;
   const project = await Project.findById(projectId)
@@ -3416,7 +3416,7 @@ app.get("/user/projects/:projectId", isLoggedIn, deviceUtils.checkDevice, valida
     });
 }));
 
-app.get("/user/projects/:projectId/sideBySide", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/sideBySide", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId } = req.params;
 
   const project = await Project.findById(projectId)
@@ -4042,7 +4042,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/updateScenarioName", is
 
 // Define Input
 // HEAD
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
 
     console.log("HIT GET HEADCOUNT")
@@ -4851,7 +4851,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/special
 }));
 
 // ASSUMPTIONS via Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
     // console.log("HIT THE GET ROUTE FOR ASSUMPTIONS")
     // console.log("**********************")
     const { projectId, scenarioId } = req.params;
@@ -4974,7 +4974,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
     });
 }));
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/new", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   // console.log("Hit route")
   
@@ -5234,7 +5234,7 @@ app.put("/api/projects/:projectId/scenarios/:scenarioId/spaces/toggleBulk", isLo
 }));
 
 // Seat Allocation for Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
 
     const project = await Project.findById(projectId);
@@ -7055,7 +7055,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions/
 ));
 
 // Get Program Page for Headcount Route
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   console.log("Hit Headcount Program")
   const { projectId, scenarioId } = req.params;
 
@@ -7444,7 +7444,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", dev
    
 }));
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit get seats info")
   
   const { projectId, scenarioId } = req.params;
@@ -7553,7 +7553,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/saveTotalCost", isLogge
   res.json({ success: true });
 }))
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   const project = await Project.findById(projectId);
   if(!project) {
@@ -7897,7 +7897,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", deviceUt
 }));
 
 // Seat Allocation for Headcount Route BY DEPARTMENT
-app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/seatsByGroup", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
   
   const project = await Project.findById(projectId);
@@ -8593,7 +8593,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", i
 }));
 
 // AREA
-app.get("/user/projects/:projectId/scenarios/:scenarioId/area", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/area", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
   // console.log("*****************")
   // console.log("*****************")
   // console.log("*****************")
@@ -9702,7 +9702,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpacesSpeci
 }));
 
 // ASSUMPTIONS
-app.get("/user/assumptions/default/:unit", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, catchAsync(async (req, res) => {
+app.get("/user/assumptions/default/:unit", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, catchAsync(async (req, res) => {
   // console.log("Hit default assumptions")
   const { unit } = req.params;
   const userId = req.user._id; 
@@ -10478,7 +10478,7 @@ app.put("/user/assumptions/presets/:scenarioId", isLoggedIn, validateObjectIds, 
 // }));
 
 // Admin Hub for the Presets Used in AI Interviews
-app.get("/admin/interview/presets", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/interview/presets", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   // Find the interview preset project
   const interviewProject = await Project.findOne({ isInterviewPreset: true }).populate('scenarios');
 
@@ -10517,7 +10517,7 @@ app.get("/admin/interview/presets", deviceUtils.checkDevice, isLoggedIn, isAdmin
 }));
 
 // New Interview Preset
-app.post("/admin/interview/presets/new", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.post("/admin/interview/presets/new", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   if(!req.body.unitOfMeasurement) throw new ExpressError('Invalid unit of measurement', 400);   
   if(!req.body.presetName) throw new ExpressError('Invalid preset name', 400);  
   
@@ -10578,7 +10578,7 @@ app.post("/admin/interview/presets/new", deviceUtils.checkDevice, isLoggedIn, is
 }));
 
 // Preset Hub
-app.get("/user/assumptions/presets", deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/assumptions/presets", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
   const limit = 20; // Presets per page
   const userId = req.user._id;
@@ -10630,7 +10630,7 @@ app.get("/user/assumptions/presets", deviceUtils.checkDevice, isLoggedIn, catchA
 }));
 
 // Search Preset API
-app.get("/api/user/assumptions/presets/search", deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.get("/api/user/assumptions/presets/search", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   const { q } = req.query; // Search query
   const userId = req.user._id;
 
@@ -10667,7 +10667,7 @@ app.get("/api/user/assumptions/presets/search", deviceUtils.checkDevice, isLogge
 }));
 
 // Search Preset by Specific Unit of Measurement
-app.get("/api/user/assumptions/presets/search/:unit", deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.get("/api/user/assumptions/presets/search/:unit", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   console.log("Hit search presets by unit of measurement")
   const { q } = req.query; // Search query
   const userId = req.user._id;
@@ -10698,7 +10698,8 @@ app.get("/api/user/assumptions/presets/search/:unit", deviceUtils.checkDevice, i
   const filteredPresets = allPresets.filter(preset => 
     preset.designAssumptions.unitOfMeasurement === unitOfMeasurement 
     && 
-    (preset.name.toLowerCase().includes(searchTerm) || preset.category.toLowerCase().includes(searchTerm))
+    (preset.name.toLowerCase().includes(searchTerm) || 
+    (preset.category?.toLowerCase().includes(searchTerm) || false))
   );
 
   // Map to the format needed for frontend
@@ -10711,7 +10712,7 @@ app.get("/api/user/assumptions/presets/search/:unit", deviceUtils.checkDevice, i
   res.json(searchResults);
 }))
 
-app.get("/user/assumptions/presets/new", deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.get("/user/assumptions/presets/new", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   const user = await User.findById(req.user._id).populate("account");
 
   const account = await Company.findById(user.account._id).populate({
@@ -10770,7 +10771,7 @@ app.get("/user/assumptions/presets/new", deviceUtils.checkDevice, isLoggedIn, ca
   });
 }));
 
-app.post("/user/assumptions/presets/newCustomPreset", deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.post("/user/assumptions/presets/newCustomPreset", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   console.log("Hit new custom preset")
   console.log(req.body)
 
@@ -10978,7 +10979,7 @@ app.post("/user/assumptions/presets/newCustomPreset", deviceUtils.checkDevice, i
   // res.redirect(`/user/assumptions/presets`);
 }))
 
-app.post("/user/assumptions/presets/spaceLibrary/upload", deviceUtils.checkDevice, isLoggedIn, fileStorage.single('spaceLibraryFile'), catchAsync(async (req, res) => {
+app.post("/user/assumptions/presets/spaceLibrary/upload", isLoggedIn, deviceUtils.checkDevice, fileStorage.single('spaceLibraryFile'), catchAsync(async (req, res) => {
   console.log("Processing space library upload");
   
   // Check if file was uploaded
@@ -11048,7 +11049,7 @@ app.post("/user/assumptions/presets/spaceLibrary/upload", deviceUtils.checkDevic
 }));
 
 // Details - Preset Page
-app.get("/user/assumptions/presets/:scenarioId", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/assumptions/presets/:scenarioId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const highlightSpace = req.query.highlightSpace
   const { scenarioId } = req.params;
 
@@ -11766,7 +11767,7 @@ app.get("/searchProjects", isLoggedIn, catchAsync(async (req, res) => {
 }));
 
 // GET Specific Space Details
-app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId, spaceId } = req.params;
   let program;
   if (req.query.program) {
@@ -11949,7 +11950,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/newAtt
 }));
 
 // New Attribute Page
-app.get("/user/projects/:projectId/scenarios/:scenarioId/components/new", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/components/new", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId } = req.params;
 
   const project = await Project.findById(projectId)
@@ -12128,7 +12129,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId
 }));
 
 // Component Edit Page
-app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId/scenarios/:scenarioId/components/:componentId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { projectId, scenarioId, componentId } = req.params;
 
   const project = await Project.findById(projectId)
@@ -16776,7 +16777,7 @@ app.post('/poky/spreadsheet/upload', isLoggedIn, isAdmin, fileStorage.single('fi
 // New Advanced Seating Logic
 /////////////////////////////
 
-app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   if (!req.body.categories || !req.body.planningShowUp) {
     return res.json({ status: "error", message: "Body not valid" });
   }
@@ -16917,7 +16918,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", deviceUtils.check
   res.json({status: "success"})
 }))
 
-app.put('/api/scenarios/:scenarioId/updateAllocationTypes', deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.put('/api/scenarios/:scenarioId/updateAllocationTypes', isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { scenarioId } = req.params;
     const { changes } = req.body;
     
@@ -16988,7 +16989,7 @@ app.put('/api/scenarios/:scenarioId/updateAllocationTypes', deviceUtils.checkDev
 );
 
 // Update space compositions (for workpoint allocation)
-app.put('/api/scenarios/:scenarioId/updateCompositions', deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.put('/api/scenarios/:scenarioId/updateCompositions', isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { scenarioId } = req.params;
     const { category, compositions } = req.body;
     
@@ -17064,7 +17065,7 @@ app.put('/api/scenarios/:scenarioId/updateCompositions', deviceUtils.checkDevice
 );
 
 // Export Assumptions (Vocon ask)
-app.get('/user/projects/:projectId/scenarios/:scenarioId/export-assumptions', deviceUtils.checkDevice, isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get('/user/projects/:projectId/scenarios/:scenarioId/export-assumptions', isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   try {
     console.log("Hit export assumptions endpoint");
 
@@ -17109,7 +17110,7 @@ app.get('/user/projects/:projectId/scenarios/:scenarioId/export-assumptions', de
 //     }
 // }));
 
-app.get("/admin/knowledge", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/knowledge", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   try {
       const page = parseInt(req.query.page) || 1;
       const limit = 20; // Items per page
@@ -17148,7 +17149,7 @@ app.get("/admin/knowledge", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchA
   }
 }));
 
-app.get("/admin/knowledge/new", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/knowledge/new", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   // Get all knowledge items
   const allKnowledgeItems = await KnowledgeItem.find({}).sort({ title: 1 });
   
@@ -17180,7 +17181,7 @@ app.get("/admin/knowledge/new", deviceUtils.checkDevice, isLoggedIn, isAdmin, ca
 
 // Update this section in your app.js file where the POST route handler is defined
 
-app.post('/admin/knowledge', deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.post('/admin/knowledge', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   console.log("Hit create knowledge item");
   console.log(req.body);
   
@@ -17300,7 +17301,7 @@ app.post('/admin/knowledge', deviceUtils.checkDevice, isLoggedIn, isAdmin, catch
   res.redirect('/admin/knowledge');
 }));
 
-app.get("/admin/knowledge/:id/edit", deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get("/admin/knowledge/:id/edit", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   // Get the knowledge item to edit
   const knowledgeItem = await KnowledgeItem.findById(req.params.id);
   if (!knowledgeItem) {
@@ -17338,7 +17339,7 @@ app.get("/admin/knowledge/:id/edit", deviceUtils.checkDevice, isLoggedIn, isAdmi
 }));
 
 // PUT route to update knowledge item
-app.put('/admin/knowledge/:id', deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.put('/admin/knowledge/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
     console.log("Hit update knowledge item");
     console.log(req.body);
 
@@ -17503,7 +17504,7 @@ app.put('/admin/knowledge/:id', deviceUtils.checkDevice, isLoggedIn, isAdmin, ca
     res.redirect('/admin/knowledge');
 }));
 
-app.delete('/admin/knowledge/:id', deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.delete('/admin/knowledge/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   const { id } = req.params;
   
   // Find the knowledge item and verify it exists
@@ -17524,7 +17525,7 @@ app.delete('/admin/knowledge/:id', deviceUtils.checkDevice, isLoggedIn, isAdmin,
 }));
 
 // Definition Search
-app.get('/api/knowledge/definitions/text-search', deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.get('/api/knowledge/definitions/text-search', isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   try {
     console.log("Hit definition text search");
 
@@ -17623,7 +17624,7 @@ app.get('/api/knowledge/definitions/text-search', deviceUtils.checkDevice, isLog
   }
 }));
 
-app.post('/api/knowledge/definitions/vector-search', deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.post('/api/knowledge/definitions/vector-search', isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   try {
     const { query, limit = 10, pageId } = req.body;
     
@@ -17648,7 +17649,7 @@ app.post('/api/knowledge/definitions/vector-search', deviceUtils.checkDevice, is
 }));
 
 // Get definitions for a specific pageId
-app.get('/api/knowledge/definitions/:pageId', deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.get('/api/knowledge/definitions/:pageId', isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
     try {
         const { pageId } = req.params;
         
@@ -17680,7 +17681,7 @@ app.get('/api/knowledge/definitions/:pageId', deviceUtils.checkDevice, isLoggedI
 // Regular text-based search for knowledge items
 // Text search API
 // Updated text search API
-app.get('/api/knowledge/text-search', deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.get('/api/knowledge/text-search', isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   try {
     const { query, pageId } = req.query;
     
@@ -17777,7 +17778,7 @@ app.get('/api/knowledge/text-search', deviceUtils.checkDevice, isLoggedIn, catch
   }
 }));
 
-app.get('/api/knowledge/item/:id', deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.get('/api/knowledge/item/:id', isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   try {
     const { id } = req.params;
     
@@ -17802,7 +17803,7 @@ app.get('/api/knowledge/item/:id', deviceUtils.checkDevice, isLoggedIn, catchAsy
 
 // Vector search API
 // Vector search API endpoint
-app.post('/api/knowledge/vector-search', deviceUtils.checkDevice, isLoggedIn, catchAsync(async (req, res) => {
+app.post('/api/knowledge/vector-search', isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   try {
     const { query, limit = 10, pageId } = req.body;
     
@@ -17830,7 +17831,7 @@ app.post('/api/knowledge/vector-search', deviceUtils.checkDevice, isLoggedIn, ca
 
 /////////////////////////////
 
-app.get('/admin/bugLogs', deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get('/admin/bugLogs', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = 25;
@@ -17858,7 +17859,7 @@ app.get('/admin/bugLogs', deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsy
   }
 }));
 
-app.delete('/admin/bugLogs/cleanup', deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.delete('/admin/bugLogs/cleanup', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   try {
     const oneMonthAgo = new Date();
     oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
@@ -17880,7 +17881,7 @@ app.delete('/admin/bugLogs/cleanup', deviceUtils.checkDevice, isLoggedIn, isAdmi
   }
 }));
 
-app.get('/admin/blockedIPs', deviceUtils.checkDevice, isLoggedIn, isAdmin, catchAsync(async (req, res) => {
+app.get('/admin/blockedIPs', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = 25;

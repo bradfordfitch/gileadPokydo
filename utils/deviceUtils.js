@@ -584,12 +584,6 @@ const handleDeviceLogout = (req, res, message) => {
 
 // Middleware to check device token and handle device verification
 const checkDevice = async (req, res, next) => {
-  // Check if user is authenticated first
-  if (!req.isAuthenticated()) {
-    req.flash('error', 'Please sign in.');
-    return res.redirect('/login');
-  }
-
   try {
     // Get device token from httpOnly cookie
     const deviceToken = req.cookies.deviceToken;
