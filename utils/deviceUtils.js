@@ -682,7 +682,6 @@ async function sendNewDeviceNotification(user, newDevice, userIp) {
             <strong>Device Details:</strong><br>
             <strong>Device:</strong> ${newDevice.deviceName}<br>
             <strong>IP Address:</strong> ${userIp}<br>
-            <strong>Time:</strong> ${new Date().toLocaleString()}<br>
           </div>
           
           <p><strong>Was this you?</strong></p>
@@ -709,7 +708,6 @@ async function sendNewDeviceNotification(user, newDevice, userIp) {
         
         Device: ${newDevice.deviceName}
         IP Address: ${userIp}
-        Time: ${new Date().toLocaleString()}
         
         If this was you, no action is needed. If this wasn't you, please contact support immediately and change your password.
       `

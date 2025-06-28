@@ -590,7 +590,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                   </div>
                                                 <% } %>
                                                 
-                                                <a data-bs-toggle="tooltip" title="View Space Details" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= space._id %>" style="text-decoration: none" class="badge text-bg-secondary">View</a>
+                                                <a data-bs-toggle="tooltip" title="Edit Space" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= space._id %>" style="text-decoration: none" class="badge text-bg-secondary">Edit</a>
                                                 
                                                   <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
                                                   <span class="badge btn text-bg-danger removeSpace" data-space-id="<%= space._id %>" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
@@ -674,7 +674,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
                                                   </div>
                                                 <% } %>
                                                 
-                                                <a data-bs-toggle="tooltip" data-bs-placement="bottom" title="View Space Details" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= space._id %>" style="text-decoration: none" class="badge text-bg-secondary">View</a>
+                                                <a data-bs-toggle="tooltip" data-bs-placement="bottom" title="Edit Space" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= space._id %>" style="text-decoration: none" class="badge text-bg-secondary">Edit</a>
                                                 
                                                   <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
                                                   <span class="badge btn text-bg-danger removeSpace" data-space-id="<%= space._id %>" data-bs-placement="bottom" data-bs-toggle="tooltip" title="Turn off space">Remove</span>
