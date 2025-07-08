@@ -3691,8 +3691,9 @@ app.post("/user/projects/:projectId", isLoggedIn, validateObjectIds, verifyUser,
   // console.log(defaultAssumption)
 
   const { scenario } = req.body;
-  console.log("Scenario from body: ")
-  console.log(scenario)
+  // console.log("Body:", req.body)
+  // console.log("Scenario from body: ")
+  // console.log(scenario)
   scenario.originalAssumptions = "";
 
   const { source, id } = scenarios.grabScenarioAssumptions(req.body.assumptions);
@@ -9879,7 +9880,7 @@ app.get("/user/assumptions/default/:unit", isLoggedIn, deviceUtils.checkDevice, 
 
   // console.log(masterScenario.categoryOrder)
 
-  const isAdminAccessingInterviewPreset = req.user.admin === true && project.isInterviewPreset === true;
+  // const isAdminAccessingInterviewPreset = false;
 
   // Render the assumptions EJS template and pass the spaces, project, and scenario to it
   res.render("user/assumptions", {
@@ -9919,7 +9920,7 @@ app.get("/user/assumptions/default/:unit", isLoggedIn, deviceUtils.checkDevice, 
     meetingRoomCompositionTotal,
     missingOpenCollabData,
     openCollabCompositionTotal,
-    isAdminAccessingInterviewPreset
+    isAdminAccessingInterviewPreset: false
   });
 }));
 
@@ -10595,6 +10596,8 @@ app.get("/user/assumptions/presets", isLoggedIn, deviceUtils.checkDevice, catchA
   });
 
   const allPresets = account.assumptions.scenarios;
+  const sfPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Feet' && preset.master !== true);
+  const smPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Meters' && preset.master !== true);
 
   const defaults = allPresets.filter(preset => preset.master === true)
 
@@ -10618,6 +10621,8 @@ app.get("/user/assumptions/presets", isLoggedIn, deviceUtils.checkDevice, catchA
       }
   });
 
+
+
   res.render("user/presets/index", {
       presets: paginatedPresets,
       defaults,
@@ -10625,8 +10630,33 @@ app.get("/user/assumptions/presets", isLoggedIn, deviceUtils.checkDevice, catchA
       currentPage: parseInt(page),
       totalPages,
       projectId: account.assumptions._id,
-      isInterviewPresets: false
+      isInterviewPresets: false,
+      sfPresets,
+      smPresets
   });
+}));
+
+// Grab Presets API
+app.get("/user/assumptions/grabPresets", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
+  const userId = req.user._id;
+
+  // console.log("hit presets");
+
+  const user = await User.findById(userId).populate("account");
+
+  const account = await Company.findById(user.account._id).populate({
+      path: 'assumptions',
+      populate: {
+        path: 'scenarios'
+      }
+  });
+
+  const allPresets = account.assumptions.scenarios;
+
+  const sfPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Feet');
+  const smPresets = allPresets.filter(preset => preset.designAssumptions.unitOfMeasurement === 'Square Meters');
+
+  res.json({ sfPresets, smPresets });
 }));
 
 // Search Preset API
@@ -11341,6 +11371,9 @@ app.post("/user/assumptions/presets/new", isLoggedIn, catchAsync(async (req, res
   if(!req.body.unitOfMeasurement) throw new ExpressError('Invalid unit of measurement', 400);   
   if(!req.body.presetName) throw new ExpressError('Invalid preset name', 400);  
   const userId = req.user._id; 
+
+  console.log("Body: ", req.body)
+
   const unitOfMeasurement = req.body.unitOfMeasurement;
 
   const user = await User.findById(userId).populate("account")
@@ -11354,6 +11387,21 @@ app.post("/user/assumptions/presets/new", isLoggedIn, catchAsync(async (req, res
   // Package assumptions (scenarios) in allAssumptions 
   const accountAssumptions = account.assumptions
 
+  if (!accountAssumptions) {
+    return res.status(404).send("Account assumptions nct not found for the current user/company.");
+  }
+
+  const assumptions = req.body.assumptions;
+
+  let masterScenario;
+
+  if (assumptions === "default") {
+    // Find the master scenario related to the unit of measurement within the user's master project
+    masterScenario = accountAssumptions.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
+  } else {
+    masterScenario = await Scenario.findById(assumptions);
+  }
+
 
   // const defaultProject = await Project.findOne({
   //   master: true,
@@ -11363,15 +11411,11 @@ app.post("/user/assumptions/presets/new", isLoggedIn, catchAsync(async (req, res
   //   populate: { path: 'spaces' } // Assuming you want to populate spaces of each scenario, adjust as necessary
   // });
 
-  if (!accountAssumptions) {
-    return res.status(404).send("Account assumptions nct not found for the current user/company.");
-  }
+ 
 
-  // Find the master scenario related to the unit of measurement within the user's master project
-  const masterScenario = accountAssumptions.scenarios.find(scenario => scenario.master === true && scenario.designAssumptions.unitOfMeasurement === unitOfMeasurement);
 
   if (!masterScenario) {
-    throw new Error('No default scenario found for the given unit of measurement.');
+    throw new Error('Scenario to copy not found');
   }
 
   // Scenario
@@ -11574,7 +11618,7 @@ app.delete("/user/assumptions/presets/:scenarioId", isLoggedIn, validateObjectId
   res.redirect("/user/assumptions/presets");
 }));
 
-// Add Space to Assumptions / Scenario
+// Add Space to Assumptions / Scenario || Create New Space
 app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, validateObjectIds, verifyUser, validateSpace, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
     let scenario = await Scenario.findById(scenarioId);
@@ -11696,7 +11740,7 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/spaces", isLoggedIn, v
       // await scenario.save();
 
       return res.redirect(
-        `/user/projects/${projectId}/scenarios/${scenarioId}/area?highlightSpace=${spaceId}`
+        `/user/projects/${projectId}/scenarios/${scenarioId}/area#spaceLibrary`
       );
     }
 
@@ -12526,7 +12570,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId", isLog
       );
     } else {
       return res.redirect(
-        `/user/projects/${projectId}/scenarios/${scenarioId}/area?highlightSpace=${spaceId}`
+        `/user/projects/${projectId}/scenarios/${scenarioId}/area#spaceLibrary`
       );
     }
   }

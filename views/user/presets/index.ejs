@@ -10,62 +10,12 @@
 <div class="container">
   <h1><%= isInterviewPresets === true ? 'AI Interview Presets' : 'Assumption Presets' %>
     <span>
-      <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#newPreset">
-        +
+      <button class="btn btn-outline-secondary" type="button" id="showCreatePresetModal">
+        + Create New Preset
       </button>
     </span>
   </h1>
-  <div class="collapse" id="newPreset">
-    <div class="row">
-      <div class="col-xl-8">
-        <div class="card card-body my-2">
-          <form method="POST" novalidate class="needs-validation" action="<%= isInterviewPresets === true ? '/admin/interview/presets/new' : '/user/assumptions/presets/new' %>">
-            <div class="row g-3 align-items-center">
-              <div class="col-4">
-                <label for="newPresetName" class="col-form-label">Preset Name</label>
-              </div>
-              <div class="col-8">
-                <input type="text" maxlength="50" id="newPresetName" name="presetName" class="form-control" required>
-              </div>
-            </div>
-            <div class="row mt-3">
-              <div class="col-4">
-                <label class="form-label" for="unitofMeasurement">Unit</label>  
-              </div>
-              <div class="col-8">
-                <div
-                aria-label="Basic radio toggle button group"
-                class="btn-group d-flex"
-                role="group">
-                <input
-                  autocomplete="off"
-                  checked
-                  class="btn-check"
-                  id="unitofMeasurement"
-                  name="unitOfMeasurement"
-                  type="radio"
-                  value="Square Feet" />
-                <label class="btn btn-outline-primary flex-grow-1" for="unitofMeasurement">SF</label>
-                <input
-                  autocomplete="off"
-                  class="btn-check"
-                  id="meters"
-                  name="unitOfMeasurement"
-                  type="radio"
-                  value="Square Meters" />
-                <label class="btn btn-outline-primary flex-grow-1" for="meters">SqM</label>
-                </div>
-              </div>
-            </div>
-            <div class="d-grid mt-3">
-              <button type="submit" class="btn btn-sm btn-success">Create Preset</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
-  <p class="lead mb-3">Create your own assumption presets for future space planning.</p>
+  <p class="lead mb-3">Create your own assumption presets to kickstart future space planning.</p>
 
   <h6>Filter:</h6>
   <div class="row mb-3">
@@ -489,24 +439,6 @@
   
 </div>
 
-
-<div 
-  id="data" 
-  style="display: none;" 
-  data-project-id="<%= projectId %>" 
-  >
-</div>
-
-
-<style>
-  p {
-    margin: 0;
-  }
-
-</style>
-
-
-
 <!-- Preset Category Modal -->
 <div class="modal fade" id="presetCategoryModal">
   <div class="modal-dialog modal-dialog-centered">
@@ -515,7 +447,7 @@
         <h2 class="modal-title">Preset Category</h2>
       </div>
       <div class="modal-body">   
-          <input type="text" class="form-control" id="presetCategoryField" placeholder="Enter new name" list="categoryList">
+          <input type="text" class="form-control noSpecialCharacter" id="presetCategoryField" placeholder="Enter new name" list="categoryList">
           <datalist id="categoryList">
             <% presetCategories.forEach(category => { %>
               <% if (!(category === "No Category")) { %>
@@ -532,6 +464,100 @@
   </div>
 </div>
 
+<!-- Create New Preset Modal -->
+<div class="modal fade" id="createPresetModal">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h2 class="modal-title">Create New Preset</h2>
+      </div>
+      <div class="modal-body py-1">   
+
+        <form method="POST" novalidate class="needs-validation" action="<%= isInterviewPresets === true ? '/admin/interview/presets/new' : '/user/assumptions/presets/new' %>">
+          <div class="row">
+            <input type="hidden" name="projectId" value="<%= projectId %>">
+            <div class="col-12">
+              <label for="newPresetName" class="col-form-label ">Preset Name</label>
+              <input type="text" maxlength="50" id="newPresetName" name="presetName" placeholder="Enter preset name" class="form-control noSpecialCharacter" required>
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-lg-6 col-12 mt-3">
+              <label class="form-label" for="unitOfMeasurementRadios" >Unit of Measurement</label> 
+              <div
+                aria-label="Basic radio toggle button group"
+                class="btn-group d-flex"
+                role="group"
+                id="unitOfMeasurementRadios">
+                <input
+                  autocomplete="off"
+                  checked
+                  class="btn-check"
+                  id="unitSquareFeet"
+                  name="unitOfMeasurement"
+                  type="radio"
+                  value="Square Feet" />
+                <label class="btn btn-outline-primary flex-grow-1" for="unitSquareFeet">SF</label>
+                <input
+                  autocomplete="off"
+                  class="btn-check"
+                  id="unitSquareMeters"
+                  name="unitOfMeasurement"
+                  type="radio"
+                  value="Square Meters" />
+                <label class="btn btn-outline-primary flex-grow-1" for="unitSquareMeters">SqM</label>
+              </div>
+            </div>
+            <div class="col-lg-6 col-12 mt-3">
+              <label class="mb-2" for="assumptions">Start from this preset: <span class="btn btn-sm btn-outline-secondary halfP py-0" href="#searchBarPreset" data-bs-toggle="collapse" role="button">Search <i class="bi bi-search"></i></span></label>
+              <div id="searchBarPreset" class="collapse">
+                <input
+                  type="text"
+                  class="form-control mb-3"
+                  id="searchPreset"
+                  placeholder="Search Presets"
+                  aria-label="Search Presets" />
+              </div>
+              <select name="assumptions" required class="form-select form-select-md mb-3" aria-label="Which assumptions do you want to use?">
+                <option value="default" selected>Default Assumptions</option>
+                <% if (sfPresets && sfPresets.length > 0) {%>
+                  <% for (let i = 0; i < Math.min(sfPresets.length, 10); i++) {%>
+                    <option class="mt-5" value="<%= sfPresets[i]._id %>">
+                      <%= sfPresets[i].name %> <%= sfPresets[i].category ? `(${sfPresets[i].category})` : '' %>
+                    </option>
+                  <% } %>
+                <% } %>
+              </select>
+            </div>
+          </div>
+             
+      </div>
+      <div class="modal-footer">        
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-success" id="confirmCreatePresetButton" disabled>Create</button>
+      </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div 
+  id="data" 
+  style="display: none;" 
+  data-project-id="<%= projectId %>"
+  sf-presets="<%= JSON.stringify(sfPresets) %>"
+  sm-presets="<%= JSON.stringify(smPresets) %>" 
+  >
+</div>
+
+<style>
+  p {
+    margin: 0;
+  }
+
+</style>
+
 <script src="/scripts/user/presets/index.js"></script>
 <script src="/scripts/mobileDisclaimer.js"></script>  
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/noSpecialCharacter.js"></script>

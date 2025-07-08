@@ -918,7 +918,7 @@ const solveForHeadcount = async (scenarioId) => {
 
   while (dynamicArea < targetArea) {
     // console.log("*********************")
-    console.log("Dynamic Headcount at start of a loop: ", dynamicHeadcount);
+    // console.log("Dynamic Headcount at start of a loop: ", dynamicHeadcount);
     // Reset Space Totals
       individualSpace = 0;
       collaborationSpace = 0;
@@ -1142,8 +1142,8 @@ const solveForHeadcount = async (scenarioId) => {
       // console.log("Individual Space: ", individualSpace)
       // console.log("Collaboration Space: ", collaborationSpace)
       // console.log("Rest of Space: ", restOfSpace)
-      console.log("Dynamic Area at end of loop: ", dynamicArea);
-      console.log("************************************");
+      // console.log("Dynamic Area at end of loop: ", dynamicArea);
+      // console.log("************************************");
 
       // Increment headcount at the end
       dynamicHeadcount += 1;
@@ -1157,7 +1157,7 @@ const solveForHeadcount = async (scenarioId) => {
   dynamicHeadcount -= 2;
   planningPopulation = planningMethodology === "Advanced" ? Math.round(dynamicHeadcount * scenario.designAssumptions.planningShowUpRate / 100) : 0;
   
-  console.log("Dynamic Headcount: ", dynamicHeadcount)
+  // console.log("Dynamic Headcount: ", dynamicHeadcount)
 
   // Then recalculate everything
   // Reset Space Totals
@@ -1822,9 +1822,9 @@ const getQuantity = async (space, allocationUnits, checkForAdvancedWorkpoints = 
 }
 
 const calcCollabSpaces = (spaces, individualSeats, designAssumptions, allocationUnits, scenario) => {
-    console.log("********************")
-    console.log("Calc Collab Spaces")
-    console.log("Individual Seats: ", individualSeats)
+    // console.log("********************")
+    // console.log("Calc Collab Spaces")
+    // console.log("Individual Seats: ", individualSeats)
     const { targetCollaborationRatio, percentEnclosedCollaboration, collaborationAllocation } = designAssumptions;
     const meetingRooms = spaces.filter(space => space.category === "Collaboration" && space.openEnclosed === "Enclosed")
     const missingMeetingRoomComposition = meetingRooms.some(space => {
@@ -1913,7 +1913,7 @@ const calcCollabSpaces = (spaces, individualSeats, designAssumptions, allocation
     scenario.summaryStats.openCollabs.settings = openCollabCount
     scenario.summaryStats.openCollabs.seats = openCollabSeats
 
-    console.log("Collab Seats: ", meetingRoomSeats + openCollabSeats)
+    // console.log("Collab Seats: ", meetingRoomSeats + openCollabSeats)
 
     return {"collaborationSpace": collaborationSpace, "meetingRooms": {"qty": meetingRoomCount, "seats": meetingRoomSeats}, "openCollabs": {"qty": openCollabCount, "seats": openCollabSeats}, "net": net, "usable": usable};
 }
