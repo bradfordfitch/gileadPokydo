@@ -1078,7 +1078,7 @@ tr:hover td {
   margin-left: 5px; /* Small gap between input and button */
 }
 
-.chat-input-box button:hover {
+#sendButton:hover {
   background-color: #33a2cc;
   color: white;
 }

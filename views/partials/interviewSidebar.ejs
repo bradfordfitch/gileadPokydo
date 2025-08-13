@@ -1,0 +1,279 @@
+<!-- Blue floating button (shows sidebar) -->
+<button class="sidebar-toggle ms-1 ms-lg-3" id="showSidebar">
+    <i class="bi bi-arrow-left-right"></i>
+</button>
+
+<!-- Overlay for mobile -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- Sidebar -->
+<div class="d-flex flex-column align-items-stretch flex-shrink-0 bg-body-tertiary position-fixed interview-sidebar" style="width: 380px; height: 100vh; left: 0; top: 0; z-index: 1000; background-color: #f5f4ed !important; border-right: black !important;" id="interviewSidebar">
+    <!-- Header with Logo -->
+    <div class="d-flex justify-content-between align-items-center p-3 border-bottom w-100">
+        <a href="/" class="d-flex align-items-center flex-shrink-0 link-body-emphasis text-decoration-none">
+            <img src="/visualAssets/pokydoLogo.svg" alt="Pokydo Logo" width="30" height="24" class="me-2">
+        </a>
+        <span class="fs-5 fw-semibold">Poky AI Workplace Interview <i id="hideSidebar" class="bi bi-arrow-left-right ms-3"></i></span>
+    </div>
+    
+    <!-- Scrollable Content Area -->
+    <div class="list-group list-group-flush border-bottom flex-grow-1" style="overflow-y: auto;">
+        <a href="#" class="list-group-item list-group-item-action py-3 lh-sm" aria-current="true">
+            <div class="d-flex w-100 align-items-center justify-content-between">
+                <strong class="mb-1">Program Input Flow</strong>
+                <span class="badge text-bg-secondary">Answered</span>
+            </div>
+            <div class="col-12 mb-1 small">User is planning an office for around 100 headcount and are planning to implement a hybrid work model.</div>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">Summary</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications" aria-expanded="false" aria-controls="implications">Implications</button>
+
+            <div class="collapse halfP mt-2" id="question">
+                <div class="fw-semibold">Question</div>
+                Do you want to program by headcount or area?
+            </div>
+
+            <div class="collapse halfP mt-2" id="whyWeAsk">
+                <div class="fw-semibold">Why We Ask</div>
+                We ask because we ask.
+            </div>
+
+            <div class="collapse halfP mt-2" id="summary">
+                <div class="fw-semibold">Summary</div>
+                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
+            </div>
+
+            <div class="collapse halfP mt-2" id="implications">
+                <div class="fw-semibold">Implications</div>
+                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
+            </div>
+        </a>
+
+        <a href="#" class="list-group-item list-group-item-action py-3 lh-sm" aria-current="true">
+            <div class="d-flex w-100 align-items-center justify-content-between">
+                <strong class="mb-1">Program Input Flow</strong>
+                <span class="badge text-bg-secondary">Answered</span>
+            </div>
+            <div class="col-12 mb-1 small">User is planning an office for around 100 headcount and are planning to implement a hybrid work model.</div>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">Summary</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications" aria-expanded="false" aria-controls="implications">Implications</button>
+
+            <div class="collapse halfP mt-2" id="question">
+                <div class="fw-semibold">Question</div>
+                Do you want to program by headcount or area?
+            </div>
+
+            <div class="collapse halfP mt-2" id="whyWeAsk">
+                <div class="fw-semibold">Why We Ask</div>
+                We ask because we ask.
+            </div>
+
+            <div class="collapse halfP mt-2" id="summary">
+                <div class="fw-semibold">Summary</div>
+                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
+            </div>
+
+            <div class="collapse halfP mt-2" id="implications">
+                <div class="fw-semibold">Implications</div>
+                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
+            </div>
+        </a>
+
+        <a href="#" class="list-group-item list-group-item-action py-3 lh-sm" aria-current="true">
+            <div class="d-flex w-100 align-items-center justify-content-between">
+                <strong class="mb-1">Program Input Flow</strong>
+                <span class="badge text-bg-secondary">Answered</span>
+            </div>
+            <div class="col-12 mb-1 small">User is planning an office for around 100 headcount and are planning to implement a hybrid work model.</div>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">Summary</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications" aria-expanded="false" aria-controls="implications">Implications</button>
+
+            <div class="collapse halfP mt-2" id="question">
+                <div class="fw-semibold">Question</div>
+                Do you want to program by headcount or area?
+            </div>
+
+            <div class="collapse halfP mt-2" id="whyWeAsk">
+                <div class="fw-semibold">Why We Ask</div>
+                We ask because we ask.
+            </div>
+
+            <div class="collapse halfP mt-2" id="summary">
+                <div class="fw-semibold">Summary</div>
+                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
+            </div>
+
+            <div class="collapse halfP mt-2" id="implications">
+                <div class="fw-semibold">Implications</div>
+                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
+            </div>
+        </a>
+
+        <a href="#" class="list-group-item list-group-item-action py-3 lh-sm" aria-current="true">
+            <div class="d-flex w-100 align-items-center justify-content-between">
+                <strong class="mb-1">Program Input Flow</strong>
+                <span class="badge text-bg-secondary">Answered</span>
+            </div>
+            <div class="col-12 mb-1 small">User is planning an office for around 100 headcount and are planning to implement a hybrid work model.</div>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">Summary</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications" aria-expanded="false" aria-controls="implications">Implications</button>
+
+            <div class="collapse halfP mt-2" id="question">
+                <div class="fw-semibold">Question</div>
+                Do you want to program by headcount or area?
+            </div>
+
+            <div class="collapse halfP mt-2" id="whyWeAsk">
+                <div class="fw-semibold">Why We Ask</div>
+                We ask because we ask.
+            </div>
+
+            <div class="collapse halfP mt-2" id="summary">
+                <div class="fw-semibold">Summary</div>
+                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
+            </div>
+
+            <div class="collapse halfP mt-2" id="implications">
+                <div class="fw-semibold">Implications</div>
+                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
+            </div>
+        </a>
+        
+        <a href="#" class="list-group-item list-group-item-action active py-3 lh-sm" aria-current="true">
+            <div class="d-flex w-100 align-items-center justify-content-between">
+                <strong class="mb-1">Program Input Flow</strong>
+                <span class="badge text-bg-primary">Current</span>
+            </div>
+            <div class="col-12 mb-1 small">Do you want to program by headcount or area?</div>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
+            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
+
+            <div class="collapse halfP mt-2" id="question">
+                <div class="fw-semibold">Question</div>
+                Do you want to program by headcount or area?
+            </div>
+
+            <div class="collapse halfP mt-2" id="whyWeAsk">
+                <div class="fw-semibold">Why We Ask</div>
+                We ask because we ask.
+            </div>
+        </a>
+    </div>
+</div>
+
+<style>
+
+    
+</style>
+
+
+<style>
+    /* Add this to your existing styles */
+
+/* Blue floating button (shows sidebar when hidden) */
+.sidebar-toggle {
+    display: none; /* Initially hidden since sidebar starts visible on desktop */
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    z-index: 1001;
+    background-color: #7ac8e5;
+    border: none;
+    border-radius: 8px;
+    padding: 10px;
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    transition: all 0.2s ease;
+}
+
+.sidebar-toggle:hover {
+    background-color: #79bdd6;
+    transform: scale(1.05);
+}
+
+/* Hide sidebar button in header */
+#hideSidebar {
+    cursor: pointer;
+    transition: transform 0.2s ease;
+}
+
+#hideSidebar:hover {
+    transform: scale(1.1);
+    color: #7ac8e5;
+}
+
+/* Sidebar styles */
+.interview-sidebar {
+    transition: transform 0.3s ease;
+}
+
+.interview-sidebar.hidden {
+    transform: translateX(-100%);
+}
+
+/* When sidebar is hidden, adjust main content */
+main.sidebar-hidden {
+    margin-left: 20px;
+}
+
+/* Mobile styles */
+@media (max-width: 768px) {
+    .interview-sidebar {
+        transform: translateX(-100%); /* Hide sidebar on mobile by default */
+    }
+    
+    /* Blue button is visible on mobile when sidebar is closed */
+    .sidebar-toggle {
+        display: block;
+    }
+}
+
+/* When sidebar is shown on mobile */
+.interview-sidebar.mobile-open {
+    transform: translateX(0);
+    z-index: 1000;
+}
+
+/* Overlay for mobile */
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 999;
+}
+
+.sidebar-overlay.active {
+    display: block;
+}
+
+.list-group-item {
+    background-color: #f5f4ed !important;
+}
+
+.list-group-item:hover {
+    background-color: #f5f4ed !important;
+}
+
+.list-group-item.active {
+    background-color: #d0cfcfe0 !important;
+    color: black !important;
+}
+
+#interviewSidebar {
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+</style>
+
+<script src="/scripts/interviewSidebar.js"></script> 

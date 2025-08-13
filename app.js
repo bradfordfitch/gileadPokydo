@@ -19021,6 +19021,9 @@ app.post('/admin/interview/dataPoints', isLoggedIn, deviceUtils.checkDevice, isA
 
 // }));
 
+app.get("/admin/interviewChat", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  res.render('interview/interviewChat', { hideFooter: true });
+}));
 
 /////////////////////////////
 
