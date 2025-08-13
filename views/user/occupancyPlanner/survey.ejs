@@ -30,7 +30,7 @@
         <div class="card <%= currentSelectedPolicy === 'specificDaysOnly' ? 'selectedCard' : '' %>" id="card-specificDaysOnly" shorthand="specificDaysOnly">
             <div class="card-body">
               <h5 class="card-title">Specific Days in the Office</h5>
-              <p class="card-text">Employees must come in on certain days of the week (these days are staggered by certain departments).</p>
+              <p class="card-text">Employees must come in on certain days of the week (these days can be staggered).</p>
               <button type="button" class="btn policies <%= currentSelectedPolicy === 'specificDaysOnly' ? 'btn-dark selected' : 'btn-outline-dark' %>" shorthand="specificDaysOnly">Select<%- currentSelectedPolicy === 'specificDaysOnly' ? 'ed <i class="bi bi-check-circle"></i>' : '' %></button>
             </div>
         </div>

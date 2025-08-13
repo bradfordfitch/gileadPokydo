@@ -88,29 +88,8 @@
           <a class="theNav nav-link rounded-5" href="/contact">Contact</a>
         </li>
         <% if (currentUser) {%>
-        <li class="nav-item dropdown" role="presentation">
-          <a
-            class="theNav nav-link dropdown-toggle rounded-5"
-            href="#"
-            role="button"
-            data-bs-toggle="dropdown"
-            aria-expanded="false">
-            Assumptions
-          </a>
-          <ul class="dropdown-menu">
-            <li>
-              <a class="dropdown-item" href="#">Default &raquo</a>
-              <ul class="dropdown-menu dropdown-submenu">
-                <li>
-                  <a class="dropdown-item" href="/user/assumptions/default/squareFeet">Square Feet</a>
-                </li>
-                <li>
-                  <a class="dropdown-item" href="/user/assumptions/default/squareMeters">Square Meters</a>
-                </li>
-              </ul>
-            </li>
-            <li><a class="dropdown-item" href="/user/assumptions/presets">Presets</a></li>
-          </ul>
+        <li class="nav-item" role="presentation">
+          <a class="theNav nav-link rounded-5" href="/user/assumptions/presets">Presets</a>
         </li>
         <li class="nav-item" role="presentation">
           <a class="theNav nav-link rounded-5" href="/user/projects">Projects</a>

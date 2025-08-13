@@ -1,0 +1,136 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1>Edit Data Point</h1>
+                <a href="/admin/interview/dataPoints" class="btn btn-secondary">
+                    <i class="bi bi-arrow-left"></i> Back to Data Points
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <form action="/admin/interview/dataPoints/<%= dataPoint._id %>?_method=PUT" method="POST">
+        
+        <!-- Name and Clean Name -->
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="name" class="form-label">Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="name" name="name" 
+                       value="<%= dataPoint.name %>" required>
+            </div>
+            
+            <div class="col-md-6 mb-3">
+                <label for="cleanName" class="form-label">Clean Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="cleanName" name="cleanName" 
+                       value="<%= dataPoint.cleanName %>" required>
+            </div>
+        </div>
+
+        <!-- Description -->
+        <div class="row">
+            <div class="col-12 mb-3">
+                <label for="description" class="form-label">Description <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="description" name="description" rows="4" required><%= dataPoint.description %></textarea>
+            </div>
+        </div>
+
+        <!-- Data Type -->
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="dataType" class="form-label">Data Type <span class="text-danger">*</span></label>
+                <select class="form-select" id="dataType" name="dataType" required>
+                    <option value="">-- Select Data Type --</option>
+                    <option value="text" <%= dataPoint.dataType === 'text' ? 'selected' : '' %>>Text</option>
+                    <option value="number" <%= dataPoint.dataType === 'number' ? 'selected' : '' %>>Number</option>
+                    <option value="integer" <%= dataPoint.dataType === 'integer' ? 'selected' : '' %>>Integer</option>
+                    <option value="percent" <%= dataPoint.dataType === 'percent' ? 'selected' : '' %>>Percent</option>
+                    <option value="boolean" <%= dataPoint.dataType === 'boolean' ? 'selected' : '' %>>Boolean</option>
+                    <option value="enum" <%= dataPoint.dataType === 'enum' ? 'selected' : '' %>>Enum</option>
+                    <option value="object" <%= dataPoint.dataType === 'object' ? 'selected' : '' %>>Object</option>
+                    <option value="arrayOfObjects" <%= dataPoint.dataType === 'arrayOfObjects' ? 'selected' : '' %>>Array of Objects</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Enum Values Section (Initially hidden) -->
+        <div class="row" id="enumSection" style="<%= dataPoint.dataType === 'enum' ? '' : 'display: none;' %>">
+            <div class="col-12 mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5>Enum Values</h5>
+                    <button type="button" class="btn btn-success btn-sm" id="addEnumValue">
+                        <i class="bi bi-plus-circle"></i> Add Value
+                    </button>
+                </div>
+                
+                <div id="enumValuesContainer">
+                    <% if (dataPoint.enum && dataPoint.enum.length > 0) { %>
+                        <% dataPoint.enum.forEach(function(enumValue, index) { %>
+                            <div class="enum-value-row mb-2" data-index="<%= index %>">
+                                <div class="input-group">
+                                    <input type="text" class="form-control" 
+                                           name="enumValues[<%= index %>]" 
+                                           value="<%= enumValue %>" 
+                                           placeholder="Enter enum value" required>
+                                    <button type="button" class="btn btn-outline-danger remove-enum-value" 
+                                            style="<%= dataPoint.enum.length === 1 ? 'display: none;' : '' %>">
+                                        <i class="bi bi-dash-circle"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        <% }); %>
+                    <% } else { %>
+                        <div class="enum-value-row mb-2" data-index="0">
+                            <div class="input-group">
+                                <input type="text" class="form-control" 
+                                       name="enumValues[0]" 
+                                       placeholder="Enter enum value" required>
+                                <button type="button" class="btn btn-outline-danger remove-enum-value" style="display: none;">
+                                    <i class="bi bi-dash-circle"></i>
+                                </button>
+                            </div>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+
+        <!-- Min Confidence, Min, and Max -->
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label for="minConfidence" class="form-label">Min Confidence</label>
+                <input type="number" class="form-control" id="minConfidence" name="minConfidence" 
+                       value="<%= dataPoint.minConfidence || '' %>" step="0.01" min="0" max="1">
+                <div class="form-text">Value between 0 and 1</div>
+            </div>
+            
+            <div class="col-md-4 mb-3">
+                <label for="min" class="form-label">Minimum Value</label>
+                <input type="number" class="form-control" id="min" name="min" 
+                       value="<%= dataPoint.min || '' %>" step="any">
+            </div>
+            
+            <div class="col-md-4 mb-3">
+                <label for="max" class="form-label">Maximum Value</label>
+                <input type="number" class="form-control" id="max" name="max" 
+                       value="<%= dataPoint.max || '' %>" step="any">
+            </div>
+        </div>
+
+        <!-- Submit Buttons -->
+        <div class="row">
+            <div class="col-12">
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> Update Data Point
+                    </button>
+                    <a href="/admin/interview/dataPoints" class="btn btn-secondary">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script src="/scripts/interview/dataPointDetails.js"></script>  

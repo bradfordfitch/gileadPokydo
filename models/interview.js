@@ -1,0 +1,135 @@
+const mongoose = require("mongoose");
+const Schema = mongoose.Schema;
+
+const responseSchema = new Schema({
+  responseType: { type: String, enum: ['user', 'ai'] },
+  responseText: { type: String },
+  howThisIsUsed: { type: String } // How this response is used in the interview
+});
+
+// Data Point Schema
+const dataPointSchema = new Schema({
+    name: { type: String, required: true },
+    cleanName: { type: String, required: true }, 
+    description: { type: String, required: true },
+    dataType: { type: String, enum: ['text', 'number', 'integer', 'percent', 'boolean', 'enum', 'object', 'arrayOfObjects'], required: true },
+    enum: [{ type: String }],
+
+    value: { type: Schema.Types.Mixed }, // Mixed type to allow for different data types
+    confidence: { type: Number },
+    minConfidence: { type: Number },
+
+    min: { type: Number },
+    max: { type: Number },
+    evidence: [{ type: String }],
+    conflicts: [{ type: String }]
+})
+
+const displayLogicSchema = new Schema({
+    dataPoint: dataPointSchema, // Reference to a data point that this logic is based on
+    conditionType: { type: String, enum: ['equals', 'doesNotEqual', 'greaterThan', 'lessThan', 'contains', 'missing'], required: true }, // Type of condition to check
+    conditionValue: { type: String, required: true }, // Value to compare against the data point    
+})
+
+const displayLogicGroupSchema = new Schema({
+    conditions: [displayLogicSchema],
+    operator: { type: String, enum: ['and', 'or'], default: 'and' }
+});
+
+// Question Schema
+const questionSchema = new Schema({
+    displayOrder: { 
+        type: Number, 
+        required: true,
+        default: 0 
+    },
+    questionText: {
+        type: String,
+        required: true
+    },
+    parentQuestion: {
+        type: Schema.Types.ObjectId,
+        ref: 'Question',
+        default: null
+    },
+    phase: { type: Number, default: 1 },
+    dataPoints: [
+        {
+            dataPoint: dataPointSchema,
+            isRequired: { type: Boolean, default: false }
+        }
+    ],
+    specialtyPrompt: { type: String },
+    whyWeAsk: { type: String },
+    helpIfUserIsStuck: { type: String },
+
+    // Display Logic
+    // displayLogic: {
+    //     conditionalType: { type: String, enum: ['and', 'or'], default: 'and' }, // Type of logical condition
+    //     conditions: [displayLogicSchema]
+    // },
+
+    displayLogic: {
+        operator: { type: String, enum: ['and', 'or'], default: 'and' }, // Top-level operator
+        groups: [displayLogicGroupSchema] // Each group has its own operator
+    },  
+
+    status: { 
+        type: String, 
+        enum: ['answered', 'inQueue', 'notInQueue'], 
+        default: 'inQueue' 
+    },
+
+    // Tracking Fields
+    responses: [responseSchema],
+    lastUserResponse: responseSchema,
+    hasMultipleUserResponses: { type: Boolean, default: false },
+
+    // On the fence about needing
+    questionSummary: { type: String }
+
+});
+
+
+
+// Interview Schema
+const interviewSchema = new Schema({
+    // User
+    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+
+    // Date Created
+    dateCreated: { type: Date, default: Date.now },
+
+    // Questions Asked
+    questionsAsked: [questionSchema],
+
+    // Current Question
+    currentQuestion: questionSchema,
+
+    // Potential Questions
+    potentialQuestions: [questionSchema],
+
+    // Data Points
+    dataPoints: [dataPointSchema],
+
+    // Observations array
+    observations: [{ type: String }],
+
+    interviewStatus: { type: String, enum: ['in_progress', 'completed', 'abandoned'], default: 'in_progress' }
+})
+
+module.exports = {
+    Interview: mongoose.model("Interview", interviewSchema),
+    Question: mongoose.model("Question", questionSchema),
+    DataPoint: mongoose.model("DataPoint", dataPointSchema)
+};
+
+// if (mongoose.models.Question) {
+//     delete mongoose.models.Question;
+// }
+
+// module.exports = {
+//     Interview: mongoose.models.Interview || mongoose.model("Interview", interviewSchema),
+//     Question: mongoose.models.Question || mongoose.model("Question", questionSchema),  
+//     DataPoint: mongoose.models.DataPoint || mongoose.model("DataPoint", dataPointSchema)
+// };

@@ -400,43 +400,43 @@ const policySchema = new Schema ({
   }
 })
 
-const questionOptionSchema = new Schema ({
-  label: String,
-  value: String,
-  isSelected: {
-    type: Boolean,
-    default: false
-  },
-  nextQuestion: Number,
-  isFinal: {
-    type: Boolean,
-    default: false
-  },
-  nonviablePolicies: [policySchema] 
-})
+// const questionOptionSchema = new Schema ({
+//   label: String,
+//   value: String,
+//   isSelected: {
+//     type: Boolean,
+//     default: false
+//   },
+//   nextQuestion: Number,
+//   isFinal: {
+//     type: Boolean,
+//     default: false
+//   },
+//   nonviablePolicies: [policySchema] 
+// })
 
-const questionSchema = new Schema ({
-  qId: Number,
-  question: String,
-  options: [questionOptionSchema],
-  isVisible: {
-    type: Boolean,
-    default: false
-  },
-  scale: {
-    type: String,
-    enum: ["selectOne", "selectMultiple", "percent"]
-  }
-})
+// const questionSchema = new Schema ({
+//   qId: Number,
+//   question: String,
+//   options: [questionOptionSchema],
+//   isVisible: {
+//     type: Boolean,
+//     default: false
+//   },
+//   scale: {
+//     type: String,
+//     enum: ["selectOne", "selectMultiple", "percent"]
+//   }
+// })
 
-const surveySchema = new Schema ({
-  currentQuestion: questionSchema,
-  lastQuestion: questionSchema,
-  questions: [questionSchema],
-  viablePolicies: [policySchema],
-  nonViablePolicies: [policySchema],
-  selectedPolicy: policySchema
-})
+// const surveySchema = new Schema ({
+//   currentQuestion: questionSchema,
+//   lastQuestion: questionSchema,
+//   questions: [questionSchema],
+//   viablePolicies: [policySchema],
+//   nonViablePolicies: [policySchema],
+//   selectedPolicy: policySchema
+// })
 
 const defaultSeatsSchema = new Schema({
   dsr: { type: Number, default: 1.0 },
@@ -873,9 +873,9 @@ module.exports = {
   Attribute: mongoose.model("Attribute", attributeSchema),
   Image: mongoose.model("Image", imageSchema),
   Policy: mongoose.model("Policy", policySchema),
-  Survey: mongoose.model("Survey", surveySchema),
-  QuestionOption: mongoose.model("QuestionOption", questionOptionSchema),
-  Question: mongoose.model("Question", questionSchema),
+  // Survey: mongoose.model("Survey", surveySchema),
+  // QuestionOption: mongoose.model("QuestionOption", questionOptionSchema),
+  // Question: mongoose.model("Question", questionSchema),
   Shift: mongoose.model("Shift", shiftSchema)
 };
 

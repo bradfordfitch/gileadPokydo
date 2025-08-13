@@ -1,0 +1,291 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container my-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1>Edit Question</h1>
+                <a href="/admin/interview/questions" class="btn btn-secondary">
+                    <i class="bi bi-arrow-left"></i> Back to Questions
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <form action="/admin/interview/questions/<%= question._id %>?_method=PUT" method="POST">
+        
+        <div class="row">
+            <!-- Display Order and Phase -->
+            <div class="col-md-6 mb-3">
+                <label for="displayOrder" class="form-label">Display Order <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" id="displayOrder" name="displayOrder" 
+                       value="<%= question.displayOrder %>" required>
+            </div>
+            
+            <div class="col-md-6 mb-3">
+                <label for="phase" class="form-label">Phase</label>
+                <input type="number" class="form-control" id="phase" name="phase" 
+                       value="<%= question.phase %>" min="1">
+            </div>
+        </div>
+
+        <!-- Question Text -->
+        <div class="row">
+            <div class="col-12 mb-3">
+                <label for="questionText" class="form-label">Question Text <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="questionText" name="questionText" rows="4" required><%= question.questionText %></textarea>
+            </div>
+        </div>
+
+        <!-- Parent Question -->
+        <div class="row">
+            <div class="col-12 mb-3">
+                <label for="parentQuestion" class="form-label">Parent Question</label>
+                <select class="form-select" id="parentQuestion" name="parentQuestion">
+                    <option value="">-- No Parent Question --</option>
+                    <% allQuestions.forEach(function(q) { %>
+                        <% if (q._id.toString() !== question._id.toString()) { %>
+                            <option value="<%= q._id %>" 
+                                    <%= question.parentQuestion && question.parentQuestion.toString() === q._id.toString() ? 'selected' : '' %>>
+                                <%= q.displayOrder %>: <%= q.questionText.substring(0, 200) %><%= q.questionText.length > 200 ? '...' : '' %>
+                            </option>
+                        <% } %>
+                    <% }); %>
+                </select>
+            </div>
+        </div>
+
+        <!-- Specialty Prompt -->
+        <div class="row">
+            <div class="col-12 mb-3">
+                <label for="specialtyPrompt" class="form-label">Specialty Prompt</label>
+                <textarea class="form-control" id="specialtyPrompt" name="specialtyPrompt" rows="3"><%= question.specialtyPrompt || '' %></textarea>
+            </div>
+        </div>
+
+        <!-- Why We Ask -->
+        <div class="row">
+            <div class="col-12 mb-3">
+                <label for="whyWeAsk" class="form-label">Why We Ask</label>
+                <textarea class="form-control" id="whyWeAsk" name="whyWeAsk" rows="3"><%= question.whyWeAsk || '' %></textarea>
+            </div>
+        </div>
+
+        <!-- Help If User Is Stuck -->
+        <div class="row">
+            <div class="col-12 mb-3">
+                <label for="helpIfUserIsStuck" class="form-label">Help If User Is Stuck</label>
+                <textarea class="form-control" id="helpIfUserIsStuck" name="helpIfUserIsStuck" rows="3"><%= question.helpIfUserIsStuck || '' %></textarea>
+            </div>
+        </div>
+
+        <!-- Data Points Section -->
+        <div class="row">
+            <div class="col-12 mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4>Data Points</h4>
+                    <button type="button" class="btn btn-success btn-sm" id="addDataPoint">
+                        <i class="bi bi-plus-circle"></i> Add Data Point
+                    </button>
+                </div>
+                
+                <div id="dataPointsContainer">
+                    <% if (question.dataPoints && question.dataPoints.length > 0) { %>
+                        <% question.dataPoints.forEach(function(dp, index) { %>
+                            <div class="data-point-row border rounded p-3 mb-3" data-index="<%= index %>">
+                                <div class="row align-items-center">
+                                    <div class="col-md-2">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" 
+                                                   name="dataPoints[<%= index %>][isRequired]" 
+                                                   id="isRequired_<%= index %>" 
+                                                   value="true" <%= dp.isRequired ? 'checked' : '' %>>
+                                            <label class="form-check-label" for="isRequired_<%= index %>">
+                                                Required
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-8">
+                                        <select class="form-select" name="dataPoints[<%= index %>][dataPoint]" required>
+                                            <option value="">-- Select Data Point --</option>
+                                            <% allDataPoints.forEach(function(dataPoint) { %>
+                                                <option value="<%= dataPoint._id %>" 
+                                                        <%= dp.dataPoint && dp.dataPoint._id && dp.dataPoint._id.toString() === dataPoint._id.toString() ? 'selected' : '' %>>
+                                                    <strong><%= dataPoint.name %></strong> - <%= dataPoint.description.substring(0, 50) %><%= dataPoint.description.length > 50 ? '...' : ''  %>
+                                                </option>
+                                            <% }); %>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button type="button" class="btn btn-danger btn-sm remove-data-point" 
+                                                style="<%= question.dataPoints.length === 1 ? 'display: none;' : '' %>">
+                                            <i class="bi bi-dash-circle"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        <% }); %>
+                    <% } else { %>
+                        <div class="data-point-row border rounded p-3 mb-3" data-index="0">
+                            <div class="row align-items-center">
+                                <div class="col-md-2">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" 
+                                               name="dataPoints[0][isRequired]" 
+                                               id="isRequired_0" 
+                                               value="true">
+                                        <label class="form-check-label" for="isRequired_0">
+                                            Required
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-8">
+                                    <select class="form-select" name="dataPoints[0][dataPoint]" required>
+                                        <option value="">-- Select Data Point --</option>
+                                        <% allDataPoints.forEach(function(dataPoint) { %>
+                                            <option value="<%= dataPoint._id %>">
+                                                <strong><%= dataPoint.name %></strong> - <%= dataPoint.description.substring(0, 50) %><%= dataPoint.description.length > 50 ? '...' : ''  %>
+                                            </option>
+                                        <% }); %>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <button type="button" class="btn btn-danger btn-sm remove-data-point" style="display: none;">
+                                        <i class="bi bi-dash-circle"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+
+        <!-- Display Logic Section -->
+        <div class="mb-4">
+            <h5>Display Logic</h5>
+            <p class="text-muted small">Define when this question should be shown based on previous answers</p>
+            
+            <!-- Top-level operator -->
+            <div class="mb-3">
+                <label for="displayLogicOperator" class="form-label">Between Groups Logic</label>
+                <select class="form-select" id="displayLogicOperator" name="displayLogic[operator]">
+                    <option value="and" <%= question.displayLogic && question.displayLogic.operator === 'and' ? 'selected' : '' %>>AND (all groups must be true)</option>
+                    <option value="or" <%= question.displayLogic && question.displayLogic.operator === 'or' ? 'selected' : '' %>>OR (any group can be true)</option>
+                </select>
+            </div>
+
+            <!-- Display Logic Groups Container -->
+            <div id="displayLogicGroups">
+                <%
+                    let groups = [];
+                    if (question.displayLogic && question.displayLogic.groups) {
+                        groups = question.displayLogic.groups;
+                    }
+                    if (groups.length === 0) {
+                        groups = [{ operator: 'and', conditions: [] }]; // Default empty group
+                    }
+                %>
+                
+                <% groups.forEach(function(group, groupIndex) { %>
+                    <div class="logic-group border rounded p-3 mb-3" data-group-index="<%= groupIndex %>">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="mb-0">Logic Group <%= groupIndex + 1 %></h6>
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-group" <%= groups.length === 1 ? 'disabled' : '' %>>
+                                <i class="bi bi-trash"></i> Remove Group
+                            </button>
+                        </div>
+                        
+                        <!-- Group operator -->
+                        <div class="mb-2">
+                            <label class="form-label">Within Group Logic</label>
+                            <select class="form-select group-operator" name="displayLogic[groups][<%= groupIndex %>][operator]">
+                                <option value="and" <%= group.operator === 'and' ? 'selected' : '' %>>AND (all conditions must be true)</option>
+                                <option value="or" <%= group.operator === 'or' ? 'selected' : '' %>>OR (any condition can be true)</option>
+                            </select>
+                        </div>
+
+                        <!-- Conditions container -->
+                        <div class="conditions-container">
+                            <%
+                                let conditions = group.conditions || [];
+                                if (conditions.length === 0) {
+                                    conditions = [{}]; // Default empty condition
+                                }
+                            %>
+                            
+                            <% conditions.forEach(function(condition, conditionIndex) { %>
+                                <div class="condition-row border-start border-3 border-primary ps-3 mb-2" data-condition-index="<%= conditionIndex %>">
+                                    <div class="row g-2 align-items-center">
+                                        <div class="col-md-4">
+                                            <label class="form-label small">Data Point</label>
+                                            <select class="form-select form-select-sm" name="displayLogic[groups][<%= groupIndex %>][conditions][<%= conditionIndex %>][dataPoint]">
+                                                <option value="">Select data point...</option>
+                                                <% allDataPoints.forEach(function(dp) { %>
+                                                    <option value="<%= dp._id %>" 
+                                                        <%= condition.dataPoint && condition.dataPoint._id && condition.dataPoint._id.toString() === dp._id.toString() ? 'selected' : '' %>>
+                                                        <%= dp.cleanName %> (<%= dp.name %>)
+                                                    </option>
+                                                <% }); %>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small">Condition</label>
+                                            <select class="form-select form-select-sm" name="displayLogic[groups][<%= groupIndex %>][conditions][<%= conditionIndex %>][conditionType]">
+                                                <option value="equals" <%= condition.conditionType === 'equals' ? 'selected' : '' %>>Equals</option>
+                                                <option value="doesNotEqual" <%= condition.conditionType === 'doesNotEqual' ? 'selected' : '' %>>Does Not Equal</option>
+                                                <option value="greaterThan" <%= condition.conditionType === 'greaterThan' ? 'selected' : '' %>>Greater Than</option>
+                                                <option value="lessThan" <%= condition.conditionType === 'lessThan' ? 'selected' : '' %>>Less Than</option>
+                                                <option value="contains" <%= condition.conditionType === 'contains' ? 'selected' : '' %>>Contains</option>
+                                                <option value="missing" <%= condition.conditionType === 'missing' ? 'selected' : '' %>>Missing/Empty</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small">Value</label>
+                                            <input type="text" class="form-control form-control-sm" 
+                                                name="displayLogic[groups][<%= groupIndex %>][conditions][<%= conditionIndex %>][conditionValue]" 
+                                                value="<%= condition.conditionValue || '' %>"
+                                                placeholder="Value to compare against">
+                                        </div>
+                                        <div class="col-md-1">
+                                            <button type="button" class="btn btn-sm btn-outline-danger remove-condition">
+                                                <i class="bi bi-x"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        </div>
+                        
+                        <button type="button" class="btn btn-sm btn-outline-primary add-condition">
+                            <i class="bi bi-plus"></i> Add Condition
+                        </button>
+                    </div>
+                <% }); %>
+            </div>
+            
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-primary" id="addGroup">
+                    <i class="bi bi-plus"></i> Add Logic Group
+                </button>
+                <button type="button" class="btn btn-outline-secondary" id="clearDisplayLogic">
+                    <i class="bi bi-x-circle"></i> Clear All Logic
+                </button>
+            </div>
+        </div>
+
+        <!-- Submit Buttons -->
+        <div class="row">
+            <div class="col-12">
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> Update Question
+                    </button>
+                    <a href="/admin/interview/questions" class="btn btn-secondary">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script src="/scripts/interview/questionDetails.js"></script>  

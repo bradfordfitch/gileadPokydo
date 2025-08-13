@@ -1180,3 +1180,9 @@ tr:hover td {
 .rounded-table thead tr:first-child th:last-child {
   border-top-right-radius: 0.5rem;
 }
+
+.highlight-updated {
+    background-color: #d4edda !important;
+    border-color: #c3e6cb !important;
+    transition: background-color 3s ease-out, border-color 3s ease-out;
+}

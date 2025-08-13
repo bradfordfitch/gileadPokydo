@@ -1,0 +1,109 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-4">
+        <div class="row">
+            <div class="col-12">
+                <h1 class="mb-4">Interview Questions</h1>
+            </div>
+        </div>
+
+        <div class="row">
+            <% questions.forEach(function(question) { %>
+                <div class="col-lg-6 col-md-6 col-sm-12 mb-4">
+                    <div class="card h-100 highlightable" object-id="<%= question._id %>">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span class="badge bg-secondary">#<%= question.displayOrder %></span>
+                            <span class="badge bg-light text-dark"><%= question.parentQuestion ? `Sibling to: Q#${question.parentQuestion.displayOrder}` : 'Always Ask' %></span>
+                            <span class="badge bg-primary">Phase <%= question.phase %></span>
+                        </div>
+                        <div class="card-body">
+                            <p class="card-text">
+                                <% 
+                                    // Split question text into words
+                                    const words = question.questionText.split(' ');
+                                    const maxWords = 30;
+                                    
+                                    if (words.length <= maxWords) {
+                                %>
+                                    <%= question.questionText %>
+                                <% } else { %>
+                                    <%= words.slice(0, maxWords).join(' ') %>...
+                                <% } %>
+                            </p>
+
+                            <% if (question.dataPoints && question.dataPoints.length > 0) { %>
+                                <div class="mt-2">
+                                    <small class="text-muted">Data Points:</small>
+                                    <div class="mt-1">
+                                        <% question.dataPoints.slice(0, 6).forEach(function(point, index) { %>
+                                            <span class="badge <%= point.isRequired === true ? 'bg-dark' : 'bg-light text-dark' %> me-1"><%= point.dataPoint.name %></span>
+                                        <% }); %>
+                                        <% if (question.dataPoints.length > 6) { %>
+                                            <span class="badge bg-light text-dark">+<%= question.dataPoints.length - 6 %> more</span>
+                                        <% } %>
+                                    </div>
+                                </div>
+                            <% } %>
+
+                            <%
+                                // Helper function to check if question has display logic
+                                const hasDisplayLogic = question.displayLogic && 
+                                                    question.displayLogic.groups && 
+                                                    question.displayLogic.groups.length > 0 &&
+                                                    question.displayLogic.groups.some(group => 
+                                                        group.conditions && group.conditions.length > 0
+                                                    );
+                            %>
+
+                            <% if (hasDisplayLogic) { %>
+                                <div class="mt-2">
+                                    <small class="text-muted">Display Logic <%= question.displayLogic.operator === 'and' ? "(AND)" : "(OR)" %>:</small>
+                                    <div class="mt-1">
+                                        
+                                        <% question.displayLogic.groups.forEach(function(group, index) { %>
+                                            <% if(index > 0) { %>
+                                                <hr>
+                                            <% } %>
+                                            <span class="me-1 fw-bold">If:</span>
+                                            <% if (group.conditions && group.conditions.length > 0) { %>
+                                                <% group.conditions.forEach(function(condition, condIndex) { %>
+                                                    <%= condIndex > 0 ? group.operator : '' %> 
+                                                    <span class="badge bg-light text-dark me-1">
+                                                        <%= condition.dataPoint ? condition.dataPoint.name : '[missing]' %> 
+                                                        <u><%= condition.conditionType %></u> 
+                                                        <%= condition.conditionValue ? condition.conditionValue : '' %>
+                                                    </span>
+                                                <% }); %>
+                                            <% } %>
+                                        <% })%>
+                                    </div>
+                                </div>
+                            <% } else { %>
+                                <div class="mt-3">
+                                    <span class="badge bg-success">Always Ask</span>
+                                </div>
+                            <% } %>
+                        </div>
+                        <div class="card-footer">
+                            <a href="/admin/interview/questions/<%= question._id %>" class="btn btn-primary btn-sm">
+                                <i class="bi bi-pencil"></i> Edit
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            <% }); %>
+        </div>
+        
+        <% if (questions.length === 0) { %>
+            <div class="row">
+                <div class="col-12">
+                    <div class="alert alert-info text-center">
+                        <h4>No Questions Found</h4>
+                        <p>There are currently no questions in the database.</p>
+                    </div>
+                </div>
+            </div>
+        <% } %>
+    </div>
+
+    <script src="/js/highlighter.js"></script>
