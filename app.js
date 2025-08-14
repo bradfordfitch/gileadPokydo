@@ -17283,8 +17283,8 @@ app.post('/admin/knowledge', isLoggedIn, deviceUtils.checkDevice, isAdmin, catch
   }
 
   // 3. Create actual embeddings using OpenAI
-  const summaryVector = await openAIController.createEmbedding(openai, summary);
-  const contentVector = await openAIController.createEmbedding(openai, detailedContent);
+  const summaryVector = await openAIController.createEmbedding(summary);
+  const contentVector = await openAIController.createEmbedding(detailedContent);
   
   // 4. Create chunks from the detailed content for more granular search
   const chunks = [];
@@ -17294,7 +17294,7 @@ app.post('/admin/knowledge', isLoggedIn, deviceUtils.checkDevice, isAdmin, catch
   for (let i = 0; i < detailedContent.length; i += chunkSize) {
       const chunkText = detailedContent.substring(i, i + chunkSize);
       if (chunkText.trim()) {
-          const chunkVector = await openAIController.createEmbedding(openai, chunkText);
+          const chunkVector = await openAIController.createEmbedding(chunkText);
           chunks.push({
               content: chunkText,
               chunkVector: chunkVector,
@@ -17427,11 +17427,11 @@ app.put('/admin/knowledge/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin, ca
     let chunks = knowledgeItem.chunks || [];
 
     if (summary !== knowledgeItem.summary) {
-        summaryVector = await openAIController.createEmbedding(openai, summary);
+        summaryVector = await openAIController.createEmbedding(summary);
     }
 
     if (detailedContent !== knowledgeItem.detailedContent) {
-        contentVector = await openAIController.createEmbedding(openai, detailedContent);
+        contentVector = await openAIController.createEmbedding(detailedContent);
         
         // Recreate chunks for more granular search
         chunks = [];
@@ -17441,7 +17441,7 @@ app.put('/admin/knowledge/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin, ca
         for (let i = 0; i < detailedContent.length; i += chunkSize) {
             const chunkText = detailedContent.substring(i, i + chunkSize);
             if (chunkText.trim()) {
-                const chunkVector = await openAIController.createEmbedding(openai, chunkText);
+                const chunkVector = await openAIController.createEmbedding(chunkText);
                 chunks.push({
                     content: chunkText,
                     chunkVector: chunkVector,
@@ -17683,7 +17683,7 @@ app.post('/api/knowledge/definitions/vector-search', isLoggedIn, deviceUtils.che
     }
     
     // Perform vector search
-    const results = await openAIController.performDefinitionVectorSearch(openai, query, {
+    const results = await openAIController.performDefinitionVectorSearch(query, {
       limit,
       pageId
     });
@@ -17862,7 +17862,7 @@ app.post('/api/knowledge/vector-search', isLoggedIn, deviceUtils.checkDevice, ca
     }
     
     // Perform vector search
-    const results = await openAIController.performVectorSearch(openai, query, {
+    const results = await openAIController.performVectorSearch(query, {
       limit,
       pageId
     });
@@ -19021,9 +19021,98 @@ app.post('/admin/interview/dataPoints', isLoggedIn, deviceUtils.checkDevice, isA
 
 // }));
 
-app.get("/admin/interviewChat", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-  res.render('interview/interviewChat', { hideFooter: true });
+app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+
+  res.render("interview/chats");
+}))
+
+// New Chat Post
+app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+
+  // Grab questions
+  const questions = await Question.find({}).sort({ displayOrder: 1 }).populate('parentQuestion');
+
+  // Grab first question
+  const firstQuestion = questions.find(q => q.displayOrder === 0);
+
+  // Grab datapoints
+  const dataPoints = await DataPoint.find({}).sort({ name: 1 });
+
+  const newInterview = new Interview({
+    user: req.user._id,
+    questionsAsked: [],
+    currentQuestion: firstQuestion,
+    potentialQuestions: questions,
+    dataPoints: dataPoints,
+    observations: [],
+    interviewStatus: "in_progress"
+  });
+
+  await newInterview.save();
+
+  req.flash('success', 'New interview created!');
+
+  res.redirect(`/poky/chats/${newInterview._id}`);
+}))
+
+// Open a specific chat
+app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const chat = await Interview.findById(req.params.chatId);
+
+  if (!chat) {
+    return res.status(404).send('Chat not found');
+  }
+
+  let isNewChat = false;
+
+  if (chat.questionsAsked.length === 0 && chat.currentQuestion.responses.length <= 1) {
+    isNewChat = true;
+  }
+
+  console.log("Is new chat: ", isNewChat)
+
+  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id  });
 }));
+
+app.post("/poky/chats/:chatId/processMessage", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const chat = await Interview.findById(req.params.chatId);
+
+  if (!chat) {
+    return res.status(404).send('Chat not found');
+  }
+
+  const userMessage = req.body.message;
+
+  const sortingHatResponse = await interview.processInterviewResponse(chat.currentQuestion, userMessage);
+
+  console.log("Response from processing: ", sortingHatResponse);
+
+  if (sortingHatResponse.isAnswering) {
+    // Package Data Points for Prompt
+
+    // API Call to parse their Response
+
+    // If VALID
+          // Validate Data points
+
+
+
+    // If INVALID
+          // Why Invalid
+  }
+
+
+  // Add user message to question chat history
+  chat.currentQuestion.responses.push({responseType: "user", responseText: userMessage});
+
+  // Save Question
+  await chat.save();
+
+  res.send(response);
+}));
+
+
+
 
 /////////////////////////////
 

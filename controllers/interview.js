@@ -1,4 +1,5 @@
-const { Question } = require('../models/interview');
+const { Question, DataPoint, Interview } = require('../models/interview');
+const openAIController = require("./chatGPT")
 
 // Controller function to handle question display order adjustments
 async function adjustQuestionDisplayOrder(questionId, newDisplayOrder, isUpdate = false) {
@@ -69,7 +70,174 @@ async function getNextDisplayOrder() {
     }
 }
 
+async function processInterviewResponse(question, currentResponse) {
+    let pastResponses;
+    if (question.responses && question.responses.length > 0) {
+        pastResponses = question.responses
+    } else {
+        pastResponses = [];
+    }
+
+    const prompt = `You are analyzing a user's response in a workplace strategy interview. The user was just asked:
+
+"${question.questionText}"
+
+${pastResponses.length > 0 ? `Past responses from this user: ${pastResponses.join('; ')}` : ''}
+
+---
+
+The user just responded with: "${currentResponse}"
+
+---
+
+Analyze the user's response and return a JSON object with the following structure:
+
+{
+  "summary": "Brief 1-2 sentence summary of what the user said",
+  "isAnswering": boolean,
+  "reasonNotAnswering": "Brief explanation if isAnswering is false, otherwise empty string",
+  "components": [
+    {
+      "type": "componentType",
+      "details": "Specific content/question/request extracted from the response"
+    }
+  ],
+  "observations": ["Array of contextual information that doesn't directly answer the question"]
+}
+
+COMPONENT TYPES:
+- "questionDefinition": Asks for definition/clarification of terms or concepts
+- "questionAboutQuestion": Questions why this question is asked or doesn't understand the question
+- "questionAboutInterview": Questions about the AI interviewer's capabilities/process
+- "questionAboutIndustry": Questions about workplace strategy, real estate, or related industry topics
+- "action": Requests the AI to perform a specific action
+- "misc": Off-topic chitchat unrelated to workplace strategy
+
+ANALYSIS RULES:
+- Set isAnswering = true if the user attempts to answer (even partially) OR provides answer content along with questions
+- Set isAnswering = false only if they purely ask questions without any attempt to answer
+- Include ALL applicable component types found in the response
+- Extract actual questions/requests for the details field, not paraphrases
+- Capture relevant contextual information in observations that might inform the interview
+
+EXAMPLES:
+
+Example 1:
+Question: "Are you planning an office based on a specific headcount or do you have a target square footage in mind?"
+User response: "What do you mean? I think headcount? We have about 150 people that we're planning for. It's hard to say though because things are kinda crazy with AI right now being a tech company."
+
+Response:
+{
+  "summary": "User asks for clarification but indicates planning for headcount with 150 people, noting uncertainty due to AI industry volatility",
+  "isAnswering": true,
+  "reasonNotAnswering": "",
+  "components": [
+    {
+      "type": "questionAboutQuestion",
+      "details": "What do you mean?"
+    }
+  ],
+  "observations": [
+    "tech company",
+    "things are kinda crazy with AI right now"
+  ]
+}
+
+Example 2:
+Question: "Tell me about your company culture and work environment. How would you describe the organizational style?"
+User response: "I'm not sure how to answer this. Can you give me some examples? Also, are you able to show me what other companies similar to ours have done?"
+
+Response:
+{
+  "summary": "User is unsure how to respond and requests examples and benchmarking information",
+  "isAnswering": false,
+  "reasonNotAnswering": "User expressed uncertainty about how to answer the question",
+  "components": [
+    {
+      "type": "questionAboutQuestion",
+      "details": "Can you give me some examples?"
+    },
+    {
+      "type": "questionAboutInterview",
+      "details": "are you able to show me what other companies similar to ours have done?"
+    }
+  ],
+  "observations": []
+}
+
+Return ONLY the JSON object, no additional text.`;
+
+    const responseFormat = {
+        type: "json_schema",
+        json_schema: {
+            name: "user_response_analysis",
+            strict: true,
+            schema: {
+            type: "object",
+            properties: {
+                summary: {
+                type: "string",
+                description: "Brief summary of user's response"
+                },
+                isAnswering: {
+                type: "boolean",
+                description: "Whether the user is providing an answer to the question"
+                },
+                reasonNotAnswering: {
+                type: "string",
+                description: "Explanation if isAnswering is false, otherwise can be empty string"
+                },
+                components: {
+                type: "array",
+                description: "Array of extracted components from the user's response",
+                items: {
+                    type: "object",
+                    properties: {
+                    type: {
+                        type: "string",
+                        description: "Type or category of the component"
+                    },
+                    details: {
+                        type: "string",
+                        description: "Specific content or details extracted for this component"
+                    }
+                    },
+                    required: ["type", "details"],
+                    additionalProperties: false
+                }
+                },
+                observations: {
+                type: "array",
+                description: "Array of contextual information and observations about the response",
+                items: {
+                    type: "string"
+                }
+                }
+            },
+            required: ["summary", "isAnswering", "reasonNotAnswering", "components", "observations"],
+            additionalProperties: false
+            }
+        }
+    };
+
+    try {
+        const sortingHat = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}],  // messages array
+            "gpt-5-mini-2025-08-07",             // model
+            responseFormat                        // responseFormat
+        );
+
+        return sortingHat;
+    } catch (error) {
+        console.error("Error processing interview response:", error);
+    }
+    
+
+}
+
+
 module.exports = {
     adjustQuestionDisplayOrder,
-    getNextDisplayOrder
+    getNextDisplayOrder,
+    processInterviewResponse
 };

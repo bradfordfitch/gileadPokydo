@@ -1,5 +1,16 @@
 console.log("Interview Chat Loaded");
 
+const initials = document.getElementById("data").getAttribute("initials");
+const isNewChat = document.getElementById("data").getAttribute("isNewChat") === 'true';
+const currentQuestion = document.getElementById("data").getAttribute("currentQuestion");
+const chatId = document.getElementById("data").getAttribute("chatId");
+
+const populateFirstQuestion = () => {
+    if (isNewChat) {
+        addAIMessage(currentQuestion);
+    }
+};
+
 // Global scroll management function
 function scrollToBottom(smooth = true) {
     const chatContainer = document.getElementById('chatMessagesContainer');
@@ -31,6 +42,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatInput = document.getElementById('chatInput');
     const chatSpacer = document.getElementById('chatSpacer');
     const chatContainer = document.getElementById('chatMessagesContainer');
+
+    populateFirstQuestion();
     
     let wasNearBottom = true;
     
@@ -99,10 +112,83 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     resizeObserver.observe(chatInput);
+    
+    // Handle form submission
+    const submitButton = document.getElementById('submitButton');
+    const messageInput = document.getElementById('messageInput');
+    const aiSpinner = document.getElementById('aiSpinner');
+    
+    function handleSubmit() {
+        const message = messageInput.value.trim();
+        if (!message) return;
+        
+        // Add user message to chat
+        addUserMessage(message);
+        
+        // Clear input and reset height
+        messageInput.value = '';
+        autoResize();
+        
+        // Show loading state
+        submitButton.disabled = true;
+        submitButton.querySelector('i').classList.add('d-none');
+        aiSpinner.classList.remove('d-none');
+        
+        // Make API call
+        processMessage(message);
+    }
+    
+    // Submit button click handler
+    submitButton.addEventListener('click', handleSubmit);
+    
+    // Enter key handler (Shift+Enter for new line, Enter to submit)
+    messageInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleSubmit();
+        }
+    });
 });
 
+// Function to process user message via API
+async function processMessage(message) {
+    const submitButton = document.getElementById('submitButton');
+    const aiSpinner = document.getElementById('aiSpinner');
+    
+    try {
+        const response = await fetch(`/poky/chats/${chatId}/processMessage`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ message: message })
+        });
+        
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const data = await response.json(); // or response.json() depending on what your API returns
+        
+        console.log("Response from API:", data);
+        
+        // For now, just add a simple AI response to show the API is working
+        // You can modify this based on what your API actually returns
+        addAIMessage("Thanks for your message! The API call was successful. Response: " + data);
+        
+    } catch (error) {
+        console.error('Error processing message:', error);
+        addAIMessage("Sorry, there was an error processing your message. Please try again.");
+    } finally {
+        // Reset button state
+        submitButton.disabled = false;
+        submitButton.querySelector('i').classList.remove('d-none');
+        aiSpinner.classList.add('d-none');
+    }
+}
+
 // Helper function to add messages
-function addUserMessage(text, userInitials = 'BF') {
+function addUserMessage(text, userInitials = initials) {
     const chatContainer = document.getElementById('chatMessagesContainer');
     const chatSpacer = document.getElementById('chatSpacer');
     
@@ -124,7 +210,10 @@ function addUserMessage(text, userInitials = 'BF') {
     scrollToBottom(true);
 }
 
-function addAIMessage(text) {
+
+///////////////////////////
+
+function addAIMessage(text, typingSpeed = 30) {
     const chatContainer = document.getElementById('chatMessagesContainer');
     const chatSpacer = document.getElementById('chatSpacer');
     
@@ -132,14 +221,359 @@ function addAIMessage(text) {
     messageDiv.className = 'aiMessage';
     messageDiv.innerHTML = `
         <div class="ai-content">
-            <p>${text}</p>
+            <p><span class="typewriter-text"></span><span class="typewriter-cursor">
+                <img src="/visualAssets/pokydoLogo.svg" alt="typing" class="typing-icon">
+            </span></p>
         </div>
     `;
     
     // Insert before the spacer
     chatContainer.insertBefore(messageDiv, chatSpacer);
     
-    // Smooth scroll to bottom for new messages
-    scrollToBottom(true);
+    // Get elements
+    const textElement = messageDiv.querySelector('.typewriter-text');
+    const cursorElement = messageDiv.querySelector('.typewriter-cursor');
+    
+    // Add CSS for typing animation if it doesn't exist
+    if (!document.querySelector('#typewriter-styles')) {
+        const style = document.createElement('style');
+        style.id = 'typewriter-styles';
+        style.textContent = `
+            .typing-icon {
+                width: 18px;
+                height: 18px;
+                margin-left: 2px;
+                opacity: 0.7;
+                animation: pulse 1.5s ease-in-out infinite;
+                vertical-align: baseline;
+            }
+            
+            @keyframes pulse {
+                0%, 100% { opacity: 0.7; transform: scale(1); }
+                50% { opacity: 1; transform: scale(1.1); }
+            }
+            
+            .typewriter-cursor {
+                display: inline;
+                position: relative;
+                vertical-align: baseline;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+    
+    // Parse HTML and create typing sequence
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = text;
+    
+    // Extract text and HTML structure for typing
+    const typingSequence = parseHTMLForTyping(tempDiv);
+    
+    let currentIndex = 0;
+    
+    function typeNextItem() {
+        if (currentIndex < typingSequence.length) {
+            const item = typingSequence[currentIndex];
+            
+            if (item.type === 'text') {
+                // Type character by character
+                typeTextCharacter(item.content, 0, item.wrapper);
+            } else if (item.type === 'html') {
+                // Insert HTML element instantly
+                textElement.appendChild(item.element);
+                currentIndex++;
+                scrollToBottom(true);
+                setTimeout(typeNextItem, typingSpeed);
+            }
+        } else {
+            // Hide cursor when done
+            cursorElement.style.transition = 'opacity 0.3s ease';
+            cursorElement.style.opacity = '0';
+            setTimeout(() => {
+                cursorElement.style.display = 'none';
+            }, 300);
+        }
+    }
+    
+    function typeTextCharacter(text, charIndex, wrapper = null) {
+        if (charIndex < text.length) {
+            const char = text[charIndex];
+            
+            if (wrapper && charIndex === 0) {
+                // Create wrapper element for styled text (like <strong>)
+                const styledElement = wrapper.cloneNode(true);
+                styledElement.textContent = char;
+                textElement.appendChild(styledElement);
+            } else if (wrapper) {
+                // Add to existing styled element
+                const lastElement = textElement.lastElementChild;
+                if (lastElement && lastElement.tagName === wrapper.tagName) {
+                    lastElement.textContent += char;
+                }
+            } else {
+                // Add plain text - find last text node or create new one
+                let targetNode = null;
+                
+                // Check if last child is a text node we can append to
+                const lastChild = textElement.lastChild;
+                if (lastChild && lastChild.nodeType === Node.TEXT_NODE) {
+                    targetNode = lastChild;
+                } else {
+                    // Create new text node
+                    targetNode = document.createTextNode('');
+                    textElement.appendChild(targetNode);
+                }
+                
+                targetNode.textContent += char;
+            }
+            
+            scrollToBottom(true);
+            
+            // Calculate delay (pause longer on punctuation)
+            let delay = typingSpeed;
+            if (/[.!?;,:]/.test(char)) {
+                delay = typingSpeed * 3;
+            }
+            
+            setTimeout(() => typeTextCharacter(text, charIndex + 1, wrapper), delay);
+        } else {
+            // Move to next item in sequence
+            currentIndex++;
+            setTimeout(typeNextItem, typingSpeed);
+        }
+    }
+    
+    // Start typing
+    typeNextItem();
+    
+    return new Promise(resolve => {
+        function checkComplete() {
+            if (currentIndex >= typingSequence.length) {
+                resolve();
+            } else {
+                setTimeout(checkComplete, 10);
+            }
+        }
+        checkComplete();
+    });
 }
 
+function parseHTMLForTyping(element) {
+    const sequence = [];
+    
+    function processNode(node) {
+        if (node.nodeType === Node.TEXT_NODE) {
+            const text = node.textContent;
+            if (text.length > 0) { // Include all text, even whitespace
+                sequence.push({
+                    type: 'text',
+                    content: text
+                });
+            }
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+            // Handle different HTML elements
+            const tagName = node.tagName.toLowerCase();
+            
+            if (tagName === 'br') {
+                sequence.push({
+                    type: 'html',
+                    element: document.createElement('br')
+                });
+            } else {
+                // For other elements like <strong>, <em>, etc.
+                const newElement = document.createElement(tagName);
+                
+                // Copy attributes
+                for (let attr of node.attributes) {
+                    newElement.setAttribute(attr.name, attr.value);
+                }
+                
+                // Process children and get text content
+                let textContent = '';
+                for (let child of node.childNodes) {
+                    if (child.nodeType === Node.TEXT_NODE) {
+                        textContent += child.textContent;
+                    }
+                }
+                
+                if (textContent.length > 0) {
+                    sequence.push({
+                        type: 'text',
+                        content: textContent,
+                        wrapper: newElement
+                    });
+                } else {
+                    // Process children recursively for nested elements
+                    for (let child of node.childNodes) {
+                        processNode(child);
+                    }
+                }
+            }
+        }
+    }
+    
+    for (let child of element.childNodes) {
+        processNode(child);
+    }
+    
+    return sequence;
+}
+
+// Advanced version with more options
+function addAIMessageAdvanced(text, options = {}) {
+    const {
+        typingSpeed = 25,
+        iconPath = '/assets/your-logo.svg', // or .ico
+        iconSize = '12px',
+        pauseOnPunctuation = true,
+        punctuationMultiplier = 3
+    } = options;
+    
+    const chatContainer = document.getElementById('chatMessagesContainer');
+    const chatSpacer = document.getElementById('chatSpacer');
+    
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'aiMessage';
+    messageDiv.innerHTML = `
+        <div class="ai-content">
+            <p><span class="typewriter-text"></span><span class="typewriter-cursor">
+                <img src="${iconPath}" alt="typing" class="typing-icon" style="width: ${iconSize}; height: ${iconSize};">
+            </span></p>
+        </div>
+    `;
+    
+    // Insert before the spacer
+    chatContainer.insertBefore(messageDiv, chatSpacer);
+    
+    // Get elements
+    const textElement = messageDiv.querySelector('.typewriter-text');
+    const cursorElement = messageDiv.querySelector('.typewriter-cursor');
+    
+    // Enhanced CSS
+    if (!document.querySelector('#advanced-typewriter-styles')) {
+        const style = document.createElement('style');
+        style.id = 'advanced-typewriter-styles';
+        style.textContent = `
+            .typing-icon {
+                opacity: 0.8;
+                animation: typing-pulse 1.2s ease-in-out infinite;
+                vertical-align: baseline;
+                filter: drop-shadow(0 0 2px rgba(0,0,0,0.1));
+            }
+            
+            @keyframes typing-pulse {
+                0%, 100% { 
+                    opacity: 0.6; 
+                    transform: scale(1) rotate(0deg); 
+                }
+                25% { 
+                    opacity: 0.9; 
+                    transform: scale(1.05) rotate(-1deg); 
+                }
+                75% { 
+                    opacity: 0.9; 
+                    transform: scale(1.05) rotate(1deg); 
+                }
+            }
+            
+            .typewriter-cursor {
+                display: inline-block;
+                margin-left: 1px;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+    
+    // Use the same HTML parsing logic as the basic version
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = text;
+    const typingSequence = parseHTMLForTyping(tempDiv);
+    
+    let currentIndex = 0;
+    
+    function typeNextItem() {
+        if (currentIndex < typingSequence.length) {
+            const item = typingSequence[currentIndex];
+            
+            if (item.type === 'text') {
+                typeTextCharacter(item.content, 0, item.wrapper);
+            } else if (item.type === 'html') {
+                textElement.appendChild(item.element);
+                currentIndex++;
+                scrollToBottom(true);
+                setTimeout(typeNextItem, typingSpeed);
+            }
+        } else {
+            // Fade out the cursor
+            cursorElement.style.transition = 'opacity 0.3s ease';
+            cursorElement.style.opacity = '0';
+            setTimeout(() => {
+                cursorElement.style.display = 'none';
+            }, 300);
+        }
+    }
+    
+    function typeTextCharacter(text, charIndex, wrapper = null) {
+        if (charIndex < text.length) {
+            const char = text[charIndex];
+            
+            if (wrapper && charIndex === 0) {
+                // Create wrapper element for styled text
+                const styledElement = wrapper.cloneNode(false);
+                styledElement.textContent = char;
+                textElement.appendChild(styledElement);
+            } else if (wrapper) {
+                // Add to existing styled element
+                const lastElement = textElement.lastElementChild;
+                if (lastElement && lastElement.tagName === wrapper.tagName) {
+                    lastElement.textContent += char;
+                }
+            } else {
+                // Add plain text
+                const walker = document.createTreeWalker(
+                    textElement,
+                    NodeFilter.SHOW_TEXT,
+                    null,
+                    false
+                );
+                
+                let lastTextNode;
+                while (walker.nextNode()) {
+                    lastTextNode = walker.currentNode;
+                }
+                
+                if (lastTextNode && !lastTextNode.parentElement.tagName) {
+                    lastTextNode.textContent += char;
+                } else {
+                    const textNode = document.createTextNode(char);
+                    textElement.appendChild(textNode);
+                }
+            }
+            
+            scrollToBottom(true);
+            
+            let delay = typingSpeed;
+            if (pauseOnPunctuation && /[.!?;,:]/.test(char)) {
+                delay = typingSpeed * punctuationMultiplier;
+            }
+            
+            setTimeout(() => typeTextCharacter(text, charIndex + 1, wrapper), delay);
+        } else {
+            currentIndex++;
+            setTimeout(typeNextItem, typingSpeed);
+        }
+    }
+    
+    typeNextItem();
+    
+    return new Promise(resolve => {
+        function checkComplete() {
+            if (currentIndex >= typingSequence.length) {
+                resolve();
+            } else {
+                setTimeout(checkComplete, 10);
+            }
+        }
+        checkComplete();
+    });
+}

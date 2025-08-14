@@ -159,6 +159,10 @@
         return this.firstName + " " + this.lastName; 
     })
 
+    UserSchema.virtual("initials").get(function () {
+        return this.firstName.charAt(0) + this.lastName.charAt(0);
+    })
+
     // Static method to get unique non-master projects count for each company
     UserSchema.statics.getUniqueNonMasterProjectsCountByCompany = async function() {
         const users = await this.find({}).populate({

@@ -88,6 +88,13 @@
                             <a href="/admin/interview/questions/<%= question._id %>" class="btn btn-primary btn-sm">
                                 <i class="bi bi-pencil"></i> Edit
                             </a>
+                            <% if (!question.whyWeAsk) { %>
+                                <span class="badge text-bg-warning">Missing why we ask</span>
+                            <% }%>
+                             <% if (!question.helpIfUserIsStuck) { %>
+                                <span class="badge text-bg-warning">Missing help if user is stuck</span>
+                            <% }%>
+
                         </div>
                     </div>
                 </div>

@@ -1,0 +1,140 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-5">
+    <!-- Page Heading -->
+    <div class="d-flex justify-content-between align-items-center my-2">
+        <span class="h1">Poky AI <span class="d-none d-lg-inline">Workplace Strategist</span></span>
+
+        <form action="/poky/chats" method="POST">
+            <button type="submit" class="btn btn-dark">
+                <i class="bi bi-plus-lg"></i> New <span class="d-none d-lg-inline">Chat</span>
+            </button>
+        </form>
+    </div>
+
+    <hr>
+
+    <h2>Past Chats</h2>
+    <div class="row mb-4">
+        <div class="col-xxl-4 col-md-6 col-12">
+            <input
+            type="text"
+            class="form-control"
+            id="searchForChat"
+            placeholder="Search Chats" />
+        </div> 
+
+        <div class="col-xxl-2 offset-xxl-6 col-md-2 offset-md-4 col-12 mt-2 mt-md-0">
+            <select class="form-select form-select-md" aria-label="Sort chats" style="background-color: transparent;">
+                <option selected>Sort By</option>
+                <option value="recentActivity">Recent Activity</option>
+                <option value="dateCreated">Date Created</option>
+            </select>
+        </div>
+            
+        
+        
+    </div>
+     
+
+    <div class="row">
+        <div class="col-12 col-xxl-4 col-md-6">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="card-title h5">Chat Title</span> <span class="badge rounded-pill text-bg-dark">In Progress</span>
+                    </div>
+                    
+                    <p class="card-text">Lorem ipsum, dolor sit amet consectetur adipisicing elit. Corrupti minima autem eaque quidem natus libero eius, sed voluptatum culpa, modi iste quas necessitatibus quam consectetur perspiciatis molestias doloremque architecto iusto!</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-xxl-4 col-md-6">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="card-title h5">Chat Title</span> <span class="badge text-bg-light rounded-pill">Completed</span>
+                    </div>
+                    <p class="card-text">Lorem ipsum, dolor sit amet consectetur adipisicing elit. Corrupti minima autem eaque quidem natus libero eius, sed voluptatum culpa, modi iste quas necessitatibus quam consectetur perspiciatis molestias doloremque architecto iusto!</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-xxl-4 col-md-6">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Chat Title</h5>
+                    <p class="card-text">Lorem ipsum, dolor sit amet consectetur adipisicing elit. Corrupti minima autem eaque quidem natus libero eius, sed voluptatum culpa, modi iste quas necessitatibus quam consectetur perspiciatis molestias doloremque architecto iusto!</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-xxl-4 col-md-6">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Chat Title</h5>
+                    <p class="card-text">Lorem ipsum, dolor sit amet consectetur adipisicing elit. Corrupti minima autem eaque quidem natus libero eius, sed voluptatum culpa, modi iste quas necessitatibus quam consectetur perspiciatis molestias doloremque architecto iusto!</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-xxl-4 col-md-6">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Chat Title</h5>
+                    <p class="card-text">Lorem ipsum, dolor sit amet consectetur adipisicing elit. Corrupti minima autem eaque quidem natus libero eius, sed voluptatum culpa, modi iste quas necessitatibus quam consectetur perspiciatis molestias doloremque architecto iusto!</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-xxl-4 col-md-6">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Chat Title</h5>
+                    <p class="card-text">Lorem ipsum, dolor sit amet consectetur adipisicing elit. Corrupti minima autem eaque quidem natus libero eius, sed voluptatum culpa, modi iste quas necessitatibus quam consectetur perspiciatis molestias doloremque architecto iusto!</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-xxl-4 col-md-6">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Chat Title</h5>
+                    <p class="card-text">Lorem ipsum, dolor sit amet consectetur adipisicing elit. Corrupti minima autem eaque quidem natus libero eius, sed voluptatum culpa, modi iste quas necessitatibus quam consectetur perspiciatis molestias doloremque architecto iusto!</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-xxl-4 col-md-6">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Chat Title</h5>
+                    <p class="card-text">Lorem ipsum, dolor sit amet consectetur adipisicing elit. Corrupti minima autem eaque quidem natus libero eius, sed voluptatum culpa, modi iste quas necessitatibus quam consectetur perspiciatis molestias doloremque architecto iusto!</p>
+                </div>
+            </div>
+        </div>
+        
+    </div>
+  
+    
+
+</div>
+
+<style>
+    body {
+        background-color: #fffcf4;
+    }
+
+    .card {
+        background-color: transparent;
+    }
+
+    .card:hover {
+        background-color: #fcfbfa;
+        cursor: pointer;
+        scale: 1.01;
+    }
+
+    .btn-dark:hover {
+        scale: 1.02;
+    }
+
+    .text-bg-light {
+        background-color: transparent !important;
+        border: 1px solid black !important;
+    }
+</style>

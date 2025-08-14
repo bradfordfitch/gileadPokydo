@@ -1,4 +1,10 @@
-const createEmbedding = async (openai, text) => {
+const openAiKey = process.env.OPENAI_API_KEY
+const OpenAI = require('openai');
+const openai = new OpenAI({
+  apiKey: openAiKey, 
+});
+
+const createEmbedding = async (text) => {
   try {
     const embedding = await openai.embeddings.create({
       model: "text-embedding-3-small",
@@ -13,124 +19,29 @@ const createEmbedding = async (openai, text) => {
 };
 
 // Add other OpenAI-related functions here
-const makeCompletion = async (openai, messages) => {
+const makeCompletion = async (messages, model = "gpt-4o-mini-2024-07-18", responseFormat = null) => {
   try {
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini-2024-07-18", // Or your preferred model
-      messages: messages
-    });
-    return completion.choices[0].message.content;
+    if (responseFormat) {
+      const completion = await openai.chat.completions.create({
+        messages: messages,
+        model: model,
+        response_format: responseFormat
+      });
+      return completion.choices[0].message.content;
+    } else {
+      const completion = await openai.chat.completions.create({
+        model: model,
+        messages: messages
+      });
+      return completion.choices[0].message.content;
+    }
   } catch (error) {
     console.error("Error with completion:", error);
     throw error;
   }
 };
 
-// Update your Vector Search function to include relevantPages in the projection
-// Complete implementation of performVectorSearch
-
-// const performVectorSearch = async (openai, query, options = {}) => {
-//   try {
-//     const { limit = 10, pageId = null } = options;
-    
-//     console.log(`Performing vector search for query: "${query}" with limit ${limit}`);
-    
-//     // Create embedding for the search query
-//     const embedding = await createEmbedding(openai, query);
-//     console.log(`Created embedding with ${embedding.length} dimensions`);
-    
-//     // Get the KnowledgeItem model
-//     const KnowledgeItem = require('../models/knowledge').KnowledgeItem;
-    
-//     // Get the collection directly
-//     const collection = KnowledgeItem.collection;
-    
-//     // Function to find similar documents using MongoDB Atlas Vector Search
-//     async function findSimilarDocuments(embedding) {
-//       try {
-//         // Use the $vectorSearch operator for vector index
-//         const pipeline = [
-//           {
-//             $vectorSearch: {
-//               index: "vector_index", // Your vector index name
-//               queryVector: embedding,
-//               path: "summaryVector",
-//               numCandidates: limit * 3, // Get more candidates for better results
-//               limit: limit
-//             }
-//           },
-//           {
-//             $project: {
-//               _id: 1,
-//               title: 1,
-//               summary: 1,
-//               category: 1,
-//               tags: 1,
-//               relevantPages: 1,
-//               score: { $meta: "vectorSearchScore" } // Use vectorSearchScore for vector searches
-//             }
-//           }
-//         ];
-        
-//         const documents = await collection.aggregate(pipeline).toArray();
-//         console.log(`Vector search found ${documents.length} results`);
-        
-//         // Log result details for debugging, sorted by score
-//         console.log('=== Vector Search Results ===');
-//         // Create a copy of the documents array and sort it by score in descending order
-//         [...documents]
-//           .sort((a, b) => (b.score || 0) - (a.score || 0))
-//           .forEach((doc, index) => {
-//             console.log(`Result ${index+1}: "${doc.title}" (Score: ${doc.score?.toFixed(4) || 'N/A'}) - Category: ${doc.category}`);
-//           });
-//         console.log('============================');
-        
-//         return documents;
-//       } catch (error) {
-//         console.error('Vector search error:', error);
-//       }
-//     }
-    
-//     // Get similar documents
-//     let results = await findSimilarDocuments(embedding);
-    
-//     // Sort by score (best matches first) - to ensure consistent ordering in the returned results
-//     results.sort((a, b) => (b.score || 0) - (a.score || 0));
-    
-//     // Sort by relevance to current page if pageId is provided
-//     if (pageId) {
-//       results.sort((a, b) => {
-//         // Check if the result is relevant to the current page
-//         const aIsRelevant = a.relevantPages && 
-//                            Array.isArray(a.relevantPages) && 
-//                            a.relevantPages.some(page => page.pageId === pageId);
-        
-//         const bIsRelevant = b.relevantPages && 
-//                            Array.isArray(b.relevantPages) && 
-//                            b.relevantPages.some(page => page.pageId === pageId);
-        
-//         if (aIsRelevant && !bIsRelevant) return -1;
-//         if (!aIsRelevant && bIsRelevant) return 1;
-        
-//         // If both or neither are relevant to current page, sort by score
-//         return (b.score || 0) - (a.score || 0);
-//       });
-//     }
-    
-//     console.log('=== Final Results Order ===');
-//     results.forEach((doc, index) => {
-//       console.log(`Result ${index+1}: "${doc.title}" (Score: ${doc.score?.toFixed(4) || 'N/A'}) - Category: ${doc.category}`);
-//     });
-//     console.log('=========================');
-    
-//     return results;
-//   } catch (error) {
-//     console.error("Error in vector search:", error);
-//     return []; // Return empty array instead of throwing
-//   }
-// };
-
-const performVectorSearch = async (openai, query, options = {}) => {
+const performVectorSearch = async (query, options = {}) => {
   try {
     const { limit = 10, pageId = null } = options;
     const minimumScore = 0.65; // Add minimum score threshold of 65%
@@ -138,7 +49,7 @@ const performVectorSearch = async (openai, query, options = {}) => {
     console.log(`Performing dual vector search for query: "${query}" with limit ${limit} and minimum score ${minimumScore}`);
     
     // Create embedding for the search query
-    const embedding = await createEmbedding(openai, query);
+    const embedding = await createEmbedding(query);
     console.log(`Created embedding with ${embedding.length} dimensions`);
     
     // Get the KnowledgeItem model
@@ -283,7 +194,7 @@ const performVectorSearch = async (openai, query, options = {}) => {
   }
 };
 
-const performDefinitionVectorSearch = async (openai, query, options = {}) => {
+const performDefinitionVectorSearch = async (query, options = {}) => {
   try {
     const { limit = 10, pageId = null } = options;
     const minimumScore = 0.65; // Add minimum score threshold of 65%
@@ -291,7 +202,7 @@ const performDefinitionVectorSearch = async (openai, query, options = {}) => {
     console.log(`Performing definition-specific vector search for query: "${query}" with limit ${limit} and minimum score ${minimumScore}`);
     
     // Create embedding for the search query
-    const embedding = await createEmbedding(openai, query);
+    const embedding = await createEmbedding(query);
     console.log(`Created embedding with ${embedding.length} dimensions`);
     
     // Get the KnowledgeItem model
@@ -510,6 +421,112 @@ const performDefinitionVectorSearch = async (openai, query, options = {}) => {
     return []; // Return empty array instead of throwing
   }
 };
+
+// Update your Vector Search function to include relevantPages in the projection
+// Complete implementation of performVectorSearch
+
+// const performVectorSearch = async (openai, query, options = {}) => {
+//   try {
+//     const { limit = 10, pageId = null } = options;
+    
+//     console.log(`Performing vector search for query: "${query}" with limit ${limit}`);
+    
+//     // Create embedding for the search query
+//     const embedding = await createEmbedding(openai, query);
+//     console.log(`Created embedding with ${embedding.length} dimensions`);
+    
+//     // Get the KnowledgeItem model
+//     const KnowledgeItem = require('../models/knowledge').KnowledgeItem;
+    
+//     // Get the collection directly
+//     const collection = KnowledgeItem.collection;
+    
+//     // Function to find similar documents using MongoDB Atlas Vector Search
+//     async function findSimilarDocuments(embedding) {
+//       try {
+//         // Use the $vectorSearch operator for vector index
+//         const pipeline = [
+//           {
+//             $vectorSearch: {
+//               index: "vector_index", // Your vector index name
+//               queryVector: embedding,
+//               path: "summaryVector",
+//               numCandidates: limit * 3, // Get more candidates for better results
+//               limit: limit
+//             }
+//           },
+//           {
+//             $project: {
+//               _id: 1,
+//               title: 1,
+//               summary: 1,
+//               category: 1,
+//               tags: 1,
+//               relevantPages: 1,
+//               score: { $meta: "vectorSearchScore" } // Use vectorSearchScore for vector searches
+//             }
+//           }
+//         ];
+        
+//         const documents = await collection.aggregate(pipeline).toArray();
+//         console.log(`Vector search found ${documents.length} results`);
+        
+//         // Log result details for debugging, sorted by score
+//         console.log('=== Vector Search Results ===');
+//         // Create a copy of the documents array and sort it by score in descending order
+//         [...documents]
+//           .sort((a, b) => (b.score || 0) - (a.score || 0))
+//           .forEach((doc, index) => {
+//             console.log(`Result ${index+1}: "${doc.title}" (Score: ${doc.score?.toFixed(4) || 'N/A'}) - Category: ${doc.category}`);
+//           });
+//         console.log('============================');
+        
+//         return documents;
+//       } catch (error) {
+//         console.error('Vector search error:', error);
+//       }
+//     }
+    
+//     // Get similar documents
+//     let results = await findSimilarDocuments(embedding);
+    
+//     // Sort by score (best matches first) - to ensure consistent ordering in the returned results
+//     results.sort((a, b) => (b.score || 0) - (a.score || 0));
+    
+//     // Sort by relevance to current page if pageId is provided
+//     if (pageId) {
+//       results.sort((a, b) => {
+//         // Check if the result is relevant to the current page
+//         const aIsRelevant = a.relevantPages && 
+//                            Array.isArray(a.relevantPages) && 
+//                            a.relevantPages.some(page => page.pageId === pageId);
+        
+//         const bIsRelevant = b.relevantPages && 
+//                            Array.isArray(b.relevantPages) && 
+//                            b.relevantPages.some(page => page.pageId === pageId);
+        
+//         if (aIsRelevant && !bIsRelevant) return -1;
+//         if (!aIsRelevant && bIsRelevant) return 1;
+        
+//         // If both or neither are relevant to current page, sort by score
+//         return (b.score || 0) - (a.score || 0);
+//       });
+//     }
+    
+//     console.log('=== Final Results Order ===');
+//     results.forEach((doc, index) => {
+//       console.log(`Result ${index+1}: "${doc.title}" (Score: ${doc.score?.toFixed(4) || 'N/A'}) - Category: ${doc.category}`);
+//     });
+//     console.log('=========================');
+    
+//     return results;
+//   } catch (error) {
+//     console.error("Error in vector search:", error);
+//     return []; // Return empty array instead of throwing
+//   }
+// };
+
+
 
 // Export all functions to be used in other files
 module.exports = {

@@ -4,7 +4,6 @@ const Schema = mongoose.Schema;
 const responseSchema = new Schema({
   responseType: { type: String, enum: ['user', 'ai'] },
   responseText: { type: String },
-  howThisIsUsed: { type: String } // How this response is used in the interview
 });
 
 // Data Point Schema
@@ -28,7 +27,7 @@ const dataPointSchema = new Schema({
 const displayLogicSchema = new Schema({
     dataPoint: dataPointSchema, // Reference to a data point that this logic is based on
     conditionType: { type: String, enum: ['equals', 'doesNotEqual', 'greaterThan', 'lessThan', 'contains', 'missing'], required: true }, // Type of condition to check
-    conditionValue: { type: String, required: true }, // Value to compare against the data point    
+    conditionValue: { type: String }, // Value to compare against the data point    
 })
 
 const displayLogicGroupSchema = new Schema({
@@ -62,6 +61,7 @@ const questionSchema = new Schema({
     specialtyPrompt: { type: String },
     whyWeAsk: { type: String },
     helpIfUserIsStuck: { type: String },
+    howThisIsUsed: { type: String }, // How this response is used in the interview
 
     // Display Logic
     // displayLogic: {
