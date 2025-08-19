@@ -19,7 +19,17 @@ const createEmbedding = async (text) => {
 };
 
 // Add other OpenAI-related functions here
-const makeCompletion = async (messages, model = "gpt-4o-mini-2024-07-18", responseFormat = null) => {
+// GPT-4o: 
+// Mini: gpt-4o-mini-2024-07-18 (Interview Sorting Hat: 7-10s)
+
+// GPT-4.1
+// Mini: gpt-4.1-mini-2025-04-14 (Interview Sorting Hat: 5-6s)
+
+// GPT-5
+// Full: gpt-5-2025-08-07 (Interview Sorting Hat: 35s)
+// Nano: gpt-5-nano-2025-08-07 (Interview Sorting Hat: 20s)
+// Mini: gpt-5-mini-2025-08-07 (Interview Sorting Hat: 10-15s)
+const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07") => {
   try {
     if (responseFormat) {
       const completion = await openai.chat.completions.create({

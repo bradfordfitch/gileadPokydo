@@ -13,6 +13,7 @@ const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema
 
 const catchAsync = require('./utils/catchAsync');
 const deviceUtils = require('./utils/deviceUtils.js');
+const prompts = require('./utils/prompts.js');
 
 // Controllers
 const scenarios = require("./controllers/scenarios");
@@ -53,14 +54,14 @@ const openai = new OpenAI({
 });
 
 // Load the prompts folder
-const prompts = {};
+// const prompts = {};
 
-// Dynamically read and store file contents
-fs.readdirSync('./prompts').forEach((file) => {
-    const filePath = path.join(__dirname, 'prompts', file);
-    const key = path.parse(file).name; // Use file name without extension as the key
-    prompts[key] = fs.readFileSync(filePath, 'utf8'); // Store file content
-});
+// // Dynamically read and store file contents
+// fs.readdirSync('./prompts').forEach((file) => {
+//     const filePath = path.join(__dirname, 'prompts', file);
+//     const key = path.parse(file).name; // Use file name without extension as the key
+//     prompts[key] = fs.readFileSync(filePath, 'utf8'); // Store file content
+// });
 
 const {
   Space,
@@ -4526,10 +4527,6 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", 
       }
     };
     
-    
-    
-    
-
     try {
       // Call OpenAI API
       const completion = await openai.chat.completions.create({
@@ -19087,6 +19084,8 @@ app.post("/poky/chats/:chatId/processMessage", isLoggedIn, deviceUtils.checkDevi
 
   console.log("Response from processing: ", sortingHatResponse);
 
+
+
   if (sortingHatResponse.isAnswering) {
     // Package Data Points for Prompt
 
@@ -19103,12 +19102,12 @@ app.post("/poky/chats/:chatId/processMessage", isLoggedIn, deviceUtils.checkDevi
 
 
   // Add user message to question chat history
-  chat.currentQuestion.responses.push({responseType: "user", responseText: userMessage});
+  // chat.currentQuestion.responses.push({responseType: "user", responseText: userMessage});
 
   // Save Question
   await chat.save();
 
-  res.send(response);
+  res.json(sortingHatResponse)
 }));
 
 

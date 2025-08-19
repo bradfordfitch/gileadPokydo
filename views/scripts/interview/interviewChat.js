@@ -151,6 +151,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // Function to process user message via API
+// Function to process user message via API
 async function processMessage(message) {
     const submitButton = document.getElementById('submitButton');
     const aiSpinner = document.getElementById('aiSpinner');
@@ -168,13 +169,14 @@ async function processMessage(message) {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
         
-        const data = await response.json(); // or response.json() depending on what your API returns
+        const data = await response.json();
         
         console.log("Response from API:", data);
-        
-        // For now, just add a simple AI response to show the API is working
-        // You can modify this based on what your API actually returns
-        addAIMessage("Thanks for your message! The API call was successful. Response: " + data);
+
+        const aiMessage = JSON.stringify(data);
+
+        // Add the AI response to the chat
+        addAIMessage(aiMessage);
         
     } catch (error) {
         console.error('Error processing message:', error);
