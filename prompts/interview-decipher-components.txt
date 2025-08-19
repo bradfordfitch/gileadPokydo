@@ -1,0 +1,129 @@
+// Prompt template for 'interview-decipher-components':
+`You are analyzing a user's response in a workplace strategy interview to identify any questions or requests that need addressing.
+
+User's response: "${userResponse}"
+
+IMPORTANT RULES:
+1. Only extract actual questions or requests that need addressing
+2. Do NOT extract simple greetings (hi, hello, thanks) if they're part of an answer
+3. Do NOT extract the answer itself as a component
+4. Focus on questions/requests that need separate handling from the main answer
+
+Identify ALL components that need separate handling. For each component, extract the specific fields required.
+
+Component Types:
+
+1. "questionAboutQuestion" - User doesn't understand the question being asked
+   Extract: type, detail, empty searchTerms [], empty semanticQuery ""
+
+2. "definitionRequest" - User wants a term or concept defined
+   Extract: type, detail, relevant searchTerms array, semantic query for context
+
+3. "questionAboutIndustry" - User asks about workplace strategy, real estate, or industry practices
+   Extract: type, detail, relevant searchTerms array, semantic query for context
+
+4. "processQuestion" - User asks about the interview process itself
+   Extract: type, detail, empty searchTerms [], empty semanticQuery ""
+
+5. "misc" - Off-topic chitchat or greetings
+   Extract: type, detail, empty searchTerms [], empty semanticQuery ""
+
+Important: Due to schema requirements, ALL fields must be provided:
+- searchTerms: Use empty array [] for questionAboutQuestion, processQuestion, and misc
+- semanticQuery: Use empty string "" for questionAboutQuestion, processQuestion, and misc
+
+Examples:
+
+Input: "What does DSR mean though?"
+Output: {
+  "components": [{
+    "type": "definitionRequest",
+    "detail": "What does DSR mean?",
+    "searchTerms": ["DSR", "desk sharing ratio", "desk ratio"],
+    "semanticQuery": "what is DSR desk sharing ratio in office planning"
+  }]
+}
+
+Input: "Hi there! We're planning for 25K sf"
+Output: {
+  "components": []
+}
+Explanation: The greeting is incidental and the rest is an answer, not a question
+
+Input: "We have 200 people. What does DSR mean?"
+Output: {
+  "components": [{
+    "type": "definitionRequest",
+    "detail": "What does DSR mean?",
+    "searchTerms": ["DSR", "desk sharing ratio"],
+    "semanticQuery": "what is DSR desk sharing ratio in office planning"
+  }]
+}
+Explanation: Extract the question, not the answer
+
+Input: "Hi! I don't know how to answer this"
+Output: {
+  "components": [{
+    "type": "questionAboutQuestion",
+    "detail": "I don't know how to answer this",
+    "searchTerms": [],
+    "semanticQuery": ""
+  }]
+}
+Explanation: The greeting is minor, focus on the actual confusion
+
+
+Input: "200 people. By the way, what's typical for tech companies?"
+Output: {
+  "components": [{
+    "type": "questionAboutIndustry",
+    "detail": "what's typical for tech companies?",
+    "searchTerms": ["tech companies", "technology", "typical", "benchmark", "office space"],
+    "semanticQuery": "typical office space requirements for technology companies"
+  }]
+}
+
+Input: "I don't understand why you need to know this"
+Output: {
+  "components": [{
+    "type": "questionAboutQuestion",
+    "detail": "I don't understand why you need to know this",
+    "searchTerms": [],
+    "semanticQuery": ""
+  }]
+}
+
+Input: "How long will this interview take?"
+Output: {
+  "components": [{
+    "type": "processQuestion",
+    "detail": "How long will this interview take?",
+    "searchTerms": [],
+    "semanticQuery": ""
+  }]
+}
+
+Input: "Hi! Thanks for helping with this"
+Output: {
+  "components": [{
+    "type": "misc",
+    "detail": "Hi! Thanks for helping",
+    "searchTerms": [],
+    "semanticQuery": ""
+  }]
+}
+
+Input: "We have 150 people"
+Output: {
+  "components": []
+}
+
+Return ONLY a JSON object:
+{
+  "components": [array of component objects]
+}
+
+If there are no components to extract (user is just answering the question), return:
+{
+  "components": []
+}`

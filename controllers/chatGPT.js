@@ -29,22 +29,52 @@ const createEmbedding = async (text) => {
 // Full: gpt-5-2025-08-07 (Interview Sorting Hat: 35s)
 // Nano: gpt-5-nano-2025-08-07 (Interview Sorting Hat: 20s)
 // Mini: gpt-5-mini-2025-08-07 (Interview Sorting Hat: 10-15s)
-const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07") => {
+// const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07", streaming) => {
+//   try {
+//     if (responseFormat) {
+//       const completion = await openai.chat.completions.create({
+//         messages: messages,
+//         model: model,
+//         response_format: responseFormat
+//       });
+//       return completion.choices[0].message.content;
+//     } else {
+//       const completion = await openai.chat.completions.create({
+//         model: model,
+//         messages: messages
+//       });
+//       return completion.choices[0].message.content;
+//     }
+//   } catch (error) {
+//     console.error("Error with completion:", error);
+//     throw error;
+//   }
+// };
+
+const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07", streaming = false) => {
   try {
+    const params = {
+      messages: messages,
+      model: model,
+      stream: streaming
+    };
+    
+    // Add response_format only if provided
     if (responseFormat) {
-      const completion = await openai.chat.completions.create({
-        messages: messages,
-        model: model,
-        response_format: responseFormat
-      });
-      return completion.choices[0].message.content;
+      params.response_format = responseFormat;
+    }
+    
+    const completion = await openai.chat.completions.create(params);
+    
+    // Return different things based on streaming
+    if (streaming) {
+      // Return the stream object itself for the caller to handle
+      return completion;
     } else {
-      const completion = await openai.chat.completions.create({
-        model: model,
-        messages: messages
-      });
+      // Return just the content string as before
       return completion.choices[0].message.content;
     }
+    
   } catch (error) {
     console.error("Error with completion:", error);
     throw error;

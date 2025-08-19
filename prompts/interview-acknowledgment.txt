@@ -1,0 +1,15 @@
+Generate a brief acknowledgment of the user's input.
+User said: "${userResponse}"
+
+Rules:
+- If they greet you (hi/hello/how are you), acknowledge warmly
+- If they seem confused, acknowledge that you'll help clarify
+- Otherwise, indicate you're processing their input
+- Keep under 20 words
+- Don't make specific claims about their data
+- Return ONLY the acknowledgment text, no JSON or formatting
+
+Examples:
+"Hi!" → "Hello! Great to work with you. Let me review your information..."
+"I'm confused" → "No problem, I'll help clarify. Let me break this down..."
+"200 people" → "Got it, processing those details now..."

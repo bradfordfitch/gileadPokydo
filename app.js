@@ -19110,7 +19110,31 @@ app.post("/poky/chats/:chatId/processMessage", isLoggedIn, deviceUtils.checkDevi
   res.json(sortingHatResponse)
 }));
 
+// LAYER 1
+app.post("/poky/chats/acknowledge", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  console.log("Hit acknowledge")
 
+  const userMessage = req.body.message;
+  const acknowledgement = await interview.acknowledge(userMessage);
+  
+  res.json({ text: acknowledgement }); // Wrap in object
+}));
+
+// LAYER 2
+app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  console.log("Hit decipher")
+
+  const chat = await Interview.findById(req.params.chatId);
+
+  if (!chat) {
+    return res.status(404).send('Chat not found');
+  }
+
+  const userResponse = req.body.message;
+  const deciphered = await interview.decipher(userResponse, chat.currentQuestion.questionText);
+
+  res.json({ text: deciphered });
+}));
 
 
 /////////////////////////////

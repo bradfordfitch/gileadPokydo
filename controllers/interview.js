@@ -72,6 +72,174 @@
         }
     }
 
+    async function acknowledge(message) {
+
+        let prompt = prompts['interview-acknowledgment'].replace('${userResponse}', message);
+
+        console.time('acknowledgement');
+        
+        // Set streaming to false for simple implementation
+        const acknowledgment = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}], 
+            null, 
+            "gpt-4o-mini-2024-07-18"
+        );
+
+        console.timeEnd('acknowledgement');
+        console.log(acknowledgment)
+        return acknowledgment; // This is now a string, not a stream
+    }
+
+
+
+async function classifyResponse(userResponse, currentQuestion) {
+    // Prepare the prompt
+    let prompt = prompts['interview-decipher-responseType']
+        .replace('${userResponse}', userResponse)
+        .replace('${currentQuestion}', currentQuestion);
+
+    // Define response format for classification
+    const responseFormat = {
+        type: "json_schema",
+        json_schema: {
+            name: "response_classification",
+            strict: true,
+            schema: {
+                type: "object",
+                properties: {
+                    attemptingToAnswer: {
+                        type: "boolean",
+                        description: "True if the user is trying to answer the question (even partially or uncertainly)"
+                    },
+                    isOffTopic: {
+                        type: "boolean",
+                        description: "True if the response is completely unrelated to workplace strategy or the interview"
+                    }
+                },
+                required: ["attemptingToAnswer", "isOffTopic"],
+                additionalProperties: false
+            }
+        }
+    };
+
+    try {
+        const result = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}],
+            responseFormat,
+            "gpt-4o-mini-2024-07-18"
+        );
+
+        return JSON.parse(result);
+    } catch (error) {
+        console.error("Error classifying response:", error);
+        // Return safe defaults on error
+        return {
+            attemptingToAnswer: false,
+            isOffTopic: false
+        };
+    }
+}
+
+async function detectComponents(userResponse) {
+    // Prepare the prompt
+    let prompt = prompts['interview-decipher-components']
+        .replace('${userResponse}', userResponse);
+
+    // Define response format for component detection
+    const responseFormat = {
+        type: "json_schema",
+        json_schema: {
+            name: "component_detection",
+            strict: true,
+            schema: {
+                type: "object",
+                properties: {
+                    components: {
+                        type: "array",
+                        description: "Array of extracted components from user's response",
+                        items: {
+                            type: "object",
+                            properties: {
+                                type: {
+                                    type: "string",
+                                    enum: [
+                                        "questionAboutQuestion",
+                                        "definitionRequest",
+                                        "questionAboutIndustry",
+                                        "processQuestion",
+                                        "misc"
+                                    ],
+                                    description: "Type of component identified"
+                                },
+                                detail: {
+                                    type: "string",
+                                    description: "Specific content or question extracted"
+                                },
+                                searchTerms: {
+                                    type: "array",
+                                    description: "Keywords for keyword search (empty array if not applicable)",
+                                    items: {
+                                        type: "string"
+                                    }
+                                },
+                                semanticQuery: {
+                                    type: "string",
+                                    description: "Natural language query for vector search (empty string if not applicable)"
+                                }
+                            },
+                            required: ["type", "detail", "searchTerms", "semanticQuery"], // ALL fields required in strict mode
+                            additionalProperties: false
+                        }
+                    }
+                },
+                required: ["components"],
+                additionalProperties: false
+            }
+        }
+    };
+
+    try {
+        const result = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}],
+            responseFormat,
+            "gpt-5-mini-2025-08-07"
+        );
+
+        return JSON.parse(result);
+    } catch (error) {
+        console.error("Error detecting components:", error);
+        // Return empty components on error
+        return {
+            components: []
+        };
+    }
+}
+
+// Main decipher function that runs both in parallel
+async function decipher(userResponse, currentQuestion) {
+    console.time('Layer 2 - Classification & Components');
+    
+    try {
+        // Run both classifications in parallel
+        const [classification, componentDetection] = await Promise.all([
+            classifyResponse(userResponse, currentQuestion),
+            detectComponents(userResponse)
+        ]);
+
+        console.timeEnd('Layer 2 - Classification & Components');
+
+        // Combine results
+        return {
+            classification,
+            components: componentDetection.components,
+            hasComponents: componentDetection.components.length > 0
+        };
+    } catch (error) {
+        console.error("Error in decipher:", error);
+        throw error;
+    }
+}
+
     async function processInterviewResponse(question, currentResponse) {
         let pastResponses = question.responses?.length > 0 ? question.responses : [];
 
@@ -432,5 +600,7 @@
     module.exports = {
         adjustQuestionDisplayOrder,
         getNextDisplayOrder,
-        processInterviewResponse
+        processInterviewResponse,
+        acknowledge,
+        decipher
     };

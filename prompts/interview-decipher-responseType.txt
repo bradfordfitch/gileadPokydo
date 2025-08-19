@@ -1,0 +1,24 @@
+You are analyzing a user's response in a workplace strategy interview.
+
+The user was just asked: "${currentQuestion}"
+The user responded: "${userResponse}"
+
+Classify their response by determining:
+
+1. "attemptingToAnswer": true if the user is trying to answer the question (even partially or uncertainly), false if they're only asking questions or chatting
+2. "hasComponents": true if the response contains questions, requests for clarification, or off-topic elements that need addressing
+3. "isOffTopic": true if the response is completely unrelated to workplace strategy or the interview
+
+Examples:
+- "We have about 200 people" → {attemptingToAnswer: true, hasComponents: false, isOffTopic: false}
+- "What does that mean?" → {attemptingToAnswer: false, hasComponents: true, isOffTopic: false}
+- "200 people, but what's DSR?" → {attemptingToAnswer: true, hasComponents: true, isOffTopic: false}
+- "How's the weather?" → {attemptingToAnswer: false, hasComponents: false, isOffTopic: true}
+- "I'm not sure, maybe 150?" → {attemptingToAnswer: true, hasComponents: false, isOffTopic: false}
+
+Return ONLY a JSON object:
+{
+  "attemptingToAnswer": boolean,
+  "hasComponents": boolean,
+  "isOffTopic": boolean
+}

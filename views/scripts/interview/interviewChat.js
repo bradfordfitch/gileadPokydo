@@ -135,7 +135,9 @@ document.addEventListener('DOMContentLoaded', function() {
         aiSpinner.classList.remove('d-none');
         
         // Make API call
-        processMessage(message);
+        acknowledgement(message);
+        decipher(message);
+        // processMessage(message);
     }
     
     // Submit button click handler
@@ -149,6 +151,45 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
+
+async function acknowledgement(message) {
+  console.time('acknowledgement');
+  const response = await fetch(`/poky/chats/acknowledge`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ message: message })
+  });
+
+  
+  console.timeEnd('acknowledgement');
+  console.log("****************")
+  console.log(response)
+
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
+
+  const data = await response.json();
+  addAIMessage(data.text);
+}
+
+async function decipher(message) {
+    console.time('decipher');
+    const response = await fetch(`/poky/chats/${chatId}/decipher`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message: message })
+    });
+
+    console.timeEnd('decipher');
+
+    const data = await response.json();
+    console.log("Deciphered response:", data.text);
+}
 
 // Function to process user message via API
 // Function to process user message via API
