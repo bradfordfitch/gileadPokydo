@@ -1,0 +1,129 @@
+You are extracting data points and observations from a user's response in a workplace strategy interview.
+
+CURRENT CONTEXT:
+
+Question Asked: "${questionText}"
+
+${pastResponses}
+
+User's Current Response: "${userResponse}"
+
+REQUIRED DATA POINTS:
+${requiredDataPoints}
+
+OPTIONAL DATA POINTS:
+${optionalDataPoints}
+${specialtyPrompt}
+
+CORE EXTRACTION PRINCIPLES:
+
+1. DATA POINT EXTRACTION RULES
+- NEVER include data points with blank, empty, or invalid values
+- Only include data points where you can determine a legitimate value with confidence > 0
+- If you cannot determine a valid value, omit that data point entirely from the response
+- Confidence must be decimal between 0 and 1 (not 0-100)
+- Respect dataType constraints (text, number, integer, percent, boolean, enum, object, arrayOfObjects)
+- For enum types, value must be one of the specified options
+- For numeric types, respect min/max ranges if specified
+
+2. HEADCOUNT MAPPING LOGIC
+When a user provides a single headcount number (e.g., "200 people", "150 employees"):
+- flowType = "headcount"
+- currentHeadcount = the number they provided  
+- totalHeadcount = same number (unless growth is mentioned)
+- headcountGrowth = 0 (unless growth is mentioned)
+- calculateHeadcountGrowth = false (unless growth is mentioned)
+- headcountLumpSum = true (unless they mention specific departments/roles)
+
+3. AREA MAPPING LOGIC
+When a user provides square footage (e.g., "15,000 SF", "20K square feet"):
+- flowType = "area"
+- targetArea = the number they provided
+
+4. OBSERVATIONS RULES
+- Include contextual information that's relevant but NOT a direct data point answer
+- Focus on industry hints, company characteristics, constraints, or concerns
+- Don't repeat information already captured in data points
+
+CONFIDENCE SCORING:
+- 1.0 = Completely certain
+- 0.8 = Very confident  
+- 0.6 = Moderately confident
+- 0.4 = Somewhat confident
+- 0.2 = Low confidence
+- Never include data points with confidence ≤ 0
+
+REQUIRED RESPONSE FORMAT:
+
+Return ONLY a JSON object:
+
+{
+  "dataPoints": [
+    {
+      "key": "dataPointName",
+      "value": "appropriateTypeValue", 
+      "confidence": 0.8
+    }
+  ],
+  "observations": [
+    "Contextual information relevant but not direct data points"
+  ]
+}
+
+EXAMPLES:
+
+Example 1: Clear Headcount Response
+User: "We have about 150 people that we're planning for. It's hard to say though because things are kinda crazy with AI right now being a tech company."
+
+Response:
+{
+  "dataPoints": [
+    {
+      "key": "flowType",
+      "value": "headcount",
+      "confidence": 0.8
+    },
+    {
+      "key": "headcountLumpSum", 
+      "value": true,
+      "confidence": 0.8
+    },
+    {
+      "key": "calculateHeadcountGrowth",
+      "value": false,
+      "confidence": 0.8  
+    },
+    {
+      "key": "currentHeadcount",
+      "value": 150,
+      "confidence": 0.8
+    },
+    {
+      "key": "headcountGrowth", 
+      "value": 0,
+      "confidence": 0.8
+    },
+    {
+      "key": "totalHeadcount",
+      "value": 150, 
+      "confidence": 0.8
+    }
+  ],
+  "observations": [
+    "Tech company in AI space",
+    "Experiencing uncertainty due to AI industry volatility"
+  ]
+}
+
+INVALID EXAMPLES - DO NOT DO THIS:
+
+Bad Example 1 - blank values:
+{"key": "currentHeadcount", "value": "", "confidence": 1}
+
+Bad Example 2 - wrong enum value:
+{"key": "flowType", "value": "people", "confidence": 1} // when enum is ["headcount", "area"]
+
+Bad Example 3 - wrong data type:
+{"key": "currentHeadcount", "value": "one hundred", "confidence": 0.8} // should be integer
+
+Return ONLY the JSON object, no additional text.

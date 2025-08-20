@@ -19136,6 +19136,33 @@ app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, is
   res.json({ text: deciphered });
 }));
 
+app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  console.log("Hit extraction")
+
+  const chat = await Interview.findById(req.params.chatId);
+
+  if (!chat) {
+    return res.status(404).send('Chat not found');
+  }
+
+  const userResponse = req.body.message;
+  const extracted = await interview.extract(userResponse, chat.currentQuestion);
+
+  console.log("Extraction result: ", extracted);
+
+  res.json({ text: extracted });
+}));
+
+app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  console.log("Hit process extraction route")
+  const { extraction } = req.body;
+  const processed = await interview.processExtraction(extraction, req.params.chatId);
+
+  console.log("Processed extraction result: ", processed);
+
+  res.json({ text: processed });
+}));
+
 
 /////////////////////////////
 

@@ -72,23 +72,23 @@
         }
     }
 
-    async function acknowledge(message) {
+async function acknowledge(message) {
 
-        let prompt = prompts['interview-acknowledgment'].replace('${userResponse}', message);
+    let prompt = prompts['interview-acknowledgment'].replace('${userResponse}', message);
 
-        console.time('acknowledgement');
-        
-        // Set streaming to false for simple implementation
-        const acknowledgment = await openAIController.makeCompletion(
-            [{role: "system", content: prompt}], 
-            null, 
-            "gpt-4o-mini-2024-07-18"
-        );
+    console.time('acknowledgement');
+    
+    // Set streaming to false for simple implementation
+    const acknowledgment = await openAIController.makeCompletion(
+        [{role: "system", content: prompt}], 
+        null, 
+        "gpt-4.1-nano-2025-04-14"
+    );
 
-        console.timeEnd('acknowledgement');
-        console.log(acknowledgment)
-        return acknowledgment; // This is now a string, not a stream
-    }
+    console.timeEnd('acknowledgement');
+    console.log(acknowledgment)
+    return acknowledgment; // This is now a string, not a stream
+}
 
 
 
@@ -202,9 +202,11 @@ async function detectComponents(userResponse) {
         const result = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             responseFormat,
-            "gpt-5-mini-2025-08-07"
+            "gpt-4o-mini-2024-07-18"
         );
 
+        // gpt-5-mini-2025-08-07
+        // gpt-4o-mini-2024-07-18
         return JSON.parse(result);
     } catch (error) {
         console.error("Error detecting components:", error);
@@ -240,367 +242,359 @@ async function decipher(userResponse, currentQuestion) {
     }
 }
 
-    async function processInterviewResponse(question, currentResponse) {
-        let pastResponses = question.responses?.length > 0 ? question.responses : [];
+async function extract(userResponse, currentQuestion) {
+    try {
+        // Build past responses string
+        const pastResponses =
+        currentQuestion.responses && currentQuestion.responses.length > 0
+            ? `Past Responses: ${currentQuestion.responses.map(r => r.responseText).join('; ')}`
+            : '';
 
-        const requiredDataPoints = question.dataPoints.filter(q => q.isRequired === true);
-        const optionalDataPoints = question.dataPoints.filter(q => q.isRequired === false);
+        // Build required data points list
+        const requiredDataPoints = (currentQuestion.dataPoints || [])
+        .filter(dp => dp.isRequired)
+        .map(dp =>
+            `- ${dp.dataPoint.name}: ${dp.dataPoint.description} (Type: ${dp.dataPoint.dataType}${
+            dp.dataPoint.enum ? `, Options: ${dp.dataPoint.enum.join(', ')}` : ''
+            }${
+            dp.dataPoint.min !== undefined || dp.dataPoint.max !== undefined
+                ? `, Range: ${dp.dataPoint.min ?? 'min'}-${dp.dataPoint.max ?? 'max'}`
+                : ''
+            })`
+        )
+        .join('\n');
 
-        // Simple template replacement
-        let prompt = prompts['interview-sortingHat']
-            .replace('{{questionText}}', question.questionText)
-            .replace('{{currentResponse}}', currentResponse)
-            .replace('{{requiredDataPoints}}', requiredDataPoints.join('; '))
-            .replace('{{optionalDataPoints}}', optionalDataPoints.join('; '))
-            .replace('{{optionalDataPoints}}', currentResponse);
-        
-        // Handle past responses conditionally
-        if (pastResponses.length > 0) {
-            prompt = prompt.replace('{{pastResponses}}', pastResponses.join('; '));
-            prompt = prompt.replace(/{{#if pastResponses}}([\s\S]*?){{\/if}}/g, '$1');
-        } else {
-            prompt = prompt.replace(/{{#if pastResponses}}[\s\S]*?{{\/if}}/g, '');
-        }
+        // Build optional data points list
+        const optionalDataPoints = (currentQuestion.dataPoints || [])
+        .filter(dp => !dp.isRequired)
+        .map(dp =>
+            `- ${dp.dataPoint.name}: ${dp.dataPoint.description} (Type: ${dp.dataPoint.dataType}${
+            dp.dataPoint.enum ? `, Options: ${dp.dataPoint.enum.join(', ')}` : ''
+            }${
+            dp.dataPoint.min !== undefined || dp.dataPoint.max !== undefined
+                ? `, Range: ${dp.dataPoint.min ?? 'min'}-${dp.dataPoint.max ?? 'max'}`
+                : ''
+            })`
+        )
+        .join('\n');
 
-        // console.log("Prompt:")
-        // console.log(prompt)
-        console.log("********************")
-        console.log("********************")
+        // Specialty prompt (optional)
+        const specialtyPrompt = currentQuestion.specialtyPrompt
+        ? `\nSPECIAL EXTRACTION GUIDANCE:\n${currentQuestion.specialtyPrompt}\n`
+        : '';
 
+        // Now replace placeholders in the template
+        let prompt = prompts['interview-dataPointExtraction']
+        .replace('${questionText}', currentQuestion.questionText || '')
+        .replace('${pastResponses}', pastResponses)
+        .replace('${userResponse}', userResponse || '')
+        .replace('${requiredDataPoints}', requiredDataPoints)
+        .replace('${optionalDataPoints}', optionalDataPoints)
+        .replace('${specialtyPrompt}', specialtyPrompt);
 
-        // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-        // DON'T FORGET TO ADD SPECIALTY PROMPT!!!!!!!!!!!!!!!!!
-
-        // console.log("Prompt:")
-        // console.log(prompt)
-
-        // const responseFormat = {
-        //     type: "json_schema",
-        //     json_schema: {
-        //         name: "user_response_analysis",
-        //         strict: true,
-        //         schema: {
-        //         type: "object",
-        //         properties: {
-        //             summary: {
-        //             type: "string",
-        //             description: "Brief summary of user's response"
-        //             },
-        //             isAnswering: {
-        //             type: "boolean",
-        //             description: "Whether the user is providing an answer to the question"
-        //             },
-        //             reasonNotAnswering: {
-        //             type: "string",
-        //             description: "Explanation if isAnswering is false, otherwise can be empty string"
-        //             },
-        //             components: {
-        //             type: "array",
-        //             description: "Array of extracted components from the user's response",
-        //             items: {
-        //                 type: "object",
-        //                 properties: {
-        //                 type: {
-        //                     type: "string",
-        //                     description: "Type or category of the component"
-        //                 },
-        //                 details: {
-        //                     type: "string",
-        //                     description: "Specific content or details extracted for this component"
-        //                 }
-        //                 },
-        //                 required: ["type", "details"],
-        //                 additionalProperties: false
-        //             }
-        //             },
-        //             observations: {
-        //             type: "array",
-        //             description: "Array of contextual information and observations about the response",
-        //             items: {
-        //                 type: "string"
-        //             }
-        //             }
-        //         },
-        //         required: ["summary", "isAnswering", "reasonNotAnswering", "components", "observations"],
-        //         additionalProperties: false
-        //         }
-        //     }
-        // };
+        // console.log("*************")
+        // console.log("Extraction Prompt:", prompt);
+        // console.log("*************")
 
         const responseFormat = {
             type: "json_schema",
             json_schema: {
-                name: "user_response_analysis",
+                name: "data_point_extraction",
                 strict: true,
                 schema: {
                     type: "object",
                     properties: {
-                        summary: {
-                            type: "string",
-                            description: "Brief 1-2 sentence summary of what the user said"
-                        },
-                        isAnswering: {
-                            type: "boolean",
-                            description: "Whether the user is providing an answer to the question"
-                        },
-                        reasonNotAnswering: {
-                            type: "string",
-                            description: "Brief explanation if isAnswering is false, otherwise empty string"
-                        },
                         dataPoints: {
                             type: "array",
-                            description: "Array of detected data points (required, can be empty)",
+                            description: "Array of extracted data points from the user's response.",
                             items: {
-                            type: "object",
-                            properties: {
-                                key: {
-                                type: "string",
-                                description: "Object key for data point"
+                                type: "object",
+                                properties: {
+                                    key: {
+                                        type: "string",
+                                        description: "The name of the data point being extracted."
+                                    },
+                                    value: {
+                                        // This field can be one of several types
+                                        type: ["string", "number", "boolean", "array"],
+                                        description: "The extracted value.",
+                                        // This 'items' rule applies ONLY if the value is an array
+                                        items: {
+                                            type: "string"
+                                        }
+                                    },
+                                    confidence: {
+                                        type: "number",
+                                        minimum: 0,
+                                        maximum: 1,
+                                        description: "Decimal confidence score between 0 and 1."
+                                    }
                                 },
-                                value: {
-                                type: "string",
-                                description: "Extracted value (string representation of string, number or boolean)"
-                                },
-                                confidence: {
-                                type: "number",
-                                description: "Decimal 0-1 representing confidence percentage"
-                                }
-                            },
-                            required: ["key", "value", "confidence"],
-                            additionalProperties: false
-                            }
-                        },
-                        howThisIsUsed: {
-                            type: "string",
-                            description: "If isAnswering=true, brief explanation of impact (2-3 sentences max)"
-                        },
-                        aiReply: {
-                            type: "string",
-                            description: "If valid=true, conversational acknowledgment (1-4 sentences)"
-                        },
-                        components: {
-                            type: "array",
-                            description: "Array of extracted components from the response",
-                            items: {
-                            type: "object",
-                            properties: {
-                                type: {
-                                type: "string",
-                                description: "Type of component"
-                                },
-                                details: {
-                                type: "string",
-                                description: "Specific content/question/request extracted from the response"
-                                }
-                            },
-                            required: ["type", "details"],
-                            additionalProperties: false
+                                // Now, we can list all properties as required, satisfying the API
+                                required: ["key", "value", "confidence"],
+                                additionalProperties: false
                             }
                         },
                         observations: {
                             type: "array",
-                            description: "Array of contextual information that doesn't directly answer the question",
+                            description: "Contextual information that is relevant but not a direct data point answer.",
                             items: {
-                            type: "string"
+                                type: "string"
                             }
                         }
                     },
-                    required: ["summary", "isAnswering", "reasonNotAnswering", "dataPoints", "howThisIsUsed", "aiReply", "components", "observations"],
+                    required: ["dataPoints", "observations"],
                     additionalProperties: false
                 }
             }
         };
 
-        try {
-            console.time('makeCompletion');
-            const sortingHat = await openAIController.makeCompletion(
-                [{role: "system", content: prompt}],  // messages array
-                responseFormat                        // responseFormat
-            );
 
-            console.timeEnd('makeCompletion');
-            console.log("******************")
-            console.log("******************")
 
-            return sortingHat;
-        } catch (error) {
-            console.error("Error processing interview response:", error);
+
+
+        const response = await openAIController.makeCompletion(
+            [{role: "user", content: prompt}],
+            responseFormat,
+            "gpt-4.1-2025-04-14"
+        );
+
+        return JSON.parse(response);
+    } catch (error) {
+        console.error("Error in extract:", error);
+        throw error;
+    }
+}
+
+
+
+async function processDataPoints(rawDataPoints, questionDataPoints) {   
+    const results = {
+        passed: [],
+        failed: []
+    };
+    
+    // Process each raw data point
+    for (const rawDP of rawDataPoints) {
+        console.log("Processing raw data point:", rawDP);
+
+        // Find the corresponding question data point by name
+        const questionDPWrapper = questionDataPoints.find(qdp => qdp.dataPoint.name === rawDP.key);
+        
+        if (!questionDPWrapper) {
+            results.failed.push({
+                key: rawDP.key,
+                value: rawDP.value,
+                confidence: rawDP.confidence,
+                reason: `No matching data point definition found for key: ${rawDP.key}`
+            });
+            continue;
         }
+        
+        const dataPointDef = questionDPWrapper.dataPoint;
+        let isValid = true;
+        let errorMessages = [];
+        
+        // 1. Validate data type
+        const dataTypeValidation = validateDataType(rawDP.value, dataPointDef.dataType, dataPointDef.enum);
+        if (!dataTypeValidation.isValid) {
+            isValid = false;
+            errorMessages.push(dataTypeValidation.error);
+        }
+        
+        // 2. Validate min/max for numeric types (only if data type is valid)
+        if (dataTypeValidation.isValid && ['number', 'integer', 'percent'].includes(dataPointDef.dataType)) {
+            const rangeValidation = validateRange(rawDP.value, dataPointDef.min, dataPointDef.max);
+            if (!rangeValidation.isValid) {
+                isValid = false;
+                errorMessages.push(rangeValidation.error);
+            }
+        }
+        
+        // 3. Validate confidence score
+        const confidenceValidation = validateConfidence(rawDP.confidence, dataPointDef.minConfidence);
+        if (!confidenceValidation.isValid) {
+            isValid = false;
+            errorMessages.push(confidenceValidation.error);
+        }
+        
+        // 4. Update or record failure
+        if (isValid) {
+            console.log(`${rawDP.key} is valid. Saving...`);
+            // Update the questionDataPoint in place
+            dataPointDef.value = rawDP.value;
+            dataPointDef.confidence = rawDP.confidence;
+            
+            // Set isAnswered if confidence meets threshold
+            const minConfidenceThreshold = dataPointDef.minConfidence || 0;
+            if (rawDP.confidence >= minConfidenceThreshold) {
+                dataPointDef.isAnswered = true;
+            } else {
+                console.log(`${rawDP.key} didn't hit ${minConfidenceThreshold} threshold`);
+            }
+            
+            results.passed.push({
+                key: rawDP.key,
+                value: rawDP.value,
+                confidence: rawDP.confidence,
+                isAnswered: dataPointDef.isAnswered
+            });
+        } else {
+            results.failed.push({
+                key: rawDP.key,
+                value: rawDP.value,
+                confidence: rawDP.confidence,
+                reason: errorMessages.join('; ')
+            });
+        }
+    }
+    
+    return results;
+}
 
+// Helper function to validate data types
+function validateDataType(value, dataType, enumValues) {
+    switch (dataType) {
+        case 'text':
+            if (typeof value !== 'string') {
+                return { isValid: false, error: `Expected text/string, got ${typeof value}` };
+            }
+            break;
+            
+        case 'number':
+            if (typeof value !== 'number' || isNaN(value)) {
+                return { isValid: false, error: `Expected number, got ${typeof value}` };
+            }
+            break;
+            
+        case 'integer':
+            if (typeof value !== 'number' || isNaN(value) || !Number.isInteger(value)) {
+                return { isValid: false, error: `Expected integer, got ${typeof value}${!Number.isInteger(value) ? ' (not a whole number)' : ''}` };
+            }
+            break;
+            
+        case 'percent':
+            if (typeof value !== 'number' || isNaN(value)) {
+                return { isValid: false, error: `Expected number for percent, got ${typeof value}` };
+            }
+            // Note: You might want to add additional percent validation (0-100 or 0-1)
+            break;
+            
+        case 'boolean':
+            if (typeof value !== 'boolean') {
+                return { isValid: false, error: `Expected boolean, got ${typeof value}` };
+            }
+            break;
+            
+        case 'enum':
+            if (typeof value !== 'string') {
+                return { isValid: false, error: `Expected string for enum, got ${typeof value}` };
+            }
+            if (!enumValues || !Array.isArray(enumValues) || enumValues.length === 0) {
+                return { isValid: false, error: `No enum values defined for validation` };
+            }
+            if (!enumValues.includes(value)) {
+                return { isValid: false, error: `Expected one of [${enumValues.join(', ')}], got "${value}"` };
+            }
+            break;
+            
+        case 'object':
+            if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+                return { isValid: false, error: `Expected object, got ${Array.isArray(value) ? 'array' : typeof value}` };
+            }
+            break;
+            
+        case 'arrayOfObjects':
+            if (!Array.isArray(value)) {
+                return { isValid: false, error: `Expected array, got ${typeof value}` };
+            }
+            if (!value.every(item => typeof item === 'object' && item !== null && !Array.isArray(item))) {
+                return { isValid: false, error: `Expected array of objects, but contains non-object elements` };
+            }
+            break;
+            
+        default:
+            return { isValid: false, error: `Unknown data type: ${dataType}` };
+    }
+    
+    return { isValid: true };
+}
+
+// Helper function to validate numeric ranges
+function validateRange(value, min, max) {
+    if (min !== undefined && min !== null && value < min) {
+        return { isValid: false, error: `Value ${value} is below minimum ${min}` };
+    }
+    if (max !== undefined && max !== null && value > max) {
+        return { isValid: false, error: `Value ${value} is above maximum ${max}` };
+    }
+    return { isValid: true };
+}
+
+// Helper function to validate confidence scores
+function validateConfidence(confidence, minConfidence) {
+    // Check if confidence is a valid number
+    if (typeof confidence !== 'number' || isNaN(confidence)) {
+        return { isValid: false, error: `Confidence must be a number, got ${typeof confidence}` };
+    }
+    
+    // Check if confidence is between 0 and 1 (inclusive)
+    if (confidence < 0 || confidence > 1) {
+        return { isValid: false, error: `Confidence must be between 0 and 1 (inclusive), got ${confidence}` };
+    }
+    
+    // Check if confidence meets minimum threshold
+    // if (minConfidence !== undefined && minConfidence !== null && confidence < minConfidence) {
+    //     return { isValid: false, error: `Confidence ${confidence} is below required minimum ${minConfidence}` };
+    // }
+    
+    return { isValid: true };
+}
+
+async function processExtraction(extraction, chatId) {
+    const chat = await Interview.findById(chatId);
+    
+    if (!chat) {
+        return res.status(404).send('Chat not found');
     }
 
-    // async function processInterviewResponse(question, currentResponse) {
-    //     let pastResponses;
-    //     if (question.responses && question.responses.length > 0) {
-    //         pastResponses = question.responses
-    //     } else {
-    //         pastResponses = [];
-    //     }
+    const questionDataPoints = chat.currentQuestion.dataPoints;
 
-    //     const prompt = `You are analyzing a user's response in a workplace strategy interview. The user was just asked:
+    const { dataPoints, observations } = extraction;
 
-    // "${question.questionText}"
+    // Process Data Points
+    const results = await processDataPoints(dataPoints, questionDataPoints);
 
-    // ${pastResponses.length > 0 ? `Past responses from this user: ${pastResponses.join('; ')}` : ''}
+    console.log("********************")
+    console.log("Results:", results);
 
-    // ---
+    // Try multiple markModified approaches
+    chat.markModified('currentQuestion.dataPoints');
+    chat.markModified('currentQuestion');
+    
+    // Debug: Check if Mongoose thinks document is modified
+    console.log("Is modified?", chat.isModified());
+    console.log("Modified paths:", chat.modifiedPaths());
 
-    // The user just responded with: "${currentResponse}"
+    // Add Observations
+    chat.observations.push(...observations);
 
-    // ---
+    await chat.save();
 
-    // Analyze the user's response and return a JSON object with the following structure:
+    // Check if question is answered
 
-    // {
-    //   "summary": "Brief 1-2 sentence summary of what the user said",
-    //   "isAnswering": boolean,
-    //   "reasonNotAnswering": "Brief explanation if isAnswering is false, otherwise empty string",
-    //   "components": [
-    //     {
-    //       "type": "componentType",
-    //       "details": "Specific content/question/request extracted from the response"
-    //     }
-    //   ],
-    //   "observations": ["Array of contextual information that doesn't directly answer the question"]
-    // }
+        // If answered, next question
 
-    // COMPONENT TYPES:
-    // - "questionDefinition": Asks for definition/clarification of terms or concepts
-    // - "questionAboutQuestion": Questions why this question is asked or doesn't understand the question
-    // - "questionAboutInterview": Questions about the AI interviewer's capabilities/process
-    // - "questionAboutIndustry": Questions about workplace strategy, real estate, or related industry topics
-    // - "action": Requests the AI to perform a specific action
-    // - "misc": Off-topic chitchat unrelated to workplace strategy
+        // If not answer, ask follow-up
 
-    // ANALYSIS RULES:
-    // - Set isAnswering = true if the user attempts to answer (even partially) OR provides answer content along with questions
-    // - Set isAnswering = false only if they purely ask questions without any attempt to answer
-    // - Include ALL applicable component types found in the response
-    // - Extract actual questions/requests for the details field, not paraphrases
-    // - Capture relevant contextual information in observations that might inform the interview
+    // Update Chat History, Get Next Question
+}
 
-    // EXAMPLES:
-
-    // Example 1:
-    // Question: "Are you planning an office based on a specific headcount or do you have a target square footage in mind?"
-    // User response: "What do you mean? I think headcount? We have about 150 people that we're planning for. It's hard to say though because things are kinda crazy with AI right now being a tech company."
-
-    // Response:
-    // {
-    //   "summary": "User asks for clarification but indicates planning for headcount with 150 people, noting uncertainty due to AI industry volatility",
-    //   "isAnswering": true,
-    //   "reasonNotAnswering": "",
-    //   "components": [
-    //     {
-    //       "type": "questionAboutQuestion",
-    //       "details": "What do you mean?"
-    //     }
-    //   ],
-    //   "observations": [
-    //     "tech company",
-    //     "things are kinda crazy with AI right now"
-    //   ]
-    // }
-
-    // Example 2:
-    // Question: "Tell me about your company culture and work environment. How would you describe the organizational style?"
-    // User response: "I'm not sure how to answer this. Can you give me some examples? Also, are you able to show me what other companies similar to ours have done?"
-
-    // Response:
-    // {
-    //   "summary": "User is unsure how to respond and requests examples and benchmarking information",
-    //   "isAnswering": false,
-    //   "reasonNotAnswering": "User expressed uncertainty about how to answer the question",
-    //   "components": [
-    //     {
-    //       "type": "questionAboutQuestion",
-    //       "details": "Can you give me some examples?"
-    //     },
-    //     {
-    //       "type": "questionAboutInterview",
-    //       "details": "are you able to show me what other companies similar to ours have done?"
-    //     }
-    //   ],
-    //   "observations": []
-    // }
-
-    // Return ONLY the JSON object, no additional text.`;
-
-    //     const responseFormat = {
-    //         type: "json_schema",
-    //         json_schema: {
-    //             name: "user_response_analysis",
-    //             strict: true,
-    //             schema: {
-    //             type: "object",
-    //             properties: {
-    //                 summary: {
-    //                 type: "string",
-    //                 description: "Brief summary of user's response"
-    //                 },
-    //                 isAnswering: {
-    //                 type: "boolean",
-    //                 description: "Whether the user is providing an answer to the question"
-    //                 },
-    //                 reasonNotAnswering: {
-    //                 type: "string",
-    //                 description: "Explanation if isAnswering is false, otherwise can be empty string"
-    //                 },
-    //                 components: {
-    //                 type: "array",
-    //                 description: "Array of extracted components from the user's response",
-    //                 items: {
-    //                     type: "object",
-    //                     properties: {
-    //                     type: {
-    //                         type: "string",
-    //                         description: "Type or category of the component"
-    //                     },
-    //                     details: {
-    //                         type: "string",
-    //                         description: "Specific content or details extracted for this component"
-    //                     }
-    //                     },
-    //                     required: ["type", "details"],
-    //                     additionalProperties: false
-    //                 }
-    //                 },
-    //                 observations: {
-    //                 type: "array",
-    //                 description: "Array of contextual information and observations about the response",
-    //                 items: {
-    //                     type: "string"
-    //                 }
-    //                 }
-    //             },
-    //             required: ["summary", "isAnswering", "reasonNotAnswering", "components", "observations"],
-    //             additionalProperties: false
-    //             }
-    //         }
-    //     };
-
-    //     try {
-    //         const sortingHat = await openAIController.makeCompletion(
-    //             [{role: "system", content: prompt}],  // messages array
-    //             "gpt-5-mini-2025-08-07",             // model
-    //             responseFormat                        // responseFormat
-    //         );
-
-    //         return sortingHat;
-    //     } catch (error) {
-    //         console.error("Error processing interview response:", error);
-    //     }
-        
-
-    // }
-
-
-
-
-    module.exports = {
-        adjustQuestionDisplayOrder,
-        getNextDisplayOrder,
-        processInterviewResponse,
-        acknowledge,
-        decipher
-    };
+module.exports = {
+    adjustQuestionDisplayOrder,
+    getNextDisplayOrder,
+    acknowledge,
+    decipher,
+    extract,
+    processExtraction
+};

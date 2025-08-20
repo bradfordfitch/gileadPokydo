@@ -21,7 +21,9 @@ const dataPointSchema = new Schema({
     min: { type: Number },
     max: { type: Number },
     evidence: [{ type: String }],
-    conflicts: [{ type: String }]
+    conflicts: [{ type: String }],
+
+    isAnswered: { type: Boolean, default: false }
 })
 
 const displayLogicSchema = new Schema({

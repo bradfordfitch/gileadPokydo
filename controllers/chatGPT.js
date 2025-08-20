@@ -19,16 +19,19 @@ const createEmbedding = async (text) => {
 };
 
 // Add other OpenAI-related functions here
+
 // GPT-4o: 
-// Mini: gpt-4o-mini-2024-07-18 (Interview Sorting Hat: 7-10s)
+// Mini: gpt-4o-mini-2024-07-18
 
 // GPT-4.1
-// Mini: gpt-4.1-mini-2025-04-14 (Interview Sorting Hat: 5-6s)
+// Full: gpt-4.1-2025-04-14
+// Mini: gpt-4.1-mini-2025-04-14 
+// Nano: gpt-4.1-nano-2025-04-14
 
 // GPT-5
-// Full: gpt-5-2025-08-07 (Interview Sorting Hat: 35s)
-// Nano: gpt-5-nano-2025-08-07 (Interview Sorting Hat: 20s)
-// Mini: gpt-5-mini-2025-08-07 (Interview Sorting Hat: 10-15s)
+// Full: gpt-5-2025-08-07
+// Nano: gpt-5-nano-2025-08-07
+// Mini: gpt-5-mini-2025-08-07
 // const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07", streaming) => {
 //   try {
 //     if (responseFormat) {

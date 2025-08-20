@@ -118,7 +118,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const messageInput = document.getElementById('messageInput');
     const aiSpinner = document.getElementById('aiSpinner');
     
-    function handleSubmit() {
+    async function handleSubmit() {
         const message = messageInput.value.trim();
         if (!message) return;
         
@@ -135,9 +135,34 @@ document.addEventListener('DOMContentLoaded', function() {
         aiSpinner.classList.remove('d-none');
         
         // Make API call
+
+        // LAYER 1: Acknowledgment
         acknowledgement(message);
-        decipher(message);
-        // processMessage(message);
+
+        // LAYER 2: Deciphering
+        const deciphering = await decipher(message);
+        console.log("deciphering")
+        console.log(deciphering)
+
+        // LAYER 3: Extraction
+        if (deciphering.classification.attemptingToAnswer === true) {
+            console.log("Extracting...")
+            const extraction = await extract(message);
+
+            const outcome = await processExtraction(extraction);
+        } else {
+            console.log("Nothing to extract")
+        }
+
+        
+
+        
+
+
+        // LAYER 4: Response Assembly
+
+        // Will need a function to add layer 4 to current AI message
+
     }
     
     // Submit button click handler
@@ -189,6 +214,44 @@ async function decipher(message) {
 
     const data = await response.json();
     console.log("Deciphered response:", data.text);
+
+    return data.text
+}
+
+async function extract(message) {
+    console.time('extract');
+    const response = await fetch(`/poky/chats/${chatId}/extract`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message: message })
+    });
+
+    console.timeEnd('extract');
+
+    const data = await response.json();
+    console.log("Extracted response:", data.text);
+
+    return data.text
+}
+
+async function processExtraction(extraction) {
+    console.time('processExtraction');
+    const response = await fetch(`/poky/chats/${chatId}/processExtraction`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ extraction: extraction })
+    });
+
+    console.timeEnd('processExtraction');
+
+    const data = await response.json();
+    console.log("Processed extraction response:", data);
+
+    return data.text
 }
 
 // Function to process user message via API
