@@ -110,7 +110,7 @@
                                             <option value="">-- Select Data Point --</option>
                                             <% allDataPoints.forEach(function(dataPoint) { %>
                                                 <option value="<%= dataPoint._id %>" 
-                                                        <%= dp.dataPoint && dp.dataPoint._id && dp.dataPoint._id.toString() === dataPoint._id.toString() ? 'selected' : '' %>>
+                                                        <%= dp.dataPointName === dataPoint.name ? 'selected' : '' %>>
                                                     <strong><%= dataPoint.name %></strong> - <%= dataPoint.description.substring(0, 50) %><%= dataPoint.description.length > 50 ? '...' : ''  %>
                                                 </option>
                                             <% }); %>

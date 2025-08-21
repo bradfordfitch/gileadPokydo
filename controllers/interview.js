@@ -1,76 +1,76 @@
-    const { Question, DataPoint, Interview } = require('../models/interview');
-    const openAIController = require("./chatGPT")
+const { Question, DataPoint, Interview } = require('../models/interview');
+const openAIController = require("./chatGPT")
 
-    const prompts = require('../utils/prompts');
+const prompts = require('../utils/prompts');
 
-    // Controller function to handle question display order adjustments
-    async function adjustQuestionDisplayOrder(questionId, newDisplayOrder, isUpdate = false) {
-        try {
-            let currentDisplayOrder = null;
-            
-            // If this is an update, get the current display order
-            if (isUpdate && questionId) {
-                const currentQuestion = await Question.findById(questionId);
-                if (currentQuestion) {
-                    currentDisplayOrder = currentQuestion.displayOrder;
-                }
+// Controller function to handle question display order adjustments
+async function adjustQuestionDisplayOrder(questionId, newDisplayOrder, isUpdate = false) {
+    try {
+        let currentDisplayOrder = null;
+        
+        // If this is an update, get the current display order
+        if (isUpdate && questionId) {
+            const currentQuestion = await Question.findById(questionId);
+            if (currentQuestion) {
+                currentDisplayOrder = currentQuestion.displayOrder;
             }
-            
-            // If the display order hasn't changed, no adjustment needed
-            if (isUpdate && currentDisplayOrder === newDisplayOrder) {
-                return;
-            }
-            
-            // Start a transaction-like operation
-            if (isUpdate) {
-                // UPDATE scenario: Moving an existing question
-                if (newDisplayOrder > currentDisplayOrder) {
-                    // Moving down: shift items between current+1 and new position down by 1
-                    await Question.updateMany(
-                        {
-                            _id: { $ne: questionId },
-                            displayOrder: { $gt: currentDisplayOrder, $lte: newDisplayOrder }
-                        },
-                        { $inc: { displayOrder: -1 } }
-                    );
-                } else {
-                    // Moving up: shift items between new position and current-1 up by 1
-                    await Question.updateMany(
-                        {
-                            _id: { $ne: questionId },
-                            displayOrder: { $gte: newDisplayOrder, $lt: currentDisplayOrder }
-                        },
-                        { $inc: { displayOrder: 1 } }
-                    );
-                }
-            } else {
-                // CREATE scenario: Inserting a new question
-                // Shift all questions at or after the new position up by 1
+        }
+        
+        // If the display order hasn't changed, no adjustment needed
+        if (isUpdate && currentDisplayOrder === newDisplayOrder) {
+            return;
+        }
+        
+        // Start a transaction-like operation
+        if (isUpdate) {
+            // UPDATE scenario: Moving an existing question
+            if (newDisplayOrder > currentDisplayOrder) {
+                // Moving down: shift items between current+1 and new position down by 1
                 await Question.updateMany(
                     {
-                        displayOrder: { $gte: newDisplayOrder }
+                        _id: { $ne: questionId },
+                        displayOrder: { $gt: currentDisplayOrder, $lte: newDisplayOrder }
+                    },
+                    { $inc: { displayOrder: -1 } }
+                );
+            } else {
+                // Moving up: shift items between new position and current-1 up by 1
+                await Question.updateMany(
+                    {
+                        _id: { $ne: questionId },
+                        displayOrder: { $gte: newDisplayOrder, $lt: currentDisplayOrder }
                     },
                     { $inc: { displayOrder: 1 } }
                 );
             }
-            
-            console.log(`Display order adjusted successfully for ${isUpdate ? 'update' : 'create'} operation`);
-        } catch (error) {
-            console.error('Error adjusting question display order:', error);
-            throw error;
+        } else {
+            // CREATE scenario: Inserting a new question
+            // Shift all questions at or after the new position up by 1
+            await Question.updateMany(
+                {
+                    displayOrder: { $gte: newDisplayOrder }
+                },
+                { $inc: { displayOrder: 1 } }
+            );
         }
+        
+        console.log(`Display order adjusted successfully for ${isUpdate ? 'update' : 'create'} operation`);
+    } catch (error) {
+        console.error('Error adjusting question display order:', error);
+        throw error;
     }
+}
 
-    // Helper function to get the next available display order (for new questions with default order)
-    async function getNextDisplayOrder() {
-        try {
-            const lastQuestion = await Question.findOne().sort({ displayOrder: -1 });
-            return lastQuestion ? lastQuestion.displayOrder + 1 : 0;
-        } catch (error) {
-            console.error('Error getting next display order:', error);
-            return 0;
-        }
+// Helper function to get the next available display order (for new questions with default order)
+async function getNextDisplayOrder() {
+    try {
+        const lastQuestion = await Question.findOne().sort({ displayOrder: -1 });
+        return lastQuestion ? lastQuestion.displayOrder + 1 : 0;
+    } catch (error) {
+        console.error('Error getting next display order:', error);
+        return 0;
     }
+}
 
 async function acknowledge(message) {
 
@@ -82,15 +82,13 @@ async function acknowledge(message) {
     const acknowledgment = await openAIController.makeCompletion(
         [{role: "system", content: prompt}], 
         null, 
-        "gpt-4.1-nano-2025-04-14"
+        "gpt-4o-mini-2024-07-18"
     );
 
     console.timeEnd('acknowledgement');
     console.log(acknowledgment)
     return acknowledgment; // This is now a string, not a stream
 }
-
-
 
 async function classifyResponse(userResponse, currentQuestion) {
     // Prepare the prompt
@@ -242,37 +240,65 @@ async function decipher(userResponse, currentQuestion) {
     }
 }
 
-async function extract(userResponse, currentQuestion) {
+function retrieveQuestionDataPoints(question, interview) {
+
+    const questionDataPoints = question.dataPoints || [];
+    const interviewDataPoints = interview.dataPoints || [];
+
+    let requiredDataPoints = [];
+    let optionalDataPoints = [];
+
+    questionDataPoints.forEach(dp => {
+        const fullDataPoint = interviewDataPoints.find(idp => idp.name === dp.dataPointName);
+        
+        if (!fullDataPoint) {
+            console.warn(`DataPoint ${dp.dataPointName} not found in interview.dataPoints`);
+            return; // Skip this dataPoint
+        }
+        
+        if (dp.isRequired) {
+            requiredDataPoints.push(fullDataPoint);
+        } else {
+            optionalDataPoints.push(fullDataPoint);
+        }
+    });
+
+    return { requiredDataPoints, optionalDataPoints };
+}
+
+async function extract(userResponse, chat) {
     try {
+        const currentQuestion = chat.currentQuestion
+        
         // Build past responses string
         const pastResponses =
         currentQuestion.responses && currentQuestion.responses.length > 0
             ? `Past Responses: ${currentQuestion.responses.map(r => r.responseText).join('; ')}`
             : '';
 
+        const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
+
         // Build required data points list
-        const requiredDataPoints = (currentQuestion.dataPoints || [])
-        .filter(dp => dp.isRequired)
+        const requiredDPs = requiredDataPoints || []
         .map(dp =>
-            `- ${dp.dataPoint.name}: ${dp.dataPoint.description} (Type: ${dp.dataPoint.dataType}${
-            dp.dataPoint.enum ? `, Options: ${dp.dataPoint.enum.join(', ')}` : ''
+            `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}${
+            dp.enum ? `, Options: ${dp.enum.join(', ')}` : ''
             }${
-            dp.dataPoint.min !== undefined || dp.dataPoint.max !== undefined
-                ? `, Range: ${dp.dataPoint.min ?? 'min'}-${dp.dataPoint.max ?? 'max'}`
+            dp.min !== undefined || dp.max !== undefined
+                ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
                 : ''
             })`
         )
         .join('\n');
 
         // Build optional data points list
-        const optionalDataPoints = (currentQuestion.dataPoints || [])
-        .filter(dp => !dp.isRequired)
+        const optionalDPs = optionalDataPoints || []
         .map(dp =>
-            `- ${dp.dataPoint.name}: ${dp.dataPoint.description} (Type: ${dp.dataPoint.dataType}${
-            dp.dataPoint.enum ? `, Options: ${dp.dataPoint.enum.join(', ')}` : ''
+            `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}${
+            dp.enum ? `, Options: ${dp.enum.join(', ')}` : ''
             }${
-            dp.dataPoint.min !== undefined || dp.dataPoint.max !== undefined
-                ? `, Range: ${dp.dataPoint.min ?? 'min'}-${dp.dataPoint.max ?? 'max'}`
+            dp.min !== undefined || dp.max !== undefined
+                ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
                 : ''
             })`
         )
@@ -288,13 +314,13 @@ async function extract(userResponse, currentQuestion) {
         .replace('${questionText}', currentQuestion.questionText || '')
         .replace('${pastResponses}', pastResponses)
         .replace('${userResponse}', userResponse || '')
-        .replace('${requiredDataPoints}', requiredDataPoints)
-        .replace('${optionalDataPoints}', optionalDataPoints)
+        .replace('${requiredDataPoints}', requiredDPs)
+        .replace('${optionalDataPoints}', optionalDPs)
         .replace('${specialtyPrompt}', specialtyPrompt);
 
-        // console.log("*************")
-        // console.log("Extraction Prompt:", prompt);
-        // console.log("*************")
+        console.log("*************")
+        console.log("Extraction Prompt:", prompt);
+        console.log("*************")
 
         const responseFormat = {
             type: "json_schema",
@@ -349,10 +375,6 @@ async function extract(userResponse, currentQuestion) {
             }
         };
 
-
-
-
-
         const response = await openAIController.makeCompletion(
             [{role: "user", content: prompt}],
             responseFormat,
@@ -379,9 +401,9 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
         console.log("Processing raw data point:", rawDP);
 
         // Find the corresponding question data point by name
-        const questionDPWrapper = questionDataPoints.find(qdp => qdp.dataPoint.name === rawDP.key);
+        const dataPointDef = questionDataPoints.find(qdp => qdp.name === rawDP.key);
         
-        if (!questionDPWrapper) {
+        if (!dataPointDef) {
             results.failed.push({
                 key: rawDP.key,
                 value: rawDP.value,
@@ -390,8 +412,7 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
             });
             continue;
         }
-        
-        const dataPointDef = questionDPWrapper.dataPoint;
+
         let isValid = true;
         let errorMessages = [];
         
@@ -412,7 +433,7 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
         }
         
         // 3. Validate confidence score
-        const confidenceValidation = validateConfidence(rawDP.confidence, dataPointDef.minConfidence);
+        const confidenceValidation = validateConfidence(rawDP.confidence);
         if (!confidenceValidation.isValid) {
             isValid = false;
             errorMessages.push(confidenceValidation.error);
@@ -430,6 +451,7 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
             if (rawDP.confidence >= minConfidenceThreshold) {
                 dataPointDef.isAnswered = true;
             } else {
+                dataPointDef.isAnswered = false;
                 console.log(`${rawDP.key} didn't hit ${minConfidenceThreshold} threshold`);
             }
             
@@ -532,7 +554,7 @@ function validateRange(value, min, max) {
 }
 
 // Helper function to validate confidence scores
-function validateConfidence(confidence, minConfidence) {
+function validateConfidence(confidence) {
     // Check if confidence is a valid number
     if (typeof confidence !== 'number' || isNaN(confidence)) {
         return { isValid: false, error: `Confidence must be a number, got ${typeof confidence}` };
@@ -543,12 +565,241 @@ function validateConfidence(confidence, minConfidence) {
         return { isValid: false, error: `Confidence must be between 0 and 1 (inclusive), got ${confidence}` };
     }
     
-    // Check if confidence meets minimum threshold
-    // if (minConfidence !== undefined && minConfidence !== null && confidence < minConfidence) {
-    //     return { isValid: false, error: `Confidence ${confidence} is below required minimum ${minConfidence}` };
-    // }
-    
     return { isValid: true };
+}
+
+function isQuestionAnswered(requiredDataPoints, passedResults) {
+    let allAnswered = true;
+    let missingDataPoints = [];
+
+    requiredDataPoints.forEach(dp => {
+        const name = dp.name
+        const passed = passedResults.find(r => r.key === name);
+        if (!passed || !passed.isAnswered) {
+            missingDataPoints.push(dp);
+            allAnswered = false;
+        }
+    })
+
+    return { allAnswered, missingDataPoints };
+}
+
+function determineNextQuestion(chat) {
+    try {
+        console.log("Determining next question...");
+        
+        // Get all potential questions
+        const potentialQuestions = chat.potentialQuestions || [];
+        
+        if (potentialQuestions.length === 0) {
+            // console.log("No more potential questions - interview complete");
+            return null; // Interview is complete
+        }
+        
+        // Filter questions that satisfy display logic
+        const fairGameQuestions = potentialQuestions.filter(question => {
+            const isEligible = evaluateDisplayLogic(question.displayLogic, chat.dataPoints);
+            // console.log(`Question "${question.questionText}" is ${isEligible ? 'eligible' : 'not eligible'}`);
+            return isEligible;
+        });
+        
+        if (fairGameQuestions.length === 0) {
+            console.log("No questions currently satisfy display logic");
+            return null; // No questions available right now
+        }
+        
+        // Find question with lowest displayOrder
+        const nextQuestion = fairGameQuestions.reduce((lowest, current) => 
+            current.displayOrder < lowest.displayOrder ? current : lowest
+        );
+        
+        console.log(`Selected next question: "${nextQuestion.questionText}" (displayOrder: ${nextQuestion.displayOrder})`);
+        
+        // Remove from potentialQuestions array
+        chat.potentialQuestions = chat.potentialQuestions.filter(q => 
+            q._id ? q._id.toString() !== nextQuestion._id.toString() : q !== nextQuestion
+        );
+        
+        // Set as current question
+        chat.currentQuestion = nextQuestion;
+        
+        console.log(`Moved to currentQuestion. ${chat.potentialQuestions.length} questions remaining in queue.`);
+        
+        return nextQuestion;
+        
+    } catch (error) {
+        console.error("Error in determineNextQuestion:", error);
+        throw error;
+    }
+}
+
+function evaluateDisplayLogic(displayLogic, dataPoints) {
+    // If no display logic, question is always eligible
+    if (!displayLogic || !displayLogic.groups || displayLogic.groups.length === 0) {
+        return true;
+    }
+    
+    // Evaluate each group
+    const groupResults = displayLogic.groups.map(group => 
+        evaluateDisplayLogicGroup(group, dataPoints)
+    );
+    
+    // Apply top-level operator to combine group results
+    if (displayLogic.operator === 'or') {
+        return groupResults.some(result => result === true);
+    } else { // default to 'and'
+        return groupResults.every(result => result === true);
+    }
+}
+
+function evaluateDisplayLogicGroup(group, dataPoints) {
+    if (!group.conditions || group.conditions.length === 0) {
+        return true; // Empty group defaults to true
+    }
+    
+    // Evaluate each condition in the group
+    const conditionResults = group.conditions.map(condition => 
+        evaluateCondition(condition, dataPoints)
+    );
+    
+    // Apply group operator to combine condition results
+    if (group.operator === 'or') {
+        return conditionResults.some(result => result === true);
+    } else { // default to 'and'
+        return conditionResults.every(result => result === true);
+    }
+}
+
+function evaluateCondition(condition, dataPoints) {
+    // Get data point name from the condition
+    const dataPointName = condition.dataPoint.name;
+    
+    const dataPoint = dataPoints.find(dp => dp.name === dataPointName);
+    
+    // Handle missing data point
+    if (!dataPoint) {
+        // console.log(`Data point "${dataPointName}" not found - treating as missing`);
+        return condition.conditionType === 'missing';
+    }
+    
+    // Check if we're confident enough in the answer to use it for display logic
+    const isConfidentAnswer = dataPoint.isAnswered === true;
+    
+    // Handle "missing" condition type
+    if (condition.conditionType === 'missing') {
+        // Missing if: no data point, not confident enough, or actual value is missing
+        const isMissing = !isConfidentAnswer || 
+                         dataPoint.value === undefined || 
+                         dataPoint.value === null || 
+                         dataPoint.value === '';
+        
+        // console.log(`Evaluating "missing" condition for ${dataPointName}: isAnswered=${dataPoint.isAnswered}, value=${dataPoint.value}, result=${isMissing}`);
+        return isMissing;
+    }
+    
+    // For all other condition types, only proceed if we're confident in the answer
+    if (!isConfidentAnswer) {
+        // console.log(`Data point "${dataPointName}" exists but isAnswered=${dataPoint.isAnswered} - treating as unavailable for display logic`);
+        return false; // Not confident enough to trigger display logic
+    }
+    
+    const value = dataPoint.value;
+    const conditionValue = condition.conditionValue;
+    const dataType = condition.dataPoint.dataType; // Use the dataType from the condition's dataPoint
+    
+    // console.log(`Evaluating condition: ${dataPointName} (${value}, type: ${dataType}, isAnswered: ${dataPoint.isAnswered}) ${condition.conditionType} ${conditionValue}`);
+    
+    switch (condition.conditionType) {
+        case 'equals':
+            return compareValues(value, conditionValue, dataType, 'equals');
+            
+        case 'doesNotEqual':
+            return !compareValues(value, conditionValue, dataType, 'equals');
+            
+        case 'greaterThan':
+            if (!['number', 'integer', 'percent'].includes(dataType)) {
+                console.warn(`Cannot use greaterThan on non-numeric dataType: ${dataType}`);
+                return false;
+            }
+            const numValue = parseFloat(value);
+            const numCondition = parseFloat(conditionValue);
+            if (isNaN(numValue) || isNaN(numCondition)) {
+                console.warn(`Cannot compare non-numeric values: ${value} > ${conditionValue}`);
+                return false;
+            }
+            return numValue > numCondition;
+            
+        case 'lessThan':
+            if (!['number', 'integer', 'percent'].includes(dataType)) {
+                console.warn(`Cannot use lessThan on non-numeric dataType: ${dataType}`);
+                return false;
+            }
+            const numValue2 = parseFloat(value);
+            const numCondition2 = parseFloat(conditionValue);
+            if (isNaN(numValue2) || isNaN(numCondition2)) {
+                console.warn(`Cannot compare non-numeric values: ${value} < ${conditionValue}`);
+                return false;
+            }
+            return numValue2 < numCondition2;
+            
+        case 'contains':
+            if (dataType === 'arrayOfObjects') {
+                console.warn(`Contains operation not supported for arrayOfObjects dataType`);
+                return false;
+            }
+            if (Array.isArray(value)) {
+                return value.includes(conditionValue);
+            } else if (typeof value === 'string') {
+                return value.toLowerCase().includes(conditionValue.toLowerCase());
+            } else {
+                console.warn(`Cannot check contains on dataType: ${dataType} with value: ${value}`);
+                return false;
+            }
+            
+        default:
+            console.warn(`Unknown condition type: ${condition.conditionType}`);
+            return false;
+    }
+}
+
+function compareValues(value, conditionValue, dataType, operation) {
+    switch (dataType) {
+        case 'text':
+        case 'enum':
+            return String(value) === String(conditionValue);
+            
+        case 'number':
+        case 'integer':
+        case 'percent':
+            const numValue = parseFloat(value);
+            const numCondition = parseFloat(conditionValue);
+            if (isNaN(numValue) || isNaN(numCondition)) {
+                console.warn(`Cannot compare non-numeric values for ${dataType}: ${value} vs ${conditionValue}`);
+                return false;
+            }
+            return numValue === numCondition;
+            
+        case 'boolean':
+            // Handle various boolean string representations
+            const boolValue = typeof value === 'boolean' ? value : 
+                            String(value).toLowerCase() === 'true';
+            const boolCondition = String(conditionValue).toLowerCase() === 'true';
+            return boolValue === boolCondition;
+            
+        case 'object':
+        case 'arrayOfObjects':
+            // For complex types, fall back to JSON string comparison
+            try {
+                return JSON.stringify(value) === JSON.stringify(JSON.parse(conditionValue));
+            } catch (e) {
+                console.warn(`Cannot compare object/array values: ${value} vs ${conditionValue}`);
+                return false;
+            }
+            
+        default:
+            console.warn(`Unknown dataType for comparison: ${dataType}`);
+            return String(value) === String(conditionValue);
+    }
 }
 
 async function processExtraction(extraction, chatId) {
@@ -558,23 +809,58 @@ async function processExtraction(extraction, chatId) {
         return res.status(404).send('Chat not found');
     }
 
-    const questionDataPoints = chat.currentQuestion.dataPoints;
+    const currentQuestion = chat.currentQuestion;
+
+    const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
+    const questionDataPoints = [...requiredDataPoints, ...optionalDataPoints];
+
+    // const questionDataPoints = chat.currentQuestion.dataPoints;
 
     const { dataPoints, observations } = extraction;
 
     // Process Data Points
     const results = await processDataPoints(dataPoints, questionDataPoints);
 
-    console.log("********************")
-    console.log("Results:", results);
+    const { allAnswered, missingDataPoints } = isQuestionAnswered(requiredDataPoints, results.passed);
+
+    let nextQuestion;
+
+    if (allAnswered === true) {
+        // If all required data points are answered, determine the next question
+        // determineNextQuestion()
+        chat.questionsAsked.push(currentQuestion);      
+
+        console.log("***************")
+        console.log("***************")
+        console.log("All required data points answered. Determining Next Question...");
+        console.log("***************")
+        console.log("***************")
+        
+        nextQuestion = determineNextQuestion(chat);       
+        console.log("***************")
+        console.log("***************") 
+        console.log("Next Question:")
+        console.log(nextQuestion.questionText)
+    } else {
+        // If not all required data points are answered, ask follow-up questions
+        // generateFollowUpQuestion();
+        console.log("***************")
+        console.log("***************")
+        console.log("Not all required data points answered. Asking follow-up questions.");
+        console.log("***************")
+        console.log("***************")
+        nextQuestion = "Follow up needed"
+    }
+
+    // console.log("********************")
+    // console.log("Results:", results);
 
     // Try multiple markModified approaches
-    chat.markModified('currentQuestion.dataPoints');
-    chat.markModified('currentQuestion');
+    chat.markModified('dataPoints');
     
     // Debug: Check if Mongoose thinks document is modified
-    console.log("Is modified?", chat.isModified());
-    console.log("Modified paths:", chat.modifiedPaths());
+    // console.log("Is modified?", chat.isModified());
+    // console.log("Modified paths:", chat.modifiedPaths());
 
     // Add Observations
     chat.observations.push(...observations);
@@ -588,6 +874,100 @@ async function processExtraction(extraction, chatId) {
         // If not answer, ask follow-up
 
     // Update Chat History, Get Next Question
+
+    return { nextQuestion, passedDataPoints: results.passed }
+}
+
+function addAIResponseToLastQuestion(interview, fullResponse) {
+    // Validate input
+    if (!interview || !interview.questionsAsked || interview.questionsAsked.length === 0) {
+        throw new Error('Interview object is invalid or has no questions asked');
+    }
+    
+    // Get the last question from questionsAsked array
+    const lastQuestion = interview.questionsAsked[interview.questionsAsked.length - 1];
+    
+    // Initialize responses array if it doesn't exist
+    if (!lastQuestion.responses) {
+        lastQuestion.responses = [];
+    }
+    
+    // Create the AI response object
+    const aiResponse = {
+        messageType: 'ai',
+        message: fullResponse
+    };
+    
+    // Push the response to the responses array
+    lastQuestion.responses.push(aiResponse);
+}
+
+async function assembleResponse(layer1Response, currentQuestion, passedDataPoints, observations, nextQuestion, componentAnswers = []) {
+    try {
+        // Prepare data points section
+        let dataPointsSection = "No data extracted";
+        if (passedDataPoints && passedDataPoints.length > 0) {
+            const meaningfulDataPoints = passedDataPoints.filter(dp => dp.confidence >= 0.6);
+            if (meaningfulDataPoints.length > 0) {
+                dataPointsSection = meaningfulDataPoints
+                    .map(dp => `- ${dp.key}: ${dp.value} (confidence: ${Math.round(dp.confidence * 100)}%)`)
+                    .join('\n');
+            }
+        }
+
+        // Prepare observations section
+        let observationsSection = "No observations";
+        if (observations && observations.length > 0) {
+            observationsSection = observations
+                .map(obs => `- ${obs}`)
+                .join('\n');
+        }
+
+        // Prepare component answers section (for future use)
+        let componentAnswersSection = "No component answers";
+        if (componentAnswers && componentAnswers.length > 0) {
+            componentAnswersSection = componentAnswers
+                .map(comp => `- ${comp.type}: ${comp.answer}`)
+                .join('\n');
+        }
+
+        // Replace placeholders in the prompt
+        let prompt = prompts['interview-responseAssembly']
+            .replace('${layer1Response}', layer1Response || '')
+            .replace('${currentQuestion}', currentQuestion || '')
+            .replace('${nextQuestion}', JSON.stringify(nextQuestion) || 'Continue with the interview.')
+            .replace('${dataPointsSection}', dataPointsSection)
+            .replace('${observationsSection}', observationsSection)
+            .replace('${componentAnswersSection}', componentAnswersSection);
+
+        console.log("=== RESPONSE ASSEMBLY PROMPT ===");
+        console.log(prompt);
+        console.log("===============================");
+
+        console.time('Layer 4 - Response Assembly');
+        
+        const assembledResponse = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}],
+            null,
+            "gpt-4.1-2025-04-14" // Using GPT-4.1 as requested
+        );
+
+        console.timeEnd('Layer 4 - Response Assembly');
+        
+        console.log("=== ASSEMBLED RESPONSE ===");
+        console.log(assembledResponse);
+        console.log("==========================");
+        
+        return assembledResponse;
+        
+    } catch (error) {
+        console.error("Error in assembleResponse:", error);
+        // Return a fallback response
+        const fallback = nextQuestion 
+            ? `Let's continue. **${nextQuestion}**`
+            : "Let's continue with the next question.";
+        return fallback;
+    }
 }
 
 module.exports = {
@@ -596,5 +976,7 @@ module.exports = {
     acknowledge,
     decipher,
     extract,
-    processExtraction
+    processExtraction,
+    assembleResponse,
+    addAIResponseToLastQuestion
 };

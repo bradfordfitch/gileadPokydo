@@ -1,0 +1,53 @@
+You are assembling a cohesive response for a workplace strategy interview. You need to create a natural continuation that builds on the initial acknowledgment.
+
+CONTEXT:
+Initial acknowledgment already shown to user: "${layer1Response}"
+
+Current question asked: "${currentQuestion}"
+
+Next question to transition to: "${nextQuestion}"
+
+EXTRACTED DATA:
+${dataPointsSection}
+
+OBSERVATIONS:
+${observationsSection}
+
+COMPONENT ANSWERS:
+${componentAnswersSection}
+
+RESPONSE ASSEMBLY RULES:
+1. Create a natural continuation of the acknowledgment (don't repeat what was already said)
+2. If data was extracted, confirm the key data points clearly and conversationally
+3. If observations were noted, weave relevant context naturally (don't force it)
+4. If component answers exist, include them seamlessly in the flow
+5. Always transition smoothly to the next question
+6. Keep the entire response under 5 sentences
+7. Make the next question **bold** (<strong>Question</strong>) and on a new line
+8. Sound natural and conversational, not robotic
+
+RESPONSE STRUCTURE:
+- Start with data confirmation (if any meaningful data was extracted)
+- Add contextual observations if they enhance understanding
+- Include component answers if they exist
+- Transition naturally to next question
+- End with the bolded next question on a new line
+
+EXAMPLES:
+
+Example 1 (Data extracted + Transition):
+"I've captured that you're planning for 200 people. Since you mentioned you're a tech company, that size gives us good flexibility for the types of spaces we can include. 
+
+<strong>Tell me about your company culture and work environment. How would you describe the organizational style and day-to-day atmosphere?</strong>"
+
+Example 2 (No meaningful data + Clarification):
+"I understand you're still figuring out some details - that's completely normal at this stage. Let me ask a different way to help narrow things down.
+
+<strong>Are you planning this office based on a specific headcount, or do you have a target square footage in mind?</strong>"
+
+Example 3 (With component answer):
+"Got it. DSR stands for Desk Sharing Ratio - it's how we calculate workspace needs when not everyone has assigned seats. I've noted your headcount of 150 people.
+
+<strong>Now, let's talk about your industry. What type of business are you in?</strong>"
+
+Generate a natural, conversational response that continues the interview flow smoothly.

@@ -2,8 +2,8 @@ const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 
 const responseSchema = new Schema({
-  responseType: { type: String, enum: ['user', 'ai'] },
-  responseText: { type: String },
+  messageType: { type: String, enum: ['user', 'ai'] },
+  message: { type: String },
 });
 
 // Data Point Schema
@@ -56,7 +56,7 @@ const questionSchema = new Schema({
     phase: { type: Number, default: 1 },
     dataPoints: [
         {
-            dataPoint: dataPointSchema,
+            dataPointName: { type: String },
             isRequired: { type: Boolean, default: false }
         }
     ],
@@ -116,6 +116,13 @@ const interviewSchema = new Schema({
 
     // Observations array
     observations: [{ type: String }],
+
+    chatHistory: [
+        {
+            messageType: { type: String, enum: ['user', 'ai'], required: true },
+            message: { type: String, required: true },
+        }
+    ],
 
     interviewStatus: { type: String, enum: ['in_progress', 'completed', 'abandoned'], default: 'in_progress' }
 })

@@ -17981,7 +17981,7 @@ app.post('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAd
               const dataPointDoc = await DataPoint.findById(dp.dataPoint);
               if (dataPointDoc) {
                   questionData.dataPoints.push({
-                      dataPoint: dataPointDoc.toObject(),
+                      dataPointName: dataPointDoc.name,
                       isRequired: dp.isRequired === 'true' || dp.isRequired === true
                   });
               }
@@ -18064,7 +18064,7 @@ app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
               const dataPointDoc = await DataPoint.findById(dp.dataPoint);
               if (dataPointDoc) {
                   updateData.dataPoints.push({
-                      dataPoint: dataPointDoc.toObject(),
+                      dataPointName: dataPointDoc.name,
                       isRequired: dp.isRequired === 'true' || dp.isRequired === true
                   });
               }
@@ -19027,10 +19027,11 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(
 app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
 
   // Grab questions
-  const questions = await Question.find({}).sort({ displayOrder: 1 }).populate('parentQuestion');
+  let questions = (await Question.find({}).sort({ displayOrder: 1 }).populate('parentQuestion'))
+  let firstQuestion = questions.shift();
+  firstQuestion.responses.push({ messageType: "ai", message: firstQuestion.questionText });
 
-  // Grab first question
-  const firstQuestion = questions.find(q => q.displayOrder === 0);
+  const chatHistory = [{ messageType: 'ai', message: firstQuestion.questionText }];
 
   // Grab datapoints
   const dataPoints = await DataPoint.find({}).sort({ name: 1 });
@@ -19042,7 +19043,8 @@ app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync
     potentialQuestions: questions,
     dataPoints: dataPoints,
     observations: [],
-    interviewStatus: "in_progress"
+    interviewStatus: "in_progress",
+    chatHistory: chatHistory
   });
 
   await newInterview.save();
@@ -19068,46 +19070,7 @@ app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, cat
 
   console.log("Is new chat: ", isNewChat)
 
-  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id  });
-}));
-
-app.post("/poky/chats/:chatId/processMessage", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-  const chat = await Interview.findById(req.params.chatId);
-
-  if (!chat) {
-    return res.status(404).send('Chat not found');
-  }
-
-  const userMessage = req.body.message;
-
-  const sortingHatResponse = await interview.processInterviewResponse(chat.currentQuestion, userMessage);
-
-  console.log("Response from processing: ", sortingHatResponse);
-
-
-
-  if (sortingHatResponse.isAnswering) {
-    // Package Data Points for Prompt
-
-    // API Call to parse their Response
-
-    // If VALID
-          // Validate Data points
-
-
-
-    // If INVALID
-          // Why Invalid
-  }
-
-
-  // Add user message to question chat history
-  // chat.currentQuestion.responses.push({responseType: "user", responseText: userMessage});
-
-  // Save Question
-  await chat.save();
-
-  res.json(sortingHatResponse)
+  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id, chatHistory: chat.chatHistory });
 }));
 
 // LAYER 1
@@ -19131,7 +19094,12 @@ app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, is
   }
 
   const userResponse = req.body.message;
+  chat.chatHistory.push({ messageType: 'user', message: userResponse });
+  chat.currentQuestion.responses.push({ messageType: 'user', message: userResponse });
+
   const deciphered = await interview.decipher(userResponse, chat.currentQuestion.questionText);
+
+  await chat.save();
 
   res.json({ text: deciphered });
 }));
@@ -19146,21 +19114,61 @@ app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, isA
   }
 
   const userResponse = req.body.message;
-  const extracted = await interview.extract(userResponse, chat.currentQuestion);
+  const extracted = await interview.extract(userResponse, chat);
 
   console.log("Extraction result: ", extracted);
 
   res.json({ text: extracted });
 }));
 
+// LAYER 3
 app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   console.log("Hit process extraction route")
   const { extraction } = req.body;
-  const processed = await interview.processExtraction(extraction, req.params.chatId);
+  const { nextQuestion, passedDataPoints } = await interview.processExtraction(extraction, req.params.chatId);
 
-  console.log("Processed extraction result: ", processed);
+  // console.log("Processed extraction result: ", nextQuestion);
 
-  res.json({ text: processed });
+  res.json({ nextQuestion, passedDataPoints });
+}));
+
+// Layer 4
+app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    console.log("Hit assemble response");
+
+    const chat = await Interview.findById(req.params.chatId);
+
+    if (!chat) {
+      return res.status(404).send('Chat not found');
+    }
+
+    const {
+        layer1Response,
+        currentQuestion,
+        passedDataPoints = [],
+        observations = [],
+        nextQuestion,
+        componentAnswers = []
+    } = req.body;
+
+    const assembledResponse = await interview.assembleResponse(
+        layer1Response,
+        currentQuestion,
+        passedDataPoints,
+        observations,
+        nextQuestion,
+        componentAnswers
+    );
+
+    // Combine layer1Response text and assembledResponse text
+    const fullResponse = layer1Response + ' ' + assembledResponse;
+
+    chat.chatHistory.push({ messageType: 'ai', message: fullResponse });
+    interview.addAIResponseToLastQuestion(chat, fullResponse);
+
+    await chat.save();
+
+    res.json({ text: assembledResponse });
 }));
 
 

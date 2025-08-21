@@ -4,10 +4,63 @@ const initials = document.getElementById("data").getAttribute("initials");
 const isNewChat = document.getElementById("data").getAttribute("isNewChat") === 'true';
 const currentQuestion = document.getElementById("data").getAttribute("currentQuestion");
 const chatId = document.getElementById("data").getAttribute("chatId");
+let chatHistoryData = [];
+try {
+    const chatHistoryAttr = document.getElementById("data").getAttribute("chatHistory");
+    console.log("Raw chatHistory attribute:", chatHistoryAttr);
+    
+    // Decode HTML entities
+    const decodedJSON = chatHistoryAttr
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+    
+    console.log("Decoded JSON:", decodedJSON);
+    chatHistoryData = JSON.parse(decodedJSON || '[]');
+    console.log("Parsed chatHistory:", chatHistoryData);
+} catch (error) {
+    console.error("Error parsing chatHistory:", error);
+    console.log("Falling back to empty array");
+    chatHistoryData = [];
+}
+
+// Function to add AI message without typewriter effect (for chat history)
+function addAIMessageInstant(text) {
+    const chatContainer = document.getElementById('chatMessagesContainer');
+    const chatSpacer = document.getElementById('chatSpacer');
+    
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'aiMessage';
+    messageDiv.innerHTML = `
+        <div class="ai-content">
+            <p>${text}</p>
+        </div>
+    `;
+    
+    // Insert before the spacer
+    chatContainer.insertBefore(messageDiv, chatSpacer);
+    scrollToBottom(false); // Instant scroll for history
+}
 
 const populateFirstQuestion = () => {
     if (isNewChat) {
+        // New chat: show first question with typewriter effect
         addAIMessage(currentQuestion);
+    } else {
+        // Existing chat: display chat history without typewriter effect
+        if (chatHistoryData && chatHistoryData.length > 0) {
+            chatHistoryData.forEach(message => {
+                if (message.messageType === 'user') {
+                    addUserMessage(message.message, initials);
+                } else if (message.messageType === 'ai') {
+                    addAIMessageInstant(message.message);
+                }
+            });
+        }
+        // Scroll to bottom after loading all history
+        scrollToBottom(false);
     }
 };
 
@@ -137,29 +190,30 @@ document.addEventListener('DOMContentLoaded', function() {
         // Make API call
 
         // LAYER 1: Acknowledgment
-        acknowledgement(message);
+        const acknowledgementText = await acknowledgement(message);
 
         // LAYER 2: Deciphering
         const deciphering = await decipher(message);
         console.log("deciphering")
         console.log(deciphering)
 
+        let nextQuestion;
+        let observations;
         // LAYER 3: Extraction
         if (deciphering.classification.attemptingToAnswer === true) {
             console.log("Extracting...")
             const extraction = await extract(message);
 
-            const outcome = await processExtraction(extraction);
+            observations = extraction.observations || [];
+
+            ({ nextQuestion, passedDataPoints } = await processExtraction(extraction));
         } else {
             console.log("Nothing to extract")
         }
 
-        
-
-        
-
-
-        // LAYER 4: Response Assembly
+        // LAYER 4: Response Assembly"
+        // await assembleResponse(acknowledgment, currentQuestion, extractionResults, nextQuestion, componentResponses);
+        const assembledResponse = await assembleResponse(acknowledgementText, currentQuestion, passedDataPoints, observations, nextQuestion, []);
 
         // Will need a function to add layer 4 to current AI message
 
@@ -198,6 +252,8 @@ async function acknowledgement(message) {
 
   const data = await response.json();
   addAIMessage(data.text);
+
+  return data.text;
 }
 
 async function decipher(message) {
@@ -250,6 +306,31 @@ async function processExtraction(extraction) {
 
     const data = await response.json();
     console.log("Processed extraction response:", data);
+
+    return { nextQuestion: data.nextQuestion.questionText, passedDataPoints: data.passedDataPoints };
+}
+
+async function assembleResponse(layer1Response, currentQuestion, passedDataPoints = [], observations = [], nextQuestion, componentAnswers = []) {
+    console.time('assembleResponse');
+    const response = await fetch(`/poky/chats/${chatId}/assemble`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            layer1Response,
+            currentQuestion,
+            passedDataPoints,
+            observations,
+            nextQuestion,
+            componentAnswers
+        })
+    });
+
+    console.timeEnd('assembleResponse');
+
+    const data = await response.json();
+    console.log("Assembled response:", data);
 
     return data.text
 }

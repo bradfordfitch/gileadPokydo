@@ -36,7 +36,7 @@
                                     <small class="text-muted">Data Points:</small>
                                     <div class="mt-1">
                                         <% question.dataPoints.slice(0, 6).forEach(function(point, index) { %>
-                                            <span class="badge <%= point.isRequired === true ? 'bg-dark' : 'bg-light text-dark' %> me-1"><%= point.dataPoint.name %></span>
+                                            <span class="badge <%= point.isRequired === true ? 'bg-dark' : 'bg-light text-dark' %> me-1"><%= point.dataPointName %></span>
                                         <% }); %>
                                         <% if (question.dataPoints.length > 6) { %>
                                             <span class="badge bg-light text-dark">+<%= question.dataPoints.length - 6 %> more</span>

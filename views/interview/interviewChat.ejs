@@ -48,6 +48,7 @@
   isNewChat="<%= isNewChat %>" 
   currentQuestion="<%= currentQuestion.questionText %>"
   chatId="<%= chatId %>"
+  chatHistory="<%= JSON.stringify(chatHistory).replace(/"/g, '&quot;') %>"
 ></div>
 
 <link rel="stylesheet" href="/css/interview.css" />
