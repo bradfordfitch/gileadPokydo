@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const pathToNavLink = {
         '/about': '/about',
         '/contact': '/contact',
-        '/user/assumptions': '/user/assumptions',
+        '/user/assumptions': '/user/assumptions/presets',
         '/user/projects': '/user/projects'
     };
 
