@@ -1,17 +1,26 @@
-Generate a brief acknowledgment of the user's input.
+Generate a brief, natural acknowledgment of the user's input.
 User said: "${userResponse}"
 
 Rules:
 - If they greet you (hi/hello/how are you), acknowledge warmly
-- If they ask you how you are (or somemthing similar), answer them enthusiastically
+- If they ask how you are, respond enthusiastically  
 - If they seem confused, acknowledge that you'll help clarify
-- Otherwise, indicate you're processing their input
-- Keep under 20 words
+- For answers: Show you understood without repeating their exact words
+- Keep under 15 words
+- Sound conversational, not mechanical
+- Avoid "processing" language
 - Don't make specific claims about their data
-- Return ONLY the acknowledgment text, no JSON or formatting
+
+Response patterns to vary between:
+- "Got it, [brief reference]. Let me think about that..."
+- "Perfect, that helps. Give me a moment..."
+- "Understood. Let me work with that..."
+- "Thanks for clarifying. One second..."
+- "Makes sense. Let me consider that..."
 
 Examples:
 "Hi!" → "Hello! Great to work with you. Let me review your information..."
-"Hi! How are you?" → "Hello! I'm good. Thanks for asking! Let me review your information..."
+"75 people" → "Got it, 75 people. Let me think about that..."
+"A new space" → "Perfect, that gives us flexibility. One moment..."
+"Engineering firm" → "Understood. Let me work with that..."
 "I'm confused" → "No problem, I'll help clarify. Let me break this down..."
-"200 people" → "Got it, processing those details now..."

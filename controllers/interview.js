@@ -86,7 +86,7 @@ async function acknowledge(message) {
     );
 
     console.timeEnd('acknowledgement');
-    console.log(acknowledgment)
+    // console.log(acknowledgment)
     return acknowledgment; // This is now a string, not a stream
 }
 
@@ -390,7 +390,11 @@ async function extract(userResponse, chat) {
 
 
 
-async function processDataPoints(rawDataPoints, questionDataPoints) {   
+async function processDataPoints(rawDataPoints, questionDataPoints) {
+    console.log("Question Data Points:", JSON.stringify(questionDataPoints, null, 2));
+    console.log("*************")
+    console.log("Raw Data Points:", JSON.stringify(rawDataPoints, null, 2));    
+
     const results = {
         passed: [],
         failed: []
@@ -459,6 +463,7 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
                 key: rawDP.key,
                 value: rawDP.value,
                 confidence: rawDP.confidence,
+                description: rawDP.description,
                 isAnswered: dataPointDef.isAnswered
             });
         } else {
@@ -470,7 +475,11 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
             });
         }
     }
-    
+
+    console.log("*********************")
+    console.log("Results:", JSON.stringify(results, null, 2));
+    console.log("*********************")
+
     return results;
 }
 
@@ -910,7 +919,7 @@ async function assembleResponse(layer1Response, currentQuestion, passedDataPoint
             const meaningfulDataPoints = passedDataPoints.filter(dp => dp.confidence >= 0.6);
             if (meaningfulDataPoints.length > 0) {
                 dataPointsSection = meaningfulDataPoints
-                    .map(dp => `- ${dp.key}: ${dp.value} (confidence: ${Math.round(dp.confidence * 100)}%)`)
+                    .map(dp => `- ${dp.key}: ${dp.value} (confidence: ${Math.round(dp.confidence * 100)}%), description: ${dp.description || ''}`)
                     .join('\n');
             }
         }
@@ -934,15 +943,16 @@ async function assembleResponse(layer1Response, currentQuestion, passedDataPoint
         // Replace placeholders in the prompt
         let prompt = prompts['interview-responseAssembly']
             .replace('${layer1Response}', layer1Response || '')
-            .replace('${currentQuestion}', currentQuestion || '')
-            .replace('${nextQuestion}', JSON.stringify(nextQuestion) || 'Continue with the interview.')
+            .replace('${currentQuestion}', currentQuestion.questionText || '')
+            .replace('${whyWeAsk}', currentQuestion.whyWeAsk || '')
+            .replace('${nextQuestion}', JSON.stringify(nextQuestion) || 'No new question found.')
             .replace('${dataPointsSection}', dataPointsSection)
             .replace('${observationsSection}', observationsSection)
             .replace('${componentAnswersSection}', componentAnswersSection);
 
-        console.log("=== RESPONSE ASSEMBLY PROMPT ===");
-        console.log(prompt);
-        console.log("===============================");
+        // console.log("=== RESPONSE ASSEMBLY PROMPT ===");
+        // console.log(prompt);
+        // console.log("===============================");
 
         console.time('Layer 4 - Response Assembly');
         

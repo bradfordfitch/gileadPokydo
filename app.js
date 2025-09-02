@@ -19142,9 +19142,10 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
       return res.status(404).send('Chat not found');
     }
 
+    const currentQuestion = chat.questionsAsked[chat.questionsAsked.length - 1];
+
     const {
         layer1Response,
-        currentQuestion,
         passedDataPoints = [],
         observations = [],
         nextQuestion,

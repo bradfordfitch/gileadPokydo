@@ -17,12 +17,12 @@ try {
         .replace(/&gt;/g, '>')
         .replace(/&amp;/g, '&');
     
-    console.log("Decoded JSON:", decodedJSON);
+    // console.log("Decoded JSON:", decodedJSON);
     chatHistoryData = JSON.parse(decodedJSON || '[]');
-    console.log("Parsed chatHistory:", chatHistoryData);
+    // console.log("Parsed chatHistory:", chatHistoryData);
 } catch (error) {
     console.error("Error parsing chatHistory:", error);
-    console.log("Falling back to empty array");
+    // console.log("Falling back to empty array");
     chatHistoryData = [];
 }
 
@@ -171,6 +171,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const messageInput = document.getElementById('messageInput');
     const aiSpinner = document.getElementById('aiSpinner');
     
+    // UPDATE: Modify the existing handleSubmit function
+    // UPDATE: Simplify the handleSubmit function
     async function handleSubmit() {
         const message = messageInput.value.trim();
         if (!message) return;
@@ -187,36 +189,50 @@ document.addEventListener('DOMContentLoaded', function() {
         submitButton.querySelector('i').classList.add('d-none');
         aiSpinner.classList.remove('d-none');
         
-        // Make API call
+        try {
+            // LAYER 1: Acknowledgment - will show pulsing cursor when done
+            const acknowledgementResult = await acknowledgement(message);
+            const { textElement, cursorElement } = acknowledgementResult.messageElements;
+            
+            // LAYER 2: Deciphering (pulsing cursor is already showing)
+            const deciphering = await decipher(message);
+            console.log("deciphering", deciphering);
 
-        // LAYER 1: Acknowledgment
-        const acknowledgementText = await acknowledgement(message);
+            let nextQuestion;
+            let observations;
+            let passedDataPoints;
+            
+            // LAYER 3: Extraction (pulsing cursor continues)
+            if (deciphering.classification.attemptingToAnswer === true) {
+                console.log("Extracting...");
+                const extraction = await extract(message);
+                observations = extraction.observations || [];
+                ({ nextQuestion, passedDataPoints } = await processExtraction(extraction));
+            } else {
+                console.log("Nothing to extract");
+            }
 
-        // LAYER 2: Deciphering
-        const deciphering = await decipher(message);
-        console.log("deciphering")
-        console.log(deciphering)
+            // LAYER 4: Response Assembly (pulsing cursor continues)
+            const assembledResponse = await assembleResponse(
+                acknowledgementResult.text, 
+                passedDataPoints, 
+                observations, 
+                nextQuestion, 
+                []
+            );
 
-        let nextQuestion;
-        let observations;
-        // LAYER 3: Extraction
-        if (deciphering.classification.attemptingToAnswer === true) {
-            console.log("Extracting...")
-            const extraction = await extract(message);
-
-            observations = extraction.observations || [];
-
-            ({ nextQuestion, passedDataPoints } = await processExtraction(extraction));
-        } else {
-            console.log("Nothing to extract")
+            // Continue typing the assembled response (this will stop the pulsing cursor)
+            await continueAIMessage(textElement, cursorElement, assembledResponse);
+            
+        } catch (error) {
+            console.error('Error in handleSubmit:', error);
+            // Handle error appropriately
+        } finally {
+            // Reset button state
+            submitButton.disabled = false;
+            submitButton.querySelector('i').classList.remove('d-none');
+            aiSpinner.classList.add('d-none');
         }
-
-        // LAYER 4: Response Assembly"
-        // await assembleResponse(acknowledgment, currentQuestion, extractionResults, nextQuestion, componentResponses);
-        const assembledResponse = await assembleResponse(acknowledgementText, currentQuestion, passedDataPoints, observations, nextQuestion, []);
-
-        // Will need a function to add layer 4 to current AI message
-
     }
     
     // Submit button click handler
@@ -231,6 +247,8 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
+// UPDATE: Modify acknowledgement to return the AI message elements
+// UPDATE: Modify acknowledgement to use showPulsingAfter parameter
 async function acknowledgement(message) {
   console.time('acknowledgement');
   const response = await fetch(`/poky/chats/acknowledge`, {
@@ -241,19 +259,21 @@ async function acknowledgement(message) {
     body: JSON.stringify({ message: message })
   });
 
-  
   console.timeEnd('acknowledgement');
-  console.log("****************")
-  console.log(response)
 
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }
 
   const data = await response.json();
-  addAIMessage(data.text);
-
-  return data.text;
+  
+  // UPDATED: Pass showPulsingAfter=true to show pulsing cursor after typing
+  const messageElements = await addAIMessage(data.text, 30, true);
+  
+  return {
+    text: data.text,
+    messageElements
+  };
 }
 
 async function decipher(message) {
@@ -310,7 +330,7 @@ async function processExtraction(extraction) {
     return { nextQuestion: data.nextQuestion.questionText, passedDataPoints: data.passedDataPoints };
 }
 
-async function assembleResponse(layer1Response, currentQuestion, passedDataPoints = [], observations = [], nextQuestion, componentAnswers = []) {
+async function assembleResponse(layer1Response, passedDataPoints = [], observations = [], nextQuestion, componentAnswers = []) {
     console.time('assembleResponse');
     const response = await fetch(`/poky/chats/${chatId}/assemble`, {
         method: 'POST',
@@ -319,7 +339,6 @@ async function assembleResponse(layer1Response, currentQuestion, passedDataPoint
         },
         body: JSON.stringify({
             layer1Response,
-            currentQuestion,
             passedDataPoints,
             observations,
             nextQuestion,
@@ -400,7 +419,9 @@ function addUserMessage(text, userInitials = initials) {
 
 ///////////////////////////
 
-function addAIMessage(text, typingSpeed = 30) {
+// UPDATE: Modify the existing addAIMessage function to return message elements
+// UPDATE: Modify the existing addAIMessage function to handle cursor transition
+function addAIMessage(text, typingSpeed = 30, showPulsingAfter = false) {
     const chatContainer = document.getElementById('chatMessagesContainer');
     const chatSpacer = document.getElementById('chatSpacer');
     
@@ -445,6 +466,25 @@ function addAIMessage(text, typingSpeed = 30) {
                 position: relative;
                 vertical-align: baseline;
             }
+
+            /* NEW: Add pulsing cursor styles */
+            .pulsing-cursor {
+                display: inline-block;
+                margin-left: 4px;
+                opacity: 1;
+                animation: waiting-pulse 1.2s ease-in-out infinite;
+            }
+            
+            @keyframes waiting-pulse {
+                0%, 100% { 
+                    opacity: 0.8; 
+                    transform: scale(1); 
+                }
+                50% { 
+                    opacity: 1; 
+                    transform: scale(1.15); 
+                }
+            }
         `;
         document.head.appendChild(style);
     }
@@ -473,12 +513,18 @@ function addAIMessage(text, typingSpeed = 30) {
                 setTimeout(typeNextItem, typingSpeed);
             }
         } else {
-            // Hide cursor when done
-            cursorElement.style.transition = 'opacity 0.3s ease';
-            cursorElement.style.opacity = '0';
-            setTimeout(() => {
-                cursorElement.style.display = 'none';
-            }, 300);
+            // UPDATED: Handle cursor based on showPulsingAfter parameter
+            if (showPulsingAfter) {
+                // Replace typing cursor with pulsing cursor
+                cursorElement.innerHTML = '<img src="/visualAssets/pokydoLogo.svg" alt="processing" class="pulsing-cursor" style="width: 16px; height: 16px;">';
+            } else {
+                // Hide cursor when done (original behavior)
+                cursorElement.style.transition = 'opacity 0.3s ease';
+                cursorElement.style.opacity = '0';
+                setTimeout(() => {
+                    cursorElement.style.display = 'none';
+                }, 300);
+            }
         }
     }
     
@@ -533,10 +579,15 @@ function addAIMessage(text, typingSpeed = 30) {
     // Start typing
     typeNextItem();
     
+    // UPDATED: Return promise that resolves with message elements
     return new Promise(resolve => {
         function checkComplete() {
             if (currentIndex >= typingSequence.length) {
-                resolve();
+                resolve({
+                    messageDiv,
+                    textElement,
+                    cursorElement
+                });
             } else {
                 setTimeout(checkComplete, 10);
             }
@@ -752,6 +803,100 @@ function addAIMessageAdvanced(text, options = {}) {
     }
     
     typeNextItem();
+    
+    return new Promise(resolve => {
+        function checkComplete() {
+            if (currentIndex >= typingSequence.length) {
+                resolve();
+            } else {
+                setTimeout(checkComplete, 10);
+            }
+        }
+        checkComplete();
+    });
+}
+
+// NEW: Function to remove pulsing cursor
+function stopPulsingCursor(cursorElement) {
+    if (cursorElement) {
+        cursorElement.style.transition = 'opacity 0.3s ease';
+        cursorElement.style.opacity = '0';
+        setTimeout(() => {
+            cursorElement.style.display = 'none';
+        }, 300);
+    }
+}   
+
+// NEW: Function to continue typing in an existing AI message
+function continueAIMessage(textElement, cursorElement, additionalText, typingSpeed = 30) {
+    // First, hide the pulsing cursor
+    stopPulsingCursor(cursorElement);
+    
+    // Add a space before the additional text
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = ' ' + additionalText;
+    
+    // Extract text and HTML structure for typing
+    const typingSequence = parseHTMLForTyping(tempDiv);
+    
+    let currentIndex = 0;
+    
+    function typeNextItem() {
+        if (currentIndex < typingSequence.length) {
+            const item = typingSequence[currentIndex];
+            
+            if (item.type === 'text') {
+                typeTextCharacter(item.content, 0, item.wrapper);
+            } else if (item.type === 'html') {
+                textElement.appendChild(item.element);
+                currentIndex++;
+                scrollToBottom(true);
+                setTimeout(typeNextItem, typingSpeed);
+            }
+        }
+    }
+    
+    function typeTextCharacter(text, charIndex, wrapper = null) {
+        if (charIndex < text.length) {
+            const char = text[charIndex];
+            
+            if (wrapper && charIndex === 0) {
+                const styledElement = wrapper.cloneNode(true);
+                styledElement.textContent = char;
+                textElement.appendChild(styledElement);
+            } else if (wrapper) {
+                const lastElement = textElement.lastElementChild;
+                if (lastElement && lastElement.tagName === wrapper.tagName) {
+                    lastElement.textContent += char;
+                }
+            } else {
+                let targetNode = null;
+                const lastChild = textElement.lastChild;
+                if (lastChild && lastChild.nodeType === Node.TEXT_NODE) {
+                    targetNode = lastChild;
+                } else {
+                    targetNode = document.createTextNode('');
+                    textElement.appendChild(targetNode);
+                }
+                targetNode.textContent += char;
+            }
+            
+            scrollToBottom(true);
+            
+            let delay = typingSpeed;
+            if (/[.!?;,:]/.test(char)) {
+                delay = typingSpeed * 3;
+            }
+            
+            setTimeout(() => typeTextCharacter(text, charIndex + 1, wrapper), delay);
+        } else {
+            currentIndex++;
+            setTimeout(typeNextItem, typingSpeed);
+        }
+    }
+    
+    // Start typing the continuation after a brief delay
+    setTimeout(typeNextItem, 100);
     
     return new Promise(resolve => {
         function checkComplete() {

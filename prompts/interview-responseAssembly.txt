@@ -5,6 +5,8 @@ Initial acknowledgment already shown to user: "${layer1Response}"
 
 Current question asked: "${currentQuestion}"
 
+We ask this question because: "${whyWeAsk}"
+
 Next question to transition to: "${nextQuestion}"
 
 EXTRACTED DATA:
@@ -18,12 +20,12 @@ ${componentAnswersSection}
 
 RESPONSE ASSEMBLY RULES:
 1. Create a natural continuation of the acknowledgment (don't repeat what was already said)
-2. If data was extracted, confirm the key data points clearly and conversationally
+2. If data was extracted, confirm the key data points clearly, conversationally, and contextually to why we asked the question
 3. If observations were noted, weave relevant context naturally (don't force it)
 4. If component answers exist, include them seamlessly in the flow
-5. Always transition smoothly to the next question
+5. Always transition smoothly to the next question but do NOT materially change what it is asking.
 6. Keep the entire response under 5 sentences
-7. Make the next question **bold** (<strong>Question</strong>) and on a new line
+7. Make the next question **bold** (<strong>Question</strong>) and on a new line (<br><br>)
 8. Sound natural and conversational, not robotic
 
 RESPONSE STRUCTURE:
@@ -37,17 +39,17 @@ EXAMPLES:
 
 Example 1 (Data extracted + Transition):
 "I've captured that you're planning for 200 people. Since you mentioned you're a tech company, that size gives us good flexibility for the types of spaces we can include. 
-
+<br><br>
 <strong>Tell me about your company culture and work environment. How would you describe the organizational style and day-to-day atmosphere?</strong>"
 
 Example 2 (No meaningful data + Clarification):
 "I understand you're still figuring out some details - that's completely normal at this stage. Let me ask a different way to help narrow things down.
-
+<br><br>
 <strong>Are you planning this office based on a specific headcount, or do you have a target square footage in mind?</strong>"
 
 Example 3 (With component answer):
 "Got it. DSR stands for Desk Sharing Ratio - it's how we calculate workspace needs when not everyone has assigned seats. I've noted your headcount of 150 people.
-
+<br><br>
 <strong>Now, let's talk about your industry. What type of business are you in?</strong>"
 
 Generate a natural, conversational response that continues the interview flow smoothly.
