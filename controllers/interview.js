@@ -266,6 +266,154 @@ function retrieveQuestionDataPoints(question, interview) {
     return { requiredDataPoints, optionalDataPoints };
 }
 
+function buildResponseSchema(requiredDataPoints, optionalDataPoints) {
+    const allDataPoints = [...(requiredDataPoints || []), ...(optionalDataPoints || [])];
+    
+    // Build the value schema based on data points present
+    const valueSchema = {
+        description: "The extracted value."
+    };
+    
+    // Check if we have any arrayOfObjects data points (specifically departments for now)
+    const hasArrayOfObjects = allDataPoints.some(dp => dp.dataType === 'arrayOfObjects');
+    
+    if (hasArrayOfObjects) {
+        // Use anyOf to allow different value types including complex objects
+        valueSchema.anyOf = [
+            {
+                type: "string"
+            },
+            {
+                type: "number"
+            },
+            {
+                type: "boolean"
+            },
+            {
+                type: "array",
+                items: {
+                    type: "string"
+                }
+            },
+            {
+                type: "object"
+            },
+            // Add specific schema for departments arrayOfObjects
+            {
+                type: "array",
+                items: {
+                    type: "object",
+                    properties: {
+                        name: { 
+                            type: "string",
+                            description: "Department, role, or group name"
+                        },
+                        currentHeadcount: { 
+                            type: "number",
+                            description: "Current number of people in this group"
+                        },
+                        useDefault: { 
+                            type: "boolean",
+                            description: "Whether this group has special space needs different from standard assumptions"
+                        },
+                        role: { 
+                            type: ["string", "null"],
+                            description: "Specific role or level within department (useful for clarity)"
+                        },
+                        growth: {
+                            type: ["object", "null"],
+                            properties: {
+                                typeOfGrowth: {
+                                    type: "string",
+                                    enum: ["Straight-Line", "Compounding", "Manual", "No Growth"],
+                                    description: "Type of growth calculation"
+                                },
+                                growthRate: {
+                                    type: "number",
+                                    description: "Growth rate as percentage or absolute number"
+                                }
+                            },
+                            required: ["typeOfGrowth", "growthRate"],
+                            additionalProperties: false,
+                            description: "Growth planning information"
+                        },
+                        percentAssigned: {
+                            type: ["number", "null"],
+                            minimum: 0,
+                            maximum: 100,
+                            description: "Only if useDefault=false, percentage needing assigned seats"
+                        },
+                        assignedPercentEnclosed: {
+                            type: ["number", "null"],
+                            minimum: 0,
+                            maximum: 100,
+                            description: "Only if useDefault=false, percentage of assigned seats that are offices"
+                        },
+                        sharedPercentEnclosed: {
+                            type: ["number", "null"],
+                            minimum: 0,
+                            maximum: 100,
+                            description: "Only if useDefault=false, percentage of shared seats that are offices"
+                        }
+                    },
+                    required: ["name", "currentHeadcount", "useDefault", "role", "growth", "percentAssigned", "assignedPercentEnclosed", "sharedPercentEnclosed"],
+                    additionalProperties: false
+                }
+            }
+        ];
+    } else {
+        // Use the original simpler schema if no complex objects
+        valueSchema.type = ["string", "number", "boolean", "array", "object"];
+        valueSchema.items = {
+            type: "string"
+        };
+    }
+
+    return {
+        type: "json_schema",
+        json_schema: {
+            name: "data_point_extraction",
+            strict: true,
+            schema: {
+                type: "object",
+                properties: {
+                    dataPoints: {
+                        type: "array",
+                        description: "Array of extracted data points from the user's response.",
+                        items: {
+                            type: "object",
+                            properties: {
+                                key: {
+                                    type: "string",
+                                    description: "The name of the data point being extracted."
+                                },
+                                value: valueSchema,
+                                confidence: {
+                                    type: "number",
+                                    minimum: 0,
+                                    maximum: 1,
+                                    description: "Decimal confidence score between 0 and 1."
+                                }
+                            },
+                            required: ["key", "value", "confidence"],
+                            additionalProperties: false
+                        }
+                    },
+                    observations: {
+                        type: "array",
+                        description: "Contextual information that is relevant but not a direct data point answer.",
+                        items: {
+                            type: "string"
+                        }
+                    }
+                },
+                required: ["dataPoints", "observations"],
+                additionalProperties: false
+            }
+        }
+    };
+}
+
 async function extract(userResponse, chat) {
     try {
         const currentQuestion = chat.currentQuestion
@@ -322,58 +470,8 @@ async function extract(userResponse, chat) {
         console.log("Extraction Prompt:", prompt);
         console.log("*************")
 
-        const responseFormat = {
-            type: "json_schema",
-            json_schema: {
-                name: "data_point_extraction",
-                strict: true,
-                schema: {
-                    type: "object",
-                    properties: {
-                        dataPoints: {
-                            type: "array",
-                            description: "Array of extracted data points from the user's response.",
-                            items: {
-                                type: "object",
-                                properties: {
-                                    key: {
-                                        type: "string",
-                                        description: "The name of the data point being extracted."
-                                    },
-                                    value: {
-                                        // This field can be one of several types
-                                        type: ["string", "number", "boolean", "array"],
-                                        description: "The extracted value.",
-                                        // This 'items' rule applies ONLY if the value is an array
-                                        items: {
-                                            type: "string"
-                                        }
-                                    },
-                                    confidence: {
-                                        type: "number",
-                                        minimum: 0,
-                                        maximum: 1,
-                                        description: "Decimal confidence score between 0 and 1."
-                                    }
-                                },
-                                // Now, we can list all properties as required, satisfying the API
-                                required: ["key", "value", "confidence"],
-                                additionalProperties: false
-                            }
-                        },
-                        observations: {
-                            type: "array",
-                            description: "Contextual information that is relevant but not a direct data point answer.",
-                            items: {
-                                type: "string"
-                            }
-                        }
-                    },
-                    required: ["dataPoints", "observations"],
-                    additionalProperties: false
-                }
-            }
-        };
+        // Build response format based on required and optional data points
+        const responseFormat = buildResponseSchema(requiredDataPoints, optionalDataPoints);
 
         const response = await openAIController.makeCompletion(
             [{role: "user", content: prompt}],

@@ -19049,8 +19049,6 @@ app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync
 
   await newInterview.save();
 
-  req.flash('success', 'New interview created!');
-
   res.redirect(`/poky/chats/${newInterview._id}`);
 }))
 
