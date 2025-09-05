@@ -876,7 +876,8 @@ module.exports = {
   // Survey: mongoose.model("Survey", surveySchema),
   // QuestionOption: mongoose.model("QuestionOption", questionOptionSchema),
   // Question: mongoose.model("Question", questionSchema),
-  Shift: mongoose.model("Shift", shiftSchema)
+  Shift: mongoose.model("Shift", shiftSchema),
+  spaceSchema
 };
 
 // projectSchema.virtual('planningYear').get(function () {

@@ -266,154 +266,6 @@ function retrieveQuestionDataPoints(question, interview) {
     return { requiredDataPoints, optionalDataPoints };
 }
 
-function buildResponseSchema(requiredDataPoints, optionalDataPoints) {
-    const allDataPoints = [...(requiredDataPoints || []), ...(optionalDataPoints || [])];
-    
-    // Build the value schema based on data points present
-    const valueSchema = {
-        description: "The extracted value."
-    };
-    
-    // Check if we have any arrayOfObjects data points (specifically departments for now)
-    const hasArrayOfObjects = allDataPoints.some(dp => dp.dataType === 'arrayOfObjects');
-    
-    if (hasArrayOfObjects) {
-        // Use anyOf to allow different value types including complex objects
-        valueSchema.anyOf = [
-            {
-                type: "string"
-            },
-            {
-                type: "number"
-            },
-            {
-                type: "boolean"
-            },
-            {
-                type: "array",
-                items: {
-                    type: "string"
-                }
-            },
-            {
-                type: "object"
-            },
-            // Add specific schema for departments arrayOfObjects
-            {
-                type: "array",
-                items: {
-                    type: "object",
-                    properties: {
-                        name: { 
-                            type: "string",
-                            description: "Department, role, or group name"
-                        },
-                        currentHeadcount: { 
-                            type: "number",
-                            description: "Current number of people in this group"
-                        },
-                        useDefault: { 
-                            type: "boolean",
-                            description: "Whether this group has special space needs different from standard assumptions"
-                        },
-                        role: { 
-                            type: ["string", "null"],
-                            description: "Specific role or level within department (useful for clarity)"
-                        },
-                        growth: {
-                            type: ["object", "null"],
-                            properties: {
-                                typeOfGrowth: {
-                                    type: "string",
-                                    enum: ["Straight-Line", "Compounding", "Manual", "No Growth"],
-                                    description: "Type of growth calculation"
-                                },
-                                growthRate: {
-                                    type: "number",
-                                    description: "Growth rate as percentage or absolute number"
-                                }
-                            },
-                            required: ["typeOfGrowth", "growthRate"],
-                            additionalProperties: false,
-                            description: "Growth planning information"
-                        },
-                        percentAssigned: {
-                            type: ["number", "null"],
-                            minimum: 0,
-                            maximum: 100,
-                            description: "Only if useDefault=false, percentage needing assigned seats"
-                        },
-                        assignedPercentEnclosed: {
-                            type: ["number", "null"],
-                            minimum: 0,
-                            maximum: 100,
-                            description: "Only if useDefault=false, percentage of assigned seats that are offices"
-                        },
-                        sharedPercentEnclosed: {
-                            type: ["number", "null"],
-                            minimum: 0,
-                            maximum: 100,
-                            description: "Only if useDefault=false, percentage of shared seats that are offices"
-                        }
-                    },
-                    required: ["name", "currentHeadcount", "useDefault", "role", "growth", "percentAssigned", "assignedPercentEnclosed", "sharedPercentEnclosed"],
-                    additionalProperties: false
-                }
-            }
-        ];
-    } else {
-        // Use the original simpler schema if no complex objects
-        valueSchema.type = ["string", "number", "boolean", "array", "object"];
-        valueSchema.items = {
-            type: "string"
-        };
-    }
-
-    return {
-        type: "json_schema",
-        json_schema: {
-            name: "data_point_extraction",
-            strict: true,
-            schema: {
-                type: "object",
-                properties: {
-                    dataPoints: {
-                        type: "array",
-                        description: "Array of extracted data points from the user's response.",
-                        items: {
-                            type: "object",
-                            properties: {
-                                key: {
-                                    type: "string",
-                                    description: "The name of the data point being extracted."
-                                },
-                                value: valueSchema,
-                                confidence: {
-                                    type: "number",
-                                    minimum: 0,
-                                    maximum: 1,
-                                    description: "Decimal confidence score between 0 and 1."
-                                }
-                            },
-                            required: ["key", "value", "confidence"],
-                            additionalProperties: false
-                        }
-                    },
-                    observations: {
-                        type: "array",
-                        description: "Contextual information that is relevant but not a direct data point answer.",
-                        items: {
-                            type: "string"
-                        }
-                    }
-                },
-                required: ["dataPoints", "observations"],
-                additionalProperties: false
-            }
-        }
-    };
-}
-
 async function extract(userResponse, chat) {
     try {
         const currentQuestion = chat.currentQuestion
@@ -471,7 +323,58 @@ async function extract(userResponse, chat) {
         console.log("*************")
 
         // Build response format based on required and optional data points
-        const responseFormat = buildResponseSchema(requiredDataPoints, optionalDataPoints);
+        const responseFormat = {
+            type: "json_schema",
+            json_schema: {
+                name: "data_point_extraction",
+                strict: true,
+                schema: {
+                    type: "object",
+                    properties: {
+                        dataPoints: {
+                            type: "array",
+                            description: "Array of extracted data points from the user's response.",
+                            items: {
+                                type: "object",
+                                properties: {
+                                    key: {
+                                        type: "string",
+                                        description: "The name of the data point being extracted."
+                                    },
+                                    value: {
+                                        // This field can be one of several types
+                                        type: ["string", "number", "boolean", "array"],
+                                        description: "The extracted value.",
+                                        // This 'items' rule applies ONLY if the value is an array
+                                        items: {
+                                            type: "string"
+                                        }
+                                    },
+                                    confidence: {
+                                        type: "number",
+                                        minimum: 0,
+                                        maximum: 1,
+                                        description: "Decimal confidence score between 0 and 1."
+                                    }
+                                },
+                                // Now, we can list all properties as required, satisfying the API
+                                required: ["key", "value", "confidence"],
+                                additionalProperties: false
+                            }
+                        },
+                        observations: {
+                            type: "array",
+                            description: "Contextual information that is relevant but not a direct data point answer.",
+                            items: {
+                                type: "string"
+                            }
+                        }
+                    },
+                    required: ["dataPoints", "observations"],
+                    additionalProperties: false
+                }
+            }
+        };
 
         const response = await openAIController.makeCompletion(
             [{role: "user", content: prompt}],
@@ -517,12 +420,16 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
 
         let isValid = true;
         let errorMessages = [];
+        let finalValue = rawDP.value; // Start with original value
         
-        // 1. Validate data type
-        const dataTypeValidation = validateDataType(rawDP.value, dataPointDef.dataType, dataPointDef.enum);
+        // 1. Validate data type (and capture transformed value if applicable)
+        const dataTypeValidation = validateDataType(rawDP.value, dataPointDef.dataType, dataPointDef.enum, rawDP.key);
         if (!dataTypeValidation.isValid) {
             isValid = false;
             errorMessages.push(dataTypeValidation.error);
+        } else if (dataTypeValidation.transformedValue !== undefined) {
+            // Use the transformed value if validation returned one
+            finalValue = dataTypeValidation.transformedValue;
         }
         
         // 2. Validate min/max for numeric types (only if data type is valid)
@@ -544,8 +451,8 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
         // 4. Update or record failure
         if (isValid) {
             console.log(`${rawDP.key} is valid. Saving...`);
-            // Update the questionDataPoint in place
-            dataPointDef.value = rawDP.value;
+            // Update the questionDataPoint with the final (possibly transformed) value
+            dataPointDef.value = finalValue;
             dataPointDef.confidence = rawDP.confidence;
             
             // Set isAnswered if confidence meets threshold
@@ -559,7 +466,7 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
             
             results.passed.push({
                 key: rawDP.key,
-                value: rawDP.value,
+                value: finalValue, // Use transformed value here too
                 confidence: rawDP.confidence,
                 description: rawDP.description,
                 isAnswered: dataPointDef.isAnswered
@@ -581,8 +488,219 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
     return results;
 }
 
+// Validate Array of Objects
+function validateArrayOfObjects(parsedArray, dataPointName) {
+    switch (dataPointName) {
+        case 'departments':
+            return validateDepartments(parsedArray);
+        case 'conditionalSpaces':
+            return validateConditionalSpaces(parsedArray);
+        case 'specialtySpaces':
+            return validateSpecialtySpaces(parsedArray);
+        default:
+            return { isValid: true };
+    }
+}
+
+//// Validate Departments
+function validateDepartments(parsedArray) {
+    console.log("Validating Departments...")
+    for (let i = 0; i < parsedArray.length; i++) {
+        const dept = parsedArray[i];
+        
+        // Check required fields
+        if (!dept.name || typeof dept.name !== 'string' || dept.name.trim() === '') {
+            return { isValid: false, error: `Department at index ${i}: missing or invalid "name" field (must be non-empty string)` };
+        }
+        
+        if (typeof dept.currentHeadcount !== 'number' || !Number.isInteger(dept.currentHeadcount) || dept.currentHeadcount < 0) {
+            return { isValid: false, error: `Department "${dept.name}": invalid "currentHeadcount" field (must be non-negative integer)` };
+        }
+        
+        if (typeof dept.useDefault !== 'boolean') {
+            return { isValid: false, error: `Department "${dept.name}": missing or invalid "useDefault" field (must be boolean)` };
+        }
+        
+        // Validate optional fields if present
+        if (dept.role !== undefined && (typeof dept.role !== 'string' || dept.role.trim() === '')) {
+            return { isValid: false, error: `Department "${dept.name}": invalid "role" field (must be non-empty string if provided)` };
+        }
+        
+        if (dept.growth !== undefined) {
+            if (typeof dept.growth !== 'object' || dept.growth === null || Array.isArray(dept.growth)) {
+                return { isValid: false, error: `Department "${dept.name}": invalid "growth" field (must be object if provided)` };
+            }
+            
+            const validGrowthTypes = ["Straight-Line", "Compounding", "Manual", "No Growth"];
+            if (!dept.growth.typeOfGrowth || !validGrowthTypes.includes(dept.growth.typeOfGrowth)) {
+                return { isValid: false, error: `Department "${dept.name}": invalid "growth.typeOfGrowth" (must be one of: ${validGrowthTypes.join(', ')})` };
+            }
+            
+            if (typeof dept.growth.growthRate !== 'number') {
+                return { isValid: false, error: `Department "${dept.name}": invalid "growth.growthRate" (must be number)` };
+            }
+        }
+        
+        // Validate percentage fields if present
+        const percentageFields = ['percentAssigned', 'assignedPercentEnclosed', 'sharedPercentEnclosed'];
+        for (const field of percentageFields) {
+            if (dept[field] !== undefined) {
+                if (typeof dept[field] !== 'number' || dept[field] < 0 || dept[field] > 100) {
+                    return { isValid: false, error: `Department "${dept.name}": invalid "${field}" field (must be number between 0-100)` };
+                }
+            }
+        }
+    }
+    
+    return { isValid: true };
+}
+
+//// Validate Conditional Spaces
+function validateConditionalSpaces(parsedArray) {
+
+}
+
+//// Validate Specialty Spaces
+function validateSpecialtySpaces(parsedArray) {
+    for (let i = 0; i < parsedArray.length; i++) {
+        const space = parsedArray[i];
+        
+        // Check required fields
+        if (!space.name || typeof space.name !== 'string' || space.name.trim() === '') {
+            return { isValid: false, error: `Specialty space at index ${i}: missing or invalid "name" field (must be non-empty string)` };
+        }
+        
+        if (typeof space.size !== 'number' || space.size <= 0) {
+            return { isValid: false, error: `Specialty space "${space.name}": invalid "size" field (must be positive number)` };
+        }
+        
+        // Check that at least one of qty or allocation is provided
+        const hasQty = space.qty !== undefined;
+        const hasAllocation = space.allocation !== undefined;
+        
+        if (!hasQty && !hasAllocation) {
+            return { isValid: false, error: `Specialty space "${space.name}": must provide either "qty" or "allocation" field` };
+        }
+        
+        // Validate qty if present
+        if (hasQty) {
+            if (typeof space.qty !== 'number' || !Number.isInteger(space.qty) || space.qty < 0) {
+                return { isValid: false, error: `Specialty space "${space.name}": invalid "qty" field (must be non-negative integer)` };
+            }
+        }
+        
+        // Validate allocation if present
+        if (hasAllocation) {
+            if (typeof space.allocation !== 'object' || space.allocation === null || Array.isArray(space.allocation)) {
+                return { isValid: false, error: `Specialty space "${space.name}": invalid "allocation" field (must be object)` };
+            }
+            
+            // Validate allocation.x (defaults to 1)
+            if (space.allocation.x !== undefined) {
+                if (typeof space.allocation.x !== 'number' || space.allocation.x <= 0) {
+                    return { isValid: false, error: `Specialty space "${space.name}": invalid "allocation.x" field (must be positive number)` };
+                }
+            }
+            
+            // Validate allocation.y (required)
+            if (typeof space.allocation.y !== 'number' || space.allocation.y <= 0) {
+                return { isValid: false, error: `Specialty space "${space.name}": missing or invalid "allocation.y" field (must be positive number)` };
+            }
+            
+            // Validate allocation.allocationUnit (required)
+            const validAllocationUnits = ["individual seats", "headcount", "sharing population", "building", "floors", "specific departments"];
+            if (!space.allocation.allocationUnit || !validAllocationUnits.includes(space.allocation.allocationUnit)) {
+                return { isValid: false, error: `Specialty space "${space.name}": invalid "allocation.allocationUnit" (must be one of: ${validAllocationUnits.join(', ')})` };
+            }
+            
+            // Validate allocation.round (optional, defaults to "Nearest")
+            if (space.allocation.round !== undefined) {
+                const validRoundOptions = ["Up", "Down", "Nearest"];
+                if (!validRoundOptions.includes(space.allocation.round)) {
+                    return { isValid: false, error: `Specialty space "${space.name}": invalid "allocation.round" (must be one of: ${validRoundOptions.join(', ')})` };
+                }
+            }
+            
+            // Validate allocation.specificDepartments when allocationUnit is "specific departments"
+            if (space.allocation.allocationUnit === "specific departments") {
+                if (!space.allocation.specificDepartments || !Array.isArray(space.allocation.specificDepartments) || space.allocation.specificDepartments.length === 0) {
+                    return { isValid: false, error: `Specialty space "${space.name}": "allocation.specificDepartments" is required when allocationUnit is "specific departments"` };
+                }
+                
+                // Validate each department name in the array
+                for (let j = 0; j < space.allocation.specificDepartments.length; j++) {
+                    const deptName = space.allocation.specificDepartments[j];
+                    if (typeof deptName !== 'string' || deptName.trim() === '') {
+                        return { isValid: false, error: `Specialty space "${space.name}": invalid department name at index ${j} in "allocation.specificDepartments" (must be non-empty string)` };
+                    }
+                }
+            }
+        }
+        
+        // Validate optional specificDepartments field (at space level)
+        if (space.specificDepartments !== undefined) {
+            if (!Array.isArray(space.specificDepartments)) {
+                return { isValid: false, error: `Specialty space "${space.name}": invalid "specificDepartments" field (must be array of strings)` };
+            }
+            
+            // Validate each department name in the array
+            for (let j = 0; j < space.specificDepartments.length; j++) {
+                const deptName = space.specificDepartments[j];
+                if (typeof deptName !== 'string' || deptName.trim() === '') {
+                    return { isValid: false, error: `Specialty space "${space.name}": invalid department name at index ${j} in "specificDepartments" (must be non-empty string)` };
+                }
+            }
+        }
+    }
+    
+    return { isValid: true };
+}
+
+// Validate Objects
+function validateObjects(parsedObject, dataPointName) {
+    switch (dataPointName) {
+        case 'industryArchetypeConfidence':
+            return validateIndustryArchetypeConfidence(parsedObject);
+        case 'workStyleArchetypeConfidence':
+            return validateWorkStyleArchetypeConfidence(parsedObject);
+        default:
+            return { isValid: true };
+    }
+}
+
+
+
+
 // Helper function to validate data types
-function validateDataType(value, dataType, enumValues) {
+function validateDataType(value, dataType, enumValues, dataPointName) {
+    const arrayOfObjectFields = ['departments', 'conditionalSpaces', 'specialtySpaces']; 
+    const objectFields = ['industryArchetypeConfidence', 'workStyleArchetypeConfidence'];
+
+    if (dataType === 'text' && arrayOfObjectFields.includes(dataPointName)) {
+        if (typeof value !== 'string') {
+            return { isValid: false, error: `Expected JSON string for ${dataPointName}, got ${typeof value}` };
+        }
+        
+        // Try to parse the JSON
+        try {
+            const parsed = JSON.parse(value);
+            if (!Array.isArray(parsed)) {
+                return { isValid: false, error: `Expected JSON string containing an array for ${dataPointName}` };
+            }
+            
+            // Additional validation based on dataPointName
+            const validation = validateArrayOfObjects(parsed, dataPointName);
+            if (!validation.isValid) {
+                return validation;
+            }
+            
+            // Return the parsed array as the transformed value
+            return { isValid: true, transformedValue: parsed };
+        } catch (parseError) {
+            return { isValid: false, error: `Invalid JSON for ${dataPointName}: ${parseError.message}` };
+        }
+    }
+
     switch (dataType) {
         case 'text':
             if (typeof value !== 'string') {
@@ -627,20 +745,11 @@ function validateDataType(value, dataType, enumValues) {
             }
             break;
             
-        case 'object':
-            if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-                return { isValid: false, error: `Expected object, got ${Array.isArray(value) ? 'array' : typeof value}` };
-            }
-            break;
-            
-        case 'arrayOfObjects':
-            if (!Array.isArray(value)) {
-                return { isValid: false, error: `Expected array, got ${typeof value}` };
-            }
-            if (!value.every(item => typeof item === 'object' && item !== null && !Array.isArray(item))) {
-                return { isValid: false, error: `Expected array of objects, but contains non-object elements` };
-            }
-            break;
+        // case 'object':
+        //     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        //         return { isValid: false, error: `Expected object, got ${Array.isArray(value) ? 'array' : typeof value}` };
+        //     }
+        //     break;
             
         default:
             return { isValid: false, error: `Unknown data type: ${dataType}` };

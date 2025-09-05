@@ -91,7 +91,8 @@ const {
 const {
   Interview,
   Question,
-  DataPoint
+  DataPoint,
+  Industry
 } = require('./models/interview.js');
 
 const { 
@@ -17877,6 +17878,198 @@ app.post('/api/knowledge/vector-search', isLoggedIn, deviceUtils.checkDevice, ca
 //////////////////////////////
 // AI Interview Admin Routes
 //////////////////////////////
+// app.get("/populateSpacesCollection/:scenarioId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+//   const { scenarioId } = req.params;
+//   const scenario = await Scenario.findById(scenarioId);
+
+//   if (!scenario) {
+//     return res.status(404).send("Scenario not found");
+//   }
+
+//   const { spaces } = scenario;
+
+//   // Create completely new, independent space documents
+//   const newSpaces = [];
+  
+//   for (const space of spaces) {
+//     console.log("Creating new space from: ", space.name);
+    
+//     // Convert to plain object and remove any MongoDB-specific fields
+//     const spaceData = space.toObject ? space.toObject() : { ...space };
+    
+//     // Remove all MongoDB internal fields to ensure completely new documents
+//     delete spaceData._id;
+//     delete spaceData.__v;
+    
+//     // Create the new space document
+//     const newSpace = await Space.create(spaceData);
+//     newSpaces.push(newSpace);
+//   }
+
+//   res.send("Spaces Collection Created Successfully");
+// }));
+
+app.get("/admin/interview/masterObject", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+
+  const spaces = await Space.find({})
+
+  res.render('interview/masterObject', { spaces });
+}));
+
+app.get("/admin/interview/newIndustry", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+
+  // Fetch all spaces, workstations, and offices
+    const spaces = await Space.find({}).sort({ name: 1 });
+    const workstations = spaces.filter(space => space.category === "Individual" && space.subcategory === "Workstation");
+    const offices = spaces.filter(space => space.category === "Individual" && space.subcategory === "Office");
+
+    res.render('interview/newIndustry', {
+        spaces,
+        workstations,
+        offices
+    });
+}));
+
+app.post('/admin/interview/industry', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    let industry = {
+        workstationOptions: [],
+        officeOptions: []
+    };
+    
+    industry.name = req.body.name;
+
+    if (req.body.forSureSpaces) {
+        const processedForSureSpaces = req.body.forSureSpaces.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements
+        }));
+        industry.forSureSpaces = processedForSureSpaces;
+    }
+
+    if (req.body.conditionalSpaces) {
+        const processedConditionalSpaces = req.body.conditionalSpaces.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements
+        }));
+        industry.conditionalSpaces = processedConditionalSpaces;
+    }
+
+    if (req.body.workstationOptions) {
+        for (const option of req.body.workstationOptions) {  // Fixed: was just 'workstationOptions'
+            const space = await Space.findById(option);
+            if (space) {  // Added null check
+                const spaceData = space.toObject ? space.toObject() : { ...space };
+                industry.workstationOptions.push(spaceData);
+            }
+        }
+    }
+
+    if (req.body.officeOptions) {
+        for (const option of req.body.officeOptions) {  // Fixed: was just 'officeOptions'
+            const space = await Space.findById(option);
+            if (space) {  // Added null check
+                const spaceData = space.toObject ? space.toObject() : { ...space };
+                industry.officeOptions.push(spaceData);
+            }
+        }
+    }
+
+    await Industry.create(industry);
+
+    req.flash("success", "Industry created successfully");
+    res.redirect("/admin/interview/masterObject");
+}));
+
+app.get('/admin/spaces/search', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    try {
+        const { q } = req.query;
+        
+        // Validate query parameter
+        if (!q || typeof q !== 'string') {
+            return res.status(400).json({ 
+                error: 'Search query is required',
+                spaces: [] 
+            });
+        }
+        
+        const searchTerm = q.trim();
+        
+        if (searchTerm === '') {
+            return res.status(400).json({ 
+                error: 'Search query cannot be empty',
+                spaces: [] 
+            });
+        }
+        
+        // Perform case-insensitive search on fullName and category
+        // Adjust this query based on your database/ORM (this example uses a generic approach)
+        const spaces = await Space.find({
+            $or: [
+                { name: { $regex: searchTerm, $options: 'i' } },
+                { category: { $regex: searchTerm, $options: 'i' } }
+            ]
+        }).limit(100); // Limit results to prevent overload
+              
+        res.json({ 
+            spaces: spaces,
+            query: searchTerm,
+            count: spaces.length
+        });
+        
+    } catch (error) {
+        console.error('Space search error:', error);
+        res.status(500).json({ 
+            error: 'Internal server error',
+            spaces: [] 
+        });
+    }
+}));
+
+app.get('/admin/spaces/new', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const spaces = await Space.find({}).sort({ name: 1 });
+
+  const categoryMap = {};
+  spaces.forEach(space => {
+    if (!categoryMap[space.category]) {
+      categoryMap[space.category] = new Set();
+    }
+    if (space.subcategory) {
+      categoryMap[space.category].add(space.subcategory);
+    }
+  });
+
+
+  res.render('admin/newSpace', { categoryMap });
+}));
+
+app.post('/admin/spaces', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+
+    // Check if the min and max size values are valid
+    if (req.body.space.size.min && req.body.space.size.max) {
+      if (req.body.space.size.min > 0 && req.body.space.size.max > 0) {
+        if (req.body.space.size.min > req.body.space.size.max) {
+          req.body.space.size.max = (req.body.space.size.min + 1);
+        }
+      }
+    }
+
+    if(!req.body.space) throw new ExpressError('Invalid space', 400);   
+
+    if (req.body.space.category === "Collaboration" && !req.body.space.composition) {
+      console.log("No composition provided")
+      req.body.space.composition = 20
+    }
+
+    const newSpace = new Space(req.body.space);
+    await newSpace.save();
+
+    req.flash('success', 'Successfully made a new space!');
+    res.redirect(`/admin/interview/masterObject`);
+}));
+
+
 
 // QUESTIONS
 // Add this route to your app.js or routes file

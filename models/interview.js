@@ -1,6 +1,39 @@
 const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 
+const { Space, spaceSchema } = require("../models/project");
+
+const opts = { toJSON: { virtuals: true } };
+
+const interviewSpaceSchema = new Schema({
+    referenceSpace: { type: Schema.Types.ObjectId, ref: 'Space', required: true },
+    name: { type: String, required: true },
+    sizeRequirements: {
+        minSf: { type: Number },
+        maxSf: { type: Number },
+        minHc: { type: Number },
+        maxHc: { type: Number }
+    }
+}, opts)
+
+interviewSpaceSchema.virtual("hasSizeRequirement").get(function () {
+    return (
+        (this.sizeRequirements?.minSf != null && this.sizeRequirements.minSf !== undefined) ||
+        (this.sizeRequirements?.maxSf != null && this.sizeRequirements.maxSf !== undefined) ||
+        (this.sizeRequirements?.minHc != null && this.sizeRequirements.minHc !== undefined) ||
+        (this.sizeRequirements?.maxHc != null && this.sizeRequirements.maxHc !== undefined)
+    );
+});
+
+
+const industrySchema = new Schema({
+    name: { type: String, required: true },
+    forSureSpaces: [interviewSpaceSchema],
+    conditionalSpaces: [interviewSpaceSchema],
+    workstationOptions: [spaceSchema],
+    officeOptions: [spaceSchema]
+})
+
 const responseSchema = new Schema({
   messageType: { type: String, enum: ['user', 'ai'] },
   message: { type: String },
@@ -22,6 +55,8 @@ const dataPointSchema = new Schema({
     max: { type: Number },
     evidence: [{ type: String }],
     conflicts: [{ type: String }],
+
+    hasRag: { type: Boolean, default: false },
 
     isAnswered: { type: Boolean, default: false }
 })
@@ -130,7 +165,9 @@ const interviewSchema = new Schema({
 module.exports = {
     Interview: mongoose.model("Interview", interviewSchema),
     Question: mongoose.model("Question", questionSchema),
-    DataPoint: mongoose.model("DataPoint", dataPointSchema)
+    DataPoint: mongoose.model("DataPoint", dataPointSchema),
+    InterviewSpace: mongoose.model("InterviewSpace", interviewSpaceSchema),
+    Industry: mongoose.model("Industry", industrySchema)
 };
 
 // if (mongoose.models.Question) {

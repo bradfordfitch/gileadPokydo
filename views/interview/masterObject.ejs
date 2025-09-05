@@ -1,0 +1,52 @@
+<% layout('/layouts/boilerplate') %>
+
+<h1>Master Setup</h1>
+
+<div class="row">
+    <div class="col-4">
+        <h2>All Spaces</h2>
+        
+        <!-- Search Input -->
+        <div class="mb-3">
+            <div class="input-group">
+                <input type="text" class="form-control" id="spaceSearch" placeholder="Search spaces...">
+                <button class="btn btn-outline-secondary" type="button" id="clearSearch">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+
+        <ul class="list-group" id="spacesList" style="max-height: 400px; overflow-y: auto;">
+            <% spaces.forEach(space => { %>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <%= space.fullName %> - <%= space.size.size %> <%= space.size.unitOfMeasurement === 'Square Feet' ? 'SF' : 'SqM' %>
+                <span class="badge text-bg-secondary"><%= space.category %></span>
+            </li>
+            <% }) %>
+        </ul>
+        
+        <!-- Loading indicator -->
+        <div id="searchLoading" class="text-center mt-2" style="display: none;">
+            <div class="spinner-border spinner-border-sm" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+        
+        <!-- No results message -->
+        <div id="noResults" class="alert alert-info mt-2" style="display: none;">
+            No spaces found matching your search.
+        </div>
+    </div>
+
+    <div class="col-4">
+        <a href="/admin/interview/newIndustry" class="btn btn-success">Create New Industry</a>
+        <h2>All Industries</h2>
+    </div>
+
+    <div class="col-4">
+        <a href="/admin/interview/newWorkStyle" class="btn btn-success">Create New Work Style</a>
+        <h2>All Work Styles</h2>
+    </div>
+</div>
+
+<script src="/scripts/searchSpaces.js"></script>

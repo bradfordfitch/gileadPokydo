@@ -1,0 +1,159 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="mb-0">Create New Industry</h2>
+                </div>
+                <div class="card-body">
+                    <form action="/admin/interview/industry" method="POST">
+                        <!-- Industry Name -->
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Industry Name *</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
+                        </div>
+
+                        <!-- For Sure Spaces -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h4>For Sure Spaces</h4>
+                                <button type="button" class="btn btn-sm btn-success" id="addForSureSpace">
+                                    + Add Space
+                                </button>
+                            </div>
+                            <div id="forSureSpaces">
+                                <!-- Dynamic for sure spaces will be added here -->
+                            </div>
+                        </div>
+
+                        <!-- Conditional Spaces -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h4>Conditional Spaces</h4>
+                                <button type="button" class="btn btn-sm btn-success" id="addConditionalSpace">
+                                    + Add Space
+                                </button>
+                            </div>
+                            <div id="conditionalSpaces">
+                                <!-- Dynamic conditional spaces will be added here -->
+                            </div>
+                        </div>
+
+                        <!-- Workstation Options -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h4>Workstation Options</h4>
+                                <button type="button" class="btn btn-sm btn-success" id="addWorkstation">
+                                    + Add Workstation
+                                </button>
+                            </div>
+                            <div id="workstationOptions">
+                                <!-- Dynamic workstation options will be added here -->
+                            </div>
+                        </div>
+
+                        <!-- Office Options -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h4>Office Options</h4>
+                                <button type="button" class="btn btn-sm btn-success" id="addOffice">
+                                    + Add Office
+                                </button>
+                            </div>
+                            <div id="officeOptions">
+                                <!-- Dynamic office options will be added here -->
+                            </div>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="button" class="btn btn-secondary me-md-2" onclick="history.back()">
+                                Cancel
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                Create Industry
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden data for JavaScript -->
+<div id="serverData" style="display: none;">
+    <div id="spacesData"><%- JSON.stringify(spaces) %></div>
+    <div id="workstationsData"><%- JSON.stringify(workstations) %></div>
+    <div id="officesData"><%- JSON.stringify(offices) %></div>
+</div>
+
+<!-- Hidden Templates for Dynamic Content -->
+<div id="templates" style="display: none;">
+    <!-- Interview Space Template (for forSure and conditional spaces) -->
+    <div class="interview-space-template">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <h6 class="card-title mb-0">Space Configuration</h6>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-space">
+                        Remove
+                    </button>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <label class="form-label">Reference Space *</label>
+                        <select class="form-select space-select" name="" required>
+                            <option value="">Select a space...</option>
+                            <% spaces.forEach(space => { %>
+                                <option value="<%= space._id %>"><%= space.fullName %></option>
+                            <% }) %>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Display Name *</label>
+                        <input type="text" class="form-control space-name" name="" required>
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Min SF</label>
+                        <input type="number" class="form-control" name="" min="0">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Max SF</label>
+                        <input type="number" class="form-control" name="" min="0">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Min HC</label>
+                        <input type="number" class="form-control" name="" min="0">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Max HC</label>
+                        <input type="number" class="form-control" name="" min="0">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simple Space Template (for workstations and offices) -->
+    <div class="simple-space-template">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <select class="form-select" name="" style="flex: 1; margin-right: 10px;" required>
+                        <option value="">Select a space...</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-space">
+                        Remove
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/scripts/interview/newIndustry.js"></script>

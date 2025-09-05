@@ -22,8 +22,8 @@
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
 <div class="p-lg-3 p-1">
-  <h1 class="mb-2 "><a class="me-3" href="<%= isAdminAccessingInterviewPreset === true ? '/admin/interview/presets' : '/user/assumptions/presets' %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a><span class="scenarioName">Assumptions: <%= scenario.name %></span></h1>
-  <span class="btn btn-sm btn-outline-secondary me-2"><%= isDefault === true ? 'Default Assumptions' : 'Preset' %></span><span class="btn btn-sm btn-outline-secondary"><%= scenario.designAssumptions.unitOfMeasurement %></span>
+  <h1 class="mb-2 "><a class="me-3" href="<%= isAdminAccessingInterviewPreset === true ? '/admin/interview/presets' : '/user/assumptions/presets' %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a><span class="scenarioName"><%= scenario.name %></span></h1>
+  <span class="btn btn-sm btn-outline-secondary me-2"><%= isDefault === true ? 'Default Preset' : 'Preset' %></span><span class="btn btn-sm btn-outline-secondary"><%= scenario.designAssumptions.unitOfMeasurement %></span>
   <div class="row">
     <div class="col-lg-9 align-items-center">
       <h6 class="mt-2">
