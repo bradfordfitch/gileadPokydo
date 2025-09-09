@@ -12694,7 +12694,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/escalations/bulk
   }
   
   const { scenarioId } = req.params;
-  const { escalations } = req.body; // expecting an array of {spaceId, delta} objects
+  const { escalations, isTestFit } = req.body;
   
   console.log("BULK ESCALATIONS: ", escalations);
 
@@ -12759,11 +12759,20 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/escalations/bulk
 
   console.log("Made it to the flow funnel");
 
-  // Run the appropriate calculation based on flow type
-  if (scenario.flow === "Area") {
-    await area.calculateProgram(scenarioId);
+  if (isTestFit) {
+    console.log("Test Fit Tracker")
+    if (scenario.flow === "Area") {
+
+    } else {
+      await calculator.calcTestFitProgram(scenarioId);
+    }
   } else {
-    await calculator.calcProgramFromSeats(scenarioId);
+    // Run the appropriate calculation based on flow type
+    if (scenario.flow === "Area") {
+      await area.calculateProgram(scenarioId);
+    } else {
+      await calculator.calcProgramFromSeats(scenarioId);
+    }
   }
 
   console.log("Made it to the end of bulk escalations");

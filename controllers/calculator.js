@@ -466,7 +466,7 @@ const getInitialQty = async (scenario) => {
         }
     }) 
 
-    console.log("Workpoints: ", scenario.workpoints)
+    // console.log("Workpoints: ", scenario.workpoints)
 
     for (const space of spaces) {
         space.qty = space.qty || {}; // Ensure that the qty object exists
@@ -788,6 +788,21 @@ module.exports.calcProgramFromSeats = async (scenarioId) => {
     await scenario.save(); 
 }
 
+module.exports.calcTestFitProgram = async (scenarioId) => {
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+
+  await clearCategoryTotals(scenario);
+  await calcPopulations(scenario);
+  await calcIndividualSpace(scenario);
+  // No Get initial qty because we don't want to recalculate everything for a test fit 
+  await calculateWorkpoints(scenario);
+  await calculateDynamicAreaSpaces(scenario);
+  await calcAreas(scenario);
+
+  // Now save once after all the updates
+  await scenario.save(); 
+}
+
 // Calculate program when you DON'T need to recalculate seats
 module.exports.calcProgramFromSpaces = async (scenarioId) => {
     const scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -800,11 +815,6 @@ module.exports.calcProgramFromSpaces = async (scenarioId) => {
 
     // Now save once after all the updates
     await scenario.save(); 
-}
-
-// Program page stuff
-const organizeWorkstationsAndOffices = (scenario) => {
-
 }
 
 // Category Order Stuff

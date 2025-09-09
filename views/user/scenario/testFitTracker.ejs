@@ -11,7 +11,11 @@
 
 <div class="mx-0 mx-lg-3">
     <div class="col-12 col-lg-10 offset-lg-1">
-        <h1><a class="me-3" id="backButton" href=""><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Test Fit Tracker</h1>
+        <div class="d-flex justify-content-between align-items-center">
+            <h1><a class="me-3" id="backButton" href=""><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Test Fit Tracker</h1>
+            <a class="btn btn-success viewProgram" href="">View Program</a>
+        </div>
+        
         <h5>Track and manage test fit quantity adjustments</h5>
         <hr>
         <p class="halfP"><span class="fw-bold">Note:</span> All quantity adjustments will be automatically saved as changes are made. While quantity adjustments are reflected in your program, we do not overwrite the original programmed quantity for a space, so if you change your mind on a quantity adjustment, you can always revert back to the original quantity.</p>
@@ -96,6 +100,8 @@
             </div>
         <% } %>    
     </div>
+
+    <a class="btn btn-success viewProgram d-flex justify-content-center align-items-center mx-5 mb-3" href="">View Program</a>
     
 </div>
 

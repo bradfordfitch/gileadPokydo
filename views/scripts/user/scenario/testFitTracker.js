@@ -42,10 +42,14 @@ if (cameFrom && backButton) {
     }
 }
 
+const viewProgramUrl = flow === 'Headcount' ? `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program` : `/user/projects/${projectId}/scenarios/${scenarioId}/area/program`;
+
+document.querySelectorAll('.viewProgram').forEach(link => {
+    link.href = viewProgramUrl;
+})
+
 
 ////////////////////////////////////
-
-
 
 // Batching configuration
 const BATCH_DELAY = 1500; // 1.5 second delay before sending batch
@@ -259,7 +263,7 @@ async function sendBatchedUpdates() {
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ escalations: updates }),
+            body: JSON.stringify({ escalations: updates, isTestFit: true }),
         });
         
         if (!response.ok) {
