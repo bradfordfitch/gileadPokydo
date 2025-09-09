@@ -629,7 +629,7 @@
         <div class="tab-pane fade show active" id="program">
           <div class="col-12">
             
-            <div class="btn btn-sm btn-outline-secondary twoThirdP mb-2 <%= hasEscalations === true ? '' : 'd-none' %>" id="showEscalationsButton">Escalations</div>
+            <div class="btn btn-sm btn-outline-secondary twoThirdP mb-2 <%= hasEscalations === true ? '' : 'd-none' %>" id="showEscalationsButton">View Manual Quantity Adjustments</div>
             
             
             <% if (summaryStats.workstations.all > 0 || summaryStats.offices.all > 0) {%>
@@ -639,7 +639,7 @@
                 <table class="table mb-3">
                   <thead>
                     <tr>
-                      <th scope="col">Space</th>
+                      <th scope="col" class="ps-0">Space</th>
                       <th class="text-center" scope="col">Qty</th>
                       <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
                       <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
@@ -650,7 +650,7 @@
                     <% workstations.forEach((workstation, key) => { %>
                       <% if (workstation.qty > 0) {%>
                         <tr>
-                          <td>
+                          <td class="ps-0">
                             <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= workstation.id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;">
                               <%= workstation.name %> - <%= workstation.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %>
                             </a>
@@ -674,7 +674,7 @@
                 <table class="table mb-3">
                   <thead>
                     <tr>
-                      <th scope="col">Space</th>
+                      <th scope="col" class="ps-0">Space</th>
                       <th class="text-center" scope="col">Qty</th>
                       <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
                       <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
@@ -685,7 +685,7 @@
                     <% offices.forEach((office, key) => { %>
                       <% if (office.qty > 0) { %>
                         <tr>
-                          <td>
+                          <td class="ps-0">
                             <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= office.id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;">
                               <%= office.name %> - <%= office.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %>
                             </a>
@@ -712,7 +712,7 @@
               <table class="table mb-3">
                 <thead>
                   <tr>
-                    <th scope="col">Space</th>
+                    <th scope="col" class="ps-0">Space</th>
                     <th class="text-center" scope="col">Qty</th>
                     <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
                     <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
@@ -722,7 +722,7 @@
                 <tbody class="table-group-divider">
                   <% for (const s of categoryObject.noSubcategory) {%>
                   <tr data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="<%= s.category === "Collaboration" && designAssumptions.collaborationAllocation ? s.composition+" % of "+s.subcategory+" seats will be a "+s.name : (s.usePrimary === true ? (s.primaryAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.primaryAllocationDescription) : (s.alternativeAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.alternativeAllocationDescription))  %>">
-                    <td>
+                    <td class="ps-0">
                       <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= s._id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;"><%=s.fullName%> - <%= s.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></a>
                     </td>
                     <td class="qty-cell">
@@ -745,7 +745,7 @@
                 <table class="table mb-3">
                   <thead>
                     <tr>
-                      <th  scope="col">Space</th>
+                      <th  scope="col" class="ps-0">Space</th>
                       <th class="text-center" scope="col">Qty</th>
                       <th class="text-center" scope="col"><%= shortNetUnitOfMeasurement %></th>
                       <th class="text-center" scope="col"><%= shortUsableUnitOfMeasurement %></th>
@@ -755,7 +755,7 @@
                   <tbody class="table-group-divider">
                     <% for (const s of spaces) {%>
                     <tr data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="<%= s.category === "Collaboration" && designAssumptions.collaborationAllocation ? s.composition+" % of "+s.subcategory+" seats will be a "+s.name : (s.usePrimary === true ? (s.primaryAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.primaryAllocationDescription) : (s.alternativeAllocation.allocationUnit === "specific departments" ? s.specialtySpaceDescription : s.alternativeAllocationDescription))  %>">
-                      <td>
+                      <td class="ps-0">
                         <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/spaces/<%= s._id %>?program=headcount" style="display: block; color: inherit; text-decoration: none;"><%=s.fullName%> - <%= s.size.size.toLocaleString("en-US") %> <%= shortNetUnitOfMeasurement %></a>
                       </td>
                       <td class="qty-cell">
@@ -1342,20 +1342,21 @@
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
     <div class="modal-content">
       <div class="modal-header" style="background-color: #88d8f5; color: white;">
-        <h5 class="modal-title">Escalations</h5>
+        <h5 class="modal-title">Manual Quantity Adjustments</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body pt-4">
+      <div class="modal-body pt-2">
         <% if (hasEscalations === false) { %>
           No escalations in this program.
         <% } else { %>
+          <p class="halfP mt-1 mb-2">The quantities of some spaces in your program were manually adjusted:</p>
           <table class="table">
             <thead>
               <tr>
                 <th>Space (Category)</th>
-                <th class="text-center">Initial Qty</th>
-                <th class="text-center">Escalations</th>
-                <th class="text-center">Final Qty</th>                  
+                <th class="text-center">Program</th>
+                <th class="text-center">Actual (Test Fit)</th>
+                <th class="text-center">Delta (+/-)</th>                  
               </tr>
             </thead>
             <tbody>
@@ -1363,13 +1364,16 @@
                 <tr>
                   <td><%= `${escalation.fullName} (${escalation.category})` %></td>
                   <td class="text-center"><%= escalation.qty.initialQty.toLocaleString("en-US") %></td>
-                  <td class="text-center"><%= escalation.qty.escalations.toLocaleString("en-US") %></td>
-                  <td class="text-center"><%= escalation.finalQty.toLocaleString("en-US") %></td>                  
+                  <td class="text-center"><%= escalation.finalQty.toLocaleString("en-US") %></td>      
+                  <td class="text-center"><%= escalation.qty.escalations > 0 ? '+' : '' %><%= escalation.qty.escalations.toLocaleString("en-US") %></td>
                 </tr>
               <% }) %>
             </tbody>
           </table>
         <% } %>
+      </div>
+      <div class="modal-footer" style="background-color: #88d8f5; color: white;">
+        <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/testFitTracker?cameFrom=headcountProgram" class="btn btn-secondary">Test Fit Quantity Adjustments</a>
       </div>
     </div>
   </div>

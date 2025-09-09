@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const { Scenario, Project, Space } = require("../models/project");
 
 
-module.exports.organizeSpaces = (spacesArray) => {
+const organizeSpaces = (spacesArray) => {
   const categoryMap = new Map();
 
   spacesArray.forEach((space) => {
@@ -199,7 +199,7 @@ const getAllocationUnitValueForVariableSize = (space, scenario) => {
   return allocationUnitValue;
 };
 
-module.exports.getDynamicAreaClone = (space, scenario) => {
+const getDynamicAreaClone = (space, scenario) => {
   const hasMin = space.size.min > 0;
   const hasMax = space.size.max > 0;
   const allocationUnitValue = manualGetAllocationUnitValueForVariableSize(space, scenario); // Await the promise
@@ -306,7 +306,7 @@ const getCompositionInfo = (collabSpace) => {
 // }
 
 
-module.exports.calcAreas = async (spaces, scenario, departments) => {
+const calcAreas = async (spaces, scenario, departments) => {
   const { targetCollaborationRatio, percentEnclosedCollaboration, collaborationAllocation } = scenario.designAssumptions
 
   let totalArea = {
@@ -704,20 +704,6 @@ const calcIndividualSpace = async (departments, scenario) => {
   return individualSpace;
 };
 
-
-
-
-
-
-
-// const getUsableIndividual = (space, netArea, openCirculation, enclosedCirculation) => {
-//   const { openEnclosed } = space;
-//   if (openEnclosed === "Open") {
-//     return Math.round(netArea / (1 - (openCirculation/100)));
-//   } else {
-//     return Math.round(netArea / (1 - (enclosedCirculation/100)));
-//   }
-// }
 const getUsableIndividual = (space, netArea, openCirculation, enclosedCirculation) => {
   const { openEnclosed } = space;
   // console.log(`Calculating usable for ${space.name}: netArea=${netArea}, openEnclosed=${openEnclosed}, openCirculation=${openCirculation}, enclosedCirculation=${enclosedCirculation}`);
@@ -760,7 +746,7 @@ const getIndividualSpace = (departments) => {
   return individualObject
 }
 
-module.exports.getRSFByCategory = (spaces, departments) => {
+const getRSFByCategory = (spaces, departments) => {
   let categoryTotals = {};
   categoryTotals["Individual"] = getIndividualSpace(departments);
 
@@ -794,7 +780,7 @@ module.exports.getRSFByCategory = (spaces, departments) => {
 //   }
 // }
 
-module.exports.calcWorkstationOfficeObjects = (departments, scenario) => {
+const calcWorkstationOfficeObjects = (departments, scenario) => {
   const { individualAllocation } = scenario.designAssumptions;
 
   let individualSpace = {
@@ -870,3 +856,11 @@ module.exports.calcWorkstationOfficeObjects = (departments, scenario) => {
 
   return individualSpace;
 };
+
+module.exports = {
+  calcWorkstationOfficeObjects,
+  getRSFByCategory,
+  calcAreas,
+  organizeSpaces,
+  getDynamicAreaClone
+}

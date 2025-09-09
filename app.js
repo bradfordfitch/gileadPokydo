@@ -7449,6 +7449,27 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isL
    
 }));
 
+app.get("/user/projects/:projectId/scenarios/:scenarioId/testFitTracker", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit test fit tracker")
+  
+  const { projectId, scenarioId } = req.params;
+
+  const scenario = await Scenario.findById(scenarioId);
+
+  const spacesWithQty = scenario.spaces.filter((space) => {
+    return space.finalQty > 0 && space.onByDefault === true ;
+  });
+
+  const programHelper = await programFunctions.organizeSpaces(spacesWithQty);
+
+  res.render("user/scenario/testFitTracker", {
+    projectId,
+    scenarioId,
+    programHelper,
+    flow: scenario.flow
+  });
+}));
+
 app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit get seats info")
   

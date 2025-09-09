@@ -178,6 +178,9 @@
   border-top: solid;
 }
 
+.oneThirdP {
+  font-size: .5rem;
+}
 
 #halfP {
   font-size: .75rem;
@@ -330,6 +333,10 @@
 
 .greyOut .form-range::-moz-range-track {
   background-color: #747474;
+}
+
+.textGrey {
+  color: rgb(188, 188, 188);
 }
 
 /************************ */

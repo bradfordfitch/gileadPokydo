@@ -1,7 +1,7 @@
 const { Project, Scenario } = require('../models/project');
 const { User, Company, UserLog } = require('../models/user');
 
-module.exports.deleteProject = async (req, res) => {
+const deleteProject = async (req, res) => {
   const { projectId } = req.params;
   const project = await Project.findById(projectId);
 
@@ -47,7 +47,7 @@ module.exports.deleteProject = async (req, res) => {
 }
 
 
-module.exports.getYearDifference = (date1, date2) => {
+const getYearDifference = (date1, date2) => {
     // Convert the input dates to Date objects if they are not already
     const d1 = new Date(date1);
     const d2 = new Date(date2);
@@ -66,7 +66,7 @@ module.exports.getYearDifference = (date1, date2) => {
     return Math.round(differenceInYears * 100) / 100;
 }
 
-module.exports.getYearsAndMonthsBetween = (startDate, endDate) => {
+const getYearsAndMonthsBetween = (startDate, endDate) => {
   let years = endDate.getFullYear() - startDate.getFullYear();
   let months = endDate.getMonth() - startDate.getMonth();
 
@@ -97,7 +97,7 @@ module.exports.getYearsAndMonthsBetween = (startDate, endDate) => {
 
 
 
-module.exports.calcGrowth = (department, timeHorizon, yearRounding) => {
+const calcGrowth = (department, timeHorizon, yearRounding) => {
     const { growth, currentHeadcount } = department;
     const { typeOfGrowth, growthRate } = growth;
     const rate = growthRate / 100;
@@ -132,7 +132,7 @@ module.exports.calcPlusMinus = (department) => {
     return department.planningHeadcount - department.currentHeadcount;
 };
 
-module.exports.getMeasureValue = (scenario, measure, project) => {
+const getMeasureValue = (scenario, measure, project) => {
   const { measureId } = measure;
 
   if (measureId === 'headcount') {
@@ -205,7 +205,7 @@ module.exports.getMeasureValue = (scenario, measure, project) => {
   return 'Not found'; // Default return value if measureId doesn't match
 }
 
-module.exports.getMeasureValueArea = (scenario, measure, project) => {
+const getMeasureValueArea = (scenario, measure, project) => {
   const { measureId } = measure;
 
   if (measureId === 'headcount') {
@@ -275,3 +275,12 @@ module.exports.getMeasureValueArea = (scenario, measure, project) => {
   }
   return 'Not found'; // Default return value if measureId doesn't match
 }
+
+module.exports = {
+  getMeasureValueArea,
+  getMeasureValue,
+  calcGrowth,
+  getYearsAndMonthsBetween,
+  getYearDifference,
+  deleteProject,
+};

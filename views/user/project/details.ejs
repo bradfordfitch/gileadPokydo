@@ -409,6 +409,12 @@
                       href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount/assumptions"
                     >Design Assumptions</a>
                   </li>
+                  <li>
+                    <a 
+                      class="dropdown-item"
+                      href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/testFitTracker?cameFrom=projectDetails"
+                      >Test Fit Tracker</a>
+                  </li>
                 </ul>
               <% } %>
               <% if (scenario.flow === "Area") { %>
@@ -424,6 +430,12 @@
                       class="dropdown-item"
                       href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/area/program"
                     >Program</a>
+                  </li>
+                  <li>
+                    <a 
+                      class="dropdown-item"
+                      href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/testFitTracker?cameFrom=projectDetails"
+                      >Test Fit Tracker</a>
                   </li>
                 </ul>
               <% } %>

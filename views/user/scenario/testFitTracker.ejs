@@ -1,0 +1,257 @@
+<% layout('layouts/boilerplate') %>
+
+<div 
+  id="data" 
+  style="display: none;" 
+  flow="<%= flow %>"
+  scenario-id="<%= scenarioId %>"
+  project-id="<%= projectId %>"></div>
+
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+
+<div class="mx-0 mx-lg-3">
+    <div class="col-12 col-lg-10 offset-lg-1">
+        <h1><a class="me-3" id="backButton" href=""><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Test Fit Tracker</h1>
+        <h5>Track and manage test fit quantity adjustments</h5>
+        <hr>
+        <p class="halfP"><span class="fw-bold">Note:</span> All quantity adjustments will be automatically saved as changes are made. While quantity adjustments are reflected in your program, we do not overwrite the original programmed quantity for a space, so if you change your mind on a quantity adjustment, you can always revert back to the original quantity.</p>
+        <hr>
+    </div>  
+    
+    <!-- Add wrapper div around both headers -->
+    <div id="headerWrapper" class="header-wrapper">
+        <div class="sticky-inner mx-0 mx-lg-3">
+            <div class="row fw-bold" id="columnHeaders">
+                <div class="col-4 col-lg-4 offset-lg-1"></div>
+                <div class="col-lg-2 col text-center">Programmed Qty</div>
+                <div class="col-lg-2 col text-center">Actual Qty</div>
+                <div class="col-lg-2 col text-center">Delta (+/-)</div>
+            </div>
+            
+            <div class="row" id="columnSubHeaders">
+                <div class="col-4 col-lg-4 offset-lg-1"></div>
+                <div class="col-lg-2 col text-center oneThirdP">Quantity from program assumptions</div>
+                <div class="col-lg-2 col text-center oneThirdP">Actual quantity in your test fit</div>
+                <div class="col-lg-2 col text-center oneThirdP">Difference b/w program and actual</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add placeholder div -->
+    <div id="headerPlaceholder" class="header-placeholder"></div>
+
+    <div id="spacesSection">
+        <% for (const categoryObject of programHelper) {%>
+            <div class="row">
+                <div class="col-4 col-lg-4 offset-lg-1 fw-bold toggle" data-bs-toggle="collapse" href="#<%= categoryObject.categoryName %>Section" role="button" aria-expanded="true" aria-controls="<%= categoryObject.categoryName %>Section" style="cursor: pointer;">
+                    <i class="bi bi-caret-right rotated-90"></i> <%= categoryObject.categoryName %> Spaces
+                </div>
+                <div class="col-lg-2 col text-center"></div>
+                <div class="col-lg-2 col text-center"></div>
+                <div class="col-lg-2 col text-center"></div>
+
+                <div class="collapse show mt-2" id="<%= categoryObject.categoryName %>Section">
+                    <% if (categoryObject.noSubcategory.length > 0) {%>
+                        <% for (const s of categoryObject.noSubcategory) {%>
+                            <div class="row">
+                                <div class="col-4 col-lg-4 offset-lg-1"><%= s.fullName %></div>
+                                <div class="col-lg-2 col text-center initialQty" space-id="<%= s._id %>"><%= s.qty.initialQty %></div>
+                                <div class="col-lg-2 col text-center">
+                                    <div class="number-input-container">
+                                        <button class="circular-btn" type="button" space-id="<%= s._id %>" data-field="finalQty" data-action="decrease">−</button>
+                                        <input type="number" class="number-input" value="<%= s.finalQty %>" min="1" step="1" space-id="<%= s._id %>" data-field="finalQty">
+                                        <button class="circular-btn" type="button" space-id="<%= s._id %>" data-field="finalQty" data-action="increase">+</button>
+                                    </div>
+                                </div>
+                                <div class="col-lg-2 col text-center escalations" space-id="<%= s._id %>"><span class="<%= s.qty.escalations === 0 ? 'textGrey' : s.qty.escalations > 0 ? 'badge text-bg-success' : 'badge text-bg-danger' %>"><%= s.qty.escalations > 0 ? '+' : '' %><%= s.qty.escalations %></span></div>
+                            </div>
+                            <div class="mx-0 mx-lg-4 px-1 px-lg-2">
+                                <hr class="mx-0 mx-lg-5">
+                            </div>
+                        <% } %>
+                    <% } %>
+                    
+                    <% if (Object.keys(categoryObject.subcategories).length > 0) {%>
+                        <% for (const [subcategoryName, spaces] of Object.entries(categoryObject.subcategories)) {%>
+                            <% for (const s of spaces) {%>
+                                <div class="row">
+                                    <div class="col-4 col-lg-4 offset-lg-1"><%= s.fullName %> (<%= subcategoryName %>)</div>
+                                    <div class="col-lg-2 col text-center initialQty" space-id="<%= s._id %>"><%= s.qty.initialQty %></div>
+                                    <div class="col-lg-2 col text-center">
+                                        <div class="number-input-container">
+                                            <button class="circular-btn" type="button" space-id="<%= s._id %>" data-field="finalQty" data-action="decrease">−</button>
+                                            <input type="number" class="number-input" value="<%= s.finalQty %>" min="1" step="1" space-id="<%= s._id %>" data-field="finalQty">
+                                            <button class="circular-btn" type="button" space-id="<%= s._id %>" data-field="finalQty" data-action="increase">+</button>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-2 col text-center escalations" space-id="<%= s._id %>"><span class="<%= s.qty.escalations === 0 ? 'textGrey' : s.qty.escalations > 0 ? 'badge text-bg-success' : 'badge text-bg-danger' %>"><%= s.qty.escalations > 0 ? '+' : '' %><%= s.qty.escalations %></span></div>
+                                </div>
+                            <div class="mx-0 mx-lg-4 px-1 px-lg-2">
+                                <hr class="mx-0 mx-lg-5">
+                            </div>
+                            <% } %>
+                        <% } %>
+                    <% } %>  
+                </div>
+            </div>
+        <% } %>    
+    </div>
+    
+</div>
+
+<style>
+/* Sticky header core styles */
+
+.header-wrapper {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+}
+
+.header-wrapper.sticky {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: white;
+    z-index: 1000;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    padding-top: 15px;
+    padding-bottom: 15px;
+}
+
+/* Maintain Bootstrap grid alignment in sticky state */
+.sticky-inner {
+    max-width: 100%;
+    margin: 0 auto;
+}
+
+/* Placeholder to prevent layout jump */
+.header-placeholder {
+    display: none;
+    visibility: hidden;
+}
+
+.header-placeholder.active {
+    display: block;
+    visibility: visible;
+}
+
+/* Scrollable container styles */
+#spacesSection {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#spacesSection.scrollable {
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 10px;
+    position: relative;
+}
+
+/* Custom scrollbar */
+#spacesSection.scrollable::-webkit-scrollbar {
+    width: 8px;
+}
+
+#spacesSection.scrollable::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+#spacesSection.scrollable::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 4px;
+    transition: background 0.2s;
+}
+
+#spacesSection.scrollable::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+
+/* Firefox scrollbar */
+#spacesSection.scrollable {
+    scrollbar-width: thin;
+    scrollbar-color: #888 #f1f1f1;
+}
+
+/* Smooth row hover effect */
+#spacesSection .row {
+    transition: background-color 0.2s ease;
+}
+
+#spacesSection .row:hover {
+    background-color: rgba(0, 0, 0, 0.02);
+}
+
+/* Prevent text selection during scroll */
+.header-wrapper.sticky {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.number-input-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.circular-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid #333;
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    color: #333;
+    transition: all 0.2s ease;
+    user-select: none;
+}
+
+.circular-btn:hover {
+    background: #000000;
+    color: white;
+    transform: scale(1.1);
+}
+
+.circular-btn:active {
+    transform: scale(0.95);
+    background: #e9ecef;
+}
+
+.number-input {
+    width: 60px;
+    height: 32px;
+    text-align: center;
+    border: 2px solid #333;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    background: white;
+    outline: none;
+}
+
+.number-input:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.25);
+}
+
+.number-input::-webkit-outer-spin-button,
+.number-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.number-input[type=number] {
+    -moz-appearance: textfield;
+}
+</style>
+
+<script src="/scripts/user/scenario/testFitTracker.js"></script>
+<script src="/js/toggle.js"></script>
