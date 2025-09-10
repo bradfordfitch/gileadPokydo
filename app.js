@@ -12762,7 +12762,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/escalations/bulk
   if (isTestFit) {
     console.log("Test Fit Tracker")
     if (scenario.flow === "Area") {
-
+      await area.calculateTestFitProgram(scenarioId);
     } else {
       await calculator.calcTestFitProgram(scenarioId);
     }
