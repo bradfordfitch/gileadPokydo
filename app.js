@@ -4747,6 +4747,56 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:de
   res.json({ status: "success" });
 }));
 
+app.put("/user/projects/:projectId/scenarios/:scenarioId/escalateSeating/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId, departmentId } = req.params;
+  console.log(req.body)
+  const {
+    // Workstation or Office
+    spaceType,
+    spaceId,
+    assignmentType,
+    qty
+  } = req.body.data;
+  
+  let scenario = await Scenario.findById(scenarioId).populate("departments");
+
+  const space = scenario.spaces.id(spaceId);
+  
+  const department = await Department.findById(departmentId);
+  let updatedDepartment = department;
+
+  if (spaceType === "workstation") {
+    if (assignmentType === "assigned") {
+      updatedDepartment.seats.workstations.assigned = qty
+      updatedDepartment.seats.workstations.total = qty + updatedDepartment.seats.workstations.shared
+    } else {
+      updatedDepartment.seats.workstations.shared = qty
+      updatedDepartment.seats.workstations.total = qty + updatedDepartment.seats.workstations.assigned
+    }
+  } else {
+    if (assignmentType === "assigned") {
+      updatedDepartment.seats.offices.assigned = qty
+      updatedDepartment.seats.offices.total = qty + updatedDepartment.seats.offices.shared
+    } else {
+      updatedDepartment.seats.offices.shared = qty
+      updatedDepartment.seats.offices.total = qty + updatedDepartment.seats.offices.assigned
+    }
+  }
+  
+  Object.assign(department, updatedDepartment);
+  await department.save();
+
+  await scenario.save();
+  scenario = await Scenario.findById(scenarioId).populate('departments');
+
+  departments.setupDepartmentSeats(scenario.departments, scenario);
+  await scenario.save();
+
+  await calculator.calcTestFitProgram(scenarioId);
+
+  res.json({ status: "success" });
+}));
+
 app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, departmentId } = req.params;
     
@@ -7267,119 +7317,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isL
   // Department Summary
   // Using this to organize departments a bit when user uses multiple roles
   // for the same department name
-  let departmentsData = {};
+  // let departmentsData = {};
 
-  scenario.departments.forEach(dept => {
-    let deptName = dept.name;
-    let roleName = dept.role || 'No Role';
-  
-    if (!departmentsData[deptName]) {
-      departmentsData[deptName] = {
-        totalHeadcount: 0,
-        assignedWorkstations: 0,
-        sharedWorkstations: 0,
-        assignedOffices: 0,
-        sharedOffices: 0,
-        roles: {}
-      };
-    }
-  
-    if (!departmentsData[deptName].roles[roleName]) {
-      departmentsData[deptName].roles[roleName] = {
-        headcount: 0,
-        workstations: [],
-        offices: [],
-        qtyAssignedWorkstations: 0,
-        qtySharedWorkstations: 0,
-        qtyAssignedOffices: 0,
-        qtySharedOffices: 0
-      };
-    }
-  
-    let roleData = departmentsData[deptName].roles[roleName];
-    roleData.headcount += dept.planningHeadcount;
-  
-    if (scenario.designAssumptions.individualAllocation === 'Standard') {
-      roleData.workstations.push({
-        name: dept.individualWorkSeating.defaultWorkstation.fullName,
-        assignedQty: dept.seats.workstations.assigned,
-        sharedQty: dept.seats.workstations.shared
-      });
-  
-      roleData.offices.push({
-        name: dept.individualWorkSeating.defaultOffice.fullName,
-        assignedQty: dept.seats.offices.assigned,
-        sharedQty: dept.seats.offices.shared
-      });
-  
-      roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
-      roleData.qtySharedWorkstations += dept.seats.workstations.shared;
-      roleData.qtyAssignedOffices += dept.seats.offices.assigned;
-      roleData.qtySharedOffices += dept.seats.offices.shared;
-  
-      departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
-      departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
-      departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
-      departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
-      departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
-  
-    } else if (scenario.designAssumptions.individualAllocation === 'Advanced') {
-      if (dept.individualWorkSeating.useDefault === true) {
-        dept.individualWorkSeating.workstations.forEach(ws => {
-          roleData.workstations.push({
-            name: ws.object.fullName,
-            assignedQty: ws.assignedQty,
-            sharedQty: ws.sharedQty
-          });
-  
-          roleData.qtyAssignedWorkstations += ws.assignedQty;
-          roleData.qtySharedWorkstations += ws.sharedQty;
-  
-          departmentsData[deptName].assignedWorkstations += ws.assignedQty;
-          departmentsData[deptName].sharedWorkstations += ws.sharedQty;
-        });
-  
-        dept.individualWorkSeating.offices.forEach(off => {
-          roleData.offices.push({
-            name: off.object.fullName,
-            assignedQty: off.assignedQty,
-            sharedQty: off.sharedQty
-          });
-  
-          roleData.qtyAssignedOffices += off.assignedQty;
-          roleData.qtySharedOffices += off.sharedQty;
-  
-          departmentsData[deptName].assignedOffices += off.assignedQty;
-          departmentsData[deptName].sharedOffices += off.sharedQty;
-        });
-  
-        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
-      } else {
-        roleData.workstations.push({
-          name: dept.individualWorkSeating.defaultWorkstation.fullName,
-          assignedQty: dept.seats.workstations.assigned,
-          sharedQty: dept.seats.workstations.shared
-        });
-  
-        roleData.offices.push({
-          name: dept.individualWorkSeating.defaultOffice.fullName,
-          assignedQty: dept.seats.offices.assigned,
-          sharedQty: dept.seats.offices.shared
-        });
-  
-        roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
-        roleData.qtySharedWorkstations += dept.seats.workstations.shared;
-        roleData.qtyAssignedOffices += dept.seats.offices.assigned;
-        roleData.qtySharedOffices += dept.seats.offices.shared;
-  
-        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
-        departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
-        departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
-        departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
-        departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
-      }
-    }
-  });
+  const departmentsData = departments.grabDepartmentProgramData(scenario.departments, scenario.designAssumptions.individualAllocation)
 
   let hasEscalations = false;
   let escalationsArray = [];
@@ -7454,7 +7394,9 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/testFitTracker", isLogg
   
   const { projectId, scenarioId } = req.params;
 
-  const scenario = await Scenario.findById(scenarioId);
+  const scenario = await Scenario.findById(scenarioId).populate("departments");
+
+  const departmentsData = departments.grabDepartmentProgramData(scenario.departments, scenario.designAssumptions.individualAllocation);
 
   const spacesWithQty = scenario.spaces.filter((space) => {
     return space.finalQty > 0 && space.onByDefault === true ;
@@ -7462,11 +7404,14 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/testFitTracker", isLogg
 
   const programHelper = await programFunctions.organizeSpaces(spacesWithQty);
 
+  console.log("departmentsData:", departmentsData);
+
   res.render("user/scenario/testFitTracker", {
     projectId,
     scenarioId,
     programHelper,
-    flow: scenario.flow
+    flow: scenario.flow,
+    departmentsData
   });
 }));
 

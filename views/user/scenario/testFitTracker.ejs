@@ -45,6 +45,264 @@
     <div id="headerPlaceholder" class="header-placeholder"></div>
 
     <div id="spacesSection">
+
+        <!-- Individual Seats Section -->
+        <div class="row">
+            <div class="col-4 col-lg-4 offset-lg-1 fw-bold toggle" data-bs-toggle="collapse" href="#IndividualSection" role="button" aria-expanded="true" aria-controls="IndividualSection" style="cursor: pointer;">
+                <i class="bi bi-caret-right rotated-90"></i> Individual Spaces
+            </div>
+            <div class="col-lg-2 col text-center"></div>
+            <div class="col-lg-2 col text-center"></div>
+            <div class="col-lg-2 col text-center"></div>
+
+            <div class="collapse show mt-2" id="IndividualSection">
+                <% for (let deptName in departmentsData) { %>
+                    <% let dept = departmentsData[deptName]; %>
+                    <% let roleNames = Object.keys(dept.roles); %>
+                    
+                    <!-- Department Header -->
+                    <div class="row">
+                        <div class="col-4 col-lg-4 offset-lg-1">
+                            <strong><%= deptName %></strong>
+                        </div>
+                        <div class="col-lg-2 col text-center"></div>
+                        <div class="col-lg-2 col text-center"></div>
+                        <div class="col-lg-2 col text-center"></div>
+                    </div>
+                    
+                    <!-- Department content with vertical line -->
+                    <div class="department-group">
+                        <% roleNames.forEach((roleName, roleIndex) => { %>
+                            <% let role = dept.roles[roleName]; %>
+                            
+                            <!-- Role Header (only show if more than one role) -->
+                            <% if (roleNames.length > 1) { %>
+                                <div class="row">
+                                    <div class="col-4 col-lg-4 offset-lg-1">
+                                        <div class="role-name fw-medium text-decoration-underline"><%= roleName %></div>
+                                    </div>
+                                    <div class="col-lg-2 col text-center"></div>
+                                    <div class="col-lg-2 col text-center"></div>
+                                    <div class="col-lg-2 col text-center"></div>
+                                </div>
+                            <% } %>
+                            
+                            <!-- Workstations -->
+                            <% role.workstations.forEach((wks) => { %>
+                                <% if (wks.assignedQty > 0) { %>
+                                    <div class="row">
+                                        <div class="col-4 col-lg-4 offset-lg-1">
+                                            <div class="space-item">
+                                                <%= wks.name %> (Assigned)
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-2 col text-center initialQty" 
+                                            department-id="<%= role.id %>" 
+                                            space-id="<%= wks.id %>" 
+                                            space-type="workstation" 
+                                            assignment-type="assigned"><%= wks.assignedQty %></div>
+                                        <div class="col-lg-2 col text-center">
+                                            <div class="number-input-container">
+                                                <button class="circular-btn" type="button" 
+                                                        department-id="<%= role.id %>" 
+                                                        space-id="<%= wks.id %>" 
+                                                        space-type="workstation" 
+                                                        assignment-type="assigned" 
+                                                        data-field="finalQty" 
+                                                        data-action="decrease">−</button>
+                                                <input type="number" class="number-input" 
+                                                    value="<%= wks.assignedQty %>" 
+                                                    min="0" step="1" 
+                                                    department-id="<%= role.id %>" 
+                                                    space-id="<%= wks.id %>" 
+                                                    space-type="workstation" 
+                                                    assignment-type="assigned" 
+                                                    data-field="finalQty">
+                                                <button class="circular-btn" type="button" 
+                                                        department-id="<%= role.id %>" 
+                                                        space-id="<%= wks.id %>" 
+                                                        space-type="workstation" 
+                                                        assignment-type="assigned" 
+                                                        data-field="finalQty" 
+                                                        data-action="increase">+</button>
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-2 col text-center escalations" 
+                                            department-id="<%= role.id %>" 
+                                            space-id="<%= wks.id %>" 
+                                            space-type="workstation" 
+                                            assignment-type="assigned">
+                                            <span class="textGrey">0</span>
+                                        </div>
+                                    </div>
+                                    <div class="mx-0 mx-lg-4 px-1 px-lg-2">
+                                        <hr class="mx-0 mx-lg-5">
+                                    </div>
+                                <% } %>
+                                
+                                <% if (wks.sharedQty > 0) { %>
+                                    <div class="row">
+                                        <div class="col-4 col-lg-4 offset-lg-1">
+                                            <div class="space-item">
+                                                <%= wks.name %> (Shared)
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-2 col text-center initialQty" 
+                                            department-id="<%= role.id %>" 
+                                            space-id="<%= wks.id %>" 
+                                            space-type="workstation" 
+                                            assignment-type="shared"><%= wks.sharedQty %></div>
+                                        <div class="col-lg-2 col text-center">
+                                            <div class="number-input-container">
+                                                <button class="circular-btn" type="button" 
+                                                        department-id="<%= role.id %>" 
+                                                        space-id="<%= wks.id %>" 
+                                                        space-type="workstation" 
+                                                        assignment-type="shared" 
+                                                        data-field="finalQty" 
+                                                        data-action="decrease">−</button>
+                                                <input type="number" class="number-input" 
+                                                    value="<%= wks.sharedQty %>" 
+                                                    min="0" step="1" 
+                                                    department-id="<%= role.id %>" 
+                                                    space-id="<%= wks.id %>" 
+                                                    space-type="workstation" 
+                                                    assignment-type="shared" 
+                                                    data-field="finalQty">
+                                                <button class="circular-btn" type="button" 
+                                                        department-id="<%= role.id %>" 
+                                                        space-id="<%= wks.id %>" 
+                                                        space-type="workstation" 
+                                                        assignment-type="shared" 
+                                                        data-field="finalQty" 
+                                                        data-action="increase">+</button>
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-2 col text-center escalations" 
+                                            department-id="<%= role.id %>" 
+                                            space-id="<%= wks.id %>" 
+                                            space-type="workstation" 
+                                            assignment-type="shared">
+                                            <span class="textGrey">0</span>
+                                        </div>
+                                    </div>
+                                    <div class="mx-0 mx-lg-4 px-1 px-lg-2">
+                                        <hr class="mx-0 mx-lg-5">
+                                    </div>
+                                <% } %>
+                            <% }) %>
+                            
+                            <!-- Offices -->
+                            <% role.offices.forEach((off) => { %>
+                                <% if (off.assignedQty > 0) { %>
+                                    <div class="row">
+                                        <div class="col-4 col-lg-4 offset-lg-1">
+                                            <div class="space-item">
+                                                <%= off.name %> (Assigned)
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-2 col text-center initialQty" 
+                                            department-id="<%= role.id %>" 
+                                            space-id="<%= off.id %>" 
+                                            space-type="office" 
+                                            assignment-type="assigned"><%= off.assignedQty %></div>
+                                        <div class="col-lg-2 col text-center">
+                                            <div class="number-input-container">
+                                                <button class="circular-btn" type="button" 
+                                                        department-id="<%= role.id %>" 
+                                                        space-id="<%= off.id %>" 
+                                                        space-type="office" 
+                                                        assignment-type="assigned" 
+                                                        data-field="finalQty" 
+                                                        data-action="decrease">−</button>
+                                                <input type="number" class="number-input" 
+                                                    value="<%= off.assignedQty %>" 
+                                                    min="0" step="1" 
+                                                    department-id="<%= role.id %>" 
+                                                    space-id="<%= off.id %>" 
+                                                    space-type="office" 
+                                                    assignment-type="assigned" 
+                                                    data-field="finalQty">
+                                                <button class="circular-btn" type="button" 
+                                                        department-id="<%= role.id %>" 
+                                                        space-id="<%= off.id %>" 
+                                                        space-type="office" 
+                                                        assignment-type="assigned" 
+                                                        data-field="finalQty" 
+                                                        data-action="increase">+</button>
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-2 col text-center escalations" 
+                                            department-id="<%= role.id %>" 
+                                            space-id="<%= off.id %>" 
+                                            space-type="office" 
+                                            assignment-type="assigned">
+                                            <span class="textGrey">0</span>
+                                        </div>
+                                    </div>
+                                    <div class="mx-0 mx-lg-4 px-1 px-lg-2">
+                                        <hr class="mx-0 mx-lg-5">
+                                    </div>
+                                <% } %>
+                                
+                                <% if (off.sharedQty > 0) { %>
+                                    <div class="row">
+                                        <div class="col-4 col-lg-4 offset-lg-1">
+                                            <div class="space-item">
+                                                <%= off.name %> (Shared)
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-2 col text-center initialQty" 
+                                            department-id="<%= role.id %>" 
+                                            space-id="<%= off.id %>" 
+                                            space-type="office" 
+                                            assignment-type="shared"><%= off.sharedQty %></div>
+                                        <div class="col-lg-2 col text-center">
+                                            <div class="number-input-container">
+                                                <button class="circular-btn" type="button" 
+                                                        department-id="<%= role.id %>" 
+                                                        space-id="<%= off.id %>" 
+                                                        space-type="office" 
+                                                        assignment-type="shared" 
+                                                        data-field="finalQty" 
+                                                        data-action="decrease">−</button>
+                                                <input type="number" class="number-input" 
+                                                    value="<%= off.sharedQty %>" 
+                                                    min="0" step="1" 
+                                                    department-id="<%= role.id %>" 
+                                                    space-id="<%= off.id %>" 
+                                                    space-type="office" 
+                                                    assignment-type="shared" 
+                                                    data-field="finalQty">
+                                                <button class="circular-btn" type="button" 
+                                                        department-id="<%= role.id %>" 
+                                                        space-id="<%= off.id %>" 
+                                                        space-type="office" 
+                                                        assignment-type="shared" 
+                                                        data-field="finalQty" 
+                                                        data-action="increase">+</button>
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-2 col text-center escalations" 
+                                            department-id="<%= role.id %>" 
+                                            space-id="<%= off.id %>" 
+                                            space-type="office" 
+                                            assignment-type="shared">
+                                            <span class="textGrey">0</span>
+                                        </div>
+                                    </div>
+                                    <div class="mx-0 mx-lg-4 px-1 px-lg-2">
+                                        <hr class="mx-0 mx-lg-5">
+                                    </div>
+                                <% } %>
+                            <% }) %>
+                        <% }) %>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+
+        <!-- Other Categories -->
         <% for (const categoryObject of programHelper) {%>
             <div class="row">
                 <div class="col-4 col-lg-4 offset-lg-1 fw-bold toggle" data-bs-toggle="collapse" href="#<%= categoryObject.categoryName %>Section" role="button" aria-expanded="true" aria-controls="<%= categoryObject.categoryName %>Section" style="cursor: pointer;">
@@ -257,6 +515,9 @@
 .number-input[type=number] {
     -moz-appearance: textfield;
 }
+
+/* Individual Seats Stuff */
+
 </style>
 
 <script src="/scripts/user/scenario/testFitTracker.js"></script>

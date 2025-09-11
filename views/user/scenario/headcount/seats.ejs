@@ -934,9 +934,9 @@
                             <% let counter = 0 %>
                             <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
                               <span class="fw-bold"><%= space.fullName %></span>
-                              <div class="col-md-6 col-12">
+                              <div class="col-xl-6 col-12">
                                 <span class="input-group">
-                                  <input type="number" class="form-control assignedCompositionInput advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedAssignedWorkstation-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                                  <input type="number" class="form-control assignedCompositionInput advancedIndividual text-end px-1" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedAssignedWorkstation-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
                                   <span class="input-group-text" id="advancedAssignedWorkstationLabel-<%= space._id %>">%</span>
                                 </span>  
                               </div>
@@ -958,9 +958,9 @@
                             <% counter = 0 %>
                             <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
                               <span class="fw-bold"><%= space.fullName %></span>
-                              <div class="col-md-6 col-12">
+                              <div class="col-xl-6 col-12">
                                 <span class="input-group">
-                                  <input type="number" class="form-control assignedCompositionInput advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedOfficeLabel-<%= space._id %>" id="advancedAssignedOffice-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                                  <input type="number" class="form-control assignedCompositionInput advancedIndividual text-end px-1" space-id="<%= space._id %>" aria-describedby="advancedAssignedOfficeLabel-<%= space._id %>" id="advancedAssignedOffice-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
                                   <span class="input-group-text" id="advancedAssignedOfficeLabel-<%= space._id %>">%</span>
                                 </span>  
                               </div>
@@ -992,9 +992,9 @@
                             <% counter = 0 %>
                             <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
                               <span class="fw-bold"><%= space.fullName %></span>
-                              <div class="col-md-6 col-12">
+                              <div class="col-xl-6 col-12">
                                 <span class="input-group">
-                                  <input type="number" class="form-control sharedCompositionInput advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedSharedWorkstation-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                                  <input type="number" class="form-control sharedCompositionInput advancedIndividual text-end px-1" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedSharedWorkstation-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
                                   <span class="input-group-text" id="advancedSharedWorkstationLabel-<%= space._id %>">%</span>
                                 </span>
                               </div>
@@ -1016,9 +1016,9 @@
                             <% counter = 0 %>
                             <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
                               <span class="fw-bold"><%= space.fullName %></span>
-                              <div class="col-md-6 col-12">
+                              <div class="col-xl-6 col-12">
                                 <span class="input-group">
-                                  <input type="number" class="form-control sharedCompositionInput advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedSharedOfficeLabel-<%= space._id %>" id="advancedSharedOffice-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
+                                  <input type="number" class="form-control sharedCompositionInput advancedIndividual text-end px-1" space-id="<%= space._id %>" aria-describedby="advancedSharedOfficeLabel-<%= space._id %>" id="advancedSharedOffice-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
                                   <span class="input-group-text" id="advancedSharedOfficeLabel-<%= space._id %>">%</span>
                                 </span>  
                               </div>

@@ -3,7 +3,7 @@ const programFunctions = require("./programs");
 const spaceFunctions = require("./spaces");
 const calculator = require("./calculator");
 
-module.exports.deleteDepartment = async (req, res, next) => {
+const deleteDepartment = async (req, res, next) => {
   console.log("Hit delete department")
   const { projectId, scenarioId, departmentId } = req.params;
   await Department.findByIdAndDelete(departmentId);
@@ -14,9 +14,7 @@ module.exports.deleteDepartment = async (req, res, next) => {
   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount`);
 }
 
-
-
-module.exports.loadDepartments = async (req, res, next) => {
+const loadDepartments = async (req, res, next) => {
   const { scenarioId } = req.params;
   try {
       const scenario = await Scenario.findById(scenarioId).populate('departments');
@@ -36,9 +34,7 @@ module.exports.loadDepartments = async (req, res, next) => {
   }
 }
 
-
-
-module.exports.fillIndividualWorkSeating = async (req, res, defaultSeating, department) => {
+const fillIndividualWorkSeating = async (req, res, defaultSeating, department) => {
   const { dsr,
           percentAssigned,
           assignedPercentEnclosed,
@@ -113,7 +109,7 @@ function distributeSeats(spaces, totalSeats) {
   }
 }
 
-module.exports.newSetupDepartmentSeats = async (departments, scenario) => {
+const newSetupDepartmentSeats = async (departments, scenario) => {
   const { dsr, percentAssigned, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating;
 
   // let outputDepartments = []
@@ -384,7 +380,7 @@ module.exports.newSetupDepartmentSeats = async (departments, scenario) => {
   // return outputDepartments;
 }
 
-module.exports.setupDepartmentSeats = async (departments, scenario) => {
+const setupDepartmentSeats = async (departments, scenario) => {
   const { dsr, percentAssigned, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating;
 
   // let outputDepartments = []
@@ -534,141 +530,139 @@ module.exports.setupDepartmentSeats = async (departments, scenario) => {
   // return outputDepartments;
 }
 
+const grabDepartmentProgramData = (departments, individualAllocation) => {
+  let departmentsData = {}
 
+  departments.forEach(dept => {
+    let deptName = dept.name;
+    let roleName = dept.role || 'No Role';
+  
+    if (!departmentsData[deptName]) {
+      departmentsData[deptName] = {
+        totalHeadcount: 0,
+        assignedWorkstations: 0,
+        sharedWorkstations: 0,
+        assignedOffices: 0,
+        sharedOffices: 0,
+        roles: {}
+      };
+    }
+  
+    if (!departmentsData[deptName].roles[roleName]) {
+      departmentsData[deptName].roles[roleName] = {
+        headcount: 0,
+        workstations: [],
+        offices: [],
+        qtyAssignedWorkstations: 0,
+        qtySharedWorkstations: 0,
+        qtyAssignedOffices: 0,
+        qtySharedOffices: 0,
+        id: dept._id.toString()
+      };
+    }
+  
+    let roleData = departmentsData[deptName].roles[roleName];
+    roleData.headcount += dept.planningHeadcount;
+  
+    if (individualAllocation === 'Standard') {
+      roleData.workstations.push({
+        name: dept.individualWorkSeating.defaultWorkstation.fullName,
+        assignedQty: dept.seats.workstations.assigned,
+        sharedQty: dept.seats.workstations.shared,
+        id: dept.individualWorkSeating.defaultWorkstation._id.toString()
+      });
+  
+      roleData.offices.push({
+        name: dept.individualWorkSeating.defaultOffice.fullName,
+        assignedQty: dept.seats.offices.assigned,
+        sharedQty: dept.seats.offices.shared,
+        id: dept.individualWorkSeating.defaultOffice._id.toString()
+      });
+  
+      roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+      roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+      roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+      roleData.qtySharedOffices += dept.seats.offices.shared;
+  
+      departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+      departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+      departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+      departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+      departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+  
+    } else if (individualAllocation === 'Advanced') {
+      if (dept.individualWorkSeating.useDefault === true) {
+        dept.individualWorkSeating.workstations.forEach(ws => {
+          roleData.workstations.push({
+            name: ws.object.fullName,
+            assignedQty: ws.assignedQty,
+            sharedQty: ws.sharedQty,
+            id: ws.object._id.toString()
+          });
+  
+          roleData.qtyAssignedWorkstations += ws.assignedQty;
+          roleData.qtySharedWorkstations += ws.sharedQty;
+  
+          departmentsData[deptName].assignedWorkstations += ws.assignedQty;
+          departmentsData[deptName].sharedWorkstations += ws.sharedQty;
+        });
+  
+        dept.individualWorkSeating.offices.forEach(off => {
+          roleData.offices.push({
+            name: off.object.fullName,
+            assignedQty: off.assignedQty,
+            sharedQty: off.sharedQty,
+            id: off.object._id.toString()
+          });
+  
+          roleData.qtyAssignedOffices += off.assignedQty;
+          roleData.qtySharedOffices += off.sharedQty;
+  
+          departmentsData[deptName].assignedOffices += off.assignedQty;
+          departmentsData[deptName].sharedOffices += off.sharedQty;
+        });
+  
+        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+      } else {
+        roleData.workstations.push({
+          name: dept.individualWorkSeating.defaultWorkstation.fullName,
+          assignedQty: dept.seats.workstations.assigned,
+          sharedQty: dept.seats.workstations.shared,
+          id: dept.individualWorkSeating.defaultWorkstation._id.toString()
+        });
+  
+        roleData.offices.push({
+          name: dept.individualWorkSeating.defaultOffice.fullName,
+          assignedQty: dept.seats.offices.assigned,
+          sharedQty: dept.seats.offices.shared,
+          id: dept.individualWorkSeating.defaultOffice._id.toString()
+        });
+  
+        roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+        roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+        roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+        roleData.qtySharedOffices += dept.seats.offices.shared;
+  
+        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+        departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+        departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+        departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+        departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+      }
+    }
+  });
 
-// module.exports.setupDepartmentSeats = async (departments, scenario) => {
-//   const { dsr, percentAssigned, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice } = scenario.defaultSeating
+  return departmentsData
+}
 
-//   departments.forEach(department => {
-//     if (department.individualWorkSeating.useDefault && department.individualWorkSeating.useDefault === true) {
-//       if (scenario.designAssumptions.individualAllocation === "Advanced") {
-//         const workstationsWithComposition = scenario.spaces.filter(s => s.subcategory === 'Workstation' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
-//         const officesWithComposition = scenario.spaces.filter(s => s.subcategory === 'Office' && (s.individualComposition.assignedComposition > 0 || s.individualComposition.sharedComposition > 0))
-
-//         // Set Department Seats
-//         const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-//         const assignedPopulation = department.planningHeadcount - sharingPopulation;
-
-//         department.individualWorkSeating.dsr = dsr;
-//         department.individualWorkSeating.percentAssigned = percentAssigned;
-
-//         const assignedSeats = assignedPopulation;
-//         const sharedSeats = Math.floor(sharingPopulation / dsr);
-
-//         department.seats.offices.assigned = 0;
-//         department.seats.workstations.assigned = 0;
-
-//         department.seats.workstations.shared = 0;
-//         department.seats.offices.shared = 0;
-
-//         department.seats.workstations.total = 0;  
-//         department.seats.offices.total = 0;
-
-//         department.individualWorkSeating.workstations = []
-//         department.individualWorkSeating.offices = []
-
-//         workstationsWithComposition.forEach(space => {
-//           const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
-//           const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
-          
-//           department.seats.workstations.assigned += assignedQty;
-//           department.seats.workstations.shared += sharedQty;
-//           department.seats.workstations.total += (assignedQty + sharedQty);  
-          
-//           department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
-//         })
-
-//         officesWithComposition.forEach(space => {
-//           const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100)
-//           const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100)
-
-//           department.seats.offices.assigned += assignedQty;
-//           department.seats.offices.shared += sharedQty;
-//           department.seats.offices.total += (assignedQty + sharedQty);
-
-//           department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty })
-//         })
-
-//         department.save();
-//       } else {
-//         department.individualWorkSeating.dsr = dsr;
-//         department.individualWorkSeating.percentAssigned = percentAssigned;
-//         department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed;
-//         department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed;
-//         department.individualWorkSeating.defaultWorkstation = defaultWorkstation;
-//         department.individualWorkSeating.defaultOffice = defaultOffice;
-
-//         // Set Department Seats
-//         const sharingPopulation = department.planningHeadcount - Math.ceil(department.planningHeadcount * department.individualWorkSeating.percentAssigned / 100);
-//         const assignedPopulation = department.planningHeadcount - sharingPopulation;
-
-//         const assignedOffices = Math.round(assignedPopulation * (assignedPercentEnclosed / 100));
-//         const assignedWorkstations = assignedPopulation - assignedOffices;
-
-//         department.seats.offices.assigned = assignedOffices
-//         department.seats.workstations.assigned = assignedWorkstations
-
-//         const remainingHeadcountForSharing = department.planningHeadcount - assignedOffices - assignedWorkstations;
-//         const sharedSeats = Math.round(remainingHeadcountForSharing / dsr);
-//         const sharedWorkstations = Math.round(sharedSeats * (1 - sharedPercentEnclosed / 100));
-//         let sharedOffices = Math.round(sharedSeats * (sharedPercentEnclosed / 100));
-//         const checkNumSharedSeats = sharedWorkstations + sharedOffices;
-//         if (checkNumSharedSeats > (remainingHeadcountForSharing / dsr)) {
-//           sharedOffices = Math.floor(sharedOffices);
-//         } else {
-//           sharedOffices = Math.round(sharedOffices);
-//         }
-
-//         department.seats.workstations.shared = sharedWorkstations;
-//         department.seats.offices.shared = sharedOffices;
-
-//         department.seats.workstations.total = assignedWorkstations + sharedWorkstations;  
-//         department.seats.offices.total = assignedOffices + sharedOffices;
-
-//         department.save();
-//       }
-//     } else {
-//       // Fill in here the logic to get the workstation and office stuff manually
-//       console.log(department.name, " doesn't use useDefault");
-//     }
-//   })
-// }
-
-    
-    // const tableBody = document.querySelector("#teamTable tbody");
-    // // let planningPop = 0;
-    // for (const department of departments) {
-    //   department.planningHeadcount = calcGrowth(department);
-    //   department.plusMinus = calcPlusMinus(department);
-    //   // planningPop = planningPop + department.planningHeadcount;
-    //   const newRow = document.createElement("tr");
-
-    //   newRow.innerHTML = `
-    //           <td>${department.name}</td>
-    //           <td>${department.role}</td>
-    //           <td>${department.currentHeadcount}</td>
-    //           <td>${department.planningHeadcount}</td>
-    //           <td>${department.plusMinus}</td>
-    //           <td><form
-    //                 action="/user/projects/${projectId}/scenarios/${scenarioId}/departments/${department._id}?_method=DELETE"
-    //                 method="POST">
-    //                 <button class="btn btn-sm btn-danger">Delete</button>
-    //               </form>
-    //           </td>
-    //       `;
-    //   tableBody.appendChild(newRow);
-    // }
-    // try {
-    //   await axios.put(
-    //     `/user/projects/${projectId}/scenarios/${scenarioId}/updatePlanningPopulation`
-    //   );
-    //   console.log("Planning population updated successfully");
-    // } catch (error) {
-    //   console.error(
-    //     "Error updating planning population",
-    //     error.response ? error.response.data : error.message
-    //   );
-    // }
+module.exports = {
+  setupDepartmentSeats,
+  newSetupDepartmentSeats,
+  loadDepartments,
+  deleteDepartment,
+  fillIndividualWorkSeating,
+  grabDepartmentProgramData
+}
   
 
   

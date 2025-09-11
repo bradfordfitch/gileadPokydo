@@ -128,7 +128,7 @@ const calcGrowth = (department, timeHorizon, yearRounding) => {
     }
 };
 
-module.exports.calcPlusMinus = (department) => {
+const calcPlusMinus = (department) => {
     return department.planningHeadcount - department.currentHeadcount;
 };
 
@@ -283,4 +283,5 @@ module.exports = {
   getYearsAndMonthsBetween,
   getYearDifference,
   deleteProject,
+  calcPlusMinus
 };
