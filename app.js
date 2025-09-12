@@ -70,7 +70,8 @@ const {
   Department,
   Attribute,
   Image,
-  Shift
+  Shift,
+  TestFit,
 } = require("./models/project");
 const {
   User,
@@ -3415,6 +3416,47 @@ app.get("/user/projects/:projectId", isLoggedIn, deviceUtils.checkDevice, valida
     const showForceCheckoutModal = forceCheckoutModal.length > 0 ? forceCheckoutModal[0] : null;
 
     res.render("user/project/details", {
+      project,
+      projectId,
+      // scenarioSeatsMap,
+      timeHorizonString,
+      presets,
+      showForceCheckoutModal 
+    });
+}));
+
+// Project Details Page
+app.get("/user/projects/:projectId/newDesign", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+    const { projectId } = req.params;
+    const userId = req.user._id; 
+
+    const user = await User.findById(userId).populate("account")
+    const account = await Company.findById(user.account._id).populate({
+                                                              path: 'assumptions',
+                                                              populate: {
+                                                                path: 'scenarios'
+                                                              }
+                                                            });
+                                                        
+    const assumptions = account.assumptions.scenarios
+
+    const project = await Project.findById(projectId).populate("scenarios");
+    if(!project) {
+      req.flash('error', "Cannot find that project");
+      return res.redirect("/user/projects");
+    }
+    const { unitOfMeasurement } = project;
+
+    const presets = assumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
+
+    const planningDate = project.datePlanning;
+    const dateCreated = project.dateCreated;
+    const timeHorizonString = projects.getYearsAndMonthsBetween(dateCreated, planningDate);
+
+    const forceCheckoutModal = req.flash('forceCheckoutModal');
+    const showForceCheckoutModal = forceCheckoutModal.length > 0 ? forceCheckoutModal[0] : null;
+
+    res.render("user/project/newDetails", {
       project,
       projectId,
       // scenarioSeatsMap,

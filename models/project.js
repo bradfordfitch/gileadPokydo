@@ -495,6 +495,155 @@ const workpointSchema = new Schema({
   useCoverage: {type: Boolean, default: true}
 }, { _id: false })
 
+const testFitSchema = new Schema({
+  name: { type: String, required: true },
+  description: String,
+  sourceScenario: {
+    type: Schema.Types.ObjectId,
+    ref: "Scenario",
+    required: true
+  },
+  dateCreated: { type: Date, default: Date.now },
+  favorited: {type: Boolean, default: false},
+  
+  // Snapshot key parameters at creation time
+  sourceSnapshot: {
+    flow: String, // "Headcount" or "Area"
+    planningPopulation: Number,
+    sharingPopulation: Number, // Added
+    targetArea: Object,
+    scenarioDateModified: Date,
+  },
+  
+  // Store these separately so they CAN be tweaked during test fit
+  designFactors: {
+    unitOfMeasurement: String,
+    openCirculation: Number,
+    enclosedCirculation: Number, 
+    lossFactor: Number,
+    numFloors: Number,
+  },
+  
+  // Individual spaces organized by department for easy rendering
+  individualSpaces: [{
+    departmentId: String,
+    departmentName: String,
+    roleName: String,
+    planningHeadcount: Number,
+    
+    // Group workstations and offices together
+    workstations: [{
+      spaceId: String,
+      spaceName: String,
+      spaceSize: Number,
+      assignmentType: String, // "assigned" or "shared"
+      baseQty: Number,
+      adjustment: Number,
+      finalQty: Number,
+      areas: {
+        net: Number,
+        usable: Number,
+        rentable: Number
+      }
+    }],
+    
+    offices: [{
+      spaceId: String,
+      spaceName: String,
+      spaceSize: Number,
+      assignmentType: String, // "assigned" or "shared"
+      baseQty: Number,
+      adjustment: Number,
+      finalQty: Number,
+      areas: {
+        net: Number,
+        usable: Number,
+        rentable: Number
+      }
+    }],
+    
+    // Quick access totals for this department
+    totals: {
+      workstations: {
+        assigned: Number,
+        shared: Number
+      },
+      offices: {
+        assigned: Number,
+        shared: Number
+      }
+    }
+  }],
+  
+  // All other spaces (non-individual)
+  otherSpaces: [{
+    sourceSpaceId: String,
+    category: String,
+    subcategory: String,
+    name: String,
+    size: Number,
+    seats: Number,
+    openEnclosed: String,
+    baseQty: Number,
+    adjustment: Number,
+    finalQty: Number,
+    areas: {
+      net: Number,
+      usable: Number,
+      rentable: Number
+    }
+  }],
+  
+  // Overall totals
+  totals: {
+    headcount: Number,
+    individualSeats: {
+      workstations: {
+        assigned: Number,
+        shared: Number,
+        total: Number
+      },
+      offices: {
+        assigned: Number,
+        shared: Number,
+        total: Number
+      }
+    },
+    area: {
+      net: Number,
+      usable: Number,
+      rentable: Number
+    },
+    workpoints: Number
+  },
+  
+  // Comparison metrics
+  metrics: {
+    areaVariance: Number,
+    headcountVariance: Number,
+    scenarioModifiedSinceCreation: Boolean,
+    fitStatus: {
+      type: String,
+      enum: ['under', 'optimal', 'over'],
+      default: 'optimal'
+    },
+    // KPIs
+    kpis: {
+      sharingRatio: Number, // (shared seats) / (total population)
+      sharingRatioForSharingPop: Number, // (shared seats) / (sharing population only)
+      deskSharingRatio: Number, // sharing pop / shared seats
+      meetingRoomCount: Number,
+      meetingRoomSeats: Number,
+      openCollabCount: Number,
+      openCollabSeats: Number,
+      collaborationRatio: Number, // (all collab seats) / (individual seats)
+      enclosedCollaborationRatio: Number, // (meeting room seats) / (individual seats)
+      sfPerPerson: Number, // rentable area / planning population
+      sfPerSeat: Number // rentable area / total seats
+    }
+  }
+});
+
 const scenarioSchema = new Schema({
     name: { type: String, required: true },
     master: { type: Boolean, default: false },
@@ -692,7 +841,11 @@ const scenarioSchema = new Schema({
         compliance: {type: Number, default: 100 },
         minDays: {type: Number, default: 2 }
       }
-    }
+    },
+    testFits: [{
+      type: Schema.Types.ObjectId,
+      ref: "TestFit"
+    }]
   },
   opts
 );
@@ -877,57 +1030,6 @@ module.exports = {
   // QuestionOption: mongoose.model("QuestionOption", questionOptionSchema),
   // Question: mongoose.model("Question", questionSchema),
   Shift: mongoose.model("Shift", shiftSchema),
+  TestFit: mongoose.model("TestFit", testFitSchema),
   spaceSchema
 };
-
-// projectSchema.virtual('planningYear').get(function () {
-//     return this.datePlanning ? this.datePlanning.getFullYear() : null;
-//   });
-
-//   projectSchema.virtual('timeHorizon').get(function () {
-//     if (this.dateCreated && this.datePlanning) {
-//       return this.datePlanning.getFullYear() - this.dateCreated.getFullYear();
-//     }
-//     return null;
-//   });
-
-// const Address = mongoose.model("Address", addressSchema);
-// const Allocation = mongoose.model('Allocation', allocationSchema);
-// const MinimumThreshold = mongoose.model("MinimumThreshold", minimumThresholdSchema);
-// const Size = mongoose.model('Size', sizeSchema)
-// const Space = mongoose.model('Space', spaceSchema);
-// const Scenario = mongoose.model('Scenario', scenarioSchema);
-// const Defaults = mongoose.model("Defaults", defaultsSchema);
-// const Department = mongoose.model('Department', departmentSchema);
-// const Project = mongoose.model('Project', projectSchema);
-
-// departmentSchema.virtual('planningHeadcount').get(function () {
-//     // You need to ensure that the project (and therefore the timeHorizon) is populated.
-//     if (!this.project || !this.project.timeHorizon) {
-//       throw new Error('Project is not populated');
-//     }
-
-//     const { growth, currentHeadcount } = this;
-//     const { typeOfGrowth, growthRate } = growth;
-//     const rate = growthRate / 100;
-//     const timeHorizon = this.project.timeHorizon;
-
-//     if (typeOfGrowth === "No Growth") {
-//       return currentHeadcount;
-//     } else if (typeOfGrowth === "Manual") {
-//       return currentHeadcount + growthRate;
-//     } else if (typeOfGrowth === "Straight-Line") {
-//       return Math.round(currentHeadcount * rate) * timeHorizon + currentHeadcount;
-//     } else if (typeOfGrowth === "Compounding") {
-//       return Math.round(currentHeadcount * Math.pow(1 + rate, timeHorizon));
-//     }
-// });
-
-// departmentSchema.virtual('calcPlusMinus').get(function () {
-//     if (!this.project || !this.project.timeHorizon) {
-//       throw new Error('Project is not populated');
-//     }
-//     return this.planningHeadcount - this.currentHeadcount;
-// });
-
-///////

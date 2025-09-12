@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const navbar = document.querySelector('.navbar');
     const sidebar = document.querySelector('.sidebar');
     sidebarStatus = sidebar.classList.contains('active');
-    const mainFooterContainer = document.getElementById("mainFooterContainer")
+    // const mainFooterContainer = document.getElementById("mainFooterContainer")
     
     const toggleButton = document.querySelector('.navbar-toggler');
     const mainContent = document.querySelector('main');
@@ -52,13 +52,13 @@ document.addEventListener('DOMContentLoaded', function () {
             sidebar.classList.remove('active');
             navbar.classList.remove('d-none');
             mainContent.style.paddingLeft = '0px';
-            mainFooterContainer.style.paddingLeft = '0px'
+            // mainFooterContainer.style.paddingLeft = '0px'
         } else {
             // console.log("Showing sidebar for large screens");
             sidebar.classList.add('active');
             navbar.classList.add('d-none');
             mainContent.style.paddingLeft = '225px';
-            mainFooterContainer.style.paddingLeft = '180px'
+            // mainFooterContainer.style.paddingLeft = '180px'
         }
     }
 
