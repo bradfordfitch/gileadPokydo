@@ -31,10 +31,11 @@ const uploadAssumptions = require("./controllers/uploadAssumptions.js")
 const userAccount = require("./controllers/userAccount.js");
 const openAIController = require("./controllers/chatGPT.js");
 const interview = require("./controllers/interview.js");
+const testFitController = require("./controllers/testFit.js");
 // const survey = require("./controllers/survey")
 
 const methodOverride = require("method-override");
-const axios = require("axios");
+// const axios = require("axios");
 const passport = require('passport');
 const LocalStrategy = require('passport-local');
 const helmet = require('helmet');
@@ -3440,11 +3441,35 @@ app.get("/user/projects/:projectId/newDesign", isLoggedIn, deviceUtils.checkDevi
                                                         
     const assumptions = account.assumptions.scenarios
 
-    const project = await Project.findById(projectId).populate("scenarios");
+    const project = await Project.findById(projectId)
+      .populate({
+        path: 'scenarios',
+        populate: {
+          path: 'testFits',
+          model: 'TestFit'
+        }
+      });
+    
     if(!project) {
       req.flash('error', "Cannot find that project");
       return res.redirect("/user/projects");
     }
+
+    let scenarios = []
+    
+    if (project.scenarios && project.scenarios.length > 0) {
+        scenarios = project.scenarios.sort((a, b) => {
+          return b.favorited - a.favorited;
+        });
+    }
+    
+    const testFits = projects.getTestFits(project);
+    const hasFinalProgram = testFits.some(tf => tf.favorited === true);
+
+
+
+    console.log("Test Fits: ", testFits)
+
     const { unitOfMeasurement } = project;
 
     const presets = assumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
@@ -3458,11 +3483,14 @@ app.get("/user/projects/:projectId/newDesign", isLoggedIn, deviceUtils.checkDevi
 
     res.render("user/project/newDetails", {
       project,
+      scenarios,
       projectId,
       // scenarioSeatsMap,
       timeHorizonString,
       presets,
-      showForceCheckoutModal 
+      showForceCheckoutModal,
+      testFits,
+      hasFinalProgram
     });
 }));
 
@@ -3691,9 +3719,10 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/toggleFavorite", isLogg
     return res.redirect("/user/projects");
   }
 
+  // Iterate through project.scenarios and set favorited to false for all except the one being toggled
   project.scenarios.forEach(async (s) => {
     const scenario = await Scenario.findById(s._id)
-    
+
     if (scenario._id.toString() === scenarioId) {
       scenario.favorited = !scenario.favorited
     } else {
@@ -7431,29 +7460,345 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isL
    
 }));
 
-app.get("/user/projects/:projectId/scenarios/:scenarioId/testFitTracker", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
-  console.log("Hit test fit tracker")
+// app.post("/user/projects/:projectId/testFit", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+//   console.log("Hit test fit post route")
+//   const { projectId } = req.params;
+
+//   const { testFit } = req.body;
+
+//   const testFitOutput = await testFitController.createTestFitFromScenario(testFit.scenarioId, testFit.name)
+
+//   console.log("Test Fit created:", testFitOutput)
+
+//   res.redirect(`/user/projects/${projectId}/newDesign`)
+// }));
+
+app.post("/user/projects/:projectId/testFit", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit test fit post route");
+  const { projectId } = req.params;
+  const { testFit } = req.body;
+
+  // Create the test fit data structure using your controller
+  const testFitData = await testFitController.createTestFitFromScenario(testFit.scenarioId, testFit.name);
+
+  // Create and save the new TestFit document
+  const newTestFit = new TestFit(testFitData);
+  await newTestFit.save();
+
+  // Update the scenario to include this test fit reference
+  await Scenario.findByIdAndUpdate(
+    testFit.scenarioId,
+    { $push: { testFits: newTestFit._id } },
+    { new: true }
+  );
+
+  const project = await Project.findById(projectId);
+  project.planningPhase = 'Test Fitting';
+
+  await project.save();
+
+  console.log("Test Fit created with ID:", newTestFit._id);
+
+  // Redirect to the test fit tracker page
+  res.redirect(`/user/projects/${projectId}/scenarios/${testFit.scenarioId}/testFits/${newTestFit._id}/tracker`);
+}));
+
+app.get("/user/projects/:projectId/scenarios/:scenarioId/testFits/:testFitId/tracker", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit test fit tracker");
   
-  const { projectId, scenarioId } = req.params;
+  const { projectId, scenarioId, testFitId } = req.params;
 
-  const scenario = await Scenario.findById(scenarioId).populate("departments");
+  const project = await Project.findById(projectId);
+  if(!project) {
+    return res.status(404).json({ error: 'Project not found' });
+  }
 
-  const departmentsData = departments.grabDepartmentProgramData(scenario.departments, scenario.designAssumptions.individualAllocation);
+  // Fetch the test fit document
+  const testFit = await TestFit.findById(testFitId);
+  
+  if (!testFit) {
+    return res.status(404).json({ error: 'Test fit not found' });
+  }
 
-  const spacesWithQty = scenario.spaces.filter((space) => {
-    return space.finalQty > 0 && space.onByDefault === true ;
-  });
+  // Verify the test fit belongs to this scenario
+  if (testFit.sourceScenario.toString() !== scenarioId) {
+    return res.status(400).json({ error: 'Test fit does not belong to this scenario' });
+  }
 
-  const programHelper = await programFunctions.organizeSpaces(spacesWithQty);
+  // Organize other spaces for display (similar to the old programHelper)
+  const organizeOtherSpaces = (otherSpaces) => {
+    const organized = {};
+    
+    otherSpaces.forEach(space => {
+      if (!organized[space.category]) {
+        organized[space.category] = {
+          categoryName: space.category,
+          noSubcategory: [],
+          subcategories: {}
+        };
+      }
+      
+      if (!space.subcategory || space.subcategory === '') {
+        organized[space.category].noSubcategory.push(space);
+      } else {
+        if (!organized[space.category].subcategories[space.subcategory]) {
+          organized[space.category].subcategories[space.subcategory] = [];
+        }
+        organized[space.category].subcategories[space.subcategory].push(space);
+      }
+    });
+    
+    return Object.values(organized);
+  };
 
-  console.log("departmentsData:", departmentsData);
+  const programHelper = organizeOtherSpaces(testFit.otherSpaces);
 
   res.render("user/scenario/testFitTracker", {
     projectId,
     scenarioId,
+    testFitId,
     programHelper,
-    flow: scenario.flow,
-    departmentsData
+    flow: testFit.sourceSnapshot.flow,
+    individualSpaces: testFit.individualSpaces,
+    testFitName: testFit.name,
+    metrics: testFit.metrics,
+    totals: testFit.totals,
+    unitOfMeasurement: project.unitOfMeasurement,
+    shortGenericUnitOfMeasurement: project.shortGenericUnitOfMeasurement,
+    shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
+    shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
+    shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
+    favorited: testFit.favorited,
+    notes: testFit.description ? testFit.description : '',
+    designFactors: testFit.designFactors
+  });
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/testFits/:testFitId/notes", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  const { testFitId } = req.params;
+  const { description } = req.body;
+  
+  // Validate description
+  if (typeof description !== 'string') {
+      throw new ExpressError('Description must be a string', 400);
+  }
+  
+  // Trim and validate length (optional - adjust as needed)
+  const trimmedDescription = description.trim();
+  if (trimmedDescription.length > 5000) {
+      throw new ExpressError('Description cannot exceed 5000 characters', 400);
+  }
+  
+  // Find and update the test fit
+  const testFit = await TestFit.findById(testFitId);
+  
+  if (!testFit) {
+      throw new ExpressError('Test fit not found', 404);
+  }
+  
+  // Update the description
+  testFit.description = trimmedDescription;
+  
+  // Save the updated test fit
+  await testFit.save();
+  
+  res.json({
+      success: true,
+      message: 'Notes saved successfully',
+      description: trimmedDescription
+  });
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/testFits/:testFitId/toggleFinalProgram", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  const { testFitId, projectId } = req.params;
+
+  // Find and update the test fit
+  const testFit = await TestFit.findById(testFitId);
+  
+  if (!testFit) {
+      throw new ExpressError('Test fit not found', 404);
+  }
+
+  const project = await Project.findById(projectId)
+    .populate({
+      path: 'scenarios',
+      populate: {
+        path: 'testFits',
+        model: 'TestFit'
+      }
+    });
+  
+  if(!project) {
+    req.flash('error', "Cannot find that project");
+    return res.redirect("/user/projects");
+  }
+
+  const testFits = projects.getTestFits(project)
+
+  for (let i = 0; i < testFits.length; i++) {
+    const tf = testFits[i];
+    if (tf.favorited && tf._id.toString() !== testFitId) {
+      const testFitToUpdate = await TestFit.findById(tf._id);
+      testFitToUpdate.favorited = false;
+      await testFitToUpdate.save();
+    } 
+  }
+
+  testFit.favorited = !testFit.favorited;
+
+  if (testFit.favorited) {
+    project.planningPhase = 'Finalized';
+  } else {
+    project.planningPhase = 'Test Fitting';
+  }
+
+  await project.save();
+  await testFit.save();
+
+  const message = testFit.favorited
+    ? 'Test fit successfully set as final program.'
+    : 'Test fit successfully removed as final program.';
+
+  res.json({
+      success: true,
+      favorited: testFit.favorited,
+      message: message
+  });
+
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/testFits/:testFitId/designFactors", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  const { testFitId } = req.params;
+  const { openCirculation, enclosedCirculation, lossFactor } = req.body;
+
+  // Validate input values
+  if (typeof openCirculation !== 'number' || openCirculation < 1 || openCirculation > 60) {
+    throw new ExpressError('Open circulation must be a number between 1 and 60', 400);
+  }
+
+  if (typeof enclosedCirculation !== 'number' || enclosedCirculation < 1 || enclosedCirculation > 60) {
+    throw new ExpressError('Enclosed circulation must be a number between 1 and 60', 400);
+  }
+
+  if (typeof lossFactor !== 'number' || lossFactor < 0 || lossFactor > 60) {
+    throw new ExpressError('Loss factor must be a number between 0 and 60', 400);
+  }
+
+  // Update design factors using the controller
+  const updatedTestFit = await testFitController.updateDesignFactors(
+    testFitId,
+    { openCirculation, enclosedCirculation, lossFactor }
+  );
+
+  if (!updatedTestFit) {
+    throw new ExpressError('Test fit not found', 404);
+  }
+
+  // Send success response with updated data
+  res.json({
+    success: true,
+    message: 'Design factors updated and areas recalculated successfully',
+    updatedDesignFactors: updatedTestFit.designFactors,
+    updatedTotals: updatedTestFit.totals,
+    updatedMetrics: updatedTestFit.metrics
+  });
+}));
+
+app.put("/user/projects/:projectId/scenarios/:scenarioId/testFits/:testFitId/adjustments", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, scenarioId, testFitId } = req.params;
+  const { individualAdjustments, otherAdjustments } = req.body;
+
+  // Validate request body structure
+  if (!individualAdjustments || !Array.isArray(individualAdjustments)) {
+    throw new ExpressError('Invalid individual adjustments array', 400);
+  }
+
+  if (!otherAdjustments || !Array.isArray(otherAdjustments)) {
+    throw new ExpressError('Invalid other adjustments array', 400);
+  }
+
+  // Validate individual adjustments structure
+  for (let i = 0; i < individualAdjustments.length; i++) {
+    const adjustment = individualAdjustments[i];
+    if (!adjustment.departmentId || !adjustment.spaceId || !adjustment.spaceType || 
+        !adjustment.assignmentType || typeof adjustment.adjustment !== "number" || 
+        typeof adjustment.finalQty !== "number") {
+      throw new ExpressError(`Invalid individual adjustment at index ${i}: missing required fields`, 400);
+    }
+    
+    if (!['workstation', 'office'].includes(adjustment.spaceType)) {
+      throw new ExpressError(`Invalid spaceType at index ${i}: must be 'workstation' or 'office'`, 400);
+    }
+    
+    if (!['assigned', 'shared'].includes(adjustment.assignmentType)) {
+      throw new ExpressError(`Invalid assignmentType at index ${i}: must be 'assigned' or 'shared'`, 400);
+    }
+    
+    if (adjustment.finalQty < 0) {
+      throw new ExpressError(`Invalid finalQty at index ${i}: cannot be negative`, 400);
+    }
+  }
+
+  // Validate other adjustments structure
+  for (let i = 0; i < otherAdjustments.length; i++) {
+    const adjustment = otherAdjustments[i];
+    if (!adjustment.spaceId || typeof adjustment.adjustment !== "number" || 
+        typeof adjustment.finalQty !== "number") {
+      throw new ExpressError(`Invalid other adjustment at index ${i}: missing required fields`, 400);
+    }
+    
+    if (adjustment.finalQty < 0) {
+      throw new ExpressError(`Invalid finalQty at index ${i}: cannot be negative`, 400);
+    }
+  }
+
+  // Apply the adjustments using the testFit controller
+  const updatedTestFit = await testFitController.applyTestFitAdjustments(
+    testFitId, 
+    individualAdjustments, 
+    otherAdjustments
+  );
+
+  if (!updatedTestFit) {
+    throw new ExpressError('Test fit not found', 404);
+  }
+
+  // Prepare response data
+  const results = {
+    individualSpaces: [],
+    otherSpaces: []
+  };
+
+  // Process individual space results
+  individualAdjustments.forEach(adj => {
+    results.individualSpaces.push({
+      departmentId: adj.departmentId,
+      spaceId: adj.spaceId,
+      spaceType: adj.spaceType,
+      assignmentType: adj.assignmentType,
+      adjustment: adj.adjustment,
+      finalQty: adj.finalQty
+    });
+  });
+
+  // Process other space results  
+  otherAdjustments.forEach(adj => {
+    results.otherSpaces.push({
+      spaceId: adj.spaceId,
+      adjustment: adj.adjustment,
+      finalQty: adj.finalQty
+    });
+  });
+
+  // Send success response
+  res.json({
+    success: true,
+    message: 'Test fit adjustments applied successfully',
+    results: results,
+    totalIndividualSpacesUpdated: individualAdjustments.length,
+    totalOtherSpacesUpdated: otherAdjustments.length,
+    updatedTotals: updatedTestFit.totals,
+    updatedMetrics: updatedTestFit.metrics
   });
 }));
 
@@ -7658,58 +8003,7 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/area/program", isLogged
   // console.log(workstations)
 
   // START Stuff for parsing workstation totals now that it's more complicated due to advanced assumptions
-  function combineWorkstations(workstations) {
-    const combinedWorkstations = {};
-  
-    const processSpaces = (spaces, type) => {
-      spaces.forEach(space => {
-        const id = space.object._id.toString();
-        if (!combinedWorkstations[id]) {
-          combinedWorkstations[id] = {
-            object: space.object,
-            assignedQty: 0,
-            sharedQty: 0,
-            totalQty: 0,
-          };
-        }
-        combinedWorkstations[id][type] += space.qty;
-        combinedWorkstations[id].totalQty += space.qty;
-      });
-    };
-  
-    processSpaces(workstations.assigned.spaces, 'assignedQty');
-    processSpaces(workstations.shared.spaces, 'sharedQty');
-  
-    return Object.values(combinedWorkstations);
-  }
-
-  function combineOffices(offices) {
-    const combinedOffices = {};
-  
-    const processSpaces = (spaces, type) => {
-      spaces.forEach(space => {
-        const id = space.object._id.toString();
-        if (!combinedOffices[id]) {
-          combinedOffices[id] = {
-            object: space.object,
-            assignedQty: 0,
-            sharedQty: 0,
-            totalQty: 0,
-          };
-        }
-        combinedOffices[id][type] += space.qty;
-        combinedOffices[id].totalQty += space.qty;
-      });
-    };
-  
-    processSpaces(offices.assigned.spaces, 'assignedQty');
-    processSpaces(offices.shared.spaces, 'sharedQty');
-  
-    return Object.values(combinedOffices);
-  }
-
-  const combinedWorkstations = combineWorkstations(workstations);
-  const combinedOffices = combineOffices(offices);
+  const { combinedWorkstations, combinedOffices } = area.combineWorkstationsAndOffices(workstations, offices);
 
   console.log("Combined Workstations:")
   console.log(combinedWorkstations)
@@ -12681,7 +12975,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/escalations/bulk
   }
   
   const { scenarioId } = req.params;
-  const { escalations, isTestFit } = req.body;
+  const { escalations } = req.body;
   
   console.log("BULK ESCALATIONS: ", escalations);
 
@@ -12746,20 +13040,11 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/escalations/bulk
 
   console.log("Made it to the flow funnel");
 
-  if (isTestFit) {
-    console.log("Test Fit Tracker")
-    if (scenario.flow === "Area") {
-      await area.calculateTestFitProgram(scenarioId);
-    } else {
-      await calculator.calcTestFitProgram(scenarioId);
-    }
+  // Run the appropriate calculation based on flow type
+  if (scenario.flow === "Area") {
+    await area.calculateProgram(scenarioId);
   } else {
-    // Run the appropriate calculation based on flow type
-    if (scenario.flow === "Area") {
-      await area.calculateProgram(scenarioId);
-    } else {
-      await calculator.calcProgramFromSeats(scenarioId);
-    }
+    await calculator.calcProgramFromSeats(scenarioId);
   }
 
   console.log("Made it to the end of bulk escalations");
@@ -18485,749 +18770,6 @@ app.post('/admin/interview/dataPoints', isLoggedIn, deviceUtils.checkDevice, isA
   res.redirect(`/admin/interview/dataPoints?highlight=${newDataPoint._id}`);
 }));
 
-// app.get('/admin/createDataPoints', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-  
-//   try {
-//     const dataPoints = [
-//         {
-//           "name": "flowType",
-//           "cleanName": "Flow Type",
-//           "description": "Is the program input headcount or target area?",
-//           "dataType": "enum",
-//           "enum": [
-//             "headcount",
-//             "area"
-//           ],
-//           "minConfidence": 1
-//         },
-//         {
-//           "name": "targetArea",
-//           "cleanName": "Targetarea",
-//           "description": "If they are creating a program scenario around a specific area, this is the area they are targeting",
-//           "dataType": "integer",
-//           "enum": [],
-//           "min": 1,
-//           "minConfidence": 1
-//         },
-//         {
-//           "name": "targetAreaType",
-//           "cleanName": "Target Area Type",
-//           "description": "Is the target area in usable or rentable?",
-//           "dataType": "enum",
-//           "enum": [
-//             "Usable",
-//             "Rentable"
-//           ],
-//           "minConfidence": 0.9
-//         },
-//         {
-//           "name": "targetAreaLossFactor",
-//           "cleanName": "Target Area Loss Factor",
-//           "description": "If they gave rentable, what was the loss factor",
-//           "dataType": "integer",
-//           "enum": [],
-//           "minConfidence": 1
-//         },
-//         {
-//           "name": "headcountLumpSum",
-//           "cleanName": "Headcount Sum",
-//           "description": "Do they want to breakout headcount by departments / roles",
-//           "dataType": "boolean",
-//           "enum": [],
-//           "minConfidence": 1
-//         },
-//         {
-//           "name": "departments",
-//           "cleanName": "Departments",
-//           "description": "Array of department/role groupings with headcount and space needs",
-//           "dataType": "array of objects",
-//           "enum": []
-//         },
-//         {
-//           "name": "calculateHeadcountGrowth",
-//           "cleanName": "Calculate Headcount Growth",
-//           "description": "Should we plan for headcount growth",
-//           "dataType": "boolean",
-//           "enum": [],
-//           "minConfidence": 1
-//         },
-//         {
-//           "name": "currentHeadcount",
-//           "cleanName": "Current Headcount",
-//           "description": "Current headcount if using a lump sum approach to headcount",
-//           "dataType": "integer",
-//           "enum": [],
-//           "minConfidence": 1
-//         },
-//         {
-//           "name": "headcountGrowth",
-//           "cleanName": "Headcount Growth",
-//           "description": "Additional people planned to the lump sum current headcount due to growth",
-//           "dataType": "integer",
-//           "enum": [],
-//           "minConfidence": 1
-//         },
-//         {
-//           "name": "totalHeadcount",
-//           "cleanName": "Total Headcount",
-//           "description": "Total headcount for the lump sum headcount (currentHeadcount + headcountGrowth)",
-//           "dataType": "integer",
-//           "enum": [],
-//           "minConfidence": 1
-//         },
-//         {
-//           "name": "isNewSpace",
-//           "cleanName": "Is This a New Space",
-//           "description": "Are you designing for a new space (TRUE) or staying in your current location (FALSE)?",
-//           "dataType": "boolean",
-//           "enum": [],
-//           "minConfidence": 0.9
-//         },
-//         {
-//           "name": "levelOfDisruption",
-//           "cleanName": "Level of Disruption",
-//           "description": "If it's existing space, how much disruption are they open to?",
-//           "dataType": "enum",
-//           "enum": [
-//             "low",
-//             "medium",
-//             "high"
-//           ]
-//         },
-//         {
-//           "name": "industryArchetypeConfidence",
-//           "cleanName": "Industry Archetype Confidence",
-//           "description": "Level of confidence for which industry archetype a user falls into { industry: confidence }",
-//           "dataType": "array of objects",
-//           "enum": []
-//         },
-//         {
-//           "name": "industryArchetype",
-//           "cleanName": "Industry Archetype",
-//           "description": "",
-//           "dataType": "enum",
-//           "enum": [
-//             "Technology & Software",
-//             "Legal",
-//             "Management Consulting",
-//             "Financial Services",
-//             "Accounting & Tax Services",
-//             "Healthcare & Life Sciences",
-//             "Creative & Media",
-//             "Manufacturing & Engineering",
-//             "Consumer Products",
-//             "Government / Public Sector",
-//             "Energy / Utilies",
-//             "General Corporate"
-//           ],
-//           "minConfidence": 0.8
-//         },
-//         {
-//           "name": "workStyleArchetypeConfidence",
-//           "cleanName": "Work Style Archetype Confidence",
-//           "description": "Level of confidence for which culture/work style archetype a user falls into { workStyle: confidence }",
-//           "dataType": "array of objects",
-//           "enum": []
-//         },
-//         {
-//           "name": "workStyleArchetype",
-//           "cleanName": "Work Style Archetype",
-//           "description": "Hold for Work Style Archetype description",
-//           "dataType": "enum",
-//           "enum": [
-//             "Innovation Lab",
-//             "Client-Centric Professional",
-//             "Collaboration Hub",
-//             "Deep Work Haven",
-//             "Hybrid-First Modern",
-//             "Traditional Hierarchy"
-//           ]
-//         },
-//         {
-//           "name": "levelOfInternalMobility",
-//           "cleanName": "Level of Internal Mobility",
-//           "description": "Hold for Level of Internal Mobility description",
-//           "dataType": "enum",
-//           "enum": [
-//             "none",
-//             "medium", 
-//             "high"
-//           ]
-//         },
-//         {
-//           "name": "desireOpenCollab",
-//           "cleanName": "Desire Open Collab",
-//           "description": "Hold for Desire Open Collab description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "desireProjectSpace",
-//           "cleanName": "Desire Project Space",
-//           "description": "Hold for Desire Project Space description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "desireClientSpace",
-//           "cleanName": "Desire Client Space",
-//           "description": "Hold for Desire Client Space description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "isNewPolicy",
-//           "cleanName": "Is a New Policy",
-//           "description": "Policy less than 6 months old",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "inOfficePolicy",
-//           "cleanName": "In-Office Policy",
-//           "description": "What is the policy?",
-//           "dataType": "enum",
-//           "enum": [
-//             "fullTimeInOffice",
-//             "fullEmployeeChoice",
-//             "minDays",
-//             "specificDaysAndMinDays",
-//             "specificDaysOnly"
-//           ]
-//         },
-//         {
-//           "name": "inOfficePolicyBucket",
-//           "cleanName": "In-Office Policy Bucket",
-//           "description": "3 Buckets of hybrid policy. Used to make some workpoint coverage adjustments and program notes.",
-//           "dataType": "enum",
-//           "enum": [
-//             "traditional",
-//             "lightHybrid",
-//             "virtualFirst"
-//           ]
-//         },
-//         {
-//           "name": "showUpCalculationMethod",
-//           "cleanName": "Show Up Calculation Method",
-//           "description": "",
-//           "dataType": "enum",
-//           "enum": [
-//             "fullyAssigned",
-//             "peak",
-//             "betaDistribution",
-//             "employeeSegmentation",
-//             "manual"
-//           ]
-//         },
-//         {
-//           "name": "policyVariation",
-//           "cleanName": "Policy Variation",
-//           "description": "If using some type of peak calculation",
-//           "dataType": "enum",
-//           "enum": [
-//             "overallPeak",
-//             "dotwPeak",
-//             "none"
-//           ]
-//         },
-//         {
-//           "name": "avgShowUp",
-//           "cleanName": "Average Show-Up Rate",
-//           "description": "Used to calculate planning show up rate when using beta distribution",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "sdShowUp",
-//           "cleanName": "Standard Deviation of Show-Up Rate",
-//           "description": "Used to calculate planning show up rate when using beta distribution",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "riskThreshold",
-//           "cleanName": "Risk Threshold",
-//           "description": "Used to calculate planning show up rate when using beta distribution",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "knowsSdAndRisk",
-//           "cleanName": "Knows Standard Deviation and Risk Threshold",
-//           "description": "Helper variable used to help the user out with SD and risk threshold if using beta distribution and all they know is average show-up",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "hasSeasonalPattern",
-//           "cleanName": "Has Seasonal Pattern",
-//           "description": "If attendance is dictated by seasonal spikes",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "hasAllHandsEvents",
-//           "cleanName": "Has All-Hands Events",
-//           "description": "They plan to have events with the entire population",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksOverallInclude",
-//           "cleanName": "Whether to include overall peak planning",
-//           "description": "Hold for Whether to include overall peak planning description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksOverallValue",
-//           "cleanName": "Overall peak occupancy percentage",
-//           "description": "Hold for Overall peak occupancy percentage description",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksMondayInclude",
-//           "cleanName": "Whether to include Monday in peak planning",
-//           "description": "Hold for Whether to include Monday in peak planning description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksMondayValue",
-//           "cleanName": "Monday peak occupancy percentage",
-//           "description": "Hold for Monday peak occupancy percentage description",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksTuesdayInclude",
-//           "cleanName": "Whether to include Tuesday in peak planning",
-//           "description": "Hold for Whether to include Tuesday in peak planning description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksTuesdayValue",
-//           "cleanName": "Tuesday peak occupancy percentage",
-//           "description": "Hold for Tuesday peak occupancy percentage description",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksWednesdayInclude",
-//           "cleanName": "Whether to include Wednesday in peak planning",
-//           "description": "Hold for Whether to include Wednesday in peak planning description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksWednesdayValue",
-//           "cleanName": "Wednesday peak occupancy percentage",
-//           "description": "Hold for Wednesday peak occupancy percentage description",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksThursdayInclude",
-//           "cleanName": "Whether to include Thursday in peak planning",
-//           "description": "Hold for Thursday peak occupancy percentage description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksThursdayValue",
-//           "cleanName": "Thursday peak occupancy percentage",
-//           "description": "Hold for Thursday peak occupancy percentage description",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksFridayInclude",
-//           "cleanName": "Whether to include Friday in peak planning",
-//           "description": "Hold for Whether to include Friday in peak planning description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "peaksFridayValue",
-//           "cleanName": "Friday peak occupancy percentage",
-//           "description": "Hold for Friday peak occupancy percentage description",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "wfhPreferenceZeroDays",
-//           "cleanName": "Work From Home Preference - Zero Days",
-//           "description": "Percent of employees who prefer not to work from home at all",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "wfhPreferenceOneDay",
-//           "cleanName": "Work From Home Preference - One Day",
-//           "description": "Percent of employees who prefer to work from home one day per week",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "wfhPreferenceTwoDays",
-//           "cleanName": "Work From Home Preference - Two Days",
-//           "description": "Percent of employees who prefer to work from home two days per week",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "wfhPreferenceThreeDays",
-//           "cleanName": "Work From Home Preference - Three Days",
-//           "description": "Percent of employees who prefer to work from home three days per week",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "wfhPreferenceFourDays",
-//           "cleanName": "Work From Home Preference - Four Days",
-//           "description": "Percent of employees who prefer to work from home four days per week",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "wfhPreferenceFiveDays",
-//           "cleanName": "Work From Home Preference - Five Days",
-//           "description": "Percent of employees who prefer to work from home five days per week",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "usesShifts",
-//           "cleanName": "Uses Shifts",
-//           "description": "If using employee segmentation and policy has a shifted structure",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shiftCount",
-//           "cleanName": "Number of Shifts",
-//           "description": "Number of different shifts/groups",
-//           "dataType": "integer",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift1Portion",
-//           "cleanName": "Shift 1 Portion",
-//           "description": "Percentage of employees in first shift",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift1Monday",
-//           "cleanName": "Shift 1 Monday",
-//           "description": "First shift works Mondays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift1Tuesday",
-//           "cleanName": "Shift 1 Tuesday",
-//           "description": "First shift works Tuesdays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift1Wednesday",
-//           "cleanName": "Shift 1 Wednesday",
-//           "description": "First shift works Wednesdays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift1Thursday",
-//           "cleanName": "Shift 1 Thursday",
-//           "description": "First shift works Thursdays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift1Friday",
-//           "cleanName": "Shift 1 Friday",
-//           "description": "First shift works Fridays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift2Portion",
-//           "cleanName": "Shift 2 Portion",
-//           "description": "Percentage of employees in second shift",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift2Monday",
-//           "cleanName": "Shift 2 Monday",
-//           "description": "Second shift works Mondays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift2Tuesday",
-//           "cleanName": "Shift 2 Tuesday",
-//           "description": "Second shift works Tuesdays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift2Wednesday",
-//           "cleanName": "Shift 2 Wednesday",
-//           "description": "Second shift works Wednesdays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift2Thursday",
-//           "cleanName": "Shift 2 Thursday",
-//           "description": "Second shift works Thursdays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift2Friday",
-//           "cleanName": "Shift 2 Friday",
-//           "description": "Second shift works Fridays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift3Portion",
-//           "cleanName": "Shift 3 Portion",
-//           "description": "Percentage of employees in third shift",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift3Monday",
-//           "cleanName": "Shift 3 Monday",
-//           "description": "Third shift works Mondays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift3Tuesday",
-//           "cleanName": "Shift 3 Tuesday",
-//           "description": "Third shift works Tuesdays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift3Wednesday",
-//           "cleanName": "Shift 3 Wednesday",
-//           "description": "Third shift works Wednesdays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift3Thursday",
-//           "cleanName": "Shift 3 Thursday",
-//           "description": "Third shift works Thursdays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "shift3Friday",
-//           "cleanName": "Shift 3 Friday",
-//           "description": "Third shift works Fridays",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "compliance",
-//           "cleanName": "Compliance",
-//           "description": "Hold for Compliance description",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "minDays",
-//           "cleanName": "Minimum Days",
-//           "description": "Hold for Minimum Days description",
-//           "dataType": "integer",
-//           "enum": []
-//         },
-//         {
-//           "name": "planningShowUpRate",
-//           "cleanName": "Planning Show-Up Rate",
-//           "description": "Hold for Planning Show-Up Rate description",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "planningShowUpRateConfirmed",
-//           "cleanName": "Planning Show-Up Rate Confirmed",
-//           "description": "Hold for Planning Show-Up Rate Confirmed description",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "teamDistribution",
-//           "cleanName": "Team Distribution",
-//           "description": "Low: Co-located team (everyone in this office)\r\nMedium: Moderately distributed (some remote team members or other offices)\r\nHigh: Highly distributed (significant portion of collaboration is with people not in this office)",
-//           "dataType": "enum",
-//           "enum": [
-//             "low",
-//             "medium",
-//             "high"
-//           ]
-//         },
-//         {
-//           "name": "soloCallsCommon",
-//           "cleanName": "Solo Calls Are Common",
-//           "description": "Is it common for people to take a call where they're the only one in the office on the call?",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "seatingGateCheckComplete",
-//           "cleanName": "Seating Gate Check Complete",
-//           "description": "Check if they're open to desk sharing / on the same page about options",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "isOpenToSharing",
-//           "cleanName": "Is Open to Sharing",
-//           "description": "Whether the company is open to desk sharing/hot-desking arrangements instead of assigned seating",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "isPartiallyAssigned",
-//           "cleanName": "Is Partially Assigned",
-//           "description": "Whether only a portion of employees get assigned seats while others share workstations",
-//           "dataType": "boolean",
-//           "enum": []
-//         },
-//         {
-//           "name": "overallDsrTarget",
-//           "cleanName": "Overall DSR Target",
-//           "description": "The overall desk sharing ratio target. The sharing ratio is the ratio of people to individual seats (workstations and offices). A 1:1 sharing ratio would be an equal number of people to individual seats. It is people to seats. Express the sharing ratio as a decimal number when needed. It is never below 1 and seldom above 2 or 3. Never go above 5.",
-//           "dataType": "number",
-//           "enum": []
-//         },
-//         {
-//           "name": "percentAssigned",
-//           "cleanName": "Percent Assigned",
-//           "description": "What percentage of the total employee population should have assigned/dedicated seats",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "assignedPercentEnclosed",
-//           "cleanName": "Assigned Percent Enclosed",
-//           "description": "What percentage of assigned individual seats should be private offices (vs open workstations)",
-//           "dataType": "percent",
-//           "enum": []
-//         },
-//         {
-//           "name": "sharedPercentEnclosed",
-//           "cleanName": "Shared Percent Enclosed",
-//           "description": "What percentage of shared individual seats should be private offices (vs open workstations)",
-//           "dataType": "percent",
-//           "enum": []
-//         }
-//       ];
-
-//     for (const point of dataPoints) {
-//       try {
-//         const dataPoint = new DataPoint({
-//           name: point.name,
-//           cleanName: point.cleanName,
-//           description: point.description,
-//           dataType: point.dataType,
-//           enum: point.enum,
-//           minConfidence: point.minConfidence || 0
-//         })
-
-//         await dataPoint.save();
-//         console.log(`Data point created: ${point.name}`);
-//       } catch (error) {
-//         console.error('Error creating data point:', error);
-//       }
-//     }
-
-//     res.send(`Successfully created ${dataPoints.length} data points!`);
-//   } catch (error) {
-//     console.error('Error in admin script:', error);
-//     res.status(500).send('Error creating data points: ' + error.message);
-//   }
-
-// }))
-
-// app.get('/admin/createQuestions', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-  
-//   try {
-//     const path = require('path');
-//     const filePath = path.join(__dirname, 'excelImports', 'questionsForImport.xlsx');
-    
-//     // Check if file exists
-//     const fs = require('fs');
-//     if (!fs.existsSync(filePath)) {
-//       return res.status(404).send('Excel file not found at: ' + filePath);
-//     }
-
-//     // Read the Excel file
-//     const workbook = XLSX.readFile(filePath);
-//     const sheetName = workbook.SheetNames[0]; // Use first sheet
-//     const worksheet = workbook.Sheets[sheetName];
-    
-//     // Convert to JSON
-//     const questionsData = XLSX.utils.sheet_to_json(worksheet);
-    
-//     if (!questionsData || questionsData.length === 0) {
-//       return res.status(400).send('No data found in Excel file');
-//     }
-
-//     let createdCount = 0;
-//     let errorCount = 0;
-
-//     for (const questionData of questionsData) {
-//       try {
-//         // Create new question based on your Question schema
-//         const question = new Question({
-//           phase: questionData.phase || 1,
-//           displayOrder: questionData.displayOrder || 0,
-//           questionText: questionData.questionText,
-//           specialtyPrompt: questionData.specialtyPrompt || '',
-//           whyWeAsk: questionData.whyWeAsk || '',
-//           helpIfUserIsStuck: questionData.helpIfUserIsStuck || '',
-//           // Default values for other schema fields
-//           parentQuestion: null,
-//           dataPoints: [],
-//           displayLogic: {
-//             conditionalType: 'and',
-//             conditions: []
-//           },
-//           responses: [],
-//           hasMultipleUserResponses: false
-//         });
-
-//         await question.save();
-//         console.log(`Question created: ${question.questionText || 'Untitled'}`);
-//         createdCount++;
-//       } catch (error) {
-//         console.error('Error creating question:', error);
-//         console.error('Question data:', questionData);
-//         errorCount++;
-//       }
-//     }
-
-//     res.send(`Successfully processed ${questionsData.length} questions. Created: ${createdCount}, Errors: ${errorCount}`);
-    
-//   } catch (error) {
-//     console.error('Error in admin script:', error);
-//     res.status(500).send('Error creating questions from Excel: ' + error.message);
-//   }
-
-// }));
-
 app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
 
   res.render("interview/chats");
@@ -19380,7 +18922,64 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
     res.json({ text: assembledResponse });
 }));
 
+///////////////////////////
+// New Project Details Routes
+app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
 
+  if (!scenario) {
+    return res.status(404).json({ error: 'Scenario not found' });
+  }
+
+  const flow = scenario.flow;
+
+  let programHelper;
+  let workstations;
+  let offices;
+  let combinedWorkstations;
+  let combinedOffices;
+  let designAssumptions = {};
+
+  if (flow === "Headcount") {
+    const spacesWithQty = scenario.spaces.filter((space) => {
+      return space.finalQty > 0 && space.onByDefault === true;
+    });
+
+    workstations = scenario.workstations || [];
+    offices = scenario.offices || [];
+
+    programHelper = programFunctions.organizeSpaces(spacesWithQty);
+  } else {
+    const turnedOnSpaces = scenario.spaces.filter(space => space.onByDefault === true);
+    programHelper = area.organizeSpaces(turnedOnSpaces);
+    
+    ({ workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId));
+    ({ combinedWorkstations, combinedOffices } = area.combineWorkstationsAndOffices(workstations, offices));
+    
+    // Get design assumptions for area calculations
+    // Adjust these property names based on your actual scenario schema
+    designAssumptions = {
+      openCirculation: scenario.designAssumptions?.openCirculation || 0,
+      enclosedCirculation: scenario.designAssumptions?.enclosedCirculation || 0,
+      lossFactor: scenario.designAssumptions?.lossFactor || 0
+    };
+  }
+
+  const project = await projects.findProjectByScenarioId(scenarioId);
+   
+  res.json({ 
+    scenarioName: scenario.name,
+    unitOfMeasurement: project.unitOfMeasurement,
+    flow,
+    programHelper, 
+    workstations, 
+    offices, 
+    combinedWorkstations, 
+    combinedOffices,
+    ...designAssumptions
+  });
+}));
 /////////////////////////////
 
 app.get('/admin/bugLogs', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {

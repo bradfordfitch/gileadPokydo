@@ -1,26 +1,238 @@
 <% layout('layouts/boilerplate') %>
 
 <div 
-  id="data" 
-  style="display: none;" 
-  flow="<%= flow %>"
-  scenario-id="<%= scenarioId %>"
-  project-id="<%= projectId %>"></div>
+    id="data" 
+    style="display: none;" 
+    flow="<%= flow %>"
+    scenario-id="<%= scenarioId %>"
+    project-id="<%= projectId %>"
+    test-fit-id="<%= testFitId %>"
+    final-program-status="<%= favorited %>"
+    unit-of-measurement="<%= unitOfMeasurement %>"
+    short-generic-unit-of-measurement="<%= shortGenericUnitOfMeasurement %>"
+    short-net-unit-of-measurement="<%= shortNetUnitOfMeasurement %>"
+    short-usable-unit-of-measurement="<%= shortUsableUnitOfMeasurement %>"
+    short-rentable-unit-of-measurement="<%= shortRentableUnitOfMeasurement %>"
+  ></div>
 
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
 <div class="mx-0 mx-lg-3">
     <div class="col-12 col-lg-10 offset-lg-1">
         <div class="d-flex justify-content-between align-items-center">
-            <h1><a class="me-3" id="backButton" href=""><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Test Fit Tracker</h1>
-            <a class="btn btn-success viewProgram" href="">View Program</a>
+            <h1><a class="me-3" id="backButton" href="/user/projects/<%= projectId %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Test Fit: <%= testFitName %></h1>
+            
+            <span>
+                <button class="btn btn-outline-secondary" id="notesButton">Notes</button>
+                <button class="btn <%= favorited ? 'btn-primary' : 'btn-outline-primary' %>" id="finalProgramButton"><%= favorited ? "Final Program" : "Set as Final Program" %></button>
+            </span>
+            
         </div>
         
         <h5>Track and manage test fit quantity adjustments</h5>
         <hr>
-        <p class="halfP"><span class="fw-bold">Note:</span> All quantity adjustments will be automatically saved as changes are made. While quantity adjustments are reflected in your program, we do not overwrite the original programmed quantity for a space, so if you change your mind on a quantity adjustment, you can always revert back to the original quantity.</p>
+        <p class="halfP"><span class="fw-bold">Note:</span> All quantity adjustments will be automatically saved as changes are made. Adjustments modify the final quantity while preserving the original programmed quantity for reference.</p>
         <hr>
-    </div>  
+        
+        <!-- Totals/Metrics Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-light">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0 fw-bold">Summary</h6>
+                            <span>
+                                <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#adjustDesignFactorsModal">
+                                    <i class="bi bi-sliders2"></i> Adjust Design Factors
+                                </button>
+                                <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#metricsDetail" aria-expanded="false" aria-controls="metricsDetail">
+                                    <i class="bi bi-bar-chart-line me-1"></i> View All Metrics
+                                </button>
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="card-body py-3">
+                        <!-- Key Totals Row -->
+                        <div class="row text-center">
+                            <div class="col-4">
+                                <div class="h4 mb-1 fw-bold" id="total-headcount"><%= totals.headcount.toLocaleString("en-US") || 0 %></div>
+                                <div class="small text-muted">Total Headcount</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="h4 mb-1 fw-bold" id="total-individual-seats"><%= (totals.individualSeats.workstations.total + totals.individualSeats.offices.total).toLocaleString("en-US") || 0 %></div>
+                                <div class="small text-muted">Individual Seats</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="h4 mb-1 fw-bold" id="total-collab-seats"><%= totals.collaboration.seats.total.toLocaleString("en-US") || 0 %></div>
+                                <div class="small text-muted">Collaboration Seats</div>
+                            </div>
+                        </div>
+
+                        <hr>
+                        
+                        <!-- Area Breakdown Row -->
+                        <div class="row text-center">
+                            <div class="col-4">
+                                <div class="h4 mb-1" id="total-area-net"><%= Math.round(totals.area.net).toLocaleString("en-US") || 0 %></div>
+                                <div class="small text-muted"><%= unitOfMeasurement === "Square Feet" ? "Net Square Feet" : "Net Square Meters" %></div>
+                            </div>
+                            <div class="col-4">
+                                <div class="h4 mb-1" id="total-area-usable"><%= Math.round(totals.area.usable).toLocaleString("en-US") || 0 %></div>
+                                <div class="small text-muted"><%= unitOfMeasurement === "Square Feet" ? "Usable Square Feet" : "Usable Square Meters" %></div>
+                            </div>
+                            <div class="col-4">
+                                <div class="h4 mb-1" id="total-area-rentable-detail"><%= Math.round(totals.area.rentable).toLocaleString("en-US") || 0 %></div>
+                                <div class="small text-muted"><%= unitOfMeasurement === "Square Feet" ? "Rentable Square Feet" : "Rentable Square Meters" %></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Detailed Metrics Collapse -->
+                    <div class="collapse" id="metricsDetail">
+                        <div class="card-footer bg-light border-top pb-3">
+                            <div class="metrics-container" style="max-height: 250px; overflow-y: auto;">
+                                
+                                <!-- Detailed Seat Breakdown -->
+                                <div class="row mb-4">
+                                    <div class="col-md-6">
+                                        <h6 class="fw-bold mb-0">Individual Seats Breakdown</h6>
+                                        <hr class="mt-1 mb-3">
+                                        <div class="row small">
+                                            <div class="col-6">
+                                                <div class="mb-2 border-left ps-1">
+                                                    <span class="fw-medium">Workstations:</span>
+                                                    <div>
+                                                        <div>Assigned: <span id="workstations-assigned" class="fw-bold"><%= totals.individualSeats.workstations.assigned.toLocaleString("en-US") || 0 %></span></div>
+                                                        <div>Shared: <span id="workstations-shared" class="fw-bold"><%= totals.individualSeats.workstations.shared.toLocaleString("en-US") || 0 %></span></div>
+                                                        <div class="text-muted">Total: <span id="workstations-total" class="fw-bold"><%= totals.individualSeats.workstations.total.toLocaleString("en-US") || 0 %></span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-6">
+                                                <div class="mb-2 border-left ps-1">
+                                                    <span class="fw-medium">Offices:</span>
+                                                    <div>
+                                                        <div>Assigned: <span id="offices-assigned" class="fw-bold"><%= totals.individualSeats.offices.assigned.toLocaleString("en-US") || 0 %></span></div>
+                                                        <div>Shared: <span id="offices-shared" class="fw-bold"><%= totals.individualSeats.offices.shared.toLocaleString("en-US") || 0 %></span></div>
+                                                        <div class="text-muted">Total: <span id="offices-total" class="fw-bold"><%= totals.individualSeats.offices.total.toLocaleString("en-US") || 0 %></span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="col-md-6">
+                                        <h6 class="fw-bold mb-0">Collaboration Breakdown</h6>
+                                        <hr class="mt-1 mb-3">
+                                        <div class="row small">
+                                            <div class="col-6">
+                                                <div class="mb-2 border-left ps-1">
+                                                    <span class="fw-medium">Seats:</span>
+                                                    <div>
+                                                        <div>Enclosed: <span id="collab-seats-enclosed" class="fw-bold"><%= totals.collaboration.seats.enclosed.toLocaleString("en-US") || 0 %></span></div>
+                                                        <div>Open: <span id="collab-seats-open" class="fw-bold"><%= totals.collaboration.seats.open.toLocaleString("en-US") || 0 %></span></div>
+                                                        <div class="text-muted">Total: <span id="collab-seats-total-detail" class="fw-bold"><%= totals.collaboration.seats.total.toLocaleString("en-US") || 0 %></span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-6">
+                                                <div class="mb-2 border-left ps-1">
+                                                    <span class="fw-medium">Settings:</span>
+                                                    <div>
+                                                        <div>Enclosed: <span id="collab-settings-enclosed" class="fw-bold"><%= totals.collaboration.settings.enclosed.toLocaleString("en-US") || 0 %></span></div>
+                                                        <div>Open: <span id="collab-settings-open" class="fw-bold"><%= totals.collaboration.settings.open.toLocaleString("en-US") || 0 %></span></div>
+                                                        <div class="text-muted">Total: <span id="collab-settings-total" class="fw-bold"><%= totals.collaboration.settings.total.toLocaleString("en-US") || 0 %></span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- KPIs Section -->
+                                <div class="row">
+                                    <div class="col-12">
+                                        <h6 class="fw-bold">Key Performance Indicators</h6>
+                                        <hr class="mt-1 mb-3">
+                                        <div class="row small">
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card bg-light h-100">
+                                                    <div class="card-body p-3">
+                                                        <div class="fw-medium">Sharing Ratios</div>
+                                                        <p class="oneThirdP">People to individual seats </p>
+                                                        <div>Overall: <span id="kpi-sharing-ratio" class="fw-bold"><%= (metrics.kpis.sharingRatio || 0).toFixed(2) %> : 1.00</span></div>
+                                                        <div>Sharing Pop: <span id="kpi-sharing-ratio-pop" class="fw-bold"><%= (metrics.kpis.sharingRatioForSharingPop || 0).toFixed(2) %> : 1.00</span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card bg-light h-100">
+                                                    <div class="card-body p-3">
+                                                        <div class="fw-medium">Collaboration Ratios</div>
+                                                        <p class="oneThirdP">Collaboration seats to individual seats </p>
+                                                        <div>All Collab: <span id="kpi-collaboration-ratio" class="fw-bold"><%= (metrics.kpis.collaborationRatio || 0).toFixed(2) %> : 1.00</span></div>
+                                                        <div>Enclosed: <span id="kpi-enclosed-collab-ratio" class="fw-bold"><%= (metrics.kpis.enclosedCollaborationRatio || 0).toFixed(2) %> : 1.00</span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card bg-light h-100">
+                                                    <div class="card-body p-3">
+                                                        <div class="fw-medium"><%= shortGenericUnitOfMeasurement %> per Person</div>
+                                                        <p class="oneThirdP"></p>
+                                                        <div>Net: <span id="kpi-sf-per-person-net" class="fw-bold"><%= Math.round(metrics.kpis.sfPerPerson.net || 0) %> <%= shortNetUnitOfMeasurement %> / Person</span></div>
+                                                        <div>Usable: <span id="kpi-sf-per-person-usable" class="fw-bold"><%= Math.round(metrics.kpis.sfPerPerson.usable || 0) %> <%= shortUsableUnitOfMeasurement %> / Person</span></div>
+                                                        <div>Rentable: <span id="kpi-sf-per-person-rentable" class="fw-bold"><%= Math.round(metrics.kpis.sfPerPerson.rentable || 0) %> <%= shortRentableUnitOfMeasurement %> / Person</span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="row small">
+                                            <div class="col-md-4">
+                                                <div class="card bg-light h-100">
+                                                    <div class="card-body p-3">
+                                                        <div class="fw-medium"><%= shortGenericUnitOfMeasurement %> per Seat</div>
+                                                        <p class="oneThirdP">Seats are individual seats only</p>
+                                                        <div>Net: <span id="kpi-sf-per-seat-net" class="fw-bold"><%= Math.round(metrics.kpis.sfPerSeat.net || 0) %> <%= shortNetUnitOfMeasurement %> / Seat</span></div>
+                                                        <div>Usable: <span id="kpi-sf-per-seat-usable" class="fw-bold"><%= Math.round(metrics.kpis.sfPerSeat.usable || 0) %> <%= shortUsableUnitOfMeasurement %> / Seat</span></div>
+                                                        <div>Rentable: <span id="kpi-sf-per-seat-rentable" class="fw-bold"><%= Math.round(metrics.kpis.sfPerSeat.rentable || 0) %> <%= shortRentableUnitOfMeasurement %> / Seat</span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="card bg-light h-100">
+                                                    <div class="card-body p-3">
+                                                        <div class="fw-medium">Area Variance</div>
+                                                        <p class="oneThirdP">Variance from original program?</p>
+                                                        <div>Net: <span id="area-variance-net" class="fw-bold text-<%= (metrics.areaVariance.net || 0) >= 0 ? 'success' : 'danger' %>"><%= (metrics.areaVariance.net || 0) >= 0 ? '+' : '' %><%= Math.round(metrics.areaVariance.net || 0) %> <%= shortNetUnitOfMeasurement %></span></div>
+                                                        <div>Usable: <span id="area-variance-usable" class="fw-bold text-<%= (metrics.areaVariance.usable || 0) >= 0 ? 'success' : 'danger' %>"><%= (metrics.areaVariance.usable || 0) >= 0 ? '+' : '' %><%= Math.round(metrics.areaVariance.usable || 0) %> <%= shortUsableUnitOfMeasurement %></span></div>
+                                                        <div>Rentable: <span id="area-variance-rentable" class="fw-bold text-<%= (metrics.areaVariance.rentable || 0) >= 0 ? 'success' : 'danger' %>"><%= (metrics.areaVariance.rentable || 0) >= 0 ? '+' : '' %><%= Math.round(metrics.areaVariance.rentable || 0) %> <%= shortRentableUnitOfMeasurement %></span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="card bg-light h-100">
+                                                    <div class="card-body p-3">
+                                                        <div class="fw-medium">Status</div>
+                                                        <p class="oneThirdP"></p>
+                                                        <div>Fit Status: <span id="fit-status" class="badge bg-<%= (metrics.fitStatus === 'optimal') ? 'primary' : (metrics.fitStatus === 'over') ? 'success' : 'danger' %>"><%= (metrics.fitStatus || 'optimal').charAt(0).toUpperCase() + (metrics.fitStatus || 'optimal').slice(1) %></span></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+    </div>
     
     <!-- Add wrapper div around both headers -->
     <div id="headerWrapper" class="header-wrapper">
@@ -29,14 +241,14 @@
                 <div class="col-4 col-lg-4 offset-lg-1"></div>
                 <div class="col-lg-2 col text-center">Programmed Qty</div>
                 <div class="col-lg-2 col text-center">Actual Qty</div>
-                <div class="col-lg-2 col text-center">Delta (+/-)</div>
+                <div class="col-lg-2 col text-center">Adjustment (+/-)</div>
             </div>
             
             <div class="row" id="columnSubHeaders">
                 <div class="col-4 col-lg-4 offset-lg-1"></div>
-                <div class="col-lg-2 col text-center oneThirdP">Quantity from program assumptions</div>
-                <div class="col-lg-2 col text-center oneThirdP">Actual quantity in your test fit</div>
-                <div class="col-lg-2 col text-center oneThirdP">Difference b/w program and actual</div>
+                <div class="col-lg-2 col text-center oneThirdP">Base quantity from program</div>
+                <div class="col-lg-2 col text-center oneThirdP">Current quantity in test fit</div>
+                <div class="col-lg-2 col text-center oneThirdP">Manual adjustment applied</div>
             </div>
         </div>
     </div>
@@ -56,276 +268,162 @@
             <div class="col-lg-2 col text-center"></div>
 
             <div class="collapse show mt-2" id="IndividualSection">
-                <% for (let deptName in departmentsData) { %>
-                    <% let dept = departmentsData[deptName]; %>
-                    <% let roleNames = Object.keys(dept.roles); %>
-                    
+                <% individualSpaces.forEach(deptSpace => { %>
                     <!-- Department Header -->
                     <div class="row">
                         <div class="col-4 col-lg-4 offset-lg-1">
-                            <strong><%= deptName %></strong>
+                            <strong><%= deptSpace.departmentName %></strong>
+                            <% if (deptSpace.roleName !== 'All Roles' && deptSpace.roleName !== 'No Role') { %>
+                                <i class="bi bi-arrow-right"></i><span class="fw-medium text-decoration-underline ms-1"><%= deptSpace.roleName %></span>
+                            <% } %>
                         </div>
                         <div class="col-lg-2 col text-center"></div>
                         <div class="col-lg-2 col text-center"></div>
                         <div class="col-lg-2 col text-center"></div>
                     </div>
                     
-                    <!-- Department content with vertical line -->
+                    <!-- Department content -->
                     <div class="department-group">
-                        <% roleNames.forEach((roleName, roleIndex) => { %>
-                            <% let role = dept.roles[roleName]; %>
-                            
-                            <!-- Role Header (only show if more than one role) -->
-                            <% if (roleNames.length > 1) { %>
-                                <div class="row">
-                                    <div class="col-4 col-lg-4 offset-lg-1">
-                                        <div class="role-name fw-medium text-decoration-underline"><%= roleName %></div>
+                        <!-- Workstations -->
+                        <% deptSpace.workstations.forEach(ws => { %>
+                            <div class="row">
+                                <div class="col-4 col-lg-4 offset-lg-1">
+                                    <div class="space-item">
+                                        <%= ws.name %> (<%= ws.assignmentType === 'assigned' ? 'Assigned' : 'Shared' %>)
                                     </div>
-                                    <div class="col-lg-2 col text-center"></div>
-                                    <div class="col-lg-2 col text-center"></div>
-                                    <div class="col-lg-2 col text-center"></div>
                                 </div>
-                            <% } %>
-                            
-                            <!-- Workstations -->
-                            <% role.workstations.forEach((wks) => { %>
-                                <% if (wks.assignedQty > 0) { %>
-                                    <div class="row">
-                                        <div class="col-4 col-lg-4 offset-lg-1">
-                                            <div class="space-item">
-                                                <%= wks.name %> (Assigned)
-                                            </div>
-                                        </div>
-                                        <div class="col-lg-2 col text-center initialQty" 
-                                            department-id="<%= role.id %>" 
-                                            space-id="<%= wks.id %>" 
+                                <div class="col-lg-2 col text-center baseQty" 
+                                    department-id="<%= deptSpace.departmentId %>" 
+                                    space-id="<%= ws.spaceId %>" 
+                                    space-type="workstation" 
+                                    assignment-type="<%= ws.assignmentType %>"><%= ws.baseQty %></div>
+                                <div class="col-lg-2 col text-center">
+                                    <div class="number-input-container">
+                                        <button class="circular-btn individual-space-btn" type="button" 
+                                                department-id="<%= deptSpace.departmentId %>" 
+                                                space-id="<%= ws.spaceId %>" 
+                                                space-type="workstation" 
+                                                assignment-type="<%= ws.assignmentType %>" 
+                                                data-field="finalQty" 
+                                                data-action="decrease">−</button>
+                                        <input type="number" class="number-input individual-space-input" 
+                                            value="<%= ws.finalQty %>" 
+                                            min="0" step="1" 
+                                            department-id="<%= deptSpace.departmentId %>" 
+                                            space-id="<%= ws.spaceId %>" 
                                             space-type="workstation" 
-                                            assignment-type="assigned"><%= wks.assignedQty %></div>
-                                        <div class="col-lg-2 col text-center">
-                                            <div class="number-input-container">
-                                                <button class="circular-btn" type="button" 
-                                                        department-id="<%= role.id %>" 
-                                                        space-id="<%= wks.id %>" 
-                                                        space-type="workstation" 
-                                                        assignment-type="assigned" 
-                                                        data-field="finalQty" 
-                                                        data-action="decrease">−</button>
-                                                <input type="number" class="number-input" 
-                                                    value="<%= wks.assignedQty %>" 
-                                                    min="0" step="1" 
-                                                    department-id="<%= role.id %>" 
-                                                    space-id="<%= wks.id %>" 
-                                                    space-type="workstation" 
-                                                    assignment-type="assigned" 
-                                                    data-field="finalQty">
-                                                <button class="circular-btn" type="button" 
-                                                        department-id="<%= role.id %>" 
-                                                        space-id="<%= wks.id %>" 
-                                                        space-type="workstation" 
-                                                        assignment-type="assigned" 
-                                                        data-field="finalQty" 
-                                                        data-action="increase">+</button>
-                                            </div>
-                                        </div>
-                                        <div class="col-lg-2 col text-center escalations" 
-                                            department-id="<%= role.id %>" 
-                                            space-id="<%= wks.id %>" 
-                                            space-type="workstation" 
-                                            assignment-type="assigned">
-                                            <span class="textGrey">0</span>
-                                        </div>
+                                            assignment-type="<%= ws.assignmentType %>" 
+                                            data-field="finalQty">
+                                        <button class="circular-btn individual-space-btn" type="button" 
+                                                department-id="<%= deptSpace.departmentId %>" 
+                                                space-id="<%= ws.spaceId %>" 
+                                                space-type="workstation" 
+                                                assignment-type="<%= ws.assignmentType %>" 
+                                                data-field="finalQty" 
+                                                data-action="increase">+</button>
                                     </div>
-                                    <div class="mx-0 mx-lg-4 px-1 px-lg-2">
-                                        <hr class="mx-0 mx-lg-5">
+                                </div>
+                                <div class="col-lg-2 col text-center adjustment" 
+                                    department-id="<%= deptSpace.departmentId %>" 
+                                    space-id="<%= ws.spaceId %>" 
+                                    space-type="workstation" 
+                                    assignment-type="<%= ws.assignmentType %>">
+                                    <span class="<%= ws.adjustment === 0 ? 'textGrey' : ws.adjustment > 0 ? 'badge text-bg-success' : 'badge text-bg-danger' %>">
+                                        <%= ws.adjustment > 0 ? '+' : '' %><%= ws.adjustment %>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="mx-0 mx-lg-4 px-1 px-lg-2">
+                                <hr class="mx-0 mx-lg-5">
+                            </div>
+                        <% }) %>
+                        
+                        <!-- Offices -->
+                        <% deptSpace.offices.forEach(off => { %>
+                            <div class="row">
+                                <div class="col-4 col-lg-4 offset-lg-1">
+                                    <div class="space-item">
+                                        <%= off.name %> (<%= off.assignmentType === 'assigned' ? 'Assigned' : 'Shared' %>)
                                     </div>
-                                <% } %>
-                                
-                                <% if (wks.sharedQty > 0) { %>
-                                    <div class="row">
-                                        <div class="col-4 col-lg-4 offset-lg-1">
-                                            <div class="space-item">
-                                                <%= wks.name %> (Shared)
-                                            </div>
-                                        </div>
-                                        <div class="col-lg-2 col text-center initialQty" 
-                                            department-id="<%= role.id %>" 
-                                            space-id="<%= wks.id %>" 
-                                            space-type="workstation" 
-                                            assignment-type="shared"><%= wks.sharedQty %></div>
-                                        <div class="col-lg-2 col text-center">
-                                            <div class="number-input-container">
-                                                <button class="circular-btn" type="button" 
-                                                        department-id="<%= role.id %>" 
-                                                        space-id="<%= wks.id %>" 
-                                                        space-type="workstation" 
-                                                        assignment-type="shared" 
-                                                        data-field="finalQty" 
-                                                        data-action="decrease">−</button>
-                                                <input type="number" class="number-input" 
-                                                    value="<%= wks.sharedQty %>" 
-                                                    min="0" step="1" 
-                                                    department-id="<%= role.id %>" 
-                                                    space-id="<%= wks.id %>" 
-                                                    space-type="workstation" 
-                                                    assignment-type="shared" 
-                                                    data-field="finalQty">
-                                                <button class="circular-btn" type="button" 
-                                                        department-id="<%= role.id %>" 
-                                                        space-id="<%= wks.id %>" 
-                                                        space-type="workstation" 
-                                                        assignment-type="shared" 
-                                                        data-field="finalQty" 
-                                                        data-action="increase">+</button>
-                                            </div>
-                                        </div>
-                                        <div class="col-lg-2 col text-center escalations" 
-                                            department-id="<%= role.id %>" 
-                                            space-id="<%= wks.id %>" 
-                                            space-type="workstation" 
-                                            assignment-type="shared">
-                                            <span class="textGrey">0</span>
-                                        </div>
-                                    </div>
-                                    <div class="mx-0 mx-lg-4 px-1 px-lg-2">
-                                        <hr class="mx-0 mx-lg-5">
-                                    </div>
-                                <% } %>
-                            <% }) %>
-                            
-                            <!-- Offices -->
-                            <% role.offices.forEach((off) => { %>
-                                <% if (off.assignedQty > 0) { %>
-                                    <div class="row">
-                                        <div class="col-4 col-lg-4 offset-lg-1">
-                                            <div class="space-item">
-                                                <%= off.name %> (Assigned)
-                                            </div>
-                                        </div>
-                                        <div class="col-lg-2 col text-center initialQty" 
-                                            department-id="<%= role.id %>" 
-                                            space-id="<%= off.id %>" 
+                                </div>
+                                <div class="col-lg-2 col text-center baseQty" 
+                                    department-id="<%= deptSpace.departmentId %>" 
+                                    space-id="<%= off.spaceId %>" 
+                                    space-type="office" 
+                                    assignment-type="<%= off.assignmentType %>"><%= off.baseQty %></div>
+                                <div class="col-lg-2 col text-center">
+                                    <div class="number-input-container">
+                                        <button class="circular-btn individual-space-btn" type="button" 
+                                                department-id="<%= deptSpace.departmentId %>" 
+                                                space-id="<%= off.spaceId %>" 
+                                                space-type="office" 
+                                                assignment-type="<%= off.assignmentType %>" 
+                                                data-field="finalQty" 
+                                                data-action="decrease">−</button>
+                                        <input type="number" class="number-input individual-space-input" 
+                                            value="<%= off.finalQty %>" 
+                                            min="0" step="1" 
+                                            department-id="<%= deptSpace.departmentId %>" 
+                                            space-id="<%= off.spaceId %>" 
                                             space-type="office" 
-                                            assignment-type="assigned"><%= off.assignedQty %></div>
-                                        <div class="col-lg-2 col text-center">
-                                            <div class="number-input-container">
-                                                <button class="circular-btn" type="button" 
-                                                        department-id="<%= role.id %>" 
-                                                        space-id="<%= off.id %>" 
-                                                        space-type="office" 
-                                                        assignment-type="assigned" 
-                                                        data-field="finalQty" 
-                                                        data-action="decrease">−</button>
-                                                <input type="number" class="number-input" 
-                                                    value="<%= off.assignedQty %>" 
-                                                    min="0" step="1" 
-                                                    department-id="<%= role.id %>" 
-                                                    space-id="<%= off.id %>" 
-                                                    space-type="office" 
-                                                    assignment-type="assigned" 
-                                                    data-field="finalQty">
-                                                <button class="circular-btn" type="button" 
-                                                        department-id="<%= role.id %>" 
-                                                        space-id="<%= off.id %>" 
-                                                        space-type="office" 
-                                                        assignment-type="assigned" 
-                                                        data-field="finalQty" 
-                                                        data-action="increase">+</button>
-                                            </div>
-                                        </div>
-                                        <div class="col-lg-2 col text-center escalations" 
-                                            department-id="<%= role.id %>" 
-                                            space-id="<%= off.id %>" 
-                                            space-type="office" 
-                                            assignment-type="assigned">
-                                            <span class="textGrey">0</span>
-                                        </div>
+                                            assignment-type="<%= off.assignmentType %>" 
+                                            data-field="finalQty">
+                                        <button class="circular-btn individual-space-btn" type="button" 
+                                                department-id="<%= deptSpace.departmentId %>" 
+                                                space-id="<%= off.spaceId %>" 
+                                                space-type="office" 
+                                                assignment-type="<%= off.assignmentType %>" 
+                                                data-field="finalQty" 
+                                                data-action="increase">+</button>
                                     </div>
-                                    <div class="mx-0 mx-lg-4 px-1 px-lg-2">
-                                        <hr class="mx-0 mx-lg-5">
-                                    </div>
-                                <% } %>
-                                
-                                <% if (off.sharedQty > 0) { %>
-                                    <div class="row">
-                                        <div class="col-4 col-lg-4 offset-lg-1">
-                                            <div class="space-item">
-                                                <%= off.name %> (Shared)
-                                            </div>
-                                        </div>
-                                        <div class="col-lg-2 col text-center initialQty" 
-                                            department-id="<%= role.id %>" 
-                                            space-id="<%= off.id %>" 
-                                            space-type="office" 
-                                            assignment-type="shared"><%= off.sharedQty %></div>
-                                        <div class="col-lg-2 col text-center">
-                                            <div class="number-input-container">
-                                                <button class="circular-btn" type="button" 
-                                                        department-id="<%= role.id %>" 
-                                                        space-id="<%= off.id %>" 
-                                                        space-type="office" 
-                                                        assignment-type="shared" 
-                                                        data-field="finalQty" 
-                                                        data-action="decrease">−</button>
-                                                <input type="number" class="number-input" 
-                                                    value="<%= off.sharedQty %>" 
-                                                    min="0" step="1" 
-                                                    department-id="<%= role.id %>" 
-                                                    space-id="<%= off.id %>" 
-                                                    space-type="office" 
-                                                    assignment-type="shared" 
-                                                    data-field="finalQty">
-                                                <button class="circular-btn" type="button" 
-                                                        department-id="<%= role.id %>" 
-                                                        space-id="<%= off.id %>" 
-                                                        space-type="office" 
-                                                        assignment-type="shared" 
-                                                        data-field="finalQty" 
-                                                        data-action="increase">+</button>
-                                            </div>
-                                        </div>
-                                        <div class="col-lg-2 col text-center escalations" 
-                                            department-id="<%= role.id %>" 
-                                            space-id="<%= off.id %>" 
-                                            space-type="office" 
-                                            assignment-type="shared">
-                                            <span class="textGrey">0</span>
-                                        </div>
-                                    </div>
-                                    <div class="mx-0 mx-lg-4 px-1 px-lg-2">
-                                        <hr class="mx-0 mx-lg-5">
-                                    </div>
-                                <% } %>
-                            <% }) %>
+                                </div>
+                                <div class="col-lg-2 col text-center adjustment" 
+                                    department-id="<%= deptSpace.departmentId %>" 
+                                    space-id="<%= off.spaceId %>" 
+                                    space-type="office" 
+                                    assignment-type="<%= off.assignmentType %>">
+                                    <span class="<%= off.adjustment === 0 ? 'textGrey' : off.adjustment > 0 ? 'badge text-bg-success' : 'badge text-bg-danger' %>">
+                                        <%= off.adjustment > 0 ? '+' : '' %><%= off.adjustment %>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="mx-0 mx-lg-4 px-1 px-lg-2">
+                                <hr class="mx-0 mx-lg-5">
+                            </div>
                         <% }) %>
                     </div>
-                <% } %>
+                <% }) %>
             </div>
         </div>
 
         <!-- Other Categories -->
         <% for (const categoryObject of programHelper) {%>
             <div class="row">
-                <div class="col-4 col-lg-4 offset-lg-1 fw-bold toggle" data-bs-toggle="collapse" href="#<%= categoryObject.categoryName %>Section" role="button" aria-expanded="true" aria-controls="<%= categoryObject.categoryName %>Section" style="cursor: pointer;">
+                <div class="col-4 col-lg-4 offset-lg-1 fw-bold toggle" data-bs-toggle="collapse" href="#<%= categoryObject.categoryName.replace(/\s+/g, '') %>Section" role="button" aria-expanded="true" aria-controls="<%= categoryObject.categoryName.replace(/\s+/g, '') %>Section" style="cursor: pointer;">
                     <i class="bi bi-caret-right rotated-90"></i> <%= categoryObject.categoryName %> Spaces
                 </div>
                 <div class="col-lg-2 col text-center"></div>
                 <div class="col-lg-2 col text-center"></div>
                 <div class="col-lg-2 col text-center"></div>
 
-                <div class="collapse show mt-2" id="<%= categoryObject.categoryName %>Section">
+                <div class="collapse show mt-2" id="<%= categoryObject.categoryName.replace(/\s+/g, '') %>Section">
                     <% if (categoryObject.noSubcategory.length > 0) {%>
                         <% for (const s of categoryObject.noSubcategory) {%>
                             <div class="row">
-                                <div class="col-4 col-lg-4 offset-lg-1"><%= s.fullName %></div>
-                                <div class="col-lg-2 col text-center initialQty" space-id="<%= s._id %>"><%= s.qty.initialQty %></div>
+                                <div class="col-4 col-lg-4 offset-lg-1"><%= s.name %></div>
+                                <div class="col-lg-2 col text-center baseQty" space-id="<%= s.spaceId %>"><%= s.baseQty %></div>
                                 <div class="col-lg-2 col text-center">
                                     <div class="number-input-container">
-                                        <button class="circular-btn" type="button" space-id="<%= s._id %>" data-field="finalQty" data-action="decrease">−</button>
-                                        <input type="number" class="number-input" value="<%= s.finalQty %>" min="1" step="1" space-id="<%= s._id %>" data-field="finalQty">
-                                        <button class="circular-btn" type="button" space-id="<%= s._id %>" data-field="finalQty" data-action="increase">+</button>
+                                        <button class="circular-btn other-space-btn" type="button" space-id="<%= s.spaceId %>" data-field="finalQty" data-action="decrease">−</button>
+                                        <input type="number" class="number-input other-space-input" value="<%= s.finalQty %>" min="0" step="1" space-id="<%= s.spaceId %>" data-field="finalQty">
+                                        <button class="circular-btn other-space-btn" type="button" space-id="<%= s.spaceId %>" data-field="finalQty" data-action="increase">+</button>
                                     </div>
                                 </div>
-                                <div class="col-lg-2 col text-center escalations" space-id="<%= s._id %>"><span class="<%= s.qty.escalations === 0 ? 'textGrey' : s.qty.escalations > 0 ? 'badge text-bg-success' : 'badge text-bg-danger' %>"><%= s.qty.escalations > 0 ? '+' : '' %><%= s.qty.escalations %></span></div>
+                                <div class="col-lg-2 col text-center adjustment" space-id="<%= s.spaceId %>">
+                                    <span class="<%= s.adjustment === 0 ? 'textGrey' : s.adjustment > 0 ? 'badge text-bg-success' : 'badge text-bg-danger' %>">
+                                        <%= s.adjustment > 0 ? '+' : '' %><%= s.adjustment %>
+                                    </span>
+                                </div>
                             </div>
                             <div class="mx-0 mx-lg-4 px-1 px-lg-2">
                                 <hr class="mx-0 mx-lg-5">
@@ -337,16 +435,20 @@
                         <% for (const [subcategoryName, spaces] of Object.entries(categoryObject.subcategories)) {%>
                             <% for (const s of spaces) {%>
                                 <div class="row">
-                                    <div class="col-4 col-lg-4 offset-lg-1"><%= s.fullName %> (<%= subcategoryName %>)</div>
-                                    <div class="col-lg-2 col text-center initialQty" space-id="<%= s._id %>"><%= s.qty.initialQty %></div>
+                                    <div class="col-4 col-lg-4 offset-lg-1"><%= s.name %> (<%= subcategoryName %>)</div>
+                                    <div class="col-lg-2 col text-center baseQty" space-id="<%= s.spaceId %>"><%= s.baseQty %></div>
                                     <div class="col-lg-2 col text-center">
                                         <div class="number-input-container">
-                                            <button class="circular-btn" type="button" space-id="<%= s._id %>" data-field="finalQty" data-action="decrease">−</button>
-                                            <input type="number" class="number-input" value="<%= s.finalQty %>" min="1" step="1" space-id="<%= s._id %>" data-field="finalQty">
-                                            <button class="circular-btn" type="button" space-id="<%= s._id %>" data-field="finalQty" data-action="increase">+</button>
+                                            <button class="circular-btn other-space-btn" type="button" space-id="<%= s.spaceId %>" data-field="finalQty" data-action="decrease">−</button>
+                                            <input type="number" class="number-input other-space-input" value="<%= s.finalQty %>" min="0" step="1" space-id="<%= s.spaceId %>" data-field="finalQty">
+                                            <button class="circular-btn other-space-btn" type="button" space-id="<%= s.spaceId %>" data-field="finalQty" data-action="increase">+</button>
                                         </div>
                                     </div>
-                                    <div class="col-lg-2 col text-center escalations" space-id="<%= s._id %>"><span class="<%= s.qty.escalations === 0 ? 'textGrey' : s.qty.escalations > 0 ? 'badge text-bg-success' : 'badge text-bg-danger' %>"><%= s.qty.escalations > 0 ? '+' : '' %><%= s.qty.escalations %></span></div>
+                                    <div class="col-lg-2 col text-center adjustment" space-id="<%= s.spaceId %>">
+                                        <span class="<%= s.adjustment === 0 ? 'textGrey' : s.adjustment > 0 ? 'badge text-bg-success' : 'badge text-bg-danger' %>">
+                                            <%= s.adjustment > 0 ? '+' : '' %><%= s.adjustment %>
+                                        </span>
+                                    </div>
                                 </div>
                             <div class="mx-0 mx-lg-4 px-1 px-lg-2">
                                 <hr class="mx-0 mx-lg-5">
@@ -358,14 +460,110 @@
             </div>
         <% } %>    
     </div>
+</div>
 
-    <a class="btn btn-success viewProgram d-flex justify-content-center align-items-center mx-5 mb-3" href="">View Program</a>
-    
+<div class="modal fade modal-lg" id="testFitNotesModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header" style="background-color: #88d8f5; color: white;">
+                <h5 class="modal-title">Test Fit Notes</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <textarea class="form-control" id="testFitNotes" rows="6"><%= notes || '' %></textarea>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="saveNotesBtn">Save</button>
+            </div>  
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="finalProgramConfirmationModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header" style="background-color: #88d8f5; color: white;">
+                <h5 class="modal-title">Final Program Confirmation</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center my-3 pb-3">
+                <p id="finalProgramConfirmationMessage"><%= favorited ? 'Are you sure you want to remove this as the final program?' : 'Are you sure this is the final program?' %></p>
+                <button class="btn <%= favorited ? 'btn-secondary' : 'btn-primary' %>" id="confirmFinalProgramBtn"><%= favorited ? 'Remove as' : 'Set as' %> Final Program</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade modal-lg" id="adjustDesignFactorsModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header" style="background-color: #88d8f5; color: white;">
+                <h5 class="modal-title">Adjust Design Factors</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body row">
+                <div class="col"></div>
+                <div class="col-xl-3 col-lg-4">
+                    <label for="adjustOpenCirculation" class="form-label fw-bold mb-1 text-center w-100">Open Circulation</label>
+                    <div class="input-group">
+                        <input
+                            type="number"
+                            id="adjustOpenCirculation"
+                            class="form-control text-end designFactors"
+                            aria-describedby="openCircPercentLabel"
+                            min="1"
+                            max="60"
+                            step="1"
+                            value="<%= designFactors.openCirculation %>"
+                        />
+                        <span class="input-group-text" id="openCircPercentLabel">%</span>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-lg-4">
+                    <label for="adjustEnclosedCirculation" class="form-label fw-bold mb-1 text-center w-100">Enclosed Circulation</label>
+                    <div class="input-group">
+                        <input
+                            type="number"
+                            id="adjustEnclosedCirculation"
+                            class="form-control text-end designFactors"
+                            aria-describedby="enclosedCircPercentLabel"
+                            min="1"
+                            max="60"
+                            step="1"
+                            value="<%= designFactors.enclosedCirculation %>"
+                        />
+                        <span class="input-group-text" id="enclosedCircPercentLabel">%</span>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-lg-4">
+                    <label for="adjustLossFactor" class="form-label fw-bold mb-1 text-center w-100">Loss Factor</label>
+                    <div class="input-group">
+                        <input
+                            type="number"
+                            id="adjustLossFactor"
+                            class="form-control text-end designFactors"
+                            aria-describedby="lossFactorPercentLabel"
+                            min="0"
+                            max="60"
+                            step="1"
+                            value="<%= designFactors.lossFactor %>"
+                        />
+                        <span class="input-group-text" id="lossFactorPercentLabel">%</span>
+                    </div>
+                </div>
+                <div class="col"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="saveDesignFactorsBtn">Save and Recalculate</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <style>
 /* Sticky header core styles */
-
 .header-wrapper {
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     will-change: transform;
@@ -516,8 +714,19 @@
     -moz-appearance: textfield;
 }
 
-/* Individual Seats Stuff */
+/* Text color helpers */
+.textGrey {
+    color: #6c757d;
+}
 
+/* Department group styling */
+.department-group {
+    margin-bottom: 20px;
+}
+
+.space-item {
+    padding-left: 20px;
+}
 </style>
 
 <script src="/scripts/user/scenario/testFitTracker.js"></script>

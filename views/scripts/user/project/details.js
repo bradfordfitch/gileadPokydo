@@ -192,14 +192,56 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
   
+    // document.querySelectorAll(".scenarioName").forEach(name => {
+    //     const scenarioId = name.getAttribute("scenario-id");
+    //     name.addEventListener("click", () => {
+    //         if (currentUpdateFunction) {
+    //             confirmUpdateScenarioButton.removeEventListener("click", currentUpdateFunction);
+    //         }
+
+    //         const oldName = name.innerText;
+    //         document.getElementById("newName").value = oldName; // Set the input value to the current scenario name
+
+    //         currentUpdateFunction = () => updateScenarioName(scenarioId);
+    //         confirmUpdateScenarioButton.addEventListener("click", currentUpdateFunction);
+    //         myUpdateScenarioNameModal.show();
+    //     });
+    // });
+
     document.querySelectorAll(".scenarioName").forEach(name => {
         const scenarioId = name.getAttribute("scenario-id");
         name.addEventListener("click", () => {
             if (currentUpdateFunction) {
                 confirmUpdateScenarioButton.removeEventListener("click", currentUpdateFunction);
             }
+
+            const oldName = name.innerText;
+            document.getElementById("newName").value = oldName;
+
             currentUpdateFunction = () => updateScenarioName(scenarioId);
             confirmUpdateScenarioButton.addEventListener("click", currentUpdateFunction);
+            
+            // Add Enter key listener specifically for this modal
+            const handleEnterKey = (e) => {
+                if (e.key === 'Enter' && e.target.id === 'newName') {
+                    e.preventDefault();
+                    // Only submit if the button is not disabled
+                    if (!confirmUpdateScenarioButton.disabled) {
+                        confirmUpdateScenarioButton.click();
+                    }
+                }
+            };
+            
+            // Add listener to the modal itself when it's shown
+            const updateModal = document.getElementById('updateScenarioNameModal');
+            updateModal.addEventListener('keydown', handleEnterKey);
+            
+            // Clean up when this specific modal is hidden
+            updateModal.addEventListener('hidden.bs.modal', function cleanup() {
+                updateModal.removeEventListener('keydown', handleEnterKey);
+                updateModal.removeEventListener('hidden.bs.modal', cleanup);
+            });
+            
             myUpdateScenarioNameModal.show();
         });
     });
@@ -304,60 +346,60 @@ document.addEventListener("DOMContentLoaded", function() {
     // Call the function initially to set the correct display state
     toggleAreaDetails();
 
-    // Favoriting a Scenario
-    document.querySelectorAll(".star").forEach(star => {
-        const scenarioId = star.getAttribute("sId")
-        star.addEventListener("click", () => {
-            toggleFavorite(scenarioId);
-        })
-    })
+    // // Favoriting a Scenario
+    // document.querySelectorAll(".star").forEach(star => {
+    //     const scenarioId = star.getAttribute("sId")
+    //     star.addEventListener("click", () => {
+    //         toggleFavorite(scenarioId);
+    //     })
+    // })
 });
 
-const toggleFavorite = (scenarioId) => {
-    const url = `/user/projects/${projectId}/scenarios/${scenarioId}/toggleFavorite`
+// const toggleFavorite = (scenarioId) => {
+//     const url = `/user/projects/${projectId}/scenarios/${scenarioId}/toggleFavorite`
 
-    fetch(url, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest'
-        }
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        console.log("Scenario Favorited");
-        showAlert('Scenario Favorited', 'success');
+//     fetch(url, {
+//         method: 'PUT',
+//         headers: {
+//           'Content-Type': 'application/json',
+//           'X-Requested-With': 'XMLHttpRequest'
+//         }
+//     })
+//     .then(response => {
+//         if (!response.ok) {
+//             throw new Error('Network response was not ok');
+//         }
+//         console.log("Scenario Favorited");
+//         showAlert('Scenario Favorited', 'success');
 
-        // Remove current favorite
-        document.querySelectorAll(".favorited").forEach(star => {
-            star.classList.remove("favorited");
-            star.classList.remove("fa-solid");
-            star.classList.add("fa-regular");
-        });
+//         // Remove current favorite
+//         document.querySelectorAll(".favorited").forEach(star => {
+//             star.classList.remove("favorited");
+//             star.classList.remove("fa-solid");
+//             star.classList.add("fa-regular");
+//         });
 
-        document.querySelectorAll(".star").forEach(star => {
-            const sId = star.getAttribute("sId");
-            if (sId === scenarioId) {
-                const status = star.getAttribute("favoriteStatus");
-                console.log("Status: ", status);
-                if (status === 'false') {
-                    // Remove bold star and favorite
-                    star.classList.add("favorited");
-                    star.classList.remove("fa-regular");
-                    star.classList.add("fa-solid");
-                    star.setAttribute('favoriteStatus', 'true');
-                } else {
-                    star.setAttribute('favoriteStatus', 'false');
-                }
-            }
-        });
-    })
-    .catch(error => {
-        showAlert('Error assigning favorite scenario', 'danger');
-    });
-};
+//         document.querySelectorAll(".star").forEach(star => {
+//             const sId = star.getAttribute("sId");
+//             if (sId === scenarioId) {
+//                 const status = star.getAttribute("favoriteStatus");
+//                 console.log("Status: ", status);
+//                 if (status === 'false') {
+//                     // Remove bold star and favorite
+//                     star.classList.add("favorited");
+//                     star.classList.remove("fa-regular");
+//                     star.classList.add("fa-solid");
+//                     star.setAttribute('favoriteStatus', 'true');
+//                 } else {
+//                     star.setAttribute('favoriteStatus', 'false');
+//                 }
+//             }
+//         });
+//     })
+//     .catch(error => {
+//         showAlert('Error assigning favorite scenario', 'danger');
+//     });
+// };
 
 const showAlert = (message, type, isLoading = false) => {
     const alertPlaceholder = document.getElementById('alertPlaceholder');

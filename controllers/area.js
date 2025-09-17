@@ -1331,6 +1331,38 @@ function calculateOtherSpacesTestFit(allOtherSpaces, allocationUnits, scenario) 
   return { net, usable, rentable, categorySeatTotals };
 }
 
+function combineSpaces(spaces) {
+  const combinedSpaces = {};
+
+  const processSpaces = (spaces, type) => {
+    spaces.forEach(space => {
+      const id = space.object._id.toString();
+      if (!combinedSpaces[id]) {
+        combinedSpaces[id] = {
+          object: space.object,
+          assignedQty: 0,
+          sharedQty: 0,
+          totalQty: 0,
+        };
+      }
+      combinedSpaces[id][type] += space.qty;
+      combinedSpaces[id].totalQty += space.qty;
+    });
+  };
+
+  processSpaces(spaces.assigned.spaces, 'assignedQty');
+  processSpaces(spaces.shared.spaces, 'sharedQty');
+
+  return Object.values(combinedSpaces);
+}
+
+// Your combined function
+const combineWorkstationsAndOffices = (workstations, offices) => {
+  return {
+    combinedWorkstations: combineSpaces(workstations),
+    combinedOffices: combineSpaces(offices)
+  };
+};
 
 
 module.exports = {
@@ -1338,5 +1370,6 @@ module.exports = {
   organizeSpaces,
   grabWorkstationsAndOffices,
   calculateProgram,
-  calculateTestFitProgram  
+  calculateTestFitProgram,
+  combineWorkstationsAndOffices  
 };

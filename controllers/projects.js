@@ -276,6 +276,43 @@ const getMeasureValueArea = (scenario, measure, project) => {
   return 'Not found'; // Default return value if measureId doesn't match
 }
 
+const getTestFits = (project) => {
+  try {
+    const allTestFits = [];
+    
+    project.scenarios.forEach(scenario => {
+      if (scenario.testFits && scenario.testFits.length > 0) {
+        scenario.testFits.forEach(testFit => {
+          allTestFits.push({
+            ...testFit.toObject(),
+            scenarioId: scenario._id,
+            scenarioName: scenario.name
+          });
+        });
+      }
+    });
+
+    return allTestFits;
+
+  } catch (error) {
+    console.error('Error fetching test fits array:', error);
+    throw error;
+  }
+};
+
+async function findProjectByScenarioId(scenarioId) {
+  try {
+    const project = await Project.findOne({
+      scenarios: scenarioId
+    });
+    
+    return project;
+  } catch (error) {
+    console.error('Error finding project by scenario ID:', error);
+    throw error;
+  }
+}
+
 module.exports = {
   getMeasureValueArea,
   getMeasureValue,
@@ -283,5 +320,7 @@ module.exports = {
   getYearsAndMonthsBetween,
   getYearDifference,
   deleteProject,
-  calcPlusMinus
+  calcPlusMinus,
+  getTestFits,
+  findProjectByScenarioId
 };

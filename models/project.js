@@ -1,4 +1,5 @@
 // const { kStringMaxLength } = require('buffer');
+const { type } = require("jquery");
 const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 
@@ -508,16 +509,23 @@ const testFitSchema = new Schema({
   
   // Snapshot key parameters at creation time
   sourceSnapshot: {
+    name: String,
     flow: String, // "Headcount" or "Area"
     planningPopulation: Number,
     sharingPopulation: Number, // Added
-    targetArea: Object,
-    scenarioDateModified: Date,
+    unitOfMeasurement: {
+      type: String,
+      enum: ["Square Feet", "Square Meters"],
+    },
+    totalArea: {
+      net: Number,
+      usable: Number,
+      rentable: Number
+    }
   },
   
   // Store these separately so they CAN be tweaked during test fit
   designFactors: {
-    unitOfMeasurement: String,
     openCirculation: Number,
     enclosedCirculation: Number, 
     lossFactor: Number,
@@ -534,8 +542,8 @@ const testFitSchema = new Schema({
     // Group workstations and offices together
     workstations: [{
       spaceId: String,
-      spaceName: String,
-      spaceSize: Number,
+      name: String,
+      size: Number,
       assignmentType: String, // "assigned" or "shared"
       baseQty: Number,
       adjustment: Number,
@@ -549,8 +557,8 @@ const testFitSchema = new Schema({
     
     offices: [{
       spaceId: String,
-      spaceName: String,
-      spaceSize: Number,
+      name: String,
+      size: Number,
       assignmentType: String, // "assigned" or "shared"
       baseQty: Number,
       adjustment: Number,
@@ -577,13 +585,16 @@ const testFitSchema = new Schema({
   
   // All other spaces (non-individual)
   otherSpaces: [{
-    sourceSpaceId: String,
+    spaceId: String,
     category: String,
     subcategory: String,
     name: String,
     size: Number,
     seats: Number,
-    openEnclosed: String,
+    openEnclosed: {
+      type: String,
+      enum: ["Open", "Enclosed"]
+    },
     baseQty: Number,
     adjustment: Number,
     finalQty: Number,
@@ -609,19 +620,45 @@ const testFitSchema = new Schema({
         total: Number
       }
     },
+    collaboration: {
+      seats: {
+        enclosed: Number,
+        open: Number,
+        total: Number
+      },
+      settings: {
+        enclosed: Number,
+        open: Number,
+        total: Number
+      }
+    },
     area: {
       net: Number,
       usable: Number,
       rentable: Number
-    },
-    workpoints: Number
+    }
   },
   
   // Comparison metrics
   metrics: {
-    areaVariance: Number,
-    headcountVariance: Number,
-    scenarioModifiedSinceCreation: Boolean,
+    areaVariance: {
+      net: {
+        type: Number,
+        default: 0
+      },
+      usable: {
+        type: Number,
+        default: 0
+      },
+      rentable: {
+        type: Number,
+        default: 0
+      }
+    },
+    scenarioModifiedSinceCreation: {
+      type: Boolean,
+      default: false
+    },
     fitStatus: {
       type: String,
       enum: ['under', 'optimal', 'over'],
@@ -629,17 +666,20 @@ const testFitSchema = new Schema({
     },
     // KPIs
     kpis: {
-      sharingRatio: Number, // (shared seats) / (total population)
+      sharingRatio: Number, // People / Seats
       sharingRatioForSharingPop: Number, // (shared seats) / (sharing population only)
-      deskSharingRatio: Number, // sharing pop / shared seats
-      meetingRoomCount: Number,
-      meetingRoomSeats: Number,
-      openCollabCount: Number,
-      openCollabSeats: Number,
       collaborationRatio: Number, // (all collab seats) / (individual seats)
       enclosedCollaborationRatio: Number, // (meeting room seats) / (individual seats)
-      sfPerPerson: Number, // rentable area / planning population
-      sfPerSeat: Number // rentable area / total seats
+      sfPerPerson: {
+        net: Number, // net area / planning population
+        usable: Number, // usable area / planning population
+        rentable: Number // rentable area / planning population
+      },
+      sfPerSeat: {
+        net: Number, // net area / total seats
+        usable: Number, // usable area / total seats
+        rentable: Number // rentable area / total seats
+      }
     }
   }
 });
@@ -936,6 +976,11 @@ const projectSchema = new Schema(
       enum: ["planning", "construction", "completed"],
       default: "planning",
       required: true
+    },
+    planningPhase : {
+      type: String,
+      enum: ["Programming", "Test Fitting", "Finalized"],
+      default: "Programming"
     },
     scenarios: [
       {
