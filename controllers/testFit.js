@@ -22,7 +22,7 @@ const createTestFitFromScenario = async (scenarioId, testFitName) => {
     const sourceSnapshot = {
         name: scenario.name,
         flow: scenario.flow,
-        planningPopulation: scenario.planningPopulation,
+        planningPopulation: scenario.flow === "Headcount" ? scenario.planningPopulation : scenario.dynamicHeadcount,
         sharingPopulation: scenario.sharingPopulation,
         unitOfMeasurement: project.unitOfMeasurement,
         totalArea: {
@@ -434,10 +434,10 @@ const createTestFitFromScenario = async (scenarioId, testFitName) => {
         metrics.kpis.collaborationRatio = (scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / totalSeats;
         metrics.kpis.enclosedCollaborationRatio = scenario.summaryStats.meetingRooms.seats / totalSeats;
 
-        metrics.kpis.sfPerPerson.net = scenario.totalArea.net / scenario.planningPopulation;
-        metrics.kpis.sfPerPerson.usable = scenario.totalArea.usable / scenario.planningPopulation;
-        metrics.kpis.sfPerPerson.rentable = scenario.totalArea.rentable / scenario.planningPopulation;
-        
+        metrics.kpis.sfPerPerson.net = scenario.totalArea.net / scenario.dynamicHeadcount;
+        metrics.kpis.sfPerPerson.usable = scenario.totalArea.usable / scenario.dynamicHeadcount;
+        metrics.kpis.sfPerPerson.rentable = scenario.totalArea.rentable / scenario.dynamicHeadcount;
+
         metrics.kpis.sfPerSeat.net = scenario.totalArea.net / totalSeats;
         metrics.kpis.sfPerSeat.usable = scenario.totalArea.usable / totalSeats;
         metrics.kpis.sfPerSeat.rentable = scenario.totalArea.rentable / totalSeats;
