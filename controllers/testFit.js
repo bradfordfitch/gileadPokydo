@@ -388,6 +388,8 @@ const createTestFitFromScenario = async (scenarioId, testFitName) => {
         totals.headcount = scenario.dynamicHeadcount;
         const sharingPopulation = scenario.dynamicHeadcount - scenario.summaryStats.workstations.assigned - scenario.summaryStats.offices.assigned;
 
+        console.log("Sharing Population: ", sharingPopulation);
+
         totals.individualSeats.workstations.assigned = scenario.summaryStats.workstations.assigned
         totals.individualSeats.workstations.shared = scenario.summaryStats.workstations.shared;
 
@@ -415,7 +417,13 @@ const createTestFitFromScenario = async (scenarioId, testFitName) => {
         totals.area.rentable = scenario.totalArea.rentable;
 
         metrics.kpis.sharingRatio = scenario.dynamicHeadcount / totalSeats;
-        metrics.kpis.sharingRatioForSharingPop = sharingPopulation / (scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared);
+        const sharedSeats = scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared
+        console.log("Shared Seats: ", sharedSeats);
+        if (sharedSeats === 0) {
+            metrics.kpis.sharingRatioForSharingPop = 0;
+        } else {
+            metrics.kpis.sharingRatioForSharingPop = sharingPopulation / sharedSeats;
+        }
         metrics.kpis.collaborationRatio = (scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / totalSeats;
         metrics.kpis.enclosedCollaborationRatio = scenario.summaryStats.meetingRooms.seats / totalSeats;
 

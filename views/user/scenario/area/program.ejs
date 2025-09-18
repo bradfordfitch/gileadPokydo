@@ -1201,7 +1201,52 @@
         <% } %>
       </div>
       <div class="modal-footer" style="background-color: #88d8f5; color: white;">
-        <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/testFitTracker?cameFrom=areaProgram" class="btn btn-secondary">Test Fit Quantity Adjustments</a>
+        <p>Want to track a test fit of this program?</p>
+        <button id="newTestFitBtn" class="btn btn-success new-scenario-btn btn-sm" style="color: white;">
+          <i class="bi bi-plus me-1"></i> New Test Fit
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="newTestFitModal">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h5 class="modal-title" id="newTestFitModalLabel">Create New Test Fit</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="halfP">
+          Creating a new test fit will copy the current space program from the selected scenario.
+          You can then modify the test fit without affecting the original scenario.
+        </p>
+        <form id="newTestFitForm" method="POST" action="/user/projects/<%= projectId %>/testFit">
+          <div class="mb-3">
+            <label for="testFitName" class="form-label">Test Fit Name</label>
+            <input
+              type="text"
+              class="form-control noSpecialCharacter"
+              id="testFitName"
+              name="testFit[name]"
+              placeholder="Enter test fit name"
+              maxlength="60"
+              required />
+            <div class="invalid-feedback">
+              Test fit must have a name
+            </div>
+          </div>
+          <div class="mb-3" style="display: none;">
+            <label for="sourceScenario" class="form-label">Source Scenario</label>
+            <select class="form-select" id="sourceScenario" name="testFit[scenarioId]" required>
+              <option value="<%= scenarioId %>" selected><%= scenarioName %></option>
+            </select>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-success" disabled>Create</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>

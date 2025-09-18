@@ -118,9 +118,9 @@
                           </div>
                           <div>
                             <small class="text-muted halfP">
-                                <%= Math.round(scenario.totalArea.rentable).toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %> | 
-                                <%= Math.round(scenario.totalArea.usable).toLocaleString("en-US") %> <%= project.shortUsableUnitOfMeasurement %> | 
-                                <%= Math.round(scenario.totalArea.net).toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %>
+                               <%= Math.round(scenario.totalArea.net).toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %> |
+                               <%= Math.round(scenario.totalArea.usable).toLocaleString("en-US") %> <%= project.shortUsableUnitOfMeasurement %> |
+                               <%= Math.round(scenario.totalArea.rentable).toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %>
                             </small>
                           </div>
                           <div class="d-flex justify-content-between align-items-center mt-1">
@@ -163,12 +163,6 @@
                                       href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/headcount/assumptions"
                                     >Design Assumptions</a>
                                   </li>
-                                  <li>
-                                    <a 
-                                      class="dropdown-item"
-                                      href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/testFitTracker?cameFrom=projectDetails"
-                                      >Test Fit Tracker</a>
-                                  </li>
                                 </ul>
                               <% } %>
                               <% if (scenario.flow === "Area") { %>
@@ -185,25 +179,52 @@
                                       href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/area/program"
                                     >Program</a>
                                   </li>
-                                  <li>
-                                    <a 
-                                      class="dropdown-item"
-                                      href="/user/projects/<%= projectId %>/scenarios/<%= scenario._id %>/testFitTracker?cameFrom=projectDetails"
-                                      >Test Fit Tracker</a>
-                                  </li>
                                 </ul>
                               <% } %>
                             </div>
 
-                            <div class="btn btn-outline-primary btn-sm halfP previewScenarioButton" 
-                              data-bs-toggle="tooltip" 
-                              data-bs-placement="bottom" 
-                              data-scenario-id="<%= scenario._id %>"
-                              title="Preview space program on card to the right">Quick View
+                            <div class="btn-group">
+                              <button class="btn btn-sm btn-outline-secondary halfP dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-gear-wide me-1"></i> Settings
+                              </button>
+                              <ul class="dropdown-menu" style="min-width: 100%;">
+                                <li><button class="dropdown-item scenarioName" scenario-id="<%= scenario._id %>">Rename Scenario</button></li>
+                                <li>
+                                  <button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#deleteScenarioModal<%= scenario._id %>" id="triggerDeleteScenarioModal">Delete Scenario</button>
+                                </li>
+                                <li><button class="dropdown-item shareAccessButton" scenario-id="<%= scenario._id %>">Share Access</button></li>
+                              </ul>
+                            </div>
+
+                            <div class="btn btn-outline-primary btn-sm previewScenarioButton" 
+                                data-bs-toggle="tooltip" 
+                                data-bs-placement="bottom" 
+                                data-scenario-id="<%= scenario._id %>"
+                                title="Preview space program on card to the right">
+                              <span class="halfP" style="vertical-align: baseline;">Quick View</span>
                             </div>
                           </div>
                           
                         </div>
+
+                        <!-- Delete Modals -->
+                        <div class="modal fade" id="deleteScenarioModal<%= scenario._id %>" tabindex="-1" aria-labelledby="deleteScenarioModalLabel" aria-hidden="true">
+                          <div class="modal-dialog">
+                            <div class="modal-content">
+                              <div class="modal-header">
+                                <h5 class="modal-title" id="deleteScenarioModalLabel">Confirm Deletion</h5>
+                              </div>
+                              <div class="modal-body">Are you sure you want to delete this scenario?</div>
+                              <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <form action="/user/projects/<%= project._id %>/scenarios/<%= scenario._id %>?_method=DELETE" method="POST">
+                                  <button type="submit" class="btn btn-danger">Delete</button>
+                                </form>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
                       <% }) %>
                     </div>
                   <% } else { %>
@@ -266,25 +287,69 @@
                         </div>
                         <div class="mb-1">
                           <small class="text-muted halfP">
-                              <%= Math.round(testFit.totals.area.rentable).toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %> | 
-                              <%= Math.round(testFit.totals.area.usable).toLocaleString("en-US") %> <%= project.shortUsableUnitOfMeasurement %> | 
-                              <%= Math.round(testFit.totals.area.net).toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %>
+                            <%= Math.round(testFit.totals.area.net).toLocaleString("en-US") %> <%= project.shortNetUnitOfMeasurement %> |
+                            <%= Math.round(testFit.totals.area.usable).toLocaleString("en-US") %> <%= project.shortUsableUnitOfMeasurement %> | 
+                            <%= Math.round(testFit.totals.area.rentable).toLocaleString("en-US") %> <%= project.shortRentableUnitOfMeasurement %>
                           </small>
                         </div>
                         <div>
-                          <a
-                            type="button"
-                            href="/user/projects/<%= projectId %>/scenarios/<%= testFit.sourceScenario %>/testFits/<%= testFit._id %>/tracker"
-                            class="btn btn-primary btn-sm pe-2 halfP"
-                            style="padding: 0.25rem 0.5rem;"
-                          >Open Test Fit</a>
+                          <div class="d-flex justify-content-between align-items-center mt-1">
+                            <a
+                              type="button"
+                              href="/user/projects/<%= projectId %>/scenarios/<%= testFit.sourceScenario %>/testFits/<%= testFit._id %>/tracker"
+                              class="btn btn-primary btn-sm pe-2 halfP"
+                              style="padding: 0.25rem 0.5rem;"
+                            >Open Test Fit</a>
+
+                            <div class="btn-group">
+                              <button class="btn btn-sm btn-outline-secondary halfP dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-gear-wide me-1"></i> Settings
+                              </button>
+                              <ul class="dropdown-menu" style="min-width: 100%;">
+                                <li><button class="dropdown-item testFitName" test-fit-id="<%= testFit._id %>">Rename Test Fit</button></li>
+                                <li>
+                                  <button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#deleteTestFitModal<%= testFit._id %>" id="triggerDeleteProjectModal">Delete Test Fit</button>
+                                </li>
+                                <!-- <li><button class="dropdown-item shareAccessButton" test-fit-id="">Share Access</button></li> -->
+                              </ul>
+                            </div> 
+
+                            <div class="btn btn-outline-primary btn-sm previewTestFitButton" 
+                                data-bs-toggle="tooltip" 
+                                data-bs-placement="bottom" 
+                                test-fit-id="<%= testFit._id %>"
+                                title="Preview test fit on card to the right">
+                              <span class="halfP" style="vertical-align: baseline;">Quick View</span>
+                            </div>
+                          </div>
                         </div>
+                    </div>
+
+
+                    <!-- Delete Test Fit Modals -->
+                    <div class="modal fade" id="deleteTestFitModal<%= testFit._id %>" tabindex="-1" aria-labelledby="deleteTestFitModalLabel" aria-hidden="true">
+                      <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                          <div class="modal-header">
+                            <h5 class="modal-title" id="deleteTestFitModalLabel">Confirm Deletion</h5>
+                          </div>
+                          <div class="modal-body">Are you sure you want to delete this test fit?</div>
+                          <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <form action="/user/projects/<%= project._id %>/testFits/<%= testFit._id %>?_method=DELETE" method="POST">
+                              <button type="submit" class="btn btn-danger">Delete</button>
+                            </form>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   <% }) %>
                   
                 </div>
               </div>
             </div>
+
+            
            <% } else { %>
             <div class="card section-card flex-grow-1 d-flex flex-column">
               <div class="card-body d-flex flex-column justify-content-center align-items-center text-center encouragement-card">
@@ -675,11 +740,11 @@
 </div>
 
 <!-- Delete Project Confirmation Modal -->
-<div class="modal fade" id="deleteModal<%= project._id %>" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
+<div class="modal fade" id="deleteProjectModal<%= project._id %>" tabindex="-1" aria-labelledby="deleteProjectModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="deleteModalLabel">Confirm Deletion</h5>
+        <h5 class="modal-title" id="deleteProjectModalLabel">Confirm Deletion</h5>
       </div>
       <div class="modal-body">
         Are you sure you want to delete this project?
@@ -708,6 +773,25 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
         <button type="button" class="btn btn-success" id="confirmUpdateScenarioButton" disabled>Update</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Update Test Fit Name Modal -->
+<div class="modal fade" id="updateTestFitNameModal">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h2 class="modal-title">Rename Test Fit</h2>
+      </div>
+      <div class="modal-body">
+          <input type="text" class="form-control noSpecialCharacter" maxlength="60" id="newTestFitName" placeholder="Enter new name">
+          <div id="error-message-test-fit" style="color: red; display: none;">Please enter a name.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success" id="confirmUpdateTestFitButton" disabled>Update</button>
       </div>
     </div>
   </div>
@@ -809,11 +893,12 @@
 </div>
 
 <!-- SideBySide Modal -->
-<div class="modal fade" id="sideBySideModal">
+<div class="modal fade modal-fullwidth" id="sideBySideModal">
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header" style="background-color: #88d8f5; color: white;">
         <h5 class="modal-title" id="sideBySideModalLabel">Compare Scenarios</h5>
+        <a href="/user/projects/<%= projectId %>/sideBySide" class="btn btn-sm btn-outline-light ms-2">Custom Side-by-Side</a>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 
@@ -822,217 +907,269 @@
         <% if (project.scenarios.length > 0) { %>
           <div class="table-responsive scenario-table">
             <table class="table table-striped-columns mb-0">
-              <thead>
+              <thead class="table-borderless">
                 <tr>
                   <th>Scenarios</th>
                   <% project.scenarios.forEach(scenario => { %>
-                    <th class="scenario-header">
+                    <th class="scenario-header text-center">
                       <div>
                         <span class="scenarioName" scenario-id="<%= scenario._id %>">
-                          <strong><%= scenario.name.length > 20 ? scenario.name.slice(0,30)+'...' : scenario.name %></strong>
+                          <strong><%= scenario.name.length > 30 ? scenario.name.slice(0,30)+'...' : scenario.name %></strong>
+                          <i class="<%= scenario.flow === 'Area' ? 'fa-solid fa-ruler' : 'fa-solid fa-person' %> flow-icon ms-1 fs-6 text-muted"
+                            data-bs-toggle="tooltip" 
+                            data-bs-placement="bottom" 
+                            title="Scenario used <%= scenario.flow === 'Area' ? 'area' : 'headcount' %> as the input method"
+                            ></i>
                         </span>
-              
-                      </div>
-                      <div class="scenario-flow">
-                        <i class="<%= scenario.flow === 'Area' ? 'fa-solid fa-ruler' : 'fa-solid fa-person' %> flow-icon"></i>
                       </div>
                     </th>
                   <% }) %>
                 </tr>
               </thead>
-              <tbody>
-                <!-- Individual Seating Section -->
+              <tbody class="">
+                <!-- Area Totals Section -->
                 <tr>
-                  <td class="section-header">Individual Seating</td>
-                  <% project.scenarios.forEach(scenario => { %>
+                  <td class="fw-bold thick-border-left">Area Totals</td>
+                  <% for (let i = 0; i < numScenarios; i++) { %>
                     <td class="section-header"></td>
+                  <% } %>
+                </tr>
+                <tr>
+                  <td class="metric-label thick-border-left ps-3">Total <%= project.shortNetUnitOfMeasurement %></td>
+                  <% project.scenarios.forEach(scenario => { %>
+                    <td class="text-center">
+                        <%= Math.round(scenario.totalArea.net).toLocaleString("en-US") %>
+                    </td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">People</td>
+                  <td class="metric-label thick-border-left ps-3">Total <%= project.shortUsableUnitOfMeasurement %></td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td>
-                      <strong>
+                    <td class="text-center">
+                        <%= Math.round(scenario.totalArea.usable).toLocaleString("en-US") %>
+                    </td>
+                  <% }) %>
+                </tr>
+                <tr>
+                  <td class="metric-label thick-border-left ps-3">Total <%= project.shortRentableUnitOfMeasurement %></td>
+                  <% project.scenarios.forEach(scenario => { %>
+                    <td class="text-center">
+                        <%= Math.round(scenario.totalArea.rentable).toLocaleString("en-US") %>
+                    </td>
+                  <% }) %>
+                </tr>
+                
+                <!-- Spacer Row -->
+                <tr class="section-spacer">
+                  <td style="height: 20px; border: none;"></td>
+                  <% for (let i = 0; i < numScenarios; i++) { %>
+                    <td style="height: 20px; border: none;"></td>
+                  <% } %>
+                </tr>
+
+                <!-- Individual Seating Section -->
+                <tr>
+                  <td class="fw-bold thick-border-left">Individual Seating</td>
+                  <% for (let i = 0; i < numScenarios; i++) { %>
+                    <td class="section-header"></td>
+                  <% } %>
+                </tr>
+                <tr>
+                  <td class="metric-label thick-border-left ps-3">People</td>
+                  <% project.scenarios.forEach(scenario => { %>
+                    <td class="text-center">
                         <% if (scenario.flow === "Headcount") { %>
                           <%= scenario.planningPopulation.toLocaleString("en-US") %>
                         <% } else { %>
                           <%= scenario.dynamicHeadcount.toLocaleString("en-US") %>
                         <% } %>
-                      </strong>
                     </td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Seats</td>
+                  <td class="metric-label thick-border-left ps-3">Seats</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td>
-                      <strong>
+                    <td class="text-center">
                         <% if (scenario.flow === "Headcount") { %>
                           <%= (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all).toLocaleString("en-US") %>
                         <% } else { %>
                           <%= scenario.dynamicSeats.toLocaleString("en-US") %>
                         <% } %>
-                      </strong>
                     </td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Sharing Ratio</td>
+                  <td class="metric-label thick-border-left ps-3">% Assigned</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td class="ratio-text">
-                      <% if (scenario.flow === "Headcount") { %>
-                        <%= (scenario.planningPopulation/(scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %>
-                      <% } else { %>
-                        <%= (scenario.dynamicHeadcount/scenario.dynamicSeats).toFixed(2) %>
-                      <% } %>
+                    <td class="text-center">
+                        <% 
+                          const assignedPercent = scenario.flow === "Headcount" 
+                            ? Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.planningPopulation * 100)
+                            : Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.dynamicHeadcount * 100);
+                        %>
+                        <%= assignedPercent %>%
                     </td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">% Assigned</td>
+                  <td class="metric-label thick-border-left ps-3">Sharing Ratio</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td>
-                      <% 
-                        const assignedPercent = scenario.flow === "Headcount" 
-                          ? Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.planningPopulation * 100)
-                          : Math.round((scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned) / scenario.dynamicHeadcount * 100);
-                        let badgeClass = 'bg-secondary';
-                        if (assignedPercent >= 75) badgeClass = 'bg-success';
-                        else if (assignedPercent >= 60) badgeClass = 'bg-warning';
-                        else if (assignedPercent >= 40) badgeClass = 'bg-info';
-                        else badgeClass = 'bg-danger';
-                      %>
-                      <span class="badge <%= badgeClass %>"><%= assignedPercent %>%</span>
+                    <td class="text-center">
+                        <% if (scenario.flow === "Headcount") { %>
+                          <%= (scenario.planningPopulation/(scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %>
+                        <% } else { %>
+                          <%= (scenario.dynamicHeadcount/scenario.dynamicSeats).toFixed(2) %>
+                        <% } %> : 1.00
                     </td>
                   <% }) %>
                 </tr>
                 
+                <!-- Spacer Row -->
+                <tr class="section-spacer">
+                  <td style="height: 20px; border: none;"></td>
+                  <% for (let i = 0; i < numScenarios; i++) { %>
+                    <td style="height: 20px; border: none;"></td>
+                  <% } %>
+                </tr>
+                
                 <!-- Workstations Section -->
-                <tr>
-                  <td class="section-header">Workstations</td>
+                <tr class="">
+                  <td class="fw-bold thick-border-left">Workstations</td>
                   <% project.scenarios.forEach(scenario => { %>
                     <td class="section-header"></td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Assigned</td>
+                  <td class="metric-label thick-border-left ps-3">Assigned</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td><%= scenario.summaryStats.workstations.assigned %></td>
+                    <td class="text-center"><%= scenario.summaryStats.workstations.assigned %></td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Shared</td>
+                  <td class="metric-label thick-border-left ps-3">Shared</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td><%= scenario.summaryStats.workstations.shared %></td>
+                    <td class="text-center"><%= scenario.summaryStats.workstations.shared %></td>
                   <% }) %>
+                </tr>
+
+                <!-- Spacer Row -->
+                <tr class="section-spacer">
+                  <td style="height: 20px; border: none;"></td>
+                  <% for (let i = 0; i < numScenarios; i++) { %>
+                    <td style="height: 20px; border: none;"></td>
+                  <% } %>
                 </tr>
                 
                 <!-- Offices Section -->
                 <tr>
-                  <td class="section-header">Offices</td>
+                  <td class="fw-bold thick-border-left">Offices</td>
                   <% project.scenarios.forEach(scenario => { %>
                     <td class="section-header"></td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Assigned</td>
+                  <td class="metric-label thick-border-left ps-3">Assigned</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td><%= scenario.summaryStats.offices.assigned %></td>
+                    <td class="text-center"><%= scenario.summaryStats.offices.assigned %></td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Shared</td>
+                  <td class="metric-label thick-border-left ps-3">Shared</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td><%= scenario.summaryStats.offices.shared %></td>
+                    <td class="text-center"><%= scenario.summaryStats.offices.shared %></td>
                   <% }) %>
+                </tr>
+
+                <!-- Spacer Row -->
+                <tr class="section-spacer">
+                  <td style="height: 20px; border: none;"></td>
+                  <% for (let i = 0; i < numScenarios; i++) { %>
+                    <td style="height: 20px; border: none;"></td>
+                  <% } %>
                 </tr>
                 
                 <!-- Collaborative Seating Section -->
                 <tr>
-                  <td class="section-header">Collaborative Seating</td>
+                  <td class="thick-border-left fw-bold">Collaborative Seating</td>
                   <% project.scenarios.forEach(scenario => { %>
                     <td class="section-header"></td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Total Spaces</td>
+                  <td class="thick-border-left ps-3">Total Spaces</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td>
-                      <strong><%= scenario.summaryStats.meetingRooms.settings + scenario.summaryStats.openCollabs.settings %></strong>
+                    <td class="text-center">
+                      <%= scenario.summaryStats.meetingRooms.settings + scenario.summaryStats.openCollabs.settings %>
                     </td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Collab Ratio</td>
+                  <td class="metric-label thick-border-left ps-3">Collab Ratio</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td class="ratio-text">
+                    <td class="text-center">
                       <%= ((scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / (scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all)).toFixed(2) %> : 1.00
                     </td>
                   <% }) %>
                 </tr>
+
+                <!-- Spacer Row -->
+                <tr class="section-spacer">
+                  <td style="height: 20px; border: none;"></td>
+                  <% for (let i = 0; i < numScenarios; i++) { %>
+                    <td style="height: 20px; border: none;"></td>
+                  <% } %>
+                </tr>
                 
                 <!-- Meeting Rooms Section -->
                 <tr>
-                  <td class="section-header">Meeting Rooms</td>
+                  <td class="thick-border-left fw-bold">Meeting Rooms</td>
                   <% project.scenarios.forEach(scenario => { %>
                     <td class="section-header"></td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Rooms</td>
+                  <td class="metric-label thick-border-left ps-3">Rooms</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td><%= scenario.summaryStats.meetingRooms.settings %></td>
+                    <td class="text-center"><%= scenario.summaryStats.meetingRooms.settings %></td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Seats</td>
+                  <td class="metric-label thick-border-left ps-3">Seats</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td><%= scenario.summaryStats.meetingRooms.seats %></td>
+                    <td class="text-center"><%= scenario.summaryStats.meetingRooms.seats %></td>
                   <% }) %>
+                </tr>
+
+                <!-- Spacer Row -->
+                <tr class="section-spacer">
+                  <td style="height: 20px; border: none;"></td>
+                  <% for (let i = 0; i < numScenarios; i++) { %>
+                    <td style="height: 20px; border: none;"></td>
+                  <% } %>
                 </tr>
                 
                 <!-- Open Collaboration Section -->
                 <tr>
-                  <td class="section-header">Open Collaboration</td>
+                  <td class="thick-border-left fw-bold">Open Collaboration</td>
                   <% project.scenarios.forEach(scenario => { %>
                     <td class="section-header"></td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Settings</td>
+                  <td class="metric-label thick-border-left ps-3">Settings</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td><%= scenario.summaryStats.openCollabs.settings %></td>
+                    <td class="text-center"><%= scenario.summaryStats.openCollabs.settings %></td>
                   <% }) %>
                 </tr>
                 <tr>
-                  <td class="metric-label">Seats</td>
+                  <td class="metric-label thick-border-left ps-3">Seats</td>
                   <% project.scenarios.forEach(scenario => { %>
-                    <td><%= scenario.summaryStats.openCollabs.seats %></td>
+                    <td class="text-center"><%= scenario.summaryStats.openCollabs.seats %></td>
                   <% }) %>
                 </tr>
               </tbody>
             </table>
           </div>
-
-          <!-- Delete Modals -->
-          <% project.scenarios.forEach(scenario => { %>
-            <div class="modal fade" id="deleteModal<%= scenario._id %>" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
-              <div class="modal-dialog">
-                <div class="modal-content">
-                  <div class="modal-header">
-                    <h5 class="modal-title" id="deleteModalLabel">Confirm Deletion</h5>
-                  </div>
-                  <div class="modal-body">Are you sure you want to delete this scenario?</div>
-                  <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <form action="/user/projects/<%= project._id %>/scenarios/<%= scenario._id %>?_method=DELETE" method="POST">
-                      <button type="submit" class="btn btn-danger">Delete</button>
-                    </form>
-                  </div>
-                </div>
-              </div>
-            </div>
-          <% }) %>
         <% } %>
 
 
@@ -1042,6 +1179,10 @@
 </div>
 
 <style>
+.thick-border-left {
+  border-left: 4px solid #212529 !important; /* Dark gray, 4px thick */
+}
+
 /* Button styling */
 
 .btn-outline-dark:hover {
@@ -1150,6 +1291,46 @@
   background: #555;
 }
 
+/* --- Copy for testFitSection --- */
+#testFitSection .section-card {
+  min-height: 0; /* Allow shrinking below content */
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 350px); /* Adjust this value based on your header/footer heights */
+  max-height: 600px; /* Set a reasonable max height */
+}
+
+#testFitSection .card-body {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* Important: hide overflow here */
+}
+
+#testFitSection .custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #888 #f1f1f1;
+}
+
+#testFitSection .custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+#testFitSection .custom-scrollbar::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
+}
+
+#testFitSection .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 3px;
+}
+
+#testFitSection .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
 
 
 #moreInfoSection .card-body {
@@ -1251,7 +1432,43 @@
 
 
 /* Table Stuff */
+/* Option 1: Custom CSS for full-width modal */
+.modal-fullwidth .modal-dialog {
+    max-width: 95vw;
+    width: 95vw;
+    margin: 1rem auto;
+}
 
+.scenario-table {
+  min-width: 800px; /* Set a minimum table width */
+}
+
+.scenario-table th,
+.scenario-table td {
+  min-width: 140px; /* Minimum width for scenario columns */
+  padding: 12px 8px; /* Add some padding */
+}
+
+/* First column (labels) should be wider */
+.scenario-table th:first-child,
+.scenario-table td:first-child {
+  min-width: 200px;
+  max-width: 200px;
+  width: 200px;
+}
+
+/* Scenario header columns */
+.scenario-table .scenario-header {
+  min-width: 160px;
+  width: 160px;
+}
+
+/* Optional: Fixed table layout for more control */
+.scenario-table table {
+  table-layout: fixed;
+  width: 100%;
+}
+        
 </style>
 
 <script src="/scripts/user/project/details.js"></script>

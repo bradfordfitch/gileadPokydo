@@ -1567,3 +1567,46 @@ document.querySelector('.exportAssumptions').addEventListener('click', async fun
     showAlert('Error generating Excel file', 'danger');
   }
 });
+
+// New Test Fit Stuff
+document.addEventListener('DOMContentLoaded', () => {
+  const testFitModal = document.getElementById("newTestFitModal");
+  const myTestFitModal = new bootstrap.Modal(testFitModal);
+
+  document.getElementById("newTestFitBtn").addEventListener("click", () => {
+    escalationModal.hide();
+    myTestFitModal.show();
+  });
+  // Get form elements
+  const testFitNameInput = document.getElementById('testFitName');
+  const submitButton = document.querySelector('#newTestFitForm button[type="submit"]');
+  
+  // Check if elements exist
+  if (!testFitNameInput || !submitButton) {
+    console.warn('Test fit form elements not found');
+    return;
+  }
+  
+  // Function to validate and toggle button state
+  const validateForm = () => {
+    const hasValue = testFitNameInput.value.trim().length > 0;
+    submitButton.disabled = !hasValue;
+  };
+  
+  // Add event listeners for real-time validation
+  testFitNameInput.addEventListener('input', validateForm);
+  testFitNameInput.addEventListener('change', validateForm);
+  
+  // Also validate on modal show (in case of pre-filled values)
+  const modalElement = document.getElementById('newTestFitModal');
+  if (modalElement) {
+    modalElement.addEventListener('shown.bs.modal', () => {
+      validateForm();
+      // Optional: focus the input when modal opens
+      testFitNameInput.focus();
+    });
+  }
+  
+  // Initial validation on page load
+  validateForm();
+});

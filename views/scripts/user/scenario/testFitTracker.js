@@ -1026,3 +1026,104 @@ class StickyHeaderManager {
         window.stickyHeaderManager = stickyManager;
     }
 })();
+
+
+////////////////////////////////
+
+// Design Factors Modal Validation
+function initializeDesignFactorsValidation() {
+    const openCirculationInput = document.getElementById('adjustOpenCirculation');
+    const enclosedCirculationInput = document.getElementById('adjustEnclosedCirculation');
+    const lossFactorInput = document.getElementById('adjustLossFactor');
+    const saveButton = document.getElementById('saveDesignFactorsBtn');
+    
+    // Function to validate all inputs and update button state
+    function validateDesignFactors() {
+        const openCirculation = parseFloat(openCirculationInput.value);
+        const enclosedCirculation = parseFloat(enclosedCirculationInput.value);
+        const lossFactor = parseFloat(lossFactorInput.value);
+        
+        // Check if any input is empty, NaN, negative, or over 100
+        const isOpenValid = !isNaN(openCirculation) && openCirculation >= 0 && openCirculation <= 100 && openCirculationInput.value.trim() !== '';
+        const isEnclosedValid = !isNaN(enclosedCirculation) && enclosedCirculation >= 0 && enclosedCirculation <= 100 && enclosedCirculationInput.value.trim() !== '';
+        const isLossValid = !isNaN(lossFactor) && lossFactor >= 0 && lossFactor <= 100 && lossFactorInput.value.trim() !== '';
+        
+        const allValid = isOpenValid && isEnclosedValid && isLossValid;
+        
+        // Update button state
+        saveButton.disabled = !allValid;
+        
+        // Update button appearance
+        if (allValid) {
+            saveButton.classList.remove('btn-secondary');
+            saveButton.classList.add('btn-primary');
+        } else {
+            saveButton.classList.remove('btn-primary');
+            saveButton.classList.add('btn-secondary');
+        }
+        
+        // Remove any Bootstrap validation classes
+        [openCirculationInput, enclosedCirculationInput, lossFactorInput].forEach(input => {
+            input.classList.remove('is-valid', 'is-invalid');
+        });
+    }
+    
+    // Function to restrict input to valid characters and ranges
+    function restrictInput(event) {
+        const input = event.target;
+        const value = input.value;
+        
+        // Allow only numbers and decimal points
+        if (!/^[0-9]*\.?[0-9]*$/.test(value)) {
+            input.value = value.slice(0, -1);
+            return;
+        }
+        
+        // Convert to number for range checking
+        const numValue = parseFloat(value);
+        
+        // If the number is over 100, cap it at 100
+        if (numValue > 100) {
+            input.value = '100';
+        }
+        
+        // Validate after input
+        validateDesignFactors();
+    }
+    
+    // Add event listeners to all inputs
+    [openCirculationInput, enclosedCirculationInput, lossFactorInput].forEach(input => {
+        input.addEventListener('input', restrictInput);
+        input.addEventListener('blur', validateDesignFactors);
+        input.addEventListener('keypress', function(e) {
+            // Allow: backspace, delete, tab, escape, enter
+            if ([8, 9, 27, 13, 46].indexOf(e.keyCode) !== -1 ||
+                // Allow: Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X
+                (e.keyCode === 65 && e.ctrlKey === true) ||
+                (e.keyCode === 67 && e.ctrlKey === true) ||
+                (e.keyCode === 86 && e.ctrlKey === true) ||
+                (e.keyCode === 88 && e.ctrlKey === true) ||
+                // Allow: home, end, left, right
+                (e.keyCode >= 35 && e.keyCode <= 39)) {
+                return;
+            }
+            // Ensure that it is a number and stop the keypress
+            if ((e.shiftKey || (e.keyCode < 48 || e.keyCode > 57)) && (e.keyCode < 96 || e.keyCode > 105) && e.keyCode !== 190) {
+                e.preventDefault();
+            }
+        });
+    });
+    
+    // Initial validation on modal open
+    document.getElementById('adjustDesignFactorsModal').addEventListener('show.bs.modal', function() {
+        setTimeout(validateDesignFactors, 100); // Small delay to ensure modal is fully rendered
+    });
+    
+    // Initial validation when page loads
+    validateDesignFactors();
+}
+
+// Call this function when the page loads
+document.addEventListener('DOMContentLoaded', function() {
+    initializeDesignFactorsValidation();
+});

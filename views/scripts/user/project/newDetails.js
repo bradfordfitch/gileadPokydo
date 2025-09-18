@@ -8,6 +8,13 @@ document.addEventListener("DOMContentLoaded", () => {
       console.log("Clicked scenario with ID:", scenarioId);
       await grabScenario(scenarioId);
     }
+
+    if (e.target.closest(".previewTestFitButton")) {
+      const testFit = e.target.closest(".testFits");
+      const testFitId = testFit.getAttribute("test-fit-id");
+      console.log("Clicked test fit with ID:", testFitId);
+      await grabTestFit(testFitId);
+    }
   });
 
   // Event delegation for toggle clicks (icon rotation)
@@ -240,6 +247,28 @@ const grabScenario = async (scenarioId) => {
   }
 }
 
+const grabTestFit = async (testFitId) => {
+  try {
+    // Show loading state
+    showLoadingSpinner();
+    toggleProjectDetailsButton(false);
+    
+    const response = await fetch(`/user/projects/${projectId}/testFits/${testFitId}/retrieveTestFit`);
+    if (!response.ok) throw new Error("Network response was not ok");
+    const testFit = await response.json();
+    
+    console.log("Fetched scenario:", testFit);
+    
+    // Display the scenario program
+    displayTestFit(testFit);
+    
+  } catch (error) {
+    console.error("Error fetching test fit:", error);
+    hideLoadingSpinner();
+    showErrorMessage();
+  }
+}
+
 const showLoadingSpinner = () => {
   // Hide project details card
   const projectDetailsCard = document.getElementById('projectDetailsCard');
@@ -302,6 +331,267 @@ const showErrorMessage = () => {
   }
 }
 
+const displayTestFit = (testFit) => {
+  const testFitName = testFit.name || 'Test Fit Program';
+
+  const spaceProgramCard = document.getElementById('spaceProgramCard');
+  if (!spaceProgramCard) return;
+
+  const scenarioNameHeader = document.getElementById('scenarioNameHeader');
+  if (scenarioNameHeader) {
+    scenarioNameHeader.textContent = `Test Fit: ${testFitName}`;
+  }
+
+  const cardBody = spaceProgramCard.querySelector('.card-body');
+  if (!cardBody) return;
+  
+  let programContent = generateTestFitProgram(testFit);
+  
+  cardBody.innerHTML = programContent;
+}
+
+const generateTestFitProgram = (retrieveTestFit) => {
+  const { testFit, shortRentableUnitOfMeasurement, shortUsableUnitOfMeasurement, shortNetUnitOfMeasurement, projectId } = retrieveTestFit;
+
+  const { totals, individualSpaces, otherSpaces } = testFit;
+
+  let content = '';
+
+  content += `
+      <div class="d-flex justify-content-between align-items-center mb-2">
+          <span>${Math.round(totals.area.net).toLocaleString("en-US")} ${shortNetUnitOfMeasurement} | ${Math.round(totals.area.usable).toLocaleString("en-US")} ${shortUsableUnitOfMeasurement} | ${Math.round(totals.area.rentable).toLocaleString("en-US")} ${shortRentableUnitOfMeasurement}</span>
+          <a class="btn btn-sm btn-primary" href="/user/projects/${projectId}/scenarios/${testFit.sourceScenario}/testFits/${testFit._id}/tracker">View Test Fit</a>
+      </div>
+  `;
+
+  // Add Individual section if there are individual spaces
+  if (individualSpaces && individualSpaces.length > 0) {
+    content += `
+      <div class="card mb-1" style="border: 1px solid #dee2e6;">
+        <div class="p-2">
+          <div class="row align-items-center toggle twoThirdP" data-bs-toggle="collapse" href="#individualSection" role="button" aria-expanded="true" aria-controls="individualSection" style="cursor: pointer;">
+            <div class="col-6 fw-bold more-info-text">
+              <i class="bi bi-caret-right rotated-90"></i> Individual
+            </div>
+            <div class="col text-center"><small class="more-info-text">Qty</small></div>
+            <div class="col text-center"><small class="more-info-text">${shortNetUnitOfMeasurement}</small></div>
+            <div class="col text-center"><small class="more-info-text">${shortUsableUnitOfMeasurement}</small></div>
+            <div class="col text-center"><small class="more-info-text">${shortRentableUnitOfMeasurement}</small></div>
+          </div>
+          <div class="collapse show mt-1 halfP" id="individualSection">
+    `;
+
+    // Calculate individual totals
+    let individualTotalNet = 0;
+    let individualTotalUsable = 0;
+    let individualTotalRentable = 0;
+
+    // Process each department
+    individualSpaces.forEach(department => {
+      // Add department header if there are spaces
+      const hasWorkstations = department.workstations && department.workstations.length > 0;
+      const hasOffices = department.offices && department.offices.length > 0;
+      
+      if (hasWorkstations || hasOffices) {
+        content += `
+          <div class="row mt-2 mb-1">
+            <div class="col-12"><small class="fw-bold text-muted">${department.departmentName}</small></div>
+          </div>
+        `;
+
+        // Add workstations
+        if (hasWorkstations) {
+          content += `
+            <div class="row mt-1 mb-1">
+              <div class="col-12"><small class="fw-bold text-muted ms-3">Workstations</small></div>
+            </div>
+          `;
+          department.workstations.forEach(workstation => {
+            if (workstation.finalQty > 0) {
+              individualTotalNet += workstation.areas.net;
+              individualTotalUsable += workstation.areas.usable;
+              individualTotalRentable += workstation.areas.rentable;
+              
+              content += `
+                <div class="row">
+                  <div class="col-6"><small class="more-info-text ms-4">${workstation.name} - ${workstation.size.toLocaleString()} ${shortNetUnitOfMeasurement}</small></div>
+                  <div class="col text-center"><small class="more-info-text">${workstation.finalQty.toLocaleString()}</small></div>
+                  <div class="col text-center"><small class="more-info-text">${Math.round(workstation.areas.net).toLocaleString()}</small></div>
+                  <div class="col text-center"><small class="more-info-text">${Math.round(workstation.areas.usable).toLocaleString()}</small></div>
+                  <div class="col text-center"><small class="more-info-text">${Math.round(workstation.areas.rentable).toLocaleString()}</small></div>
+                </div>
+              `;
+            }
+          });
+        }
+
+        // Add offices
+        if (hasOffices) {
+          content += `
+            <div class="row mt-1 mb-1">
+              <div class="col-12"><small class="fw-bold text-muted ms-3">Offices</small></div>
+            </div>
+          `;
+          department.offices.forEach(office => {
+            if (office.finalQty > 0) {
+              individualTotalNet += office.areas.net;
+              individualTotalUsable += office.areas.usable;
+              individualTotalRentable += office.areas.rentable;
+              
+              content += `
+                <div class="row">
+                  <div class="col-6"><small class="more-info-text ms-4">${office.name} - ${office.size.toLocaleString()} ${shortNetUnitOfMeasurement}</small></div>
+                  <div class="col text-center"><small class="more-info-text">${office.finalQty.toLocaleString()}</small></div>
+                  <div class="col text-center"><small class="more-info-text">${Math.round(office.areas.net).toLocaleString()}</small></div>
+                  <div class="col text-center"><small class="more-info-text">${Math.round(office.areas.usable).toLocaleString()}</small></div>
+                  <div class="col text-center"><small class="more-info-text">${Math.round(office.areas.rentable).toLocaleString()}</small></div>
+                </div>
+              `;
+            }
+          });
+        }
+      }
+    });
+
+    // Add Individual subtotal
+    content += `
+        <hr class="my-2" style="border-color: #dee2e6;">
+        <div class="row">
+          <div class="col-6"><small class="fw-bold more-info-text">Individual Subtotal</small></div>
+          <div class="col text-center"><small class="fw-bold more-info-text"></small></div>
+          <div class="col text-center"><small class="fw-bold more-info-text">${Math.round(individualTotalNet).toLocaleString()}</small></div>
+          <div class="col text-center"><small class="fw-bold more-info-text">${Math.round(individualTotalUsable).toLocaleString()}</small></div>
+          <div class="col text-center"><small class="fw-bold more-info-text">${Math.round(individualTotalRentable).toLocaleString()}</small></div>
+        </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Process other spaces by category
+  if (otherSpaces && otherSpaces.length > 0) {
+    // Group spaces by category
+    const categoriesMap = {};
+    
+    otherSpaces.forEach(space => {
+      if (space.finalQty > 0) {
+        if (!categoriesMap[space.category]) {
+          categoriesMap[space.category] = {
+            categoryName: space.category,
+            subcategories: {},
+            noSubcategory: []
+          };
+        }
+        
+        if (space.subcategory) {
+          if (!categoriesMap[space.category].subcategories[space.subcategory]) {
+            categoriesMap[space.category].subcategories[space.subcategory] = [];
+          }
+          categoriesMap[space.category].subcategories[space.subcategory].push(space);
+        } else {
+          categoriesMap[space.category].noSubcategory.push(space);
+        }
+      }
+    });
+
+    // Render each category
+    Object.values(categoriesMap).forEach(categoryObject => {
+      const categoryId = categoryObject.categoryName.replace(/\s+/g, '').toLowerCase();
+      
+      content += `
+        <div class="card mb-1" style="border: 1px solid #dee2e6;">
+          <div class="p-2">
+            <div class="row align-items-center toggle twoThirdP" data-bs-toggle="collapse" href="#${categoryId}Section" role="button" aria-expanded="true" aria-controls="${categoryId}Section" style="cursor: pointer;">
+              <div class="col-6 fw-bold more-info-text">
+                <i class="bi bi-caret-right rotated-90"></i> ${categoryObject.categoryName}
+              </div>
+              <div class="col text-center"><small class="more-info-text">Qty</small></div>
+              <div class="col text-center"><small class="more-info-text">${shortNetUnitOfMeasurement}</small></div>
+              <div class="col text-center"><small class="more-info-text">${shortUsableUnitOfMeasurement}</small></div>
+              <div class="col text-center"><small class="more-info-text">${shortRentableUnitOfMeasurement}</small></div>
+            </div>
+            <div class="collapse show mt-1 halfP" id="${categoryId}Section">
+      `;
+
+      // Calculate category totals
+      let categoryTotalNet = 0;
+      let categoryTotalUsable = 0;
+      let categoryTotalRentable = 0;
+
+      // Add spaces without subcategories
+      if (categoryObject.noSubcategory && categoryObject.noSubcategory.length > 0) {
+        categoryObject.noSubcategory.forEach(space => {
+          categoryTotalNet += space.areas.net;
+          categoryTotalUsable += space.areas.usable;
+          categoryTotalRentable += space.areas.rentable;
+          
+          content += generateTestFitSpaceRow(space, shortNetUnitOfMeasurement);
+        });
+      }
+
+      // Add subcategories
+      if (categoryObject.subcategories && Object.keys(categoryObject.subcategories).length > 0) {
+        Object.entries(categoryObject.subcategories).forEach(([subcategoryName, spaces]) => {
+          content += `
+            <div class="row mt-2 mb-1">
+              <div class="col-12"><small class="fw-bold text-muted">${subcategoryName}</small></div>
+            </div>
+          `;
+          spaces.forEach(space => {
+            categoryTotalNet += space.areas.net;
+            categoryTotalUsable += space.areas.usable;
+            categoryTotalRentable += space.areas.rentable;
+            
+            content += generateTestFitSpaceRow(space, shortNetUnitOfMeasurement);
+          });
+        });
+      }
+
+      // Add category subtotal
+      content += `
+        <hr class="my-2" style="border-color: #dee2e6;">
+        <div class="row">
+          <div class="col-6"><small class="fw-bold more-info-text">${categoryObject.categoryName} Subtotal</small></div>
+          <div class="col text-center"><small class="fw-bold more-info-text"></small></div>
+          <div class="col text-center"><small class="fw-bold more-info-text">${Math.round(categoryTotalNet).toLocaleString()}</small></div>
+          <div class="col text-center"><small class="fw-bold more-info-text">${Math.round(categoryTotalUsable).toLocaleString()}</small></div>
+          <div class="col text-center"><small class="fw-bold more-info-text">${Math.round(categoryTotalRentable).toLocaleString()}</small></div>
+        </div>
+      `;
+
+      content += `
+            </div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  return content || '<p class="text-muted text-center">No test fit data available</p>';
+};
+
+// Helper function to generate space row for test fit spaces
+const generateTestFitSpaceRow = (space, shortNetUnitOfMeasurement) => {
+  let displayName = space.name;
+  if (space.size) {
+    displayName += ` - ${space.size.toLocaleString()} ${shortNetUnitOfMeasurement}`;
+  }
+  if (space.seats && space.seats > 0) {
+    displayName += ` (${space.seats} seats)`;
+  }
+
+  return `
+    <div class="row">
+      <div class="col-6"><small class="more-info-text">${displayName}</small></div>
+      <div class="col text-center"><small class="more-info-text">${space.finalQty.toLocaleString()}</small></div>
+      <div class="col text-center"><small class="more-info-text">${Math.round(space.areas.net).toLocaleString()}</small></div>
+      <div class="col text-center"><small class="more-info-text">${Math.round(space.areas.usable).toLocaleString()}</small></div>
+      <div class="col text-center"><small class="more-info-text">${Math.round(space.areas.rentable).toLocaleString()}</small></div>
+    </div>
+  `;
+};
+
 const displayScenarioProgram = (scenario) => {
   const scenarioName = scenario.scenarioName || 'Scenario Program';
 
@@ -329,7 +619,7 @@ const displayScenarioProgram = (scenario) => {
 }
 
 const generateHeadcountProgram = (scenario) => {
-  const { programHelper, workstations, offices, unitOfMeasurement } = scenario;
+  const { programHelper, workstations, offices, unitOfMeasurement, totalArea, shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement, scenarioId, projectId } = scenario;
 
   let net, usable, rentable;
   if (unitOfMeasurement === "Square Feet") {
@@ -343,6 +633,13 @@ const generateHeadcountProgram = (scenario) => {
   }
 
   let content = '';
+
+  content += `
+      <div class="d-flex justify-content-between align-items-center mb-2">
+          <span>${Math.round(totalArea.net).toLocaleString("en-US")} ${shortNetUnitOfMeasurement} | ${Math.round(totalArea.usable).toLocaleString("en-US")} ${shortUsableUnitOfMeasurement} | ${Math.round(totalArea.rentable).toLocaleString("en-US")} ${shortRentableUnitOfMeasurement}</span>
+          <a class="btn btn-sm btn-primary" href="/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program">View Program</a>
+      </div>
+  `;
   
   // Add Individual section if there are workstations or offices (for headcount flow)
   const workstationEntries = workstations ? Object.values(workstations) : [];
@@ -526,8 +823,15 @@ const generateHeadcountProgram = (scenario) => {
 }
 
 const generateAreaProgram = (scenario) => {
-  const { programHelper, combinedWorkstations, combinedOffices, unitOfMeasurement } = scenario;
+  const { programHelper, combinedWorkstations, combinedOffices, unitOfMeasurement, totalArea, shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement, projectId, scenarioId } = scenario;
   let content = '';
+
+  content += `
+      <div class="d-flex justify-content-between align-items-center mb-2">
+          <span>${Math.round(totalArea.net).toLocaleString("en-US")} ${shortNetUnitOfMeasurement} | ${Math.round(totalArea.usable).toLocaleString("en-US")} ${shortUsableUnitOfMeasurement} | ${Math.round(totalArea.rentable).toLocaleString("en-US")} ${shortRentableUnitOfMeasurement}</span>
+          <a class="btn btn-sm btn-primary" href="/user/projects/${projectId}/scenarios/${scenarioId}/area/program">View Program</a>
+      </div>
+  `;
 
   let net, usable, rentable;
   if (unitOfMeasurement === "Square Feet") {
@@ -781,3 +1085,101 @@ const calculateCategoryTotals = (categoryObject) => {
   };
 }
 
+
+// Rename Test Fit
+const updateTestFitNameModal = document.getElementById("updateTestFitNameModal");
+const myUpdateTestFitNameModal = new bootstrap.Modal(updateTestFitNameModal);
+
+document.addEventListener("DOMContentLoaded", () => {
+    const newTestFitNameInput = document.getElementById('newTestFitName');
+    const confirmUpdateTestFitButton = document.getElementById('confirmUpdateTestFitButton');
+    const errorMessage = document.getElementById('error-message-test-fit');
+
+    let currentUpdateTestFitFunction = null;
+  
+    // Enable or disable the button based on input
+    newTestFitNameInput.addEventListener('input', () => {
+        if (newTestFitNameInput.value.trim() === '') {
+            confirmUpdateTestFitButton.disabled = true;
+            errorMessage.style.display = 'none';
+        } else {
+            confirmUpdateTestFitButton.disabled = false;
+            errorMessage.style.display = 'none';
+        }
+    });
+  
+    confirmUpdateTestFitButton.addEventListener('click', () => {
+        if (newTestFitNameInput.value.trim() === '') {
+            errorMessage.style.display = 'block';
+        } else {
+            errorMessage.style.display = 'none';
+            updateTestFitName(testFitId); // Call the update function only if input is not empty
+        }
+    });
+
+    document.querySelectorAll(".testFitName").forEach(name => {
+        const testFitId = name.getAttribute("test-fit-id");
+        name.addEventListener("click", () => {
+            if (currentUpdateTestFitFunction) {
+                confirmUpdateTestFitButton.removeEventListener("click", currentUpdateTestFitFunction);
+            }
+
+            const oldName = name.innerText;
+            document.getElementById("newTestFitName").value = oldName;
+
+            currentUpdateTestFitFunction = () => updateTestFitName(testFitId);
+            confirmUpdateTestFitButton.addEventListener("click", currentUpdateTestFitFunction);
+
+            // Add Enter key listener specifically for this modal
+            const handleEnterKey = (e) => {
+                if (e.key === 'Enter' && e.target.id === 'newTestFitName') {
+                    e.preventDefault();
+                    // Only submit if the button is not disabled
+                    if (!confirmUpdateScenarioButton.disabled) {
+                        confirmUpdateScenarioButton.click();
+                    }
+                }
+            };
+            
+            // Add listener to the modal itself when it's shown
+            const updateTestFitNameModal = document.getElementById('updateTestFitNameModal');
+            updateTestFitNameModal.addEventListener('keydown', handleEnterKey);
+
+            // Clean up when this specific modal is hidden
+            updateTestFitNameModal.addEventListener('hidden.bs.modal', function cleanup() {
+                updateTestFitNameModal.removeEventListener('keydown', handleEnterKey);
+                updateTestFitNameModal.removeEventListener('hidden.bs.modal', cleanup);
+            });
+            
+            myUpdateTestFitNameModal.show();
+        });
+    });
+});
+
+function updateTestFitName(testFitId) {
+    showAlert('Updating test fit name...', 'primary', true);
+    myUpdateTestFitNameModal.hide();
+    const newNameInput = document.getElementById("newTestFitName");
+    const url = `/user/projects/${projectId}/testFits/${testFitId}/updateTestFitName`;
+
+    fetch(url, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ newName: newNameInput.value }) // Send the input's value
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        console.log("Test Fit Name Updated");
+        showAlert('Test Fit Name Updated', 'success');
+        const testFitHeader = document.querySelector(`.testFitName[test-fit-id="${testFitId}"]`);
+        testFitHeader.innerText = newNameInput.value; // Update with the input's value
+    })
+    .catch(error => {
+        showAlert('Error renaming test fit', 'danger');
+    });
+}

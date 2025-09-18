@@ -3463,10 +3463,14 @@ app.get("/user/projects/:projectId/newDesign", isLoggedIn, deviceUtils.checkDevi
         });
     }
     
-    const testFits = projects.getTestFits(project);
+    let testFits = projects.getTestFits(project);
     const hasFinalProgram = testFits.some(tf => tf.favorited === true);
 
-
+    if (testFits.length > 0 && hasFinalProgram) {
+      testFits = testFits.sort((a, b) => {
+        return b.favorited - a.favorited;
+      });
+    }
 
     console.log("Test Fits: ", testFits)
 
@@ -3490,7 +3494,8 @@ app.get("/user/projects/:projectId/newDesign", isLoggedIn, deviceUtils.checkDevi
       presets,
       showForceCheckoutModal,
       testFits,
-      hasFinalProgram
+      hasFinalProgram,
+      numScenarios: scenarios.length
     });
 }));
 
@@ -7503,6 +7508,28 @@ app.post("/user/projects/:projectId/testFit", isLoggedIn, validateObjectIds, ver
   res.redirect(`/user/projects/${projectId}/scenarios/${testFit.scenarioId}/testFits/${newTestFit._id}/tracker`);
 }));
 
+app.delete("/user/projects/:projectId/testFits/:testFitId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  const { projectId, testFitId } = req.params;
+
+  await TestFit.findByIdAndDelete(testFitId);
+
+  req.flash('success', "Test fit deleted successfully.");
+  res.redirect(`/user/projects/${projectId}`);
+}));
+
+app.put("/user/projects/:projectId/testFits/:testFitId/updateTestFitName", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  const { testFitId } = req.params;
+  const { newName } = req.body;
+
+  const testFit = await TestFit.findById(testFitId);
+  if (!testFit) {
+    return res.status(404).json({ error: 'Test fit not found' });
+  }
+  testFit.name = newName;
+  await testFit.save();
+  res.json({ success: true, newName });
+}));
+
 app.get("/user/projects/:projectId/scenarios/:scenarioId/testFits/:testFitId/tracker", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   console.log("Hit test fit tracker");
   
@@ -7800,6 +7827,23 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/testFits/:testFitId/adj
     updatedTotals: updatedTestFit.totals,
     updatedMetrics: updatedTestFit.metrics
   });
+}));
+
+app.get("/user/projects/:projectId/testFits/:testFitId/retrieveTestFit", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit retrieve test fit route")
+  const { projectId, testFitId } = req.params;
+
+  const testFit = await TestFit.findById(testFitId);
+  if (!testFit) {
+    return res.status(404).json({ error: 'Test fit not found' });
+  }
+
+  const project = await Project.findById(projectId);
+  if(!project) {
+    return res.status(404).json({ error: 'Project not found' });
+  }
+
+  res.json({ success: true, testFit, shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement, shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement, shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement, projectId  });
 }));
 
 app.get("/user/projects/:projectId/scenarios/:scenarioId/getSeatInfo", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
@@ -18971,13 +19015,19 @@ app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.chec
   res.json({ 
     scenarioName: scenario.name,
     unitOfMeasurement: project.unitOfMeasurement,
+    shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
+    shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
+    shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
     flow,
     programHelper, 
     workstations, 
     offices, 
     combinedWorkstations, 
     combinedOffices,
-    ...designAssumptions
+    ...designAssumptions,
+    totalArea: scenario.totalArea,
+    scenarioId: scenario._id,
+    projectId: project._id 
   });
 }));
 /////////////////////////////
