@@ -3400,47 +3400,6 @@ app.get("/user/projects/:projectId", isLoggedIn, deviceUtils.checkDevice, valida
                                                         
     const assumptions = account.assumptions.scenarios
 
-    const project = await Project.findById(projectId).populate("scenarios");
-    if(!project) {
-      req.flash('error', "Cannot find that project");
-      return res.redirect("/user/projects");
-    }
-    const { unitOfMeasurement } = project;
-
-    const presets = assumptions.filter(assumption => assumption.master === false && assumption.designAssumptions.unitOfMeasurement === unitOfMeasurement)
-
-    const planningDate = project.datePlanning;
-    const dateCreated = project.dateCreated;
-    const timeHorizonString = projects.getYearsAndMonthsBetween(dateCreated, planningDate);
-
-    const forceCheckoutModal = req.flash('forceCheckoutModal');
-    const showForceCheckoutModal = forceCheckoutModal.length > 0 ? forceCheckoutModal[0] : null;
-
-    res.render("user/project/details", {
-      project,
-      projectId,
-      // scenarioSeatsMap,
-      timeHorizonString,
-      presets,
-      showForceCheckoutModal 
-    });
-}));
-
-// Project Details Page
-app.get("/user/projects/:projectId/newDesign", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
-    const { projectId } = req.params;
-    const userId = req.user._id; 
-
-    const user = await User.findById(userId).populate("account")
-    const account = await Company.findById(user.account._id).populate({
-                                                              path: 'assumptions',
-                                                              populate: {
-                                                                path: 'scenarios'
-                                                              }
-                                                            });
-                                                        
-    const assumptions = account.assumptions.scenarios
-
     const project = await Project.findById(projectId)
       .populate({
         path: 'scenarios',
@@ -3485,7 +3444,7 @@ app.get("/user/projects/:projectId/newDesign", isLoggedIn, deviceUtils.checkDevi
     const forceCheckoutModal = req.flash('forceCheckoutModal');
     const showForceCheckoutModal = forceCheckoutModal.length > 0 ? forceCheckoutModal[0] : null;
 
-    res.render("user/project/newDetails", {
+    res.render("user/project/details", {
       project,
       scenarios,
       projectId,
@@ -4819,56 +4778,6 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:de
   await scenario.save();
 
   await calculator.calcProgramFromSeats(scenarioId);
-
-  res.json({ status: "success" });
-}));
-
-app.put("/user/projects/:projectId/scenarios/:scenarioId/escalateSeating/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
-  const { scenarioId, departmentId } = req.params;
-  console.log(req.body)
-  const {
-    // Workstation or Office
-    spaceType,
-    spaceId,
-    assignmentType,
-    qty
-  } = req.body.data;
-  
-  let scenario = await Scenario.findById(scenarioId).populate("departments");
-
-  const space = scenario.spaces.id(spaceId);
-  
-  const department = await Department.findById(departmentId);
-  let updatedDepartment = department;
-
-  if (spaceType === "workstation") {
-    if (assignmentType === "assigned") {
-      updatedDepartment.seats.workstations.assigned = qty
-      updatedDepartment.seats.workstations.total = qty + updatedDepartment.seats.workstations.shared
-    } else {
-      updatedDepartment.seats.workstations.shared = qty
-      updatedDepartment.seats.workstations.total = qty + updatedDepartment.seats.workstations.assigned
-    }
-  } else {
-    if (assignmentType === "assigned") {
-      updatedDepartment.seats.offices.assigned = qty
-      updatedDepartment.seats.offices.total = qty + updatedDepartment.seats.offices.shared
-    } else {
-      updatedDepartment.seats.offices.shared = qty
-      updatedDepartment.seats.offices.total = qty + updatedDepartment.seats.offices.assigned
-    }
-  }
-  
-  Object.assign(department, updatedDepartment);
-  await department.save();
-
-  await scenario.save();
-  scenario = await Scenario.findById(scenarioId).populate('departments');
-
-  departments.setupDepartmentSeats(scenario.departments, scenario);
-  await scenario.save();
-
-  await calculator.calcTestFitProgram(scenarioId);
 
   res.json({ status: "success" });
 }));

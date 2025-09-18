@@ -140,7 +140,14 @@ const createTestFitFromScenario = async (scenarioId, testFitName) => {
         const totalSeats = scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all;
 
         metrics.kpis.sharingRatio = scenario.planningPopulation / totalSeats;
-        metrics.kpis.sharingRatioForSharingPop = scenario.sharingPopulation / (scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared);
+
+        const sharedSeats = scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared
+
+        if (sharedSeats === 0) {
+            metrics.kpis.sharingRatioForSharingPop = 0;
+        } else {
+            metrics.kpis.sharingRatioForSharingPop = scenario.sharingPopulation / sharedSeats;
+        }
         metrics.kpis.collaborationRatio = (scenario.summaryStats.meetingRooms.seats + scenario.summaryStats.openCollabs.seats) / totalSeats;
         metrics.kpis.enclosedCollaborationRatio = scenario.summaryStats.meetingRooms.seats / totalSeats;
 

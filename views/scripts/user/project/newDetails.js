@@ -1135,8 +1135,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (e.key === 'Enter' && e.target.id === 'newTestFitName') {
                     e.preventDefault();
                     // Only submit if the button is not disabled
-                    if (!confirmUpdateScenarioButton.disabled) {
-                        confirmUpdateScenarioButton.click();
+                    if (!confirmUpdateTestFitButton.disabled) {
+                        confirmUpdateTestFitButton.click();
                     }
                 }
             };

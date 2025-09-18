@@ -176,60 +176,36 @@
 
 <!-- What's New Modal -->
 <div class="modal fade" id="whatsNewModal" tabindex="-1" aria-labelledby="whatsNewModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
-        <div class="modal-header">
+        <div class="modal-header" style="background-color: #88d8f5; color: white;">
           <h5 class="modal-title" id="reportIssueModalLabel">What's New</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
             <div>
                 <a class="whatsNewUpdate" data-bs-toggle="collapse" href="#update7" role="button" aria-expanded="false" aria-controls="updateTwo" style="text-decoration: none; color: inherit;">
-                    <i class="bi bi-caret-right"></i> 5/5/25
+                    <i class="bi bi-caret-right"></i> 9/17/25
                 </a>
             </div>                
             <div class="collapse" id="update7">
                 <ul>
-                    <li><strong>UI Improvements for Collaboration Composition:</strong> Updated the collaboration composition feedback alerts to be more responsive to the user's inputs.</li>
-                    <li><strong>Project Category:</strong> Added a form input for project category on the new project and edit project pages.</li>
-                    <li><strong>Bug Fix:</strong> Fixed bug on exporting assumptions from <u>assumption presets</u> where it didn't export the design assumptions for certain spaces due to a filtering issue. This bug didn't effect exporting assumptions from scenarios.</li>
+                    <li><strong>Test Fit Tracking:</strong> User can now track test fit variations of their space program scenarios, making it easy to manage and compare different configurations.</li>
+                    <li><strong>Streamlined Preset Terminology:</strong> We streamlined "assumptions" and "presets" into just "presets".</li>
+                    <li><strong>Redesigned Project Page:</strong> Redesigned the project page layout a bit (hope you like it) and added the ability to pull up space programs and test fits without having to navigate away from the page.</li>
                 </ul>
             </div>  
             <div>
                 <a class="whatsNewUpdate" data-bs-toggle="collapse" href="#update6" role="button" aria-expanded="false" aria-controls="updateTwo" style="text-decoration: none; color: inherit;">
-                    <i class="bi bi-caret-right"></i> 4/29/25
+                    <i class="bi bi-caret-right"></i> Summer 2025
                 </a>
             </div>                
             <div class="collapse" id="update6">
                 <ul>
-                    <li><strong>Export Assumptions:</strong> You can now export to Excel the design assumptions for either an assumption preset or a program scenario. <a href="https://www.loom.com/share/07072801fd4945cd9f807875094f27b1?sid=f0050529-1baf-47da-8afa-b78e740eb05c">Watch</a></li>
-                    <li><strong>Bug Fix:</strong> Fixed a minor bug caused by the introduction of the new "Advanced" planning methodology. While using the "Standard" planning methodology the sharing ratio could change when % assigned was changed by the user. It was caused by logic intended only for the "Advanced" planning methodology.</li>
+                    <li><strong>Advanced Planning Methodology:</strong> Ability to allocate spaces by workpoint coverage targets.</li>
+                    <li><strong>Glossary:</strong> Added a glossary to the sidebar which provides definitions and explanations of key terms used throughout the application. It supports keyword search (just type a term) and semantic search (submit / hit enter a query) and it will do its best to find terms with similar meanings.</li>
                 </ul>
-            </div>  
-            <div>
-                <a class="whatsNewUpdate" data-bs-toggle="collapse" href="#update5" role="button" aria-expanded="false" aria-controls="updateTwo" style="text-decoration: none; color: inherit;">
-                    <i class="bi bi-caret-right"></i> 4/27/25
-                </a>
-            </div>                
-            <div class="collapse" id="update5">
-                <ul>
-                    <li><strong>Export to Excel:</strong> Added additional information to the Excel export.</li>
-                    <li><strong>Escalation Summary:</strong> Created a summary of spaces with quantity escalations on the program page. If a program has escalations, there will now be an "Escalations" button at the top of the "Space Program" section.</li>
-                </ul>
-            </div>  
-            <div>
-                <a class="whatsNewUpdate" data-bs-toggle="collapse" href="#update4" role="button" aria-expanded="false" aria-controls="updateTwo" style="text-decoration: none; color: inherit;">
-                    <i class="bi bi-caret-right"></i> 4/26/25
-                </a>
-            </div>                
-            <div class="collapse" id="update4">
-                <ul>
-                    <li><strong>New Planning Methodology:</strong> You can now plan more deliberately around desired amounts of workpoints. This provides a lot more flexibility and resiliency planning quantities of spaces around expected attendance.</li>
-                    <li><strong>Project categories:</strong> You can now categorize projects however you want, such as by client, region, etc.</li>
-                    <li><strong>Improved Project Search:</strong> You can now search projects by category as well as name, make it easier to find projects related to a specific client.</li>
-                </ul>
-            </div>
-                          
+            </div>    
         </div>
       </div>
     </div>
