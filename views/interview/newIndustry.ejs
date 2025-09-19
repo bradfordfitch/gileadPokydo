@@ -1,6 +1,11 @@
 <% layout('/layouts/boilerplate') %>
 
+
+
 <div class="container mt-4">
+
+    <a class="btn btn-secondary" href="/admin/interview/masterObject">Back</a>
+    
     <div class="row justify-content-center">
         <div class="col-md-10">
             <div class="card">
@@ -12,7 +17,21 @@
                         <!-- Industry Name -->
                         <div class="mb-3">
                             <label for="name" class="form-label">Industry Name *</label>
-                            <input type="text" class="form-control" id="name" name="name" required>
+                            <input type="text" class="form-control" id="name" name="name" required list="industryList">
+                            <datalist id="industryList">
+                                <option value="Technology & Software">
+                                <option value="Legal">
+                                <option value="Management Consulting">
+                                <option value="Financial Services">
+                                <option value="Accounting & Tax Services">
+                                <option value="Healthcare & Life Sciences">
+                                <option value="Creative & Media">
+                                <option value="Manufacturing & Engineering">
+                                <option value="Consumer Products">
+                                <option value="Government & Public Sector">
+                                <option value="Energy & Utilities">
+                                <option value="General Corporate">
+                            </datalist>
                         </div>
 
                         <!-- For Sure Spaces -->

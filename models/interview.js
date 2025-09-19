@@ -25,9 +25,25 @@ interviewSpaceSchema.virtual("hasSizeRequirement").get(function () {
     );
 });
 
-
 const industrySchema = new Schema({
-    name: { type: String, required: true },
+    name: { 
+        type: String, 
+        required: true, 
+        enum:  [
+            "Technology & Software",
+            "Legal",
+            "Management Consulting",
+            "Financial Services",
+            "Accounting & Tax Services",
+            "Healthcare & Life Sciences",
+            "Creative & Media",
+            "Manufacturing & Engineering",
+            "Consumer Products",
+            "Government & Public Sector",
+            "Energy & Utilities",
+            "General Corporate"
+        ]
+    },
     forSureSpaces: [interviewSpaceSchema],
     conditionalSpaces: [interviewSpaceSchema],
     workstationOptions: [spaceSchema],
@@ -123,7 +139,9 @@ const questionSchema = new Schema({
     hasMultipleUserResponses: { type: Boolean, default: false },
 
     // On the fence about needing
-    questionSummary: { type: String }
+    questionSummary: { type: String },
+
+    hasPostCalculation: { type: Boolean, default: false }
 
 });
 

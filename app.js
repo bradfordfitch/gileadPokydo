@@ -18168,13 +18168,18 @@ app.get("/admin/interview/masterObject", isLoggedIn, deviceUtils.checkDevice, is
 
   const spaces = await Space.find({})
 
-  res.render('interview/masterObject', { spaces });
+  const industries = await Industry.find({}).sort({ name: 1 });
+
+  res.render('interview/masterObject', { spaces, industries });
 }));
 
 app.get("/admin/interview/newIndustry", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
 
   // Fetch all spaces, workstations, and offices
     const spaces = await Space.find({}).sort({ name: 1 });
+
+    console.log("Spaces: ", spaces[0].fullName)
+
     const workstations = spaces.filter(space => space.category === "Individual" && space.subcategory === "Workstation");
     const offices = spaces.filter(space => space.category === "Individual" && space.subcategory === "Office");
 
@@ -18234,6 +18239,86 @@ app.post('/admin/interview/industry', isLoggedIn, deviceUtils.checkDevice, isAdm
     await Industry.create(industry);
 
     req.flash("success", "Industry created successfully");
+    res.redirect("/admin/interview/masterObject");
+}));
+
+// GET route for editing an industry
+app.get("/admin/interview/industry/:industryId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    const { industryId } = req.params;
+    
+    // Fetch the industry to edit
+    const industry = await Industry.findById(industryId).populate('forSureSpaces.referenceSpace conditionalSpaces.referenceSpace');
+    
+    if (!industry) {
+        req.flash("error", "Industry not found");
+        return res.redirect("/admin/interview/masterObject");
+    }
+
+    // Fetch all spaces, workstations, and offices
+    const spaces = await Space.find({}).sort({ name: 1 });
+    const workstations = spaces.filter(space => space.category === "Individual" && space.subcategory === "Workstation");
+    const offices = spaces.filter(space => space.category === "Individual" && space.subcategory === "Office");
+
+    res.render('interview/editIndustry', {
+        industry,
+        spaces,
+        workstations,
+        offices
+    });
+}));
+
+// PUT route for updating an industry
+app.put('/admin/interview/industry/:industryId', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    const { industryId } = req.params;
+    
+    let updatedIndustry = {
+        workstationOptions: [],
+        officeOptions: []
+    };
+    
+    updatedIndustry.name = req.body.name;
+
+    if (req.body.forSureSpaces) {
+        const processedForSureSpaces = req.body.forSureSpaces.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements
+        }));
+        updatedIndustry.forSureSpaces = processedForSureSpaces;
+    }
+
+    if (req.body.conditionalSpaces) {
+        const processedConditionalSpaces = req.body.conditionalSpaces.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements
+        }));
+        updatedIndustry.conditionalSpaces = processedConditionalSpaces;
+    }
+
+    if (req.body.workstationOptions) {
+        for (const option of req.body.workstationOptions) {
+            const space = await Space.findById(option);
+            if (space) {
+                const spaceData = space.toObject ? space.toObject() : { ...space };
+                updatedIndustry.workstationOptions.push(spaceData);
+            }
+        }
+    }
+
+    if (req.body.officeOptions) {
+        for (const option of req.body.officeOptions) {
+            const space = await Space.findById(option);
+            if (space) {
+                const spaceData = space.toObject ? space.toObject() : { ...space };
+                updatedIndustry.officeOptions.push(spaceData);
+            }
+        }
+    }
+
+    await Industry.findByIdAndUpdate(industryId, updatedIndustry);
+
+    req.flash("success", "Industry updated successfully");
     res.redirect("/admin/interview/masterObject");
 }));
 
@@ -18324,8 +18409,6 @@ app.post('/admin/spaces', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsy
     res.redirect(`/admin/interview/masterObject`);
 }));
 
-
-
 // QUESTIONS
 // Add this route to your app.js or routes file
 app.get('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
@@ -18379,8 +18462,6 @@ app.get('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
       allDataPoints
   });
 }));
-
-
 
 // POST route for creating new question
 app.post('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
