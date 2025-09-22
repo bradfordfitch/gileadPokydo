@@ -32,27 +32,6 @@ const createEmbedding = async (text) => {
 // Full: gpt-5-2025-08-07
 // Nano: gpt-5-nano-2025-08-07
 // Mini: gpt-5-mini-2025-08-07
-// const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07", streaming) => {
-//   try {
-//     if (responseFormat) {
-//       const completion = await openai.chat.completions.create({
-//         messages: messages,
-//         model: model,
-//         response_format: responseFormat
-//       });
-//       return completion.choices[0].message.content;
-//     } else {
-//       const completion = await openai.chat.completions.create({
-//         model: model,
-//         messages: messages
-//       });
-//       return completion.choices[0].message.content;
-//     }
-//   } catch (error) {
-//     console.error("Error with completion:", error);
-//     throw error;
-//   }
-// };
 
 const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07", streaming = false) => {
   try {

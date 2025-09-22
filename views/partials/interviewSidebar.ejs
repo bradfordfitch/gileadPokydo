@@ -17,155 +17,36 @@
     </div>
     
     <!-- Scrollable Content Area -->
-    <div class="list-group list-group-flush border-bottom flex-grow-1" style="overflow-y: auto;">
-        <h5 class="ms-3 mt-1 mb-0">Question History</h5>
-        <a href="#" class="list-group-item list-group-item-action py-3 lh-sm" aria-current="true">
-            <div class="d-flex w-100 align-items-center justify-content-between">
-                <strong class="mb-1">Program Input Flow</strong>
-                <span class="badge text-bg-secondary">Answered</span>
-            </div>
-            <div class="col-12 mb-1 small">User is planning an office for around 100 headcount and are planning to implement a hybrid work model.</div>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">Summary</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications" aria-expanded="false" aria-controls="implications">Implications</button>
+    <h5 class="ms-3 mt-1 mb-0">Question History</h5>
+    <div class="list-group list-group-flush border-bottom flex-grow-1" id="questionHistory" style="overflow-y: auto;">
+        <% if (questionsAsked.length === 0) { %>
+            <div class="ms-3" id="noQuestionsAnsweredYet">No questions have been answered yet.</div>
+        <% } else { %>
+            <% questionsAsked.forEach((question, index) => { %>
+            <a href="#" class="list-group-item list-group-item-action py-3 lh-sm">
+                <div class="d-flex w-100 align-items-center justify-content-between">
+                <strong class="mb-1"><%= question.shortQuestionText %></strong>
+                </div>
+                <div class="col-12 mb-1 small"><%= question.questionSummary %></div>
+                <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk_<%= index %>" aria-expanded="false" aria-controls="whyWeAsk_<%= index %>">Why We Ask</button>
+                <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications_<%= index %>" aria-expanded="false" aria-controls="implications_<%= index %>">Implications</button>
+                <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#observations_<%= index %>" aria-expanded="false" aria-controls="observations_<%= index %>">Observations</button>
 
-            <div class="collapse halfP mt-2" id="question">
-                <div class="fw-semibold">Question</div>
-                Do you want to program by headcount or area?
-            </div>
-
-            <div class="collapse halfP mt-2" id="whyWeAsk">
-                <div class="fw-semibold">Why We Ask</div>
-                We ask because we ask.
-            </div>
-
-            <div class="collapse halfP mt-2" id="summary">
-                <div class="fw-semibold">Summary</div>
-                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
-            </div>
-
-            <div class="collapse halfP mt-2" id="implications">
-                <div class="fw-semibold">Implications</div>
-                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
-            </div>
-        </a>
-
-        <a href="#" class="list-group-item list-group-item-action py-3 lh-sm" aria-current="true">
-            <div class="d-flex w-100 align-items-center justify-content-between">
-                <strong class="mb-1">Program Input Flow</strong>
-                <span class="badge text-bg-secondary">Answered</span>
-            </div>
-            <div class="col-12 mb-1 small">User is planning an office for around 100 headcount and are planning to implement a hybrid work model.</div>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">Summary</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications" aria-expanded="false" aria-controls="implications">Implications</button>
-
-            <div class="collapse halfP mt-2" id="question">
-                <div class="fw-semibold">Question</div>
-                Do you want to program by headcount or area?
-            </div>
-
-            <div class="collapse halfP mt-2" id="whyWeAsk">
-                <div class="fw-semibold">Why We Ask</div>
-                We ask because we ask.
-            </div>
-
-            <div class="collapse halfP mt-2" id="summary">
-                <div class="fw-semibold">Summary</div>
-                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
-            </div>
-
-            <div class="collapse halfP mt-2" id="implications">
-                <div class="fw-semibold">Implications</div>
-                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
-            </div>
-        </a>
-
-        <a href="#" class="list-group-item list-group-item-action py-3 lh-sm" aria-current="true">
-            <div class="d-flex w-100 align-items-center justify-content-between">
-                <strong class="mb-1">Program Input Flow</strong>
-                <span class="badge text-bg-secondary">Answered</span>
-            </div>
-            <div class="col-12 mb-1 small">User is planning an office for around 100 headcount and are planning to implement a hybrid work model.</div>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">Summary</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications" aria-expanded="false" aria-controls="implications">Implications</button>
-
-            <div class="collapse halfP mt-2" id="question">
-                <div class="fw-semibold">Question</div>
-                Do you want to program by headcount or area?
-            </div>
-
-            <div class="collapse halfP mt-2" id="whyWeAsk">
-                <div class="fw-semibold">Why We Ask</div>
-                We ask because we ask.
-            </div>
-
-            <div class="collapse halfP mt-2" id="summary">
-                <div class="fw-semibold">Summary</div>
-                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
-            </div>
-
-            <div class="collapse halfP mt-2" id="implications">
-                <div class="fw-semibold">Implications</div>
-                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
-            </div>
-        </a>
-
-        <a href="#" class="list-group-item list-group-item-action py-3 lh-sm" aria-current="true">
-            <div class="d-flex w-100 align-items-center justify-content-between">
-                <strong class="mb-1">Program Input Flow</strong>
-                <span class="badge text-bg-secondary">Answered</span>
-            </div>
-            <div class="col-12 mb-1 small">User is planning an office for around 100 headcount and are planning to implement a hybrid work model.</div>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">Summary</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications" aria-expanded="false" aria-controls="implications">Implications</button>
-
-            <div class="collapse halfP mt-2" id="question">
-                <div class="fw-semibold">Question</div>
-                Do you want to program by headcount or area?
-            </div>
-
-            <div class="collapse halfP mt-2" id="whyWeAsk">
-                <div class="fw-semibold">Why We Ask</div>
-                We ask because we ask.
-            </div>
-
-            <div class="collapse halfP mt-2" id="summary">
-                <div class="fw-semibold">Summary</div>
-                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
-            </div>
-
-            <div class="collapse halfP mt-2" id="implications">
-                <div class="fw-semibold">Implications</div>
-                Lorem, ipsum dolor sit amet consectetur adipisicing elit. Magni, officia maxime vel molestias a temporibus ipsa minima ex iusto alias non molestiae itaque recusandae, obcaecati repudiandae vitae necessitatibus! Maiores, quo.
-            </div>
-        </a>
-        
-        <a href="#" class="list-group-item list-group-item-action active py-3 lh-sm" aria-current="true">
-            <div class="d-flex w-100 align-items-center justify-content-between">
-                <strong class="mb-1">Program Input Flow</strong>
-                <span class="badge text-bg-primary">Current</span>
-            </div>
-            <div class="col-12 mb-1 small">Do you want to program by headcount or area?</div>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#question" aria-expanded="false" aria-controls="question">Question</button>
-            <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk" aria-expanded="false" aria-controls="whyWeAsk">Why We Ask</button>
-
-            <div class="collapse halfP mt-2" id="question">
-                <div class="fw-semibold">Question</div>
-                Do you want to program by headcount or area?
-            </div>
-
-            <div class="collapse halfP mt-2" id="whyWeAsk">
-                <div class="fw-semibold">Why We Ask</div>
-                We ask because we ask.
-            </div>
-        </a>
+                <div class="collapse halfP mt-2" id="whyWeAsk_<%= index %>">
+                    <div class="fw-semibold">Why We Ask</div>
+                    <%= question.shortWhyWeAsk %>
+                </div>
+                <div class="collapse halfP mt-2" id="implications_<%= index %>">
+                    <div class="fw-semibold">Implications</div>
+                    <%= question.implicationsSummary %>
+                </div>
+                <div class="collapse halfP mt-2" id="observations_<%= index %>">
+                    <div class="fw-semibold">Observations</div>
+                    <%= question.observationsSummary %>
+                </div>
+            </a>
+            <% }) %>
+        <% } %>
     </div>
 </div>
 

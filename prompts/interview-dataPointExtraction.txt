@@ -25,6 +25,10 @@ CORE EXTRACTION PRINCIPLES:
 - Respect dataType constraints (text, number, integer, percent, boolean, enum, object, arrayOfObjects)
 - For enum types, value must be one of the specified options
 - For numeric types, respect min/max ranges if specified
+- For object dataType:
+   - Return a proper JSON object, not an array of strings
+   - Use the exact key names as specified in the description
+   - Confidence scores should be decimal numbers (0.0-1.0), not strings
 
 2. HEADCOUNT MAPPING LOGIC
 When a user provides a single headcount number (e.g., "200 people", "150 employees"):
@@ -112,6 +116,37 @@ Response:
   "observations": [
     "Tech company in AI space",
     "Experiencing uncertainty due to AI industry volatility"
+  ]
+}
+
+Example 2: Industry Archetype Response
+User: "We're a software company that builds project management tools..."
+
+Response:
+{
+  "dataPoints": [
+    {
+      "key": "industryArchetypeConfidence",
+      "value": {
+        "Technology & Software": 1.0,
+        "Legal": 0.0,
+        "Management Consulting": 0.2,
+        "Financial Services": 0.0,
+        "Accounting & Tax Services": 0.0,
+        "Healthcare & Life Sciences": 0.0,
+        "Creative & Media": 0.2,
+        "Manufacturing & Engineering": 0.0,
+        "Consumer Products": 0.0,
+        "Government / Public Sector": 0.0,
+        "Energy / Utilities": 0.0,
+        "General Corporate": 0.1
+      },
+      "confidence": 1.0
+    }
+  ],
+  "observations": [
+    "Software company in project management space",
+    "B2B focus with enterprise clients"
   ]
 }
 

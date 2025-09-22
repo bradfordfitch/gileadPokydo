@@ -188,7 +188,10 @@ document.addEventListener('DOMContentLoaded', function() {
         submitButton.disabled = true;
         submitButton.querySelector('i').classList.add('d-none');
         aiSpinner.classList.remove('d-none');
-        
+
+        let summarizeQuestion = false;
+        let observations;
+
         try {
             // LAYER 1: Acknowledgment - will show pulsing cursor when done
             const acknowledgementResult = await acknowledgement(message);
@@ -199,7 +202,6 @@ document.addEventListener('DOMContentLoaded', function() {
             console.log("deciphering", deciphering);
 
             let nextQuestion;
-            let observations;
             let passedDataPoints;
             
             // LAYER 3: Extraction (pulsing cursor continues)
@@ -207,7 +209,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.log("Extracting...");
                 const extraction = await extract(message);
                 observations = extraction.observations || [];
-                ({ nextQuestion, passedDataPoints } = await processExtraction(extraction));
+                ({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion } = await processExtraction(extraction));
+
+                summarizeQuestion = shouldWeSummarizeQuestion || false;
             } else {
                 console.log("Nothing to extract");
             }
@@ -232,6 +236,16 @@ document.addEventListener('DOMContentLoaded', function() {
             submitButton.disabled = false;
             submitButton.querySelector('i').classList.remove('d-none');
             aiSpinner.classList.add('d-none');
+
+            if (summarizeQuestion) {
+                console.log("Question was fully answered, time to summarize...")
+                // Update Sidebar
+                const questionSummaryData = await summarizeLastQuestion();
+                console.log("Question Summary Data: ", questionSummaryData);
+
+                const { shortQuestionText, shortWhyWeAsk, summary, implications, observations } = questionSummaryData;
+                updateSidebar(shortQuestionText, shortWhyWeAsk, summary, implications, observations);
+            }
         }
     }
     
@@ -327,7 +341,7 @@ async function processExtraction(extraction) {
     const data = await response.json();
     console.log("Processed extraction response:", data);
 
-    return { nextQuestion: data.nextQuestion.questionText, passedDataPoints: data.passedDataPoints };
+    return { nextQuestion: data.nextQuestion.questionText, passedDataPoints: data.passedDataPoints, shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion};
 }
 
 async function assembleResponse(layer1Response, passedDataPoints = [], observations = [], nextQuestion, componentAnswers = []) {
@@ -908,4 +922,120 @@ function continueAIMessage(textElement, cursorElement, additionalText, typingSpe
         }
         checkComplete();
     });
+}
+
+async function summarizeLastQuestion() {
+    console.time('Summarizing Question');
+    const response = await fetch(`/poky/chats/${chatId}/summarizeLastQuestion`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    });
+
+    console.timeEnd('Summarizing Question');
+
+    const data = await response.json();
+
+    return data
+}
+
+// Updating Sidebar
+function updateSidebar(shortQuestionText, whyWeAsk, summary, implications, observations) {
+    // Remove "No questions answered yet" message if it exists
+    if (document.getElementById("noQuestionsAnsweredYet")) {
+        document.getElementById("noQuestionsAnsweredYet").remove();
+    }
+
+    const container = document.getElementById('questionHistory');
+    if (!container) return;
+
+    // Generate a unique ID for this item
+    const uniqueId = 'q_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+
+    // Collapse IDs
+    const whyWeAskId = `whyWeAsk_${uniqueId}`;
+    const observationsId = `observations_${uniqueId}`;
+    const implicationsId = `implications_${uniqueId}`;
+
+    // Create the item
+    const item = document.createElement('a');
+    item.href = "#";
+    item.className = "list-group-item list-group-item-action py-3 lh-sm";
+    
+    // Start with hidden/scaled down state for animation
+    item.style.opacity = '0';
+    item.style.transform = 'translateY(-10px) scale(0.95)';
+    item.style.transition = 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
+    
+    item.innerHTML = `
+        <div class="d-flex w-100 align-items-center justify-content-between">
+            <strong class="mb-1">${shortQuestionText}</strong>
+        </div>
+        <div class="col-12 mb-1 small">${summary}</div>
+        <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#${whyWeAskId}" aria-expanded="false" aria-controls="${whyWeAskId}">Why We Ask</button>
+        <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#${implicationsId}" aria-expanded="false" aria-controls="${implicationsId}">Implications</button>
+        <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#${observationsId}" aria-expanded="false" aria-controls="${observationsId}">Observations</button>
+
+        <div class="collapse halfP mt-2" id="${whyWeAskId}">
+            <div class="fw-semibold">Why We Ask</div>
+            ${whyWeAsk}
+        </div>
+        <div class="collapse halfP mt-2" id="${implicationsId}">
+            <div class="fw-semibold">Implications</div>
+            ${implications}
+        </div>
+        <div class="collapse halfP mt-2" id="${observationsId}">
+            <div class="fw-semibold">Observations</div>
+            ${observations}
+        </div>
+
+    `;
+
+    // Add to container
+    container.appendChild(item);
+
+    // Trigger slide-in animation
+    requestAnimationFrame(() => {
+        item.style.opacity = '1';
+        item.style.transform = 'translateY(0) scale(1)';
+    });
+
+    // Add temporary highlight effect
+    setTimeout(() => {
+        // Add a subtle highlight class
+        item.classList.add('newly-added');
+        
+        // Create CSS for the highlight if it doesn't exist
+        if (!document.getElementById('sidebar-highlight-styles')) {
+            const style = document.createElement('style');
+            style.id = 'sidebar-highlight-styles';
+            style.textContent = `
+                .newly-added {
+                    background: linear-gradient(90deg, transparent, rgba(13, 110, 253, 0.1), transparent) !important;
+                    animation: highlight-pulse 2s ease-out;
+                }
+                
+                @keyframes highlight-pulse {
+                    0% { background-color: rgba(13, 110, 253, 0.2); }
+                    100% { background-color: transparent; }
+                }
+            `;
+            document.head.appendChild(style);
+        }
+        
+        // Remove highlight after animation
+        setTimeout(() => {
+            item.classList.remove('newly-added');
+        }, 2000);
+    }, 100);
+
+    // Auto-scroll to the new item smoothly
+    setTimeout(() => {
+        item.scrollIntoView({ 
+            behavior: 'smooth', 
+            block: 'nearest',
+            inline: 'nearest'
+        });
+    }, 200);
 }

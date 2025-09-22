@@ -99,6 +99,10 @@ const questionSchema = new Schema({
         type: String,
         required: true
     },
+    shortQuestionText: {
+        type: String,
+        required: false
+    },
     parentQuestion: {
         type: Schema.Types.ObjectId,
         ref: 'Question',
@@ -113,6 +117,7 @@ const questionSchema = new Schema({
     ],
     specialtyPrompt: { type: String },
     whyWeAsk: { type: String },
+    shortWhyWeAsk: { type: String },
     helpIfUserIsStuck: { type: String },
     howThisIsUsed: { type: String }, // How this response is used in the interview
 
@@ -140,6 +145,8 @@ const questionSchema = new Schema({
 
     // On the fence about needing
     questionSummary: { type: String },
+    implicationsSummary: { type: String },
+    observationsSummary: { type: String },
 
     hasPostCalculation: { type: Boolean, default: false }
 

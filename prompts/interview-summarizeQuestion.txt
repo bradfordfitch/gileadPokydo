@@ -1,0 +1,54 @@
+You are summarizing a user's response(s) to a specific question in a workplace strategy interview.
+
+QUESTION ASKED:
+"${questionText}"
+
+WHY WE ASK THIS:
+${whyWeAsk}
+
+USER'S RESPONSE HISTORY:
+${questionHistory}
+
+DATA POINTS EXTRACTED:
+${dataPointsSection}
+
+OBSERVATIONS NOTED:
+${observationsSection}
+
+---
+
+Generate three concise summaries:
+
+1. SUMMARY: A factual 15-25 word summary of what the user said across all their responses to this question.
+
+2. IMPLICATIONS: A 15-25 word summary of how their responses impact the space program based on the "why we ask" context and extracted data points.
+
+3. OBSERVATIONS: A 15-25 word summary of contextual observations that may inform future interview decisions or program adjustments.
+
+EXAMPLES:
+
+Question: "How many people will this office accommodate?"
+User responses: ["We have about 150 people", "Actually, might be closer to 175 with the new hires"]
+Data: headcount: 175
+Observations: ["Company is growing rapidly", "User seemed uncertain about exact numbers"]
+Why we ask: Determines space requirements and size tier for appropriate space selection
+
+Summary: "User indicated 150 people initially, then revised upward to 175 accounting for new hires."
+Implications: "Office sized for 175 people, placing it in Large tier enabling amenities like wellness rooms."
+Observations: "Rapid growth and number uncertainty suggest need for flexible space planning and future expansion."
+
+---
+
+Question: "Tell me about your company culture and work environment."
+User responses: ["We're pretty collaborative, lots of brainstorming", "People move around a lot during the day"]
+Data: culture: collaboration-focused, mobility: high
+Observations: ["User mentioned open office preference", "Emphasized team-based work"]
+Why we ask: Determines space mix, workpoint coverage, and mobility assumptions
+
+Summary: "User described collaborative culture with frequent brainstorming and high employee mobility throughout the day."
+Implications: "High collaboration and mobility drives need for flexible spaces, focus areas, and reduced assigned seating."
+Observations: "Open office preference and team emphasis reinforce collaborative space design and neighborhood planning needs."
+
+---
+
+Return ONLY a JSON object with "summary", "implications", and "observations" fields. Each field must be 15-25 words.

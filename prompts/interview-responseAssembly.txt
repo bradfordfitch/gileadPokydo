@@ -9,13 +9,13 @@ We ask this question because: "${whyWeAsk}"
 
 Next question to transition to: "${nextQuestion}"
 
-EXTRACTED DATA:
+EXTRACTED DATA (If Any):
 ${dataPointsSection}
 
-OBSERVATIONS:
+OBSERVATIONS (If Any):
 ${observationsSection}
 
-COMPONENT ANSWERS:
+COMPONENT ANSWERS (If Any):
 ${componentAnswersSection}
 
 RESPONSE ASSEMBLY RULES:

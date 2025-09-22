@@ -18854,8 +18854,98 @@ app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, cat
 
   console.log("Is new chat: ", isNewChat)
 
-  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id, chatHistory: chat.chatHistory });
+  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id, chatHistory: chat.chatHistory, questionsAsked: chat.questionsAsked });
 }));
+
+//////////////// Interview Test Tracking (for Admin Developpment) //////////////////
+
+// Interview Tracker Page
+app.get("/admin/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const chat = await Interview.findById(req.params.chatId)
+    .populate('user')
+    .populate('questionsAsked.parentQuestion')
+    .populate('currentQuestion.parentQuestion')
+    .populate('potentialQuestions.parentQuestion');
+
+  if (!chat) {
+    return res.status(404).send('Chat not found');
+  }
+
+  res.render('interview/interviewTestTracker', { chat, hideFooter: true });
+}));
+
+// API endpoint to get current interview data (for auto-refresh)
+app.get("/admin/poky/chats/:chatId/data", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const chat = await Interview.findById(req.params.chatId)
+    .populate('user')
+    .populate('questionsAsked.parentQuestion')
+    .populate('currentQuestion.parentQuestion')
+    .populate('potentialQuestions.parentQuestion');
+
+  if (!chat) {
+    return res.status(404).json({ error: 'Chat not found' });
+  }
+
+  // Enhanced data processing for detailed tracking
+  const enhancedQuestionsAsked = chat.questionsAsked.map(question => {
+    // Map question dataPoints to actual interview dataPoints for detailed info
+    const enhancedDataPoints = (question.dataPoints || []).map(qdp => {
+      const fullDataPoint = chat.dataPoints.find(dp => dp.name === qdp.dataPointName);
+      return {
+        dataPointName: qdp.dataPointName,
+        isRequired: qdp.isRequired,
+        // Include full data point info if found
+        ...(fullDataPoint ? {
+          value: fullDataPoint.value,
+          confidence: fullDataPoint.confidence,
+          dataType: fullDataPoint.dataType,
+          description: fullDataPoint.description,
+          isAnswered: fullDataPoint.isAnswered,
+          evidence: fullDataPoint.evidence,
+          conflicts: fullDataPoint.conflicts,
+          minConfidence: fullDataPoint.minConfidence
+        } : {})
+      };
+    });
+
+    return {
+      ...question.toObject(),
+      dataPoints: enhancedDataPoints
+    };
+  });
+
+  // Return the interview data as JSON for the tracker
+  res.json({
+    _id: chat._id,
+    interviewStatus: chat.interviewStatus,
+    dateCreated: chat.dateCreated,
+    currentQuestion: chat.currentQuestion,
+    questionsAsked: enhancedQuestionsAsked,
+    potentialQuestions: chat.potentialQuestions,
+    dataPoints: chat.dataPoints,
+    observations: chat.observations,
+    chatHistory: chat.chatHistory,
+    // Add some computed stats
+    stats: {
+      totalQuestions: (chat.questionsAsked?.length || 0) + (chat.potentialQuestions?.length || 0) + (chat.currentQuestion ? 1 : 0),
+      questionsAsked: chat.questionsAsked?.length || 0,
+      potentialQuestions: chat.potentialQuestions?.length || 0,
+      dataPointsAnswered: chat.dataPoints?.filter(dp => dp.isAnswered)?.length || 0,
+      totalDataPoints: chat.dataPoints?.length || 0,
+      averageConfidence: chat.dataPoints?.filter(dp => dp.isAnswered && dp.confidence).reduce((sum, dp) => sum + dp.confidence, 0) / Math.max(chat.dataPoints?.filter(dp => dp.isAnswered && dp.confidence).length, 1) || 0,
+      observationsCount: chat.observations?.length || 0,
+      chatMessagesCount: chat.chatHistory?.length || 0,
+      // Processing stats
+      highConfidenceDataPoints: chat.dataPoints?.filter(dp => dp.confidence >= 0.8)?.length || 0,
+      mediumConfidenceDataPoints: chat.dataPoints?.filter(dp => dp.confidence >= 0.5 && dp.confidence < 0.8)?.length || 0,
+      lowConfidenceDataPoints: chat.dataPoints?.filter(dp => dp.confidence > 0 && dp.confidence < 0.5)?.length || 0
+    }
+  });
+}));
+
+
+
+//////////////////////////////////////////////
 
 // LAYER 1
 app.post("/poky/chats/acknowledge", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
@@ -18906,14 +18996,15 @@ app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, isA
 }));
 
 // LAYER 3
+/// Process Extraction: Take the extracted info, validate it, and update datapoints, then determine next question
 app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   console.log("Hit process extraction route")
   const { extraction } = req.body;
-  const { nextQuestion, passedDataPoints } = await interview.processExtraction(extraction, req.params.chatId);
+  const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion } = await interview.processExtraction(extraction, req.params.chatId);
 
   // console.log("Processed extraction result: ", nextQuestion);
 
-  res.json({ nextQuestion, passedDataPoints });
+  res.json({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion });
 }));
 
 // Layer 4
@@ -18956,69 +19047,34 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
     res.json({ text: assembledResponse });
 }));
 
-///////////////////////////
-// New Project Details Routes
-app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
-  const { scenarioId } = req.params;
-  const scenario = await Scenario.findById(scenarioId);
-
-  if (!scenario) {
-    return res.status(404).json({ error: 'Scenario not found' });
-  }
-
-  const flow = scenario.flow;
-
-  let programHelper;
-  let workstations;
-  let offices;
-  let combinedWorkstations;
-  let combinedOffices;
-  let designAssumptions = {};
-
-  if (flow === "Headcount") {
-    const spacesWithQty = scenario.spaces.filter((space) => {
-      return space.finalQty > 0 && space.onByDefault === true;
-    });
-
-    workstations = scenario.workstations || [];
-    offices = scenario.offices || [];
-
-    programHelper = programFunctions.organizeSpaces(spacesWithQty);
-  } else {
-    const turnedOnSpaces = scenario.spaces.filter(space => space.onByDefault === true);
-    programHelper = area.organizeSpaces(turnedOnSpaces);
+// Summarize Question
+app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    console.log("Hit summarize question");
     
-    ({ workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId));
-    ({ combinedWorkstations, combinedOffices } = area.combineWorkstationsAndOffices(workstations, offices));
-    
-    // Get design assumptions for area calculations
-    // Adjust these property names based on your actual scenario schema
-    designAssumptions = {
-      openCirculation: scenario.designAssumptions?.openCirculation || 0,
-      enclosedCirculation: scenario.designAssumptions?.enclosedCirculation || 0,
-      lossFactor: scenario.designAssumptions?.lossFactor || 0
-    };
-  }
+    const chat = await Interview.findById(req.params.chatId);
 
-  const project = await projects.findProjectByScenarioId(scenarioId);
-   
-  res.json({ 
-    scenarioName: scenario.name,
-    unitOfMeasurement: project.unitOfMeasurement,
-    shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
-    shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
-    shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
-    flow,
-    programHelper, 
-    workstations, 
-    offices, 
-    combinedWorkstations, 
-    combinedOffices,
-    ...designAssumptions,
-    totalArea: scenario.totalArea,
-    scenarioId: scenario._id,
-    projectId: project._id 
-  });
+    if (!chat) {
+      return res.status(404).send('Chat not found');
+    }
+
+    const observations = req.body.observations || ["No observations observed."];
+    
+    const questionJustAnswered = chat.questionsAsked[chat.questionsAsked.length - 1];
+
+    // Generate Summary and Implication Text
+    const summaries = await interview.summarizeLastQuestion(questionJustAnswered, chat, observations);
+
+    console.log("Summaries: ", summaries);
+
+    const { summary, implications, observationsSummary } = summaries;
+    
+    questionJustAnswered.questionSummary = summary;
+    questionJustAnswered.implicationsSummary = implications;
+    questionJustAnswered.observationsSummary = observationsSummary;
+
+    await chat.save();
+
+    res.json({ shortQuestionText: questionJustAnswered.shortQuestionText, shortWhyWeAsk: questionJustAnswered.shortWhyWeAsk, summary: summary, implications: implications, observations: observationsSummary });
 }));
 /////////////////////////////
 
