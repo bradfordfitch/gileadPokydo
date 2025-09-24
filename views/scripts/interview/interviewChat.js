@@ -193,44 +193,44 @@ document.addEventListener('DOMContentLoaded', function() {
         let observations;
 
         try {
-            // LAYER 1: Acknowledgment - will show pulsing cursor when done
+            // LAYER 1: Acknowledgment
             const acknowledgementResult = await acknowledgement(message);
             const { textElement, cursorElement } = acknowledgementResult.messageElements;
             
-            // LAYER 2: Deciphering (pulsing cursor is already showing)
+            // LAYER 2: Deciphering
             const deciphering = await decipher(message);
             console.log("deciphering", deciphering);
 
             let nextQuestion;
             let passedDataPoints;
+            let isFollowUpValue = false;
             
-            // LAYER 3: Extraction (pulsing cursor continues)
+            // LAYER 3: Extraction
             if (deciphering.classification.attemptingToAnswer === true) {
                 console.log("Extracting...");
                 const extraction = await extract(message);
                 observations = extraction.observations || [];
-                ({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion } = await processExtraction(extraction));
-
+                ({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp } = await processExtraction(extraction));
                 summarizeQuestion = shouldWeSummarizeQuestion || false;
+                isFollowUpValue = isFollowUp || false;
             } else {
                 console.log("Nothing to extract");
             }
 
-            // LAYER 4: Response Assembly (pulsing cursor continues)
-            const assembledResponse = await assembleResponse(
+            // LAYER 4: Response Assembly (NOW WITH STREAMING!)
+            await assembleResponseStreaming(
                 acknowledgementResult.text, 
                 passedDataPoints, 
                 observations, 
                 nextQuestion, 
-                []
+                [],
+                textElement,
+                cursorElement,
+                isFollowUpValue
             );
-
-            // Continue typing the assembled response (this will stop the pulsing cursor)
-            await continueAIMessage(textElement, cursorElement, assembledResponse);
             
         } catch (error) {
             console.error('Error in handleSubmit:', error);
-            // Handle error appropriately
         } finally {
             // Reset button state
             submitButton.disabled = false;
@@ -239,10 +239,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (summarizeQuestion) {
                 console.log("Question was fully answered, time to summarize...")
-                // Update Sidebar
                 const questionSummaryData = await summarizeLastQuestion();
                 console.log("Question Summary Data: ", questionSummaryData);
-
                 const { shortQuestionText, shortWhyWeAsk, summary, implications, observations } = questionSummaryData;
                 updateSidebar(shortQuestionText, shortWhyWeAsk, summary, implications, observations);
             }
@@ -341,35 +339,166 @@ async function processExtraction(extraction) {
     const data = await response.json();
     console.log("Processed extraction response:", data);
 
-    return { nextQuestion: data.nextQuestion.questionText, passedDataPoints: data.passedDataPoints, shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion};
+    return { nextQuestion: data.nextQuestion.questionText, passedDataPoints: data.passedDataPoints, shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion, isFollowUp: data.isFollowUp  };
 }
 
-async function assembleResponse(layer1Response, passedDataPoints = [], observations = [], nextQuestion, componentAnswers = []) {
-    console.time('assembleResponse');
-    const response = await fetch(`/poky/chats/${chatId}/assemble`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            layer1Response,
-            passedDataPoints,
-            observations,
-            nextQuestion,
-            componentAnswers
-        })
-    });
+// async function assembleResponse(layer1Response, passedDataPoints = [], observations = [], nextQuestion, componentAnswers = []) {
+//     console.time('assembleResponse');
+//     const response = await fetch(`/poky/chats/${chatId}/assemble`, {
+//         method: 'POST',
+//         headers: {
+//             'Content-Type': 'application/json',
+//         },
+//         body: JSON.stringify({
+//             layer1Response,
+//             passedDataPoints,
+//             observations,
+//             nextQuestion,
+//             componentAnswers
+//         })
+//     });
 
-    console.timeEnd('assembleResponse');
+//     console.timeEnd('assembleResponse');
 
-    const data = await response.json();
-    console.log("Assembled response:", data);
+//     const data = await response.json();
+//     console.log("Assembled response:", data);
 
-    return data.text
+//     return data.text
+// }
+
+// Function to process user message via API
+async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestion, componentAnswers, textElement, cursorElement, isFollowUp ) {
+    try {
+        console.log("isFollowUp: ", isFollowUp);
+
+        const response = await fetch(`/poky/chats/${chatId}/assemble`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                layer1Response,
+                passedDataPoints,
+                observations,
+                nextQuestion,
+                componentAnswers,
+                isFollowUp
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        // Convert pulsing cursor back to typing cursor for streaming
+        cursorElement.innerHTML = '<img src="/visualAssets/pokydoLogo.svg" alt="typing" class="typing-icon" style="width: 18px; height: 18px;">';
+        cursorElement.style.display = 'inline';
+        cursorElement.style.opacity = '1';
+
+        // Get the response as a readable stream
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        
+        let accumulatedText = ' '; // Start with space
+        let currentCharIndex = 0;
+
+        // Process the stream
+        while (true) {
+            const { done, value } = await reader.read();
+            
+            if (done) {
+                break;
+            }
+            
+            // Decode and accumulate the chunk
+            const chunk = decoder.decode(value, { stream: true });
+            accumulatedText += chunk;
+        }
+
+        // Now type out the accumulated text with HTML parsing (like original typewriter)
+        await typeStreamedContentWithHTML(accumulatedText, textElement, cursorElement);
+        
+    } catch (error) {
+        console.error('Error in streaming assembly:', error);
+        // Fallback to non-streaming
+        await continueAIMessage(textElement, cursorElement, "Sorry, there was an error. Let's continue.", 30);
+    }
 }
 
-// Function to process user message via API
-// Function to process user message via API
+// Helper function to type streamed content with HTML parsing
+async function typeStreamedContentWithHTML(text, textElement, cursorElement, typingSpeed = 25) {
+    // Parse HTML and create typing sequence (reuse existing logic)
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = text;
+    const typingSequence = parseHTMLForTyping(tempDiv);
+    
+    let currentIndex = 0;
+    
+    function typeNextItem() {
+        if (currentIndex < typingSequence.length) {
+            const item = typingSequence[currentIndex];
+            
+            if (item.type === 'text') {
+                typeTextCharacter(item.content, 0, item.wrapper);
+            } else if (item.type === 'html') {
+                textElement.appendChild(item.element);
+                currentIndex++;
+                scrollToBottom(true);
+                setTimeout(typeNextItem, typingSpeed);
+            }
+        } else {
+            // Hide cursor when done
+            cursorElement.style.transition = 'opacity 0.3s ease';
+            cursorElement.style.opacity = '0';
+            setTimeout(() => {
+                cursorElement.style.display = 'none';
+            }, 300);
+        }
+    }
+    
+    function typeTextCharacter(text, charIndex, wrapper = null) {
+        if (charIndex < text.length) {
+            const char = text[charIndex];
+            
+            if (wrapper && charIndex === 0) {
+                const styledElement = wrapper.cloneNode(true);
+                styledElement.textContent = char;
+                textElement.appendChild(styledElement);
+            } else if (wrapper) {
+                const lastElement = textElement.lastElementChild;
+                if (lastElement && lastElement.tagName === wrapper.tagName) {
+                    lastElement.textContent += char;
+                }
+            } else {
+                let targetNode = null;
+                const lastChild = textElement.lastChild;
+                if (lastChild && lastChild.nodeType === Node.TEXT_NODE) {
+                    targetNode = lastChild;
+                } else {
+                    targetNode = document.createTextNode('');
+                    textElement.appendChild(targetNode);
+                }
+                targetNode.textContent += char;
+            }
+            
+            scrollToBottom(true);
+            
+            let delay = typingSpeed;
+            if (/[.!?;,:]/.test(char)) {
+                delay = typingSpeed * 3;
+            }
+            
+            setTimeout(() => typeTextCharacter(text, charIndex + 1, wrapper), delay);
+        } else {
+            currentIndex++;
+            setTimeout(typeNextItem, typingSpeed);
+        }
+    }
+    
+    // Start typing
+    typeNextItem();
+}
+
 async function processMessage(message) {
     const submitButton = document.getElementById('submitButton');
     const aiSpinner = document.getElementById('aiSpinner');

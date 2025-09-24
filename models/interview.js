@@ -60,6 +60,7 @@ const dataPointSchema = new Schema({
     name: { type: String, required: true },
     cleanName: { type: String, required: true }, 
     description: { type: String, required: true },
+    extractionInstructions: { type: String, default: "" },
     dataType: { type: String, enum: ['text', 'number', 'integer', 'percent', 'boolean', 'enum', 'object', 'arrayOfObjects'], required: true },
     enum: [{ type: String }],
 
@@ -148,7 +149,11 @@ const questionSchema = new Schema({
     implicationsSummary: { type: String },
     observationsSummary: { type: String },
 
-    hasPostCalculation: { type: Boolean, default: false }
+    hasRag: { type: Boolean, default: false },
+    ragValue: { type: String, default: "" },
+
+    hasPostCalculation: { type: Boolean, default: false },
+    postCalculationId: { type: String, default: "" }
 
 });
 

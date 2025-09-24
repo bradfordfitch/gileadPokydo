@@ -18487,10 +18487,12 @@ app.post('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAd
   const questionData = {
       displayOrder: displayOrder,
       questionText: req.body.questionText,
+      shortQuestionText: req.body.shortQuestionText, 
       parentQuestion: parentQuestion,
       phase: parseInt(req.body.phase) || 1,
       specialtyPrompt: req.body.specialtyPrompt || '',
       whyWeAsk: req.body.whyWeAsk || '',
+      shortWhyWeAsk: req.body.shortWhyWeAsk || '',
       helpIfUserIsStuck: req.body.helpIfUserIsStuck || ''
   };
   
@@ -18570,10 +18572,12 @@ app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
   const updateData = {
       displayOrder: parseInt(req.body.displayOrder) || 0,
       questionText: req.body.questionText,
+      shortQuestionText: req.body.shortQuestionText,
       parentQuestion: parentQuestion,
       phase: parseInt(req.body.phase) || 1,
       specialtyPrompt: req.body.specialtyPrompt || '',
       whyWeAsk: req.body.whyWeAsk || '',
+      shortWhyWeAsk: req.body.shortWhyWeAsk || '',
       helpIfUserIsStuck: req.body.helpIfUserIsStuck || ''
   };
   
@@ -18739,6 +18743,7 @@ app.put('/admin/interview/dataPoints/:dataPointId', isLoggedIn, deviceUtils.chec
       name: req.body.name,
       cleanName: req.body.cleanName,
       description: req.body.description,
+      extractionInstructions: req.body.extractionInstructions,
       dataType: req.body.dataType
   };
   
@@ -18775,6 +18780,7 @@ app.post('/admin/interview/dataPoints', isLoggedIn, deviceUtils.checkDevice, isA
       name: req.body.name,
       cleanName: req.body.cleanName,
       description: req.body.description,
+      extractionInstructions: req.body.extractionInstructions, 
       dataType: req.body.dataType
   };
   
@@ -18995,56 +19001,142 @@ app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, isA
   res.json({ text: extracted });
 }));
 
+// RETRY DATA EXTRACTION - Attempt to fix malformed data points
+app.post("/poky/chats/:chatId/retryExtraction", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    console.log("Hit retry extraction route");
+    
+    const chat = await Interview.findById(req.params.chatId);
+    if (!chat) {
+        return res.status(404).send('Chat not found');
+    }
+
+    const { 
+        userResponse, 
+        failedDataPoints, 
+        currentQuestion 
+    } = req.body;
+
+    if (!failedDataPoints || failedDataPoints.length === 0) {
+        return res.status(400).json({ error: 'No failed data points provided for retry' });
+    }
+
+    try {
+        const retryResults = await interview.retryDataExtraction(
+            userResponse,
+            failedDataPoints,
+            currentQuestion,
+            chat
+        );
+
+        res.json({ 
+            retriedDataPoints: retryResults.dataPoints,
+            observations: retryResults.observations 
+        });
+
+    } catch (error) {
+        console.error('Error in retry extraction:', error);
+        res.status(500).json({ error: 'Failed to retry data extraction' });
+    }
+}));
+
 // LAYER 3
 /// Process Extraction: Take the extracted info, validate it, and update datapoints, then determine next question
 app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   console.log("Hit process extraction route")
   const { extraction } = req.body;
-  const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion } = await interview.processExtraction(extraction, req.params.chatId);
+  const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp } = await interview.processExtraction(extraction, req.params.chatId);
 
   // console.log("Processed extraction result: ", nextQuestion);
 
-  res.json({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion });
+  res.json({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp });
 }));
 
-// Layer 4
-app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-    console.log("Hit assemble response");
-
+app.post("/poky/chats/:chatId/generateFollowUp", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    console.log("Hit generate follow-up question");
+    
     const chat = await Interview.findById(req.params.chatId);
-
     if (!chat) {
-      return res.status(404).send('Chat not found');
+        return res.status(404).send('Chat not found');
     }
 
-    const currentQuestion = chat.questionsAsked[chat.questionsAsked.length - 1];
+    const { userResponse, missingDataPoints, extractedDataPoints } = req.body;
+    
+    const followUpQuestion = await interview.generateFollowUpQuestion(
+        chat.currentQuestion,
+        userResponse,
+        missingDataPoints,
+        extractedDataPoints
+    );
+
+    res.json({ questionText: followUpQuestion });
+}));
+
+// LAYER 4 - ASSEMBLE RESPONSE
+app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    // console.log("Hit assemble response");
+
+    const chat = await Interview.findById(req.params.chatId);
+    if (!chat) {
+        return res.status(404).send('Chat not found');
+    }
 
     const {
         layer1Response,
         passedDataPoints = [],
         observations = [],
         nextQuestion,
-        componentAnswers = []
+        componentAnswers = [],
+        isFollowUp
     } = req.body;
 
-    const assembledResponse = await interview.assembleResponse(
-        layer1Response,
-        currentQuestion,
-        passedDataPoints,
-        observations,
-        nextQuestion,
-        componentAnswers
-    );
+    console.log("IS FOLLOW UP: ", isFollowUp);
 
-    // Combine layer1Response text and assembledResponse text
-    const fullResponse = layer1Response + ' ' + assembledResponse;
+    const currentQuestion = isFollowUp === true ? chat.currentQuestion : chat.questionsAsked[chat.questionsAsked.length - 1];
 
-    chat.chatHistory.push({ messageType: 'ai', message: fullResponse });
-    interview.addAIResponseToLastQuestion(chat, fullResponse);
+    // Set headers for Server-Sent Events
+    res.writeHead(200, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+    });
 
-    await chat.save();
+    try {
+        // Get the streaming response
+        const stream = await interview.assembleResponseStreaming(
+            layer1Response,
+            currentQuestion,
+            passedDataPoints,
+            observations,
+            nextQuestion,
+            componentAnswers
+        );
 
-    res.json({ text: assembledResponse });
+        let fullResponse = '';
+        
+        // Process the stream
+        for await (const chunk of stream) {
+            const content = chunk.choices[0]?.delta?.content || '';
+            if (content) {
+                fullResponse += content;
+                // Send each chunk to the client
+                res.write(content);
+            }
+        }
+
+        // Complete the response
+        res.end();
+
+        // Save to database after streaming is complete
+        const completeResponse = layer1Response + ' ' + fullResponse;
+        chat.chatHistory.push({ messageType: 'ai', message: completeResponse });
+        interview.addAIResponseToLastQuestion(chat, completeResponse);
+        await chat.save();
+
+    } catch (error) {
+        console.error('Streaming error:', error);
+        res.write('Sorry, there was an error generating the response.');
+        res.end();
+    }
 }));
 
 // Summarize Question
@@ -19064,7 +19156,7 @@ app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.ch
     // Generate Summary and Implication Text
     const summaries = await interview.summarizeLastQuestion(questionJustAnswered, chat, observations);
 
-    console.log("Summaries: ", summaries);
+    // console.log("Summaries: ", summaries);
 
     const { summary, implications, observationsSummary } = summaries;
     

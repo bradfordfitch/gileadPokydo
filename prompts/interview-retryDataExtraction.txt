@@ -1,0 +1,145 @@
+You are retrying data point extraction for data points that failed validation due to formatting errors.
+
+## CONTEXT:
+
+**Original Question:** "${questionText}"
+
+**User's Response:** "${userResponse}"
+
+**Failed Data Point:** "${dataPointName}"
+
+**What We Initially Extracted:** 
+```json
+${initialExtraction}
+```
+
+**Why It Failed Validation:**
+${validationError}
+
+**Required Data Type:** ${dataType}
+
+**Data Point Description:** ${dataPointDescription}
+
+${enumOptions}
+
+${rangeConstraints}
+
+${extractionInstructions}
+
+${specialtyInstructions}
+
+## CRITICAL FORMATTING REQUIREMENTS:
+
+Based on the data type "${dataType}", you must format the value correctly:
+
+**For dataType "object":**
+- Return a proper JSON object with key-value pairs
+- Example: `{"Technology & Software": 1.0, "Legal": 0.0}`
+- NOT an array: `["Technology & Software", "1.0"]`
+- NOT a string: `"Technology & Software: 1.0"`
+
+**For dataType "text" (array of objects like departments):**
+- Return a JSON STRING containing the array
+- Example: `"[{\"name\":\"Engineering\",\"currentHeadcount\":35}]"`
+- NOT an actual array: `[{"name": "Engineering"}]`
+- Use proper escaping with backslashes for quotes inside the string
+
+**For dataType "enum":**
+- Value must be exactly one of the allowed options
+- Case-sensitive match required
+
+**For numeric types (number, integer, percent):**
+- Must be actual numbers, not strings
+- Respect min/max constraints if specified
+- Integers must be whole numbers
+
+**For dataType "boolean":**
+- Must be true or false (not "true" or "false" strings)
+
+## EXAMPLES OF CORRECT RETRY RESPONSES:
+
+**Object Data Type Retry:**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "industryArchetypeConfidence",
+      "value": {
+        "Technology & Software": 0.9,
+        "Legal": 0.1,
+        "Management Consulting": 0.0,
+        "Financial Services": 0.0,
+        "Accounting & Tax Services": 0.0,
+        "Healthcare & Life Sciences": 0.0,
+        "Creative & Media": 0.2,
+        "Manufacturing & Engineering": 0.0,
+        "Consumer Products": 0.0,
+        "Government / Public Sector": 0.0,
+        "Energy / Utilities": 0.0,
+        "General Corporate": 0.1
+      },
+      "confidence": 0.9
+    }
+  ],
+  "observations": []
+}
+```
+
+**Text-as-JSON-String Retry:**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "departments",
+      "value": "[{\"name\":\"Engineering\",\"currentHeadcount\":45,\"useDefault\":true},{\"name\":\"Sales\",\"currentHeadcount\":20,\"useDefault\":true}]",
+      "confidence": 0.8
+    }
+  ],
+  "observations": []
+}
+```
+
+**Enum Data Type Retry:**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "flowType",
+      "value": "headcount",
+      "confidence": 1.0
+    }
+  ],
+  "observations": []
+}
+```
+
+## INSTRUCTIONS:
+
+1. **Analyze the user's response again** focusing specifically on extracting the "${dataPointName}" data point
+2. **Review why the initial extraction failed** and ensure you don't repeat the same formatting error
+3. **Apply the correct data type formatting** as specified above
+4. **Follow any special extraction instructions** provided for this data point
+5. **Only return this single data point** in your response (don't extract other data points)
+6. **Include confidence score** between 0 and 1
+7. **Add observations only if new contextual info is discovered**
+
+## RESPONSE FORMAT:
+
+Return ONLY a JSON object with this structure:
+
+```json
+{
+  "dataPoints": [
+    {
+      "key": "${dataPointName}",
+      "value": "CORRECTLY_FORMATTED_VALUE_HERE",
+      "confidence": 0.8
+    }
+  ],
+  "observations": [
+    "Any new contextual observations (usually empty for retries)"
+  ]
+}
+```
+
+Focus on getting the formatting exactly right for the "${dataType}" data type. Do not include any other data points in your response.

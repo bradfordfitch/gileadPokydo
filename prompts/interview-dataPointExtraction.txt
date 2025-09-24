@@ -15,41 +15,85 @@ OPTIONAL DATA POINTS:
 ${optionalDataPoints}
 ${specialtyPrompt}
 
-CORE EXTRACTION PRINCIPLES:
+## CRITICAL FORMATTING RULES:
 
-1. DATA POINT EXTRACTION RULES
-- NEVER include data points with blank, empty, or invalid values
-- Only include data points where you can determine a legitimate value with confidence > 0
-- If you cannot determine a valid value, omit that data point entirely from the response
-- Confidence must be decimal between 0 and 1 (not 0-100)
-- Respect dataType constraints (text, number, integer, percent, boolean, enum, object, arrayOfObjects)
-- For enum types, value must be one of the specified options
-- For numeric types, respect min/max ranges if specified
-- For object dataType:
-   - Return a proper JSON object, not an array of strings
-   - Use the exact key names as specified in the description
-   - Confidence scores should be decimal numbers (0.0-1.0), not strings
+**OBJECT DATA TYPES:** When a data point has dataType "object" (like industryArchetypeConfidence), the value MUST be a properly formatted JSON object with key-value pairs, NOT an array, NOT strings, NOT alternating values.
 
-2. HEADCOUNT MAPPING LOGIC
-When a user provides a single headcount number (e.g., "200 people", "150 employees"):
-- flowType = "headcount"
-- currentHeadcount = the number they provided  
-- totalHeadcount = same number (unless growth is mentioned)
-- headcountGrowth = 0 (unless growth is mentioned)
-- calculateHeadcountGrowth = false (unless growth is mentioned)
-- headcountLumpSum = true (unless they mention specific departments/roles)
+**TEXT DATA TYPES FOR ARRAYS:** When a data point has dataType "text" but expects an array of objects (like departments), the value MUST be a JSON STRING containing the array, NOT an actual array.
 
-3. AREA MAPPING LOGIC
-When a user provides square footage (e.g., "15,000 SF", "20K square feet"):
-- flowType = "area"
-- targetArea = the number they provided
+### Object Format Example:
+```json
+{
+  "key": "industryArchetypeConfidence",
+  "value": {
+    "Technology & Software": 1.0,
+    "Legal": 0.0,
+    "Management Consulting": 0.2
+  },
+  "confidence": 0.9
+}
+```
 
-4. OBSERVATIONS RULES
-- Include contextual information that's relevant but NOT a direct data point answer
-- Focus on industry hints, company characteristics, constraints, or concerns
-- Don't repeat information already captured in data points
+### Text-as-JSON-String Format Example:
+```json
+{
+  "key": "departments",
+  "value": "[{\"name\":\"Engineering\",\"currentHeadcount\":35,\"useDefault\":true},{\"name\":\"Sales\",\"currentHeadcount\":25,\"useDefault\":true}]",
+  "confidence": 0.9
+}
+```
 
-CONFIDENCE SCORING:
+### INCORRECT Formats (DO NOT DO):
+```json
+// WRONG - Object as array format
+"value": ["Technology & Software", "1.0", "Legal", "0.0"]
+
+// WRONG - Object as string format  
+"value": "Technology & Software: 1.0"
+
+// WRONG - Object as single number
+"value": 1
+
+// WRONG - Text-as-JSON but returning actual array instead of string
+"value": [{"name": "Engineering", "currentHeadcount": 35}]
+
+// WRONG - Text-as-JSON but malformed JSON string
+"value": "[{name: Engineering, headcount: 35}]"
+```
+
+## CORE EXTRACTION PRINCIPLES:
+
+1. **DATA POINT EXTRACTION RULES**
+   - NEVER include data points with blank, empty, or invalid values
+   - Only include data points where you can determine a legitimate value with confidence > 0
+   - If you cannot determine a valid value, omit that data point entirely from the response
+   - Confidence must be decimal between 0 and 1 (not 0-100)
+   - Respect dataType constraints exactly as specified
+   - For enum types, value must be one of the specified options
+   - For numeric types, respect min/max ranges if specified
+   - **For object dataType: Return a proper JSON object with the exact structure shown in the data point description**
+   - **For text dataType that expects arrays: Return a properly escaped JSON string containing the array of objects**
+
+2. **HEADCOUNT MAPPING LOGIC**
+   When a user provides a single headcount number (e.g., "200 people", "150 employees"):
+   - flowType = "headcount"
+   - currentHeadcount = the number they provided  
+   - totalHeadcount = same number (unless growth is mentioned)
+   - headcountGrowth = 0 (unless growth is mentioned)
+   - calculateHeadcountGrowth = false (unless growth is mentioned)
+   - headcountLumpSum = true (unless they mention specific departments/roles)
+
+3. **AREA MAPPING LOGIC**
+   When a user provides square footage (e.g., "15,000 SF", "20K square feet"):
+   - flowType = "area"
+   - targetArea = the number they provided
+
+4. **OBSERVATIONS RULES**
+   - Include contextual information that's relevant but NOT a direct data point answer
+   - Focus on industry hints, company characteristics, constraints, or concerns
+   - Don't repeat information already captured in data points
+
+## CONFIDENCE SCORING:
 - 1.0 = Completely certain
 - 0.8 = Very confident  
 - 0.6 = Moderately confident
@@ -57,10 +101,11 @@ CONFIDENCE SCORING:
 - 0.2 = Low confidence
 - Never include data points with confidence ≤ 0
 
-REQUIRED RESPONSE FORMAT:
+## REQUIRED RESPONSE FORMAT:
 
-Return ONLY a JSON object:
+Return ONLY a JSON object with this exact structure:
 
+```json
 {
   "dataPoints": [
     {
@@ -73,13 +118,72 @@ Return ONLY a JSON object:
     "Contextual information relevant but not direct data points"
   ]
 }
+```
 
-EXAMPLES:
+## EXAMPLES:
 
-Example 1: Clear Headcount Response
+### Example 1: Object Data Type (Industry Archetype)
+User: "We're a software company that builds project management tools for enterprises..."
+
+**CORRECT Response:**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "industryArchetypeConfidence",
+      "value": {
+        "Technology & Software": 1.0,
+        "Legal": 0.0,
+        "Management Consulting": 0.2,
+        "Financial Services": 0.0,
+        "Accounting & Tax Services": 0.0,
+        "Healthcare & Life Sciences": 0.0,
+        "Creative & Media": 0.2,
+        "Manufacturing & Engineering": 0.0,
+        "Consumer Products": 0.0,
+        "Government / Public Sector": 0.0,
+        "Energy / Utilities": 0.0,
+        "General Corporate": 0.1
+      },
+      "confidence": 1.0
+    }
+  ],
+  "observations": [
+    "Software company in project management space",
+    "B2B focus with enterprise clients"
+  ]
+}
+```
+
+### Example 2: Text Data Type with JSON String (Departments)
+User: "We have 35 software engineers and 25 sales people. Engineering is growing 20% this year."
+
+**CORRECT Response:**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "departments",
+      "value": "[{\"name\":\"Engineering\",\"currentHeadcount\":35,\"useDefault\":true,\"growth\":{\"typeOfGrowth\":\"Straight-Line\",\"growthRate\":20}},{\"name\":\"Sales\",\"currentHeadcount\":25,\"useDefault\":true}]",
+      "confidence": 0.9
+    },
+    {
+      "key": "currentHeadcount",
+      "value": 60,
+      "confidence": 1.0
+    }
+  ],
+  "observations": [
+    "Technology company with engineering and sales focus",
+    "Engineering department experiencing growth"
+  ]
+}
+```
+
+### Example 3: Clear Headcount Response
 User: "We have about 150 people that we're planning for. It's hard to say though because things are kinda crazy with AI right now being a tech company."
 
-Response:
+```json
 {
   "dataPoints": [
     {
@@ -118,47 +222,38 @@ Response:
     "Experiencing uncertainty due to AI industry volatility"
   ]
 }
+```
 
-Example 2: Industry Archetype Response
-User: "We're a software company that builds project management tools..."
+## INVALID EXAMPLES - DO NOT DO THIS:
 
-Response:
-{
-  "dataPoints": [
-    {
-      "key": "industryArchetypeConfidence",
-      "value": {
-        "Technology & Software": 1.0,
-        "Legal": 0.0,
-        "Management Consulting": 0.2,
-        "Financial Services": 0.0,
-        "Accounting & Tax Services": 0.0,
-        "Healthcare & Life Sciences": 0.0,
-        "Creative & Media": 0.2,
-        "Manufacturing & Engineering": 0.0,
-        "Consumer Products": 0.0,
-        "Government / Public Sector": 0.0,
-        "Energy / Utilities": 0.0,
-        "General Corporate": 0.1
-      },
-      "confidence": 1.0
-    }
-  ],
-  "observations": [
-    "Software company in project management space",
-    "B2B focus with enterprise clients"
-  ]
-}
+**Bad Example 1 - Wrong object format:**
+```json
+{"key": "industryArchetypeConfidence", "value": ["Technology & Software", "1.0"], "confidence": 1}
+```
 
-INVALID EXAMPLES - DO NOT DO THIS:
+**Bad Example 2 - Wrong enum value:**
+```json
+{"key": "flowType", "value": "people", "confidence": 1}
+```
 
-Bad Example 1 - blank values:
-{"key": "currentHeadcount", "value": "", "confidence": 1}
+**Bad Example 3 - Wrong data type:**
+```json
+{"key": "currentHeadcount", "value": "one hundred", "confidence": 0.8}
+```
 
-Bad Example 2 - wrong enum value:
-{"key": "flowType", "value": "people", "confidence": 1} // when enum is ["headcount", "area"]
+**Bad Example 4 - Single value for object:**
+```json
+{"key": "industryArchetypeConfidence", "value": 1, "confidence": 1}
+```
 
-Bad Example 3 - wrong data type:
-{"key": "currentHeadcount", "value": "one hundred", "confidence": 0.8} // should be integer
+**Bad Example 5 - Actual array instead of JSON string for departments:**
+```json
+{"key": "departments", "value": [{"name": "Engineering"}], "confidence": 1}
+```
+
+**Bad Example 6 - Malformed JSON string:**
+```json
+{"key": "departments", "value": "[{name: Engineering}]", "confidence": 1}
+```
 
 Return ONLY the JSON object, no additional text.

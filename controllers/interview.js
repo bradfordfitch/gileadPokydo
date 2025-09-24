@@ -287,6 +287,10 @@ async function extract(userResponse, chat) {
             dp.min !== undefined || dp.max !== undefined
                 ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
                 : ''
+            }${
+            dp.extractionInstructions && dp.extractionInstructions.trim()
+                ? `\n  Special Extraction Instructions for ${dp.name}: ${dp.extractionInstructions}`
+                : ''
             })`
         )
         .join('\n');
@@ -299,6 +303,10 @@ async function extract(userResponse, chat) {
             }${
             dp.min !== undefined || dp.max !== undefined
                 ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
+                : ''
+            }${
+            dp.extractionInstructions && dp.extractionInstructions.trim()
+                ? `\n  Special Extraction Instructions for ${dp.name}: ${dp.extractionInstructions}`
                 : ''
             })`
         )
@@ -318,11 +326,64 @@ async function extract(userResponse, chat) {
         .replace('${optionalDataPoints}', optionalDPs)
         .replace('${specialtyPrompt}', specialtyPrompt);
 
-        console.log("*************")
-        console.log("Extraction Prompt:", prompt);
-        console.log("*************")
+        // console.log("*************")
+        // console.log("Extraction Prompt:", prompt);
+        // console.log("*************")
 
         // Build response format based on required and optional data points
+        // const responseFormat = {
+        //     type: "json_schema",
+        //     json_schema: {
+        //         name: "data_point_extraction",
+        //         strict: true,
+        //         schema: {
+        //             type: "object",
+        //             properties: {
+        //                 dataPoints: {
+        //                     type: "array",
+        //                     description: "Array of extracted data points from the user's response.",
+        //                     items: {
+        //                         type: "object",
+        //                         properties: {
+        //                             key: {
+        //                                 type: "string",
+        //                                 description: "The name of the data point being extracted."
+        //                             },
+        //                             value: {
+        //                                 // This field can be one of several types
+        //                                 type: ["string", "number", "boolean", "array"],
+        //                                 description: "The extracted value.",
+        //                                 // This 'items' rule applies ONLY if the value is an array
+        //                                 items: {
+        //                                     type: "string"
+        //                                 }
+        //                             },
+        //                             confidence: {
+        //                                 type: "number",
+        //                                 minimum: 0,
+        //                                 maximum: 1,
+        //                                 description: "Decimal confidence score between 0 and 1."
+        //                             }
+        //                         },
+        //                         // Now, we can list all properties as required, satisfying the API
+        //                         required: ["key", "value", "confidence"],
+        //                         additionalProperties: false
+        //                     }
+        //                 },
+        //                 observations: {
+        //                     type: "array",
+        //                     description: "Contextual information that is relevant but not a direct data point answer.",
+        //                     items: {
+        //                         type: "string"
+        //                     }
+        //                 }
+        //             },
+        //             required: ["dataPoints", "observations"],
+        //             additionalProperties: false
+        //         }
+        //     }
+        // };
+
         const responseFormat = {
             type: "json_schema",
             json_schema: {
@@ -342,22 +403,14 @@ async function extract(userResponse, chat) {
                                         description: "The name of the data point being extracted."
                                     },
                                     value: {
-                                        // This field can be one of several types
-                                        type: ["string", "number", "boolean", "array"],
-                                        description: "The extracted value.",
-                                        // This 'items' rule applies ONLY if the value is an array
-                                        items: {
-                                            type: "string"
-                                        }
+                                        type: "string",
+                                        description: "The extracted value as a string."
                                     },
                                     confidence: {
                                         type: "number",
-                                        minimum: 0,
-                                        maximum: 1,
-                                        description: "Decimal confidence score between 0 and 1."
+                                        description: "Confidence score between 0 and 1."
                                     }
                                 },
-                                // Now, we can list all properties as required, satisfying the API
                                 required: ["key", "value", "confidence"],
                                 additionalProperties: false
                             }
@@ -389,10 +442,187 @@ async function extract(userResponse, chat) {
     }
 }
 
+async function retryDataExtraction(userResponse, failedDataPoints, currentQuestion, chat) {
+    try {
+        console.log(`Retrying extraction for ${failedDataPoints.length} failed data points`);
+        
+        const retriedDataPoints = [];
+        const observations = [];
+        
+        // Get question data points for context
+        const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
+        const questionDataPoints = [...requiredDataPoints, ...optionalDataPoints];
+        
+        // Process each failed data point individually
+        for (const failedDP of failedDataPoints) {
+            console.log(`Retrying data point: ${failedDP.key}`);
+            
+            // Find the data point definition
+            const dataPointDef = questionDataPoints.find(qdp => qdp.name === failedDP.key);
+            
+            if (!dataPointDef) {
+                console.warn(`No data point definition found for ${failedDP.key}`);
+                continue;
+            }
+            
+            // Prepare context for retry
+            const retryContext = prepareRetryContext(
+                currentQuestion,
+                dataPointDef
+            );
+            
+            // Build the retry prompt
+            let prompt = prompts['interview-retryDataExtraction']
+                .replace('${questionText}', currentQuestion.questionText || '')
+                .replace('${userResponse}', userResponse || '')
+                .replace('${dataPointName}', failedDP.key)
+                .replace('${initialExtraction}', JSON.stringify({
+                    key: failedDP.key,
+                    value: failedDP.value,
+                    confidence: failedDP.confidence
+                }, null, 2))
+                .replace('${validationError}', failedDP.reason)
+                .replace('${dataType}', dataPointDef.dataType)
+                .replace('${dataPointDescription}', dataPointDef.description || '')
+                .replace('${enumOptions}', retryContext.enumOptions)
+                .replace('${rangeConstraints}', retryContext.rangeConstraints)
+                .replace('${extractionInstructions}', retryContext.extractionInstructions)
+                .replace('${specialtyInstructions}', retryContext.specialtyInstructions);
 
+            console.log(`=== RETRY PROMPT for ${failedDP.key} ===`);
+            console.log(prompt);
+            console.log("=====================================");
+
+            // Define response format for retry
+            const responseFormat = {
+                type: "json_schema",
+                json_schema: {
+                    name: "retry_data_point_extraction",
+                    strict: true,
+                    schema: {
+                        type: "object",
+                        properties: {
+                            dataPoints: {
+                                type: "array",
+                                description: "Single retried data point",
+                                items: {
+                                    type: "object",
+                                    properties: {
+                                        key: {
+                                            type: "string",
+                                            description: "The name of the data point being retried"
+                                        },
+                                        value: {
+                                            type: "string",
+                                            description: "The correctly formatted extracted value"
+                                        },
+                                        confidence: {
+                                            type: "number",
+                                            description: "Confidence score between 0 and 1"
+                                        }
+                                    },
+                                    required: ["key", "value", "confidence"],
+                                    additionalProperties: false
+                                }
+                            },
+                            observations: {
+                                type: "array",
+                                description: "Any new observations from retry (usually empty)",
+                                items: {
+                                    type: "string"
+                                }
+                            }
+                        },
+                        required: ["dataPoints", "observations"],
+                        additionalProperties: false
+                    }
+                }
+            };
+
+            console.time(`Retry extraction for ${failedDP.key}`);
+            
+            // Make the retry extraction call
+            const response = await openAIController.makeCompletion(
+                [{role: "user", content: prompt}],
+                responseFormat,
+                "gpt-4.1-2025-04-14"
+            );
+
+            console.timeEnd(`Retry extraction for ${failedDP.key}`);
+
+            const parsedResponse = JSON.parse(response);
+            
+            if (parsedResponse.dataPoints && parsedResponse.dataPoints.length > 0) {
+                const retriedDP = parsedResponse.dataPoints[0];
+                
+                // Validate that we got the right data point back
+                if (retriedDP.key === failedDP.key) {
+                    retriedDataPoints.push(retriedDP);
+                    console.log(`Successfully retried ${failedDP.key}`);
+                } else {
+                    console.warn(`Retry returned wrong data point: expected ${failedDP.key}, got ${retriedDP.key}`);
+                }
+            }
+            
+            // Add any new observations
+            if (parsedResponse.observations && parsedResponse.observations.length > 0) {
+                observations.push(...parsedResponse.observations);
+            }
+        }
+        
+        console.log(`Retry completed: ${retriedDataPoints.length}/${failedDataPoints.length} data points successfully retried`);
+        
+        return {
+            dataPoints: retriedDataPoints,
+            observations: observations
+        };
+        
+    } catch (error) {
+        console.error("Error in retryDataExtraction:", error);
+        return {
+            dataPoints: [],
+            observations: []
+        };
+    }
+}
+
+function prepareRetryContext(currentQuestion, dataPointDef) {
+    // Build enum options string
+    let enumOptions = '';
+    if (dataPointDef.enum && dataPointDef.enum.length > 0) {
+        enumOptions = `**Allowed Values:** ${dataPointDef.enum.join(', ')}`;
+    }
+    
+    // Build range constraints string
+    let rangeConstraints = '';
+    if (dataPointDef.min !== undefined || dataPointDef.max !== undefined) {
+        const minStr = dataPointDef.min !== undefined ? dataPointDef.min.toString() : 'no minimum';
+        const maxStr = dataPointDef.max !== undefined ? dataPointDef.max.toString() : 'no maximum';
+        rangeConstraints = `**Value Range:** ${minStr} to ${maxStr}`;
+    }
+    
+    // Build extraction instructions
+    let extractionInstructions = '';
+    if (dataPointDef.extractionInstructions && dataPointDef.extractionInstructions.trim()) {
+        extractionInstructions = `**Special Extraction Instructions:**\n${dataPointDef.extractionInstructions}`;
+    }
+    
+    // Build specialty instructions from question
+    let specialtyInstructions = '';
+    if (currentQuestion.specialtyPrompt && currentQuestion.specialtyPrompt.trim()) {
+        specialtyInstructions = `**Specialty Instructions from Question:**\n${currentQuestion.specialtyPrompt}`;
+    }
+    
+    return {
+        enumOptions,
+        rangeConstraints,
+        extractionInstructions,
+        specialtyInstructions
+    };
+}
 
 async function processDataPoints(rawDataPoints, questionDataPoints) {
-    console.log("Question Data Points:", JSON.stringify(questionDataPoints, null, 2));
+    // console.log("Question Data Points:", JSON.stringify(questionDataPoints, null, 2));
     console.log("*************")
     console.log("Raw Data Points:", JSON.stringify(rawDataPoints, null, 2));    
 
@@ -413,6 +643,7 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
                 key: rawDP.key,
                 value: rawDP.value,
                 confidence: rawDP.confidence,
+                description: dataPointDef.description,
                 reason: `No matching data point definition found for key: ${rawDP.key}`
             });
             continue;
@@ -468,7 +699,7 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
                 key: rawDP.key,
                 value: finalValue, // Use transformed value here too
                 confidence: rawDP.confidence,
-                description: rawDP.description,
+                description: dataPointDef.description,
                 isAnswered: dataPointDef.isAnswered
             });
         } else {
@@ -748,6 +979,119 @@ function validateWorkStyleArchetypeConfidence(obj) {
 }
 
 // Helper function to validate data types
+// function validateDataType(value, dataType, enumValues, dataPointName) {
+//     const arrayOfObjectFields = ['departments', 'conditionalSpaces', 'specialtySpaces']; 
+//     const objectFields = ['industryArchetypeConfidence', 'workStyleArchetypeConfidence'];
+
+//     // Handle arrayOfObjectFields (expects JSON string of array)
+//     if (dataType === 'text' && arrayOfObjectFields.includes(dataPointName)) {
+//         console.log(`Validating array of objects for ${dataPointName}...`);
+//         if (typeof value !== 'string') {
+//             return { isValid: false, error: `Expected JSON string for ${dataPointName}, got ${typeof value}` };
+//         }
+//         try {
+//             const parsed = JSON.parse(value);
+//             if (!Array.isArray(parsed)) {
+//                 return { isValid: false, error: `Expected JSON string containing an array for ${dataPointName}` };
+//             }
+//             const validation = validateArrayOfObjects(parsed, dataPointName);
+//             if (!validation.isValid) {
+//                 return validation;
+//             }
+//             return { isValid: true, transformedValue: parsed };
+//         } catch (parseError) {
+//             return { isValid: false, error: `Invalid JSON for ${dataPointName}: ${parseError.message}` };
+//         }
+//     }
+
+//     // Handle objectFields (expects array of alternating keys/values, or object)
+//     if (objectFields.includes(dataPointName)) {
+//         console.log(`Validating object for ${dataPointName}...`);
+//         console.log("Raw value:", value);
+//         // Accept either an array of alternating key/value pairs or an object
+//         if (Array.isArray(value)) {
+//             console.log(`Parsing array of key/value pairs for ${dataPointName}...`);
+//             // Should be even length, alternating key/value
+//             if (value.length % 2 !== 0) {
+//                 return { isValid: false, error: `Expected even-length array of key/value pairs for ${dataPointName}` };
+//             }
+//             // Convert to object
+//             const obj = {};
+//             for (let i = 0; i < value.length; i += 2) {
+//                 const key = value[i];
+//                 const val = value[i + 1];
+//                 if (typeof key !== 'string') {
+//                     return { isValid: false, error: `Expected string key at index ${i} for ${dataPointName}` };
+//                 }
+//                 const numVal = typeof val === 'string' ? parseFloat(val) : val;
+//                 if (isNaN(numVal)) {
+//                     return { isValid: false, error: `Expected numeric value at index ${i + 1} for ${dataPointName}` };
+//                 }
+//                 obj[key] = numVal;
+//             }
+//             // Optionally, validate object structure
+//             const validation = validateObjects(obj, dataPointName);
+//             if (!validation.isValid) {
+//                 return validation;
+//             }
+//             return { isValid: true, transformedValue: obj };
+//         } else if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+//             console.log(`Validating object directly for ${dataPointName}...`);
+//             // Already an object
+//             const validation = validateObjects(value, dataPointName);
+//             if (!validation.isValid) {
+//                 return validation;
+//             }
+//             return { isValid: true, transformedValue: value };
+//         } else {
+//             return { isValid: false, error: `Expected array or object for ${dataPointName}, got ${typeof value}` };
+//         }
+//     }
+
+//     switch (dataType) {
+//         case 'text':
+//             if (typeof value !== 'string') {
+//                 return { isValid: false, error: `Expected text/string, got ${typeof value}` };
+//             }
+//             break;
+//         case 'number':
+//             if (typeof value !== 'number' || isNaN(value)) {
+//                 return { isValid: false, error: `Expected number, got ${typeof value}` };
+//             }
+//             break;
+//         case 'integer':
+//             if (typeof value !== 'number' || isNaN(value) || !Number.isInteger(value)) {
+//                 return { isValid: false, error: `Expected integer, got ${typeof value}${!Number.isInteger(value) ? ' (not a whole number)' : ''}` };
+//             }
+//             break;
+//         case 'percent':
+//             if (typeof value !== 'number' || isNaN(value)) {
+//                 return { isValid: false, error: `Expected number for percent, got ${typeof value}` };
+//             }
+//             break;
+//         case 'boolean':
+//             if (typeof value !== 'boolean') {
+//                 return { isValid: false, error: `Expected boolean, got ${typeof value}` };
+//             }
+//             break;
+//         case 'enum':
+//             if (typeof value !== 'string') {
+//                 return { isValid: false, error: `Expected string for enum, got ${typeof value}` };
+//             }
+//             if (!enumValues || !Array.isArray(enumValues) || enumValues.length === 0) {
+//                 return { isValid: false, error: `No enum values defined for validation` };
+//             }
+//             if (!enumValues.includes(value)) {
+//                 return { isValid: false, error: `Expected one of [${enumValues.join(', ')}], got "${value}"` };
+//             }
+//             break;
+//         default:
+//             return { isValid: false, error: `Unknown data type: ${dataType}` };
+//     }
+//     return { isValid: true };
+// }
+
+// Updated validateDataType function to handle objects as JSON strings
 function validateDataType(value, dataType, enumValues, dataPointName) {
     const arrayOfObjectFields = ['departments', 'conditionalSpaces', 'specialtySpaces']; 
     const objectFields = ['industryArchetypeConfidence', 'workStyleArchetypeConfidence'];
@@ -773,50 +1117,37 @@ function validateDataType(value, dataType, enumValues, dataPointName) {
         }
     }
 
-    // Handle objectFields (expects array of alternating keys/values, or object)
+    // Handle objectFields (now expects JSON string of object)
     if (objectFields.includes(dataPointName)) {
         console.log(`Validating object for ${dataPointName}...`);
         console.log("Raw value:", value);
-        // Accept either an array of alternating key/value pairs or an object
-        if (Array.isArray(value)) {
-            console.log(`Parsing array of key/value pairs for ${dataPointName}...`);
-            // Should be even length, alternating key/value
-            if (value.length % 2 !== 0) {
-                return { isValid: false, error: `Expected even-length array of key/value pairs for ${dataPointName}` };
+        
+        // Since all values come as strings now, parse the JSON string
+        if (typeof value !== 'string') {
+            return { isValid: false, error: `Expected JSON string for ${dataPointName}, got ${typeof value}` };
+        }
+        
+        try {
+            const parsed = JSON.parse(value);
+            
+            // Should be an object after parsing
+            if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+                return { isValid: false, error: `Expected JSON string containing an object for ${dataPointName}, got ${typeof parsed}` };
             }
-            // Convert to object
-            const obj = {};
-            for (let i = 0; i < value.length; i += 2) {
-                const key = value[i];
-                const val = value[i + 1];
-                if (typeof key !== 'string') {
-                    return { isValid: false, error: `Expected string key at index ${i} for ${dataPointName}` };
-                }
-                const numVal = typeof val === 'string' ? parseFloat(val) : val;
-                if (isNaN(numVal)) {
-                    return { isValid: false, error: `Expected numeric value at index ${i + 1} for ${dataPointName}` };
-                }
-                obj[key] = numVal;
-            }
-            // Optionally, validate object structure
-            const validation = validateObjects(obj, dataPointName);
+            
+            // Validate the parsed object structure
+            const validation = validateObjects(parsed, dataPointName);
             if (!validation.isValid) {
                 return validation;
             }
-            return { isValid: true, transformedValue: obj };
-        } else if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-            console.log(`Validating object directly for ${dataPointName}...`);
-            // Already an object
-            const validation = validateObjects(value, dataPointName);
-            if (!validation.isValid) {
-                return validation;
-            }
-            return { isValid: true, transformedValue: value };
-        } else {
-            return { isValid: false, error: `Expected array or object for ${dataPointName}, got ${typeof value}` };
+            
+            return { isValid: true, transformedValue: parsed };
+        } catch (parseError) {
+            return { isValid: false, error: `Invalid JSON string for ${dataPointName}: ${parseError.message}` };
         }
     }
 
+    // Handle regular data types (everything else)
     switch (dataType) {
         case 'text':
             if (typeof value !== 'string') {
@@ -824,25 +1155,42 @@ function validateDataType(value, dataType, enumValues, dataPointName) {
             }
             break;
         case 'number':
-            if (typeof value !== 'number' || isNaN(value)) {
-                return { isValid: false, error: `Expected number, got ${typeof value}` };
+            // Parse string to number
+            const numValue = typeof value === 'string' ? parseFloat(value) : value;
+            if (typeof numValue !== 'number' || isNaN(numValue)) {
+                return { isValid: false, error: `Expected number, got ${typeof value} - "${value}"` };
             }
-            break;
+            return { isValid: true, transformedValue: numValue };
         case 'integer':
-            if (typeof value !== 'number' || isNaN(value) || !Number.isInteger(value)) {
-                return { isValid: false, error: `Expected integer, got ${typeof value}${!Number.isInteger(value) ? ' (not a whole number)' : ''}` };
+            // Parse string to integer
+            const intValue = typeof value === 'string' ? parseInt(value, 10) : value;
+            if (typeof intValue !== 'number' || isNaN(intValue) || !Number.isInteger(intValue)) {
+                return { isValid: false, error: `Expected integer, got ${typeof value} - "${value}"` };
             }
-            break;
+            return { isValid: true, transformedValue: intValue };
         case 'percent':
-            if (typeof value !== 'number' || isNaN(value)) {
-                return { isValid: false, error: `Expected number for percent, got ${typeof value}` };
+            // Parse string to number for percent
+            const percentValue = typeof value === 'string' ? parseFloat(value) : value;
+            if (typeof percentValue !== 'number' || isNaN(percentValue)) {
+                return { isValid: false, error: `Expected number for percent, got ${typeof value} - "${value}"` };
             }
-            break;
+            return { isValid: true, transformedValue: percentValue };
         case 'boolean':
-            if (typeof value !== 'boolean') {
-                return { isValid: false, error: `Expected boolean, got ${typeof value}` };
+            // Parse string to boolean
+            if (typeof value === 'string') {
+                const lowerValue = value.toLowerCase();
+                if (lowerValue === 'true') {
+                    return { isValid: true, transformedValue: true };
+                } else if (lowerValue === 'false') {
+                    return { isValid: true, transformedValue: false };
+                } else {
+                    return { isValid: false, error: `Expected boolean string ("true" or "false"), got "${value}"` };
+                }
+            } else if (typeof value === 'boolean') {
+                return { isValid: true, transformedValue: value };
+            } else {
+                return { isValid: false, error: `Expected boolean or boolean string, got ${typeof value}` };
             }
-            break;
         case 'enum':
             if (typeof value !== 'string') {
                 return { isValid: false, error: `Expected string for enum, got ${typeof value}` };
@@ -900,6 +1248,144 @@ function isQuestionAnswered(requiredDataPoints, passedResults) {
     })
 
     return { allAnswered, missingDataPoints };
+}
+
+// Helper function to categorize data points for follow-up prompts
+function categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, failedResults) {
+    const categories = {
+        completelyMissing: [],
+        lowConfidence: [],
+        validationFailed: [],
+        confident: []
+    };
+
+    requiredDataPoints.forEach(dp => {
+        const name = dp.name;
+        const passed = passedResults.find(r => r.key === name);
+        const failed = failedResults.find(r => r.key === name);
+
+        if (failed) {
+            // Data was extracted but failed validation
+            categories.validationFailed.push({
+                name: dp.name,
+                description: dp.description,
+                dataType: dp.dataType,
+                enum: dp.enum,
+                min: dp.min,
+                max: dp.max,
+                attemptedValue: failed.value,
+                reason: failed.reason
+            });
+        } else if (passed && !passed.isAnswered) {
+            // Data was extracted, passed validation, but confidence too low
+            categories.lowConfidence.push({
+                name: dp.name,
+                description: dp.description,
+                dataType: dp.dataType,
+                enum: dp.enum,
+                min: dp.min,
+                max: dp.max,
+                extractedValue: passed.value,
+                confidence: passed.confidence
+            });
+        } else if (passed && passed.isAnswered) {
+            // Data was successfully extracted and meets confidence threshold
+            categories.confident.push({
+                name: dp.name,
+                extractedValue: passed.value,
+                confidence: passed.confidence
+            });
+        } else {
+            // No data point was extracted at all
+            categories.completelyMissing.push({
+                name: dp.name,
+                description: dp.description,
+                dataType: dp.dataType,
+                enum: dp.enum,
+                min: dp.min,
+                max: dp.max
+            });
+        }
+    });
+
+    return categories;
+}
+
+async function generateFollowUpQuestion(currentQuestion, userResponse, requiredDataPoints, passedResults, failedResults) {
+    try {
+        // Categorize data points for clearer prompting
+        const categories = categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, failedResults);
+
+        // Prepare sections for the prompt
+        const confidentDataPoints = categories.confident.length > 0
+            ? categories.confident.map(dp => `- ${dp.name}: ${dp.extractedValue} ✓`).join('\n')
+            : "None yet";
+
+        const lowConfidenceDataPoints = categories.lowConfidence.length > 0
+            ? categories.lowConfidence.map(dp => 
+                `- ${dp.name} (${dp.description}): ${dp.extractedValue} (Insufficient confidence: ${Math.round(dp.confidence * 100)}% - needs clarification)`
+            ).join('\n')
+            : "";
+
+        const validationFailedDataPoints = categories.validationFailed.length > 0
+            ? categories.validationFailed.map(dp => 
+                `- ${dp.name} (${dp.description}): "${dp.attemptedValue}" (${dp.reason})`
+            ).join('\n')
+            : "";
+
+        const completelyMissingDataPoints = categories.completelyMissing.length > 0
+            ? categories.completelyMissing.map(dp => 
+                `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}${
+                    dp.enum ? `, Options: ${dp.enum.join(', ')}` : ''
+                }${
+                    dp.min !== undefined || dp.max !== undefined
+                        ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
+                        : ''
+                })`
+            ).join('\n')
+            : "";
+
+        // Build the needs attention section (what the follow-up should focus on)
+        let needsAttentionSections = [];
+        if (lowConfidenceDataPoints) needsAttentionSections.push(`NEEDS CLARIFICATION:\n${lowConfidenceDataPoints}`);
+        if (validationFailedDataPoints) needsAttentionSections.push(`VALIDATION ERRORS:\n${validationFailedDataPoints}`);
+        if (completelyMissingDataPoints) needsAttentionSections.push(`COMPLETELY MISSING:\n${completelyMissingDataPoints}`);
+
+        const needsAttention = needsAttentionSections.join('\n\n');
+
+        let prompt = prompts['interview-followUpQuestion']
+            .replace('${originalQuestion}', currentQuestion.questionText || '')
+            .replace('${whyWeAsk}', currentQuestion.whyWeAsk || '')
+            .replace('${helpIfUserIsStuck}', currentQuestion.helpIfUserIsStuck || '')
+            .replace('${userResponse}', userResponse || '')
+            .replace('${confidentDataPoints}', confidentDataPoints)
+            .replace('${needsAttention}', needsAttention);
+
+        // console.log("=== FOLLOW-UP QUESTION PROMPT ===");
+        // console.log(prompt);
+        // console.log("=================================");
+
+        console.time('Follow-up Question Generation');
+        
+        const followUpQuestion = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}],
+            null,
+            "gpt-4o-mini-2024-07-18"
+        );
+
+        console.timeEnd('Follow-up Question Generation');
+        
+        console.log("=== GENERATED FOLLOW-UP ===");
+        console.log(followUpQuestion);
+        console.log("===========================");
+        
+        return followUpQuestion;
+        
+    } catch (error) {
+        console.error("Error generating follow-up question:", error);
+        // Return a generic fallback
+        return "Could you provide a bit more detail about that?";
+    }
 }
 
 function determineNextQuestion(chat) {
@@ -1128,75 +1614,116 @@ async function processExtraction(extraction, chatId) {
     }
 
     const currentQuestion = chat.currentQuestion;
-
     const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
     const questionDataPoints = [...requiredDataPoints, ...optionalDataPoints];
-
-    // const questionDataPoints = chat.currentQuestion.dataPoints;
-
     const { dataPoints, observations } = extraction;
 
     // Process Data Points
     const results = await processDataPoints(dataPoints, questionDataPoints);
 
+    // CHECK FOR FAILED DATA POINTS AND RETRY
+    if (results.failed && results.failed.length > 0) {
+        console.log(`Initial extraction had ${results.failed.length} failed data points. Attempting retry...`);
+        
+        // Get user response from current question for retry context
+        const userResponse = currentQuestion.responses && currentQuestion.responses.length > 0
+            ? currentQuestion.responses[currentQuestion.responses.length - 1].message
+            : '';
+        
+        try {
+            // Attempt to retry failed data points
+            const retryResults = await retryDataExtraction(
+                userResponse,
+                results.failed,
+                currentQuestion,
+                chat
+            );
+            
+            if (retryResults.dataPoints && retryResults.dataPoints.length > 0) {
+                console.log(`Retry successful for ${retryResults.dataPoints.length} data points`);
+                
+                // Process the retried data points
+                const retryProcessResults = await processDataPoints(retryResults.dataPoints, questionDataPoints);
+                
+                // Merge successful retries back into passed results
+                results.passed.push(...retryProcessResults.passed);
+                
+                // Keep track of data points that still failed after retry
+                const stillFailed = retryProcessResults.failed;
+                results.failed = stillFailed;
+                
+                // Add any new observations from retry
+                if (retryResults.observations && retryResults.observations.length > 0) {
+                    observations.push(...retryResults.observations);
+                }
+                
+                console.log(`After retry: ${retryProcessResults.passed.length} additional successful, ${stillFailed.length} still failed`);
+            }
+        } catch (retryError) {
+            console.error("Error during data point retry:", retryError);
+            // Continue with original results if retry fails
+        }
+    }
+
     const { allAnswered, missingDataPoints } = isQuestionAnswered(requiredDataPoints, results.passed);
 
     let nextQuestion;
     let shouldWeSummarizeQuestion = false;
+    let isFollowUp = false;
 
     if (allAnswered === true) {
-        // If all required data points are answered, determine the next question
-        // determineNextQuestion()
-        chat.questionsAsked.push(currentQuestion);      
+        // All required data points answered - move to next question
+        if (currentQuestion.hasPostCalculation) {
+            console.log("*****************")
+            console.log("Current question has post-calculation. Performing calculations...");
+            const postCalculationId = currentQuestion.postCalculationId;
+            calcPostCalculation(postCalculationId, chat)
+            console.log("*****************")
+        }
 
-        console.log("***************")
-        console.log("***************")
+        chat.questionsAsked.push(currentQuestion);      
         console.log("All required data points answered. Determining Next Question...");
-        console.log("***************")
-        console.log("***************")
         
         nextQuestion = determineNextQuestion(chat);       
-        console.log("***************")
-        console.log("***************") 
-        console.log("Next Question:")
-        console.log(nextQuestion.questionText)
-
+        console.log("Next Question:", nextQuestion?.questionText);
         shouldWeSummarizeQuestion = true;
+        
     } else {
-        // If not all required data points are answered, ask follow-up questions
-        // generateFollowUpQuestion();
-        console.log("***************")
-        console.log("***************")
-        console.log("Not all required data points answered. Asking follow-up questions.");
-        console.log("***************")
-        console.log("***************")
-        nextQuestion = "Follow up needed"
+        // Not all required data points answered - generate follow-up
+        console.log("Not all required data points answered. Generating follow-up question...");
+        isFollowUp = true;
+        
+        // Get the user's response from the current question
+        const userResponse = currentQuestion.responses && currentQuestion.responses.length > 0
+            ? currentQuestion.responses[currentQuestion.responses.length - 1].message
+            : '';
+            
+        const followUpQuestionText = await generateFollowUpQuestion(
+            currentQuestion,
+            userResponse,
+            requiredDataPoints,
+            results.passed,
+            results.failed
+        );
+        
+        nextQuestion = {
+            questionText: followUpQuestionText
+        };
+
+        // Add observations and save
+        chat.observations.push(...observations);
+        chat.markModified('dataPoints');
+        await chat.save();
+
+        return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, isFollowUp };
     }
 
-    // console.log("********************")
-    // console.log("Results:", results);
-
-    // Try multiple markModified approaches
-    chat.markModified('dataPoints');
-    
-    // Debug: Check if Mongoose thinks document is modified
-    // console.log("Is modified?", chat.isModified());
-    // console.log("Modified paths:", chat.modifiedPaths());
-
-    // Add Observations
+    // Add observations and save
     chat.observations.push(...observations);
-
+    chat.markModified('dataPoints');
     await chat.save();
 
-    // Check if question is answered
-
-        // If answered, next question
-
-        // If not answer, ask follow-up
-
-    // Update Chat History, Get Next Question
-
-    return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion }
+    return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion };
 }
 
 function addAIResponseToLastQuestion(interview, fullResponse) {
@@ -1223,9 +1750,9 @@ function addAIResponseToLastQuestion(interview, fullResponse) {
     lastQuestion.responses.push(aiResponse);
 }
 
-async function assembleResponse(layer1Response, currentQuestion, passedDataPoints, observations, nextQuestion, componentAnswers = []) {
+async function assembleResponseStreaming(layer1Response, currentQuestion, passedDataPoints, observations, nextQuestion, componentAnswers = []) {
     try {
-        // Prepare data points section
+        // Same prompt preparation as before
         let dataPointsSection = "No data extracted";
         if (passedDataPoints && passedDataPoints.length > 0) {
             const meaningfulDataPoints = passedDataPoints.filter(dp => dp.confidence >= 0.6);
@@ -1236,7 +1763,6 @@ async function assembleResponse(layer1Response, currentQuestion, passedDataPoint
             }
         }
 
-        // Prepare observations section
         let observationsSection = "No observations";
         if (observations && observations.length > 0) {
             observationsSection = observations
@@ -1244,7 +1770,6 @@ async function assembleResponse(layer1Response, currentQuestion, passedDataPoint
                 .join('\n');
         }
 
-        // Prepare component answers section (for future use)
         let componentAnswersSection = "No component answers";
         if (componentAnswers && componentAnswers.length > 0) {
             componentAnswersSection = componentAnswers
@@ -1252,7 +1777,6 @@ async function assembleResponse(layer1Response, currentQuestion, passedDataPoint
                 .join('\n');
         }
 
-        // Replace placeholders in the prompt
         let prompt = prompts['interview-responseAssembly']
             .replace('${layer1Response}', layer1Response || '')
             .replace('${currentQuestion}', currentQuestion.questionText || '')
@@ -1262,35 +1786,30 @@ async function assembleResponse(layer1Response, currentQuestion, passedDataPoint
             .replace('${observationsSection}', observationsSection)
             .replace('${componentAnswersSection}', componentAnswersSection);
 
-        // console.log("=== RESPONSE ASSEMBLY PROMPT ===");
-        // console.log(prompt);
-        // console.log("===============================");
+        console.time('Layer 4 - Response Assembly (Streaming)');
 
-        console.time('Layer 4 - Response Assembly');
+        console.log("=== RESPONSE ASSEMBLY PROMPT ===");
+        console.log(prompt);
+        console.log("===============================");
         
-        const assembledResponse = await openAIController.makeCompletion(
+        // Call with streaming = true
+        const stream = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             null,
-            "gpt-4.1-2025-04-14"
+            "gpt-4.1-2025-04-14",
+            true // Enable streaming
         );
 
-        console.timeEnd('Layer 4 - Response Assembly');
+        console.timeEnd('Layer 4 - Response Assembly (Streaming)');
         
-        console.log("=== ASSEMBLED RESPONSE ===");
-        console.log(assembledResponse);
-        console.log("==========================");
-        
-        return assembledResponse;
+        return stream;
         
     } catch (error) {
-        console.error("Error in assembleResponse:", error);
-        // Return a fallback response
-        const fallback = nextQuestion 
-            ? `Let's continue. **${nextQuestion}**`
-            : "Let's continue with the next question.";
-        return fallback;
+        console.error("Error in assembleResponseStreaming:", error);
+        throw error;
     }
 }
+
 
 async function summarizeLastQuestion(currentQuestion, chat, observations) {
     const questionDataPoints = currentQuestion.dataPoints;
@@ -1368,15 +1887,64 @@ async function summarizeLastQuestion(currentQuestion, chat, observations) {
 
     const parsedSummaries = JSON.parse(summaries);
 
-    console.log("=== PARSED SUMMARIES ===");
-    console.log(parsedSummaries);
-    console.log("========================");
+    // console.log("=== PARSED SUMMARIES ===");
+    // console.log(parsedSummaries);
+    // console.log("========================");
 
     return {
       summary: parsedSummaries["summary"],
       implications: parsedSummaries["implications"],
       observationsSummary: parsedSummaries["observations"]
     };
+}
+
+function setRag(question, ragValue) {
+    if (question.questionText.includes('${rag}')) {
+        question.questionText = question.questionText.replace('${rag}', ragValue);
+    }
+
+    if (question.shortQuestionText.includes('${rag}')) {
+        question.shortQuestionText = question.shortQuestionText.replace('${rag}', ragValue);
+    }
+}
+
+async function calcPostCalculation(postCalculationId, chat) {
+
+    switch (postCalculationId) {
+        case 'topIndustryCandidate':
+            console.log("Calculating top industry candidate...");
+            const industryDP = chat.dataPoints.find(dp => dp.name === 'industryArchetypeConfidence');
+            let topIndustryCandidate = null;
+
+            if (industryDP) {
+                console.log("Found Industry Data Point:", industryDP);
+                const entries = Object.entries(industryDP.value);
+                if (entries.length === 0) {
+                    return null;
+                }
+                const [maxKey] = entries.reduce((maxEntry, currentEntry) => {
+                    return currentEntry[1] > maxEntry[1] ? currentEntry : maxEntry;
+                });
+                topIndustryCandidate = maxKey;
+                console.log("Top Industry Candidate:", topIndustryCandidate);
+            }
+
+            const industryConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === '6892340561c187f269804f4d');
+
+            if (industryConfirmationQuestion) {
+                console.log(`Setting industry confirmation question ragValue to ${topIndustryCandidate}`);
+                industryConfirmationQuestion.ragValue = topIndustryCandidate;
+
+                setRag(industryConfirmationQuestion, topIndustryCandidate);
+            } else {
+                console.warn("Industry confirmation question not found in potentialQuestions");
+            }
+            
+            return topIndustryCandidate;
+        default:
+            console.warn(`Unknown post calculation: ${postCalculationId}`);
+            return false;
+    }
 }
 
 module.exports = {
@@ -1386,7 +1954,9 @@ module.exports = {
     decipher,
     extract,
     processExtraction,
-    assembleResponse,
+    assembleResponseStreaming,
     addAIResponseToLastQuestion,
-    summarizeLastQuestion
+    summarizeLastQuestion,
+    generateFollowUpQuestion,
+    retryDataExtraction
 };
