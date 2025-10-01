@@ -201,18 +201,21 @@ document.addEventListener('DOMContentLoaded', function() {
             const deciphering = await decipher(message);
             console.log("deciphering", deciphering);
 
-            let nextQuestion;
-            let passedDataPoints;
+            // Declare variables before the extraction logic
+            let nextQuestion = undefined;
+            let passedDataPoints = [];
             let isFollowUpValue = false;
-            
+
             // LAYER 3: Extraction
             if (deciphering.classification.attemptingToAnswer === true) {
                 console.log("Extracting...");
                 const extraction = await extract(message);
                 observations = extraction.observations || [];
-                ({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp } = await processExtraction(extraction));
-                summarizeQuestion = shouldWeSummarizeQuestion || false;
-                isFollowUpValue = isFollowUp || false;
+                const extractionResult = await processExtraction(extraction);
+                nextQuestion = extractionResult.nextQuestion || 'No next question identified.';
+                passedDataPoints = extractionResult.passedDataPoints || [];
+                summarizeQuestion = extractionResult.shouldWeSummarizeQuestion || false;
+                isFollowUpValue = extractionResult.isFollowUp || false;
             } else {
                 console.log("Nothing to extract");
             }

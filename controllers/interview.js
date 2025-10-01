@@ -1,5 +1,6 @@
-const { Question, DataPoint, Interview } = require('../models/interview');
+const { Question, DataPoint, Interview, Industry, WorkStyle } = require('../models/interview');
 const openAIController = require("./chatGPT")
+const occupancyPlanner = require("./occupancyPlanner")
 
 const prompts = require('../utils/prompts');
 
@@ -266,9 +267,63 @@ function retrieveQuestionDataPoints(question, interview) {
     return { requiredDataPoints, optionalDataPoints };
 }
 
+function retrieveLastTenObservations(chat) {
+
+    if (!chat.observations || chat.observations.length === 0) {
+        return "No prior observations.";
+    }
+
+    // Get the last ten observations
+    const latestObservations = chat.observations.slice(-10);
+    // console.log("Latest observations: ", latestObservations);
+
+    return latestObservations;
+}
+
+function retrieveRelatedQuestion(questionId, questionsAsked) {
+    const question = questionsAsked.find(q => q._id === questionId);
+    
+    if (!question) {
+        return {
+            questionText: 'Unknown Question',
+            userResponses: []
+        };
+    }
+    
+    const userResponses = question.responses
+        ?.filter(r => r.messageType === 'user')
+        .map(r => r.message) || [];
+    
+    return {
+        questionText: question.questionText,
+        userResponses
+    };
+}
+
 async function extract(userResponse, chat) {
     try {
-        const currentQuestion = chat.currentQuestion
+        const { currentQuestion } = chat;
+
+        const relatedQuestions = currentQuestion.relatedQuestions?.map(questionId => 
+            retrieveRelatedQuestion(questionId, chat.questionsAsked)
+        ) || [];
+
+        const relatedQuestionsContext = relatedQuestions.length > 0 
+            ? `
+            RELATED QUESTIONS CONTEXT:
+            The following questions are related to data points in the current question and may provide additional context:
+
+            ${relatedQuestions.map((rq, index) => `
+            **Related Question ${index + 1}:** ${rq.questionText}
+            **User Responses:**
+            ${rq.userResponses.map(response => `- "${response}"`).join('\n')}
+            `).join('\n')}
+
+            When extracting data points, consider this related context but prioritize information from the current response. If there are conflicts between the current response and related question responses, favor the more specific or recent information unless the related question was the "primary" question for that data point.
+            `
+            : '';
+
+        const observations = retrieveLastTenObservations(chat);
         
         // Build past responses string
         const pastResponses =
@@ -305,6 +360,8 @@ async function extract(userResponse, chat) {
                 ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
                 : ''
             }${
+            dp.isAnswered ? ` - ALREADY ANSWERED` : ''
+            }${
             dp.extractionInstructions && dp.extractionInstructions.trim()
                 ? `\n  Special Extraction Instructions for ${dp.name}: ${dp.extractionInstructions}`
                 : ''
@@ -324,7 +381,9 @@ async function extract(userResponse, chat) {
         .replace('${userResponse}', userResponse || '')
         .replace('${requiredDataPoints}', requiredDPs)
         .replace('${optionalDataPoints}', optionalDPs)
-        .replace('${specialtyPrompt}', specialtyPrompt);
+        .replace('${specialtyPrompt}', specialtyPrompt)
+        .replace('${observations}', observations)
+        .replace('${relatedQuestionsContext}', relatedQuestionsContext);
 
         // console.log("*************")
         // console.log("Extraction Prompt:", prompt);
@@ -472,6 +531,7 @@ async function retryDataExtraction(userResponse, failedDataPoints, currentQuesti
             );
             
             // Build the retry prompt
+            // Replace all instances of ${dataType} using a global regex
             let prompt = prompts['interview-retryDataExtraction']
                 .replace('${questionText}', currentQuestion.questionText || '')
                 .replace('${userResponse}', userResponse || '')
@@ -482,7 +542,7 @@ async function retryDataExtraction(userResponse, failedDataPoints, currentQuesti
                     confidence: failedDP.confidence
                 }, null, 2))
                 .replace('${validationError}', failedDP.reason)
-                .replace('${dataType}', dataPointDef.dataType)
+                .replace(/\$\{dataType\}/g, dataPointDef.dataType) // replaces all instances
                 .replace('${dataPointDescription}', dataPointDef.description || '')
                 .replace('${enumOptions}', retryContext.enumOptions)
                 .replace('${rangeConstraints}', retryContext.rangeConstraints)
@@ -700,7 +760,9 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
                 value: finalValue, // Use transformed value here too
                 confidence: rawDP.confidence,
                 description: dataPointDef.description,
-                isAnswered: dataPointDef.isAnswered
+                isAnswered: dataPointDef.isAnswered,
+                hasPostCalculation: dataPointDef.hasPostCalculation || false,
+                postCalculationId: dataPointDef.postCalculationId || null
             });
         } else {
             results.failed.push({
@@ -757,6 +819,7 @@ function validateDepartments(parsedArray) {
             return { isValid: false, error: `Department "${dept.name}": invalid "role" field (must be non-empty string if provided)` };
         }
         
+        // In validateDepartments function, replace the growth validation section:
         if (dept.growth !== undefined) {
             if (typeof dept.growth !== 'object' || dept.growth === null || Array.isArray(dept.growth)) {
                 return { isValid: false, error: `Department "${dept.name}": invalid "growth" field (must be object if provided)` };
@@ -767,7 +830,7 @@ function validateDepartments(parsedArray) {
                 return { isValid: false, error: `Department "${dept.name}": invalid "growth.typeOfGrowth" (must be one of: ${validGrowthTypes.join(', ')})` };
             }
             
-            if (typeof dept.growth.growthRate !== 'number') {
+            if (typeof dept.growth.growthRate !== 'number' && dept.growth.growthRate !== undefined) {
                 return { isValid: false, error: `Department "${dept.name}": invalid "growth.growthRate" (must be number)` };
             }
         }
@@ -1239,13 +1302,14 @@ function isQuestionAnswered(requiredDataPoints, passedResults) {
     let missingDataPoints = [];
 
     requiredDataPoints.forEach(dp => {
-        const name = dp.name
+        const name = dp.name;
+        // Pass if either: (1) just answered in passedResults, OR (2) already marked as answered in requiredDataPoints
         const passed = passedResults.find(r => r.key === name);
-        if (!passed || !passed.isAnswered) {
+        if (!(passed && passed.isAnswered) && !dp.isAnswered) {
             missingDataPoints.push(dp);
             allAnswered = false;
         }
-    })
+    });
 
     return { allAnswered, missingDataPoints };
 }
@@ -1665,6 +1729,20 @@ async function processExtraction(extraction, chatId) {
         }
     }
 
+    if (results.passed.length > 0) {
+        console.log(`Total of ${results.passed.length} passed data points to integrate into chat`);
+        // console.log(results.passed.map(dp => `- ${dp.key}: ${dp.hasPostCalculation}`).join('\n'));
+        const postCalculationDataPoints = results.passed.filter(dp => dp.hasPostCalculation === true);
+        if (postCalculationDataPoints.length > 0) {
+            console.log("There are datapoints with postcalculations to process:");
+            console.log(postCalculationDataPoints.map(dp => `- ${dp.key} (PostCalcID: ${dp.postCalculationId})`).join('\n'));
+            // Process post-calculations for each relevant data point
+            for (let dp of postCalculationDataPoints) {
+                await questionCalculation(dp.postCalculationId, chat);
+            }
+        }
+    }
+    
     const { allAnswered, missingDataPoints } = isQuestionAnswered(requiredDataPoints, results.passed);
 
     let nextQuestion;
@@ -1677,14 +1755,22 @@ async function processExtraction(extraction, chatId) {
             console.log("*****************")
             console.log("Current question has post-calculation. Performing calculations...");
             const postCalculationId = currentQuestion.postCalculationId;
-            calcPostCalculation(postCalculationId, chat)
+            await questionCalculation(postCalculationId, chat);
             console.log("*****************")
         }
 
         chat.questionsAsked.push(currentQuestion);      
         console.log("All required data points answered. Determining Next Question...");
         
-        nextQuestion = determineNextQuestion(chat);       
+        nextQuestion = determineNextQuestion(chat);
+        
+        if (nextQuestion.hasPreCalculation) {
+            console.log("Next question has pre-calculation. Performing calculations...");
+            const preCalculationId = nextQuestion.preCalculationId;
+            await questionCalculation(preCalculationId, chat, nextQuestion);
+            console.log("*****************")
+        } 
+
         console.log("Next Question:", nextQuestion?.questionText);
         shouldWeSummarizeQuestion = true;
         
@@ -1721,6 +1807,9 @@ async function processExtraction(extraction, chatId) {
     // Add observations and save
     chat.observations.push(...observations);
     chat.markModified('dataPoints');
+    chat.markModified('industry');
+    chat.markModified('workStyle');
+    
     await chat.save();
 
     return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion };
@@ -1750,8 +1839,93 @@ function addAIResponseToLastQuestion(interview, fullResponse) {
     lastQuestion.responses.push(aiResponse);
 }
 
+async function retrieveRelevantObservations(observations, currentQuestionText, nextQuestionText) {
+    try {
+        // If we have 15 or fewer observations, return all of them
+        if (!observations || observations.length <= 15) {
+            console.log(`Only ${observations?.length || 0} observations - returning all`);
+            return observations || [];
+        }
+
+        // Create indexed observations for the prompt
+        const indexedObservations = observations.map((obs, index) => `${index}: ${obs}`).join('\n');
+
+        // Prepare the prompt
+        let prompt = prompts['interview-retrieveRelevantObservations']
+            .replace('${currentQuestion}', currentQuestionText || 'No current question')
+            .replace('${nextQuestion}', nextQuestionText || 'No next question available')
+            .replace('${indexedObservations}', indexedObservations)
+            .replace('${totalObservations}', observations.length.toString());
+
+        // Define response format
+        const responseFormat = {
+            type: "json_schema",
+            json_schema: {
+                name: "relevant_observations_selection",
+                strict: true,
+                schema: {
+                    type: "object",
+                    properties: {
+                        relevantIndices: {
+                            type: "array",
+                            description: "Array of observation indices (0-based) that are most relevant to the current context",
+                            items: {
+                                type: "integer",
+                                minimum: 0,
+                                maximum: observations.length - 1
+                            }
+                        },
+                        reasoning: {
+                            type: "string",
+                            description: "Brief explanation of why these observations were selected"
+                        }
+                    },
+                    required: ["relevantIndices", "reasoning"],
+                    additionalProperties: false
+                }
+            }
+        };
+
+        console.time('Relevant Observations Selection');
+        
+        const result = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}],
+            responseFormat,
+            "gpt-4o-mini-2024-07-18"
+        );
+
+        console.timeEnd('Relevant Observations Selection');
+
+        const parsed = JSON.parse(result);
+        
+        // Extract relevant observations using the selected indices
+        const relevantObservations = parsed.relevantIndices
+            .filter(index => index >= 0 && index < observations.length) // Validate indices
+            .map(index => observations[index]);
+
+        console.log(`Selected ${relevantObservations.length} relevant observations out of ${observations.length} total`);
+        console.log(`Selection reasoning: ${parsed.reasoning}`);
+
+        return relevantObservations;
+        
+    } catch (error) {
+        console.error("Error in retrieveRelevantObservations:", error);
+        // Fallback to most recent observations on error
+        return observations.slice(-15);
+    }
+}
+
 async function assembleResponseStreaming(layer1Response, currentQuestion, passedDataPoints, observations, nextQuestion, componentAnswers = []) {
     try {
+        let lastUserResponse = '';
+        if (currentQuestion && currentQuestion.responses && currentQuestion.responses.length > 0) {
+            // Find the last user message in the responses
+            const userResponses = currentQuestion.responses.filter(r => r.role === 'user');
+            if (userResponses.length > 0) {
+                lastUserResponse = userResponses[userResponses.length - 1].content;
+            }
+        }
+
         // Same prompt preparation as before
         let dataPointsSection = "No data extracted";
         if (passedDataPoints && passedDataPoints.length > 0) {
@@ -1780,6 +1954,7 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
         let prompt = prompts['interview-responseAssembly']
             .replace('${layer1Response}', layer1Response || '')
             .replace('${currentQuestion}', currentQuestion.questionText || '')
+            .replace('${lastUserResponse}', lastUserResponse || '')
             .replace('${whyWeAsk}', currentQuestion.whyWeAsk || '')
             .replace('${nextQuestion}', JSON.stringify(nextQuestion) || 'No new question found.')
             .replace('${dataPointsSection}', dataPointsSection)
@@ -1898,18 +2073,364 @@ async function summarizeLastQuestion(currentQuestion, chat, observations) {
     };
 }
 
-function setRag(question, ragValue) {
-    if (question.questionText.includes('${rag}')) {
-        question.questionText = question.questionText.replace('${rag}', ragValue);
+////////////////////////////////////
+// Calculation and RAG Functions
+////////////////////////////////////
+
+async function calculateShowUpRate(chat) {
+    const calculationMethod = chat.dataPoints.find(dp => dp.name === 'showUpCalculationMethod')?.value;
+
+    let planningShowUpRate = null;
+
+    switch (calculationMethod) {
+        case 'betaDistribution':
+            const avgShowUp = chat.dataPoints.find(dp => dp.name === 'avgShowUp')?.value;
+            const sdShowUp = chat.dataPoints.find(dp => dp.name === 'sdShowUp')?.value;
+            const riskThreshold = chat.dataPoints.find(dp => dp.name === 'riskThreshold')?.value;
+
+            const betaResult = occupancyPlanner.calculateOccupancyData_betaDistribution(avgShowUp, sdShowUp, riskThreshold);
+            planningShowUpRate = betaResult.planningShowUp;
+
+            chat.dataPoints.find(dp => dp.name === 'planningShowUpRate').value = planningShowUpRate;
+            
+            return planningShowUpRate;
+        
+        case 'employeeSegmentation':
+            const inOfficePolicy = chat.dataPoints.find(dp => dp.name === 'inOfficePolicy')?.value;
+
+            const wfhPreference = {
+                'zeroDays': chat.dataPoints.find(dp => dp.name === 'wfhPreferenceZeroDays')?.value || 0,
+                'oneDay': chat.dataPoints.find(dp => dp.name === 'wfhPreferenceOneDay')?.value || 0,
+                'twoDays': chat.dataPoints.find(dp => dp.name === 'wfhPreferenceTwoDays')?.value || 0,
+                'threeDays': chat.dataPoints.find(dp => dp.name === 'wfhPreferenceThreeDays')?.value || 0,
+                'fourDays': chat.dataPoints.find(dp => dp.name === 'wfhPreferenceFourDays')?.value || 0,
+                'fiveDays': chat.dataPoints.find(dp => dp.name === 'wfhPreferenceFiveDays')?.value || 0
+            };
+
+            if (inOfficePolicy === 'fullEmployeeChoice') {
+                const { planningShowUpRate: planningRate, mon, tues, wed, thur, fri } = occupancyPlanner.calculateOccupancyData_employeeSegmentationFullEmployeeChoice(wfhPreference);
+
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpMonday').value = mon;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpTuesday').value = tues;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpWednesday').value = wed;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpThursday').value = thur;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpFriday').value = fri;
+
+                planningShowUpRate = planningRate;
+                chat.dataPoints.find(dp => dp.name === 'planningShowUpRate').value = planningShowUpRate;
+
+                return planningShowUpRate;
+            }
+
+            if (inOfficePolicy === 'minDays') {
+                const minDays = chat.dataPoints.find(dp => dp.name === 'minDays')?.value;
+                const compliance = chat.dataPoints.find(dp => dp.name === 'compliance')?.value;
+
+                const { max, mon, tues, wed, thur, fri } = occupancyPlanner.calculateOccupancyData_employeeSegmentationMinDays(wfhPreference, compliance, minDays);
+
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpMonday').value = mon;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpTuesday').value = tues;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpWednesday').value = wed;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpThursday').value = thur;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpFriday').value = fri;
+
+                planningShowUpRate = max;
+                chat.dataPoints.find(dp => dp.name === 'planningShowUpRate').value = planningShowUpRate;
+
+                return planningShowUpRate;
+            }
+
+            if (inOfficePolicy === 'specificDaysAndMinDays') {
+                const minDays = chat.dataPoints.find(dp => dp.name === 'minDays')?.value;
+                const compliance = chat.dataPoints.find(dp => dp.name === 'compliance')?.value;
+                const usesShifts = chat.dataPoints.find(dp => dp.name === 'usesShifts')?.value;
+                
+                let shifts = [];
+                let shiftCount = 1;
+                
+                if (usesShifts === true) {
+                    shiftCount = chat.dataPoints.find(dp => dp.name === 'shiftCount')?.value || 1;
+                }
+
+                // Build shifts array from dataPoints
+                for (let i = 1; i <= shiftCount; i++) {
+                    const shift = {
+                        portion: chat.dataPoints.find(dp => dp.name === `shift${i}Portion`)?.value || 0,
+                        mon: chat.dataPoints.find(dp => dp.name === `shift${i}Monday`)?.value || false,
+                        tues: chat.dataPoints.find(dp => dp.name === `shift${i}Tuesday`)?.value || false,
+                        wed: chat.dataPoints.find(dp => dp.name === `shift${i}Wednesday`)?.value || false,
+                        thur: chat.dataPoints.find(dp => dp.name === `shift${i}Thursday`)?.value || false,
+                        fri: chat.dataPoints.find(dp => dp.name === `shift${i}Friday`)?.value || false
+                    };
+                    shifts.push(shift);
+                }
+
+                const { max, mon, tues, wed, thur, fri } = occupancyPlanner.calculateOccupancyData_employeeSegmentationSpecificDaysMinDays(
+                    wfhPreference, shifts, usesShifts, compliance, minDays
+                );
+
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpMonday').value = mon;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpTuesday').value = tues;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpWednesday').value = wed;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpThursday').value = thur;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpFriday').value = fri;
+
+                planningShowUpRate = max;
+                chat.dataPoints.find(dp => dp.name === 'planningShowUpRate').value = planningShowUpRate;
+
+                return planningShowUpRate;
+            }
+
+            if (inOfficePolicy === 'specificDaysOnly') {
+                const compliance = chat.dataPoints.find(dp => dp.name === 'compliance')?.value;
+                const usesShifts = chat.dataPoints.find(dp => dp.name === 'usesShifts')?.value;
+                
+                let shifts = [];
+                let shiftCount = 1;
+                
+                if (usesShifts === true) {
+                    shiftCount = chat.dataPoints.find(dp => dp.name === 'shiftCount')?.value || 1;
+                }
+
+                // Build shifts array from dataPoints
+                for (let i = 1; i <= shiftCount; i++) {
+                    const shift = {
+                        portion: chat.dataPoints.find(dp => dp.name === `shift${i}Portion`)?.value || 0,
+                        mon: chat.dataPoints.find(dp => dp.name === `shift${i}Monday`)?.value || false,
+                        tues: chat.dataPoints.find(dp => dp.name === `shift${i}Tuesday`)?.value || false,
+                        wed: chat.dataPoints.find(dp => dp.name === `shift${i}Wednesday`)?.value || false,
+                        thur: chat.dataPoints.find(dp => dp.name === `shift${i}Thursday`)?.value || false,
+                        fri: chat.dataPoints.find(dp => dp.name === `shift${i}Friday`)?.value || false
+                    };
+                    shifts.push(shift);
+                }
+
+                const { max, mon, tues, wed, thur, fri } = occupancyPlanner.calculateOccupancyData_employeeSegmentationSpecificDaysOnly(
+                    wfhPreference, shifts, usesShifts, compliance
+                );
+
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpMonday').value = mon;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpTuesday').value = tues;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpWednesday').value = wed;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpThursday').value = thur;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpFriday').value = fri;
+
+                planningShowUpRate = max;
+                chat.dataPoints.find(dp => dp.name === 'planningShowUpRate').value = planningShowUpRate;
+
+                return planningShowUpRate;
+            }
+
+            return planningShowUpRate;
+
+        case 'peak':
+            const peakPolicyVariation = chat.dataPoints.find(dp => dp.name === 'peakPolicyVariation')?.value;
+
+            if (peakPolicyVariation === 'overallPeak') {
+                const peaksOverallValue = chat.dataPoints.find(dp => dp.name === 'peaksOverallValue')?.value;
+                planningShowUpRate = peaksOverallValue;
+                chat.dataPoints.find(dp => dp.name === 'planningShowUpRate').value = planningShowUpRate;
+
+                return planningShowUpRate;
+
+            } else if (peakPolicyVariation === 'dotwPeak') {
+                // Get peak values for each day that's included
+                const peaks = {};
+                const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+                
+                days.forEach(day => {
+                    const include = chat.dataPoints.find(dp => dp.name === `peaks${day}Include`)?.value;
+                    if (include) {
+                        const value = chat.dataPoints.find(dp => dp.name === `peaks${day}Value`)?.value;
+                        peaks[day.toLowerCase()] = value;
+                    }
+                });
+
+                // Set individual day values
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpMonday').value = peaks.monday || 0;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpTuesday').value = peaks.tuesday || 0;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpWednesday').value = peaks.wednesday || 0;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpThursday').value = peaks.thursday || 0;
+                chat.dataPoints.find(dp => dp.name === 'expectedShowUpFriday').value = peaks.friday || 0;
+
+                // Find the maximum peak value for planning
+                const peakValues = Object.values(peaks);
+                planningShowUpRate = peakValues.length > 0 ? Math.max(...peakValues) : 0;
+                
+                chat.dataPoints.find(dp => dp.name === 'planningShowUpRate').value = planningShowUpRate;
+
+                return planningShowUpRate;
+            }
+            break;
+
+        case 'fullAssigned':
+            planningShowUpRate = 100;
+            chat.dataPoints.find(dp => dp.name === 'planningShowUpRate').value = planningShowUpRate;
+            return planningShowUpRate;
+
+        case 'manual':
+            // For manual, the planning show up rate should already be set in dataPoints
+            planningShowUpRate = chat.dataPoints.find(dp => dp.name === 'planningShowUpRate')?.value;
+            return planningShowUpRate;
+
+        default:
+            console.warn(`Unknown calculation method: ${calculationMethod}`);
+            return null;
     }
 
-    if (question.shortQuestionText.includes('${rag}')) {
-        question.shortQuestionText = question.shortQuestionText.replace('${rag}', ragValue);
+    return planningShowUpRate;
+}
+
+function generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOfficePolicyBucket, isOpenToSharing) {
+    // Convert to number if string
+    const rate = typeof planningShowUpRate === 'string' ? parseFloat(planningShowUpRate) : planningShowUpRate;
+    
+    // Define thresholds for different policy buckets
+    const thresholds = {
+        traditional: { low: 65, high: 85, veryHigh: 95, sharingThreshold: 90 },
+        lightHybrid: { low: 45, high: 75, veryHigh: 85, sharingThreshold: 80 },
+        virtualFirst: { low: 30, high: 60, veryHigh: 70, sharingThreshold: 60 }
+    };
+    
+    const current = thresholds[inOfficePolicyBucket];
+    let baseMessage = '';
+    
+    // Critical validation checks first
+    if (rate > 95 && inOfficePolicy !== 'fullTimeInOffice') {
+        baseMessage = "A planning show-up rate over 95% is extremely high for any hybrid policy. This essentially means you're planning for nearly everyone to be in the office simultaneously, which may indicate your policy isn't being factored in correctly.";
+    }
+    else if (rate > 98) {
+        baseMessage = "A planning show-up rate above 98% is very conservative and essentially means building for your entire population. This might be overkill unless you have mandatory all-hands events. Consider if planning for 90-95% with overflow strategies for rare peaks might be more cost-effective.";
+    }
+    // Policy-specific high rate warnings
+    else if (inOfficePolicyBucket === 'virtualFirst' && rate > current.veryHigh) {
+        baseMessage = `A ${rate}% planning rate seems quite high for a virtual-first policy. Virtual-first typically sees much lower peak attendance since people primarily work remotely. This rate suggests you might see higher attendance than expected.`;
+    }
+    else if (inOfficePolicyBucket === 'lightHybrid' && rate > current.veryHigh) {
+        baseMessage = `An ${rate}% planning rate is on the high side for light hybrid. This suggests most of your team comes in on the same days, which can work but might indicate room for better day distribution.`;
+    }
+    else if (inOfficePolicyBucket === 'traditional' && rate > current.veryHigh && inOfficePolicy === 'fullTimeInOffice') {
+        baseMessage = `A ${rate}% planning rate is quite conservative, even for full-time in-office. Most traditional offices plan for 85-92% to account for vacation, sick days, and business travel. Planning above 95% means building for nearly perfect attendance.`;
+    }
+    // Policy-specific moderate high rate advisories
+    else if (rate > current.high && rate <= current.veryHigh) {
+        switch (inOfficePolicyBucket) {
+            case 'virtualFirst':
+                baseMessage = `A ${rate}% planning rate is moderately high for virtual-first. This suggests stronger office pull than typical - perhaps driven by client meetings, collaboration needs, or team events.`;
+                break;
+            case 'lightHybrid':
+                baseMessage = `A ${rate}% planning rate indicates good office utilization for light hybrid. This suggests people are clustering their in-office days effectively, which is great for collaboration.`;
+                break;
+            case 'traditional':
+                baseMessage = rate > 90 
+                    ? `A ${rate}% planning rate is appropriately conservative for traditional in-office work. This accounts for realistic attendance patterns while ensuring adequate space on busier days.`
+                    : `A ${rate}% planning rate is reasonable for traditional work, though you might consider if going slightly higher (88-92%) would better account for seasonal variations or growth.`;
+                break;
+        }
+    }
+    // Low rate warnings
+    else if (rate < current.low) {
+        const lowRateMessages = {
+            traditional: `A ${rate}% planning rate seems low for traditional in-office work. Traditional policies usually see 75-85% average attendance.`,
+            lightHybrid: `A ${rate}% planning rate is on the lower end for light hybrid. This suggests either strong work-from-home preference or effective staggering of in-office days.`,
+            virtualFirst: `A ${rate}% planning rate aligns with virtual-first expectations, where the office serves more as a collaboration hub than primary workspace.`
+        };
+        baseMessage = lowRateMessages[inOfficePolicyBucket];
+    }
+    // Sweet spot confirmations (between low and high thresholds)
+    else if (rate >= current.low && rate <= current.high) {
+        const sweetSpotMessages = {
+            traditional: `A ${rate}% planning rate is well-balanced for traditional in-office work - conservative enough to handle busy periods without overbuilding.`,
+            lightHybrid: `A ${rate}% planning rate is ideal for light hybrid policies - it accounts for the collaboration days when more people come in while recognizing the flexibility your policy provides.`,
+            virtualFirst: `A ${rate}% planning rate works well for virtual-first - it ensures adequate space for collaboration events and peak days without overcommitting to office space.`
+        };
+        baseMessage = sweetSpotMessages[inOfficePolicyBucket];
+    }
+    // Fallback for edge cases
+    else {
+        baseMessage = `This ${rate}% planning rate seems reasonable for your ${inOfficePolicyBucket} policy.`;
+    }
+    
+    // Desk sharing add-on commentary (only for specific high-rate scenarios)
+    let sharingAddition = '';
+    if (!isOpenToSharing && rate > current.veryHigh) {
+        sharingAddition = ' I know you mentioned you weren\'t open to desk sharing, but even so this is a high show-up rate that will drive up your meeting room, focus space, and other shared area requirements significantly.';
+    } else if (isOpenToSharing && rate >= current.sharingThreshold) {
+        sharingAddition = ' Since you\'re open to desk sharing, you could potentially reduce this rate by implementing hot-desking strategies to optimize space usage.';
+    }
+    
+    return baseMessage + sharingAddition;
+}
+
+// function setRag(question, ragValue, ragValueTwo = null) {
+//     console.log("Setting RAG values...");
+//     console.log(`RAG Value 1: ${ragValue}`);
+//     if (ragValueTwo) {
+//         console.log(`RAG Value 2: ${ragValueTwo}`);
+//     }
+//     if (question.questionText.includes('${rag}')) {
+//         question.questionText = question.questionText.replace('${rag}', ragValue);
+//     }
+
+//     if (question.shortQuestionText.includes('${rag}')) {
+//         question.shortQuestionText = question.shortQuestionText.replace('${rag}', ragValue);
+//     }
+
+//     if (ragValueTwo) {
+//         console.log(`Replacing second RAG placeholder with value: ${ragValueTwo}`);
+//         if (question.questionText.includes('${ragTwo}')) {
+//             question.questionText = question.questionText.replace('${ragTwo}', ragValueTwo);
+//         }
+
+//         if (question.shortQuestionText.includes('${ragTwo}')) {
+//             question.shortQuestionText = question.shortQuestionText.replace('${ragTwo}', ragValueTwo);
+//         }
+//     } else {
+//         console.log("No second RAG value provided, skipping ${rag2} replacement.");
+//     }
+// }
+
+function setRag(question, ragValue, ragValueTwo = null) {
+    // Replace all instances of ${rag}, ${rag1}, or ${ragOne} with ragValue
+    if (question.questionText) {
+        question.questionText = question.questionText
+            .replace(/\$\{rag\}/g, ragValue)
+            .replace(/\$\{rag1\}/g, ragValue)
+            .replace(/\$\{ragOne\}/g, ragValue);
+    }
+
+    if (question.shortQuestionText) {
+        question.shortQuestionText = question.shortQuestionText
+            .replace(/\$\{rag\}/g, ragValue)
+            .replace(/\$\{rag1\}/g, ragValue)
+            .replace(/\$\{ragOne\}/g, ragValue);
+    }
+
+    if (ragValueTwo) {
+        console.log(`Replacing second RAG placeholder with value: ${ragValueTwo}`);
+        
+        // Replace all instances of ${ragTwo}, ${rag2}, or ${ragTwoValue} with ragValueTwo
+        if (question.questionText) {
+            question.questionText = question.questionText
+                .replace(/\$\{ragTwo\}/g, ragValueTwo)
+                .replace(/\$\{rag2\}/g, ragValueTwo)
+                .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+        }
+
+        if (question.shortQuestionText) {
+            question.shortQuestionText = question.shortQuestionText
+                .replace(/\$\{ragTwo\}/g, ragValueTwo)
+                .replace(/\$\{rag2\}/g, ragValueTwo)
+                .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+        }
+    } else {
+        console.log("No second RAG value provided, skipping second placeholder replacement.");
     }
 }
 
-async function calcPostCalculation(postCalculationId, chat) {
-
+async function questionCalculation(postCalculationId, chat, nextQuestion = null) {
+    console.log("*****************")
+    console.log(`Performing post-calculation: ${postCalculationId}`);
     switch (postCalculationId) {
         case 'topIndustryCandidate':
             console.log("Calculating top industry candidate...");
@@ -1917,7 +2438,7 @@ async function calcPostCalculation(postCalculationId, chat) {
             let topIndustryCandidate = null;
 
             if (industryDP) {
-                console.log("Found Industry Data Point:", industryDP);
+                // console.log("Found Industry Data Point:", industryDP);
                 const entries = Object.entries(industryDP.value);
                 if (entries.length === 0) {
                     return null;
@@ -1941,6 +2462,90 @@ async function calcPostCalculation(postCalculationId, chat) {
             }
             
             return topIndustryCandidate;
+        
+        case 'setIndustry':
+            console.log("Setting industry archetype...");
+            const industryArchetypeValue = chat.dataPoints.find(dp => dp.name === 'industryArchetype');
+
+            // console.log("Industry Archetype Data Point:", industryArchetypeValue);
+            
+            let industryObject;
+            
+            if (industryArchetypeValue) {
+                industryObject = await Industry.findOne({ name: industryArchetypeValue.value });
+                // console.log("Found Industry Object:", industryObject);
+            }
+
+            chat.industry = industryObject;
+            
+            return industryObject;
+        case 'topWorkStyleCandidate':
+            console.log("Calculating top work style candidate...");
+            const workStyleDP = chat.dataPoints.find(dp => dp.name === 'workStyleArchetypeConfidence');
+            let topWorkStyleCandidate = null;
+
+            if (workStyleDP) {
+                // console.log("Found Work Style Data Point:", workStyleDP);
+                const entries = Object.entries(workStyleDP.value);
+                if (entries.length === 0) {
+                    return null;
+                }
+                const [maxKey] = entries.reduce((maxEntry, currentEntry) => {
+                    return currentEntry[1] > maxEntry[1] ? currentEntry : maxEntry;
+                });
+                topWorkStyleCandidate = maxKey;
+                console.log("Top Work Style Candidate:", topWorkStyleCandidate);
+            }
+
+            const workStyleConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === '6892340661c187f269804f55');
+
+            if (workStyleConfirmationQuestion) {
+                console.log(`Setting work style confirmation question ragValue to ${topWorkStyleCandidate}`);
+                workStyleConfirmationQuestion.ragValue = topWorkStyleCandidate;
+
+                const workStyleObject = await WorkStyle.findOne({ name: topWorkStyleCandidate });
+
+                const { description } = workStyleObject || { description: "No description available" };
+
+                console.log("Work Style Description:", description);
+
+                setRag(workStyleConfirmationQuestion, topWorkStyleCandidate, description);
+            } else {
+                console.warn("Work style confirmation question not found in potentialQuestions");
+            }
+
+            return topWorkStyleCandidate;
+        case 'setWorkStyle':
+            console.log("Setting work style archetype...");
+            const workStyleArchetypeValue = chat.dataPoints.find(dp => dp.name === 'workStyleArchetype');
+
+            console.log("Work Style Archetype Data Point:", workStyleArchetypeValue);
+
+            let workStyleObject;
+
+            if (workStyleArchetypeValue) {
+                workStyleObject = await WorkStyle.findOne({ name: workStyleArchetypeValue.value });
+                console.log("Found Work Style Object:");
+            }
+
+            chat.workStyle = workStyleObject;
+
+            return workStyleObject;
+        case 'calcShowUp':
+            console.log("Calculating showUp score...");
+            const planningShowUpRate = await calculateShowUpRate(chat);
+            const inOfficePolicy = chat.dataPoints.find(dp => dp.name === 'inOfficePolicy').value;
+            const inOfficePolicyBucket = chat.dataPoints.find(dp => dp.name === 'inOfficePolicyBucket').value;
+            const isOpenToSharing = chat.dataPoints.find(dp => dp.name === 'isOpenToSharing').value;
+            // 
+
+            if (planningShowUpRate) {
+                const commentary = generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOfficePolicyBucket, isOpenToSharing);
+
+                setRag(nextQuestion, planningShowUpRate.toString(), commentary);
+            }
+
+            return planningShowUpRate;
         default:
             console.warn(`Unknown post calculation: ${postCalculationId}`);
             return false;
@@ -1958,5 +2563,9 @@ module.exports = {
     addAIResponseToLastQuestion,
     summarizeLastQuestion,
     generateFollowUpQuestion,
-    retryDataExtraction
+    retryDataExtraction,
+    retrieveRelevantObservations,
+    calculateShowUpRate,
+    generateShowUpRateCommentary,
+    setRag
 };

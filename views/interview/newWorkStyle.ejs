@@ -1,0 +1,266 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-4">
+
+    <a class="btn btn-secondary" href="/admin/interview/masterObject">Back</a>
+    
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="mb-0">Create New Work Style</h2>
+                </div>
+                <div class="card-body">
+                    <form action="/admin/interview/workStyle" method="POST">
+                        <!-- Work Style Name -->
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Work Style Name *</label>
+                            <select class="form-select" id="name" name="name" required>
+                                <option value="">Select a work style...</option>
+                                <option value="Innovation Lab">Innovation Lab</option>
+                                <option value="Client-Centric Professional">Client-Centric Professional</option>
+                                <option value="Collaboration Hub">Collaboration Hub</option>
+                                <option value="Deep Work Haven">Deep Work Haven</option>
+                                <option value="Hybrid-First Modern">Hybrid-First Modern</option>
+                                <option value="Traditional Hierarchy">Traditional Hierarchy</option>
+                            </select>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description</label>
+                            <textarea class="form-control" id="description" name="description" rows="3" placeholder="Brief description of this work style..."></textarea>
+                        </div>
+
+                        <!-- Basic Configuration -->
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="internalMobility" class="form-label">Internal Mobility *</label>
+                                <select class="form-select" id="internalMobility" name="internalMobility" required>
+                                    <option value="">Select...</option>
+                                    <option value="true">High Mobility</option>
+                                    <option value="false">Low Mobility</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="percentAssigned" class="form-label">Percent Assigned *</label>
+                                <input type="number" class="form-control" id="percentAssigned" name="percentAssigned" min="0" max="100" required>
+                            </div>
+                        </div>
+
+                        <!-- Individual Seats Configuration -->
+                        <div class="mb-4">
+                            <h5>Individual Seats Enclosed</h5>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label for="individualSeatsEnclosed.assigned" class="form-label">Assigned (% offices) *</label>
+                                    <input type="number" class="form-control" id="individualSeatsEnclosed.assigned" name="individualSeatsEnclosed[assigned]" min="0" max="100" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="individualSeatsEnclosed.shared" class="form-label">Shared (% offices)</label>
+                                    <input type="number" class="form-control" id="individualSeatsEnclosed.shared" name="individualSeatsEnclosed[shared]" min="0" max="100">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Non-Mobile Configuration -->
+                        <div class="mb-4" id="nonMobileConfig" style="display: none;">
+                            <h5>Non-Mobile Configuration</h5>
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="individualSeatsEnclosedNonMobile.assigned" class="form-label">Assigned (% offices)</label>
+                                    <input type="number" class="form-control" id="individualSeatsEnclosedNonMobile.assigned" name="individualSeatsEnclosedNonMobile[assigned]" min="0" max="100">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="individualSeatsEnclosedNonMobile.shared" class="form-label">Shared (% offices)</label>
+                                    <input type="number" class="form-control" id="individualSeatsEnclosedNonMobile.shared" name="individualSeatsEnclosedNonMobile[shared]" min="0" max="100">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Workpoint Coverage -->
+                        <div class="mb-4">
+                            <h5>Workpoint Coverage</h5>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <label for="workpointCoverage.individual" class="form-label">Individual *</label>
+                                    <input type="number" class="form-control" id="workpointCoverage.individual" name="workpointCoverage[individual]" min="0" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="workpointCoverage.collab" class="form-label">Collab *</label>
+                                    <input type="number" class="form-control" id="workpointCoverage.collab" name="workpointCoverage[collab]" min="0" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="workpointCoverage.focus" class="form-label">Focus</label>
+                                    <input type="number" class="form-control" id="workpointCoverage.focus" name="workpointCoverage[focus]" min="0">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Non-Mobile Workpoint Coverage -->
+                        <div class="mb-4" id="nonMobileWorkpointConfig" style="display: none;">
+                            <h5>Non-Mobile Workpoint Coverage</h5>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <label for="workpointCoverageNonMobile.individual" class="form-label">Individual</label>
+                                    <input type="number" class="form-control" id="workpointCoverageNonMobile.individual" name="workpointCoverageNonMobile[individual]" min="0">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="workpointCoverageNonMobile.collab" class="form-label">Collab</label>
+                                    <input type="number" class="form-control" id="workpointCoverageNonMobile.collab" name="workpointCoverageNonMobile[collab]" min="0">
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="workpointCoverageNonMobile.focus" class="form-label">Focus</label>
+                                    <input type="number" class="form-control" id="workpointCoverageNonMobile.focus" name="workpointCoverageNonMobile[focus]" min="0">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Spaces to Add -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h4>Spaces to Add</h4>
+                                <button type="button" class="btn btn-sm btn-success" id="addSpaceToAdd">
+                                    + Add Space
+                                </button>
+                            </div>
+                            <div id="spacesToAdd">
+                                <!-- Dynamic spaces will be added here -->
+                            </div>
+                        </div>
+
+                        <!-- Open Collaboration Configuration -->
+                        <div class="mb-4">
+                            <h5>Open Collaboration Configuration</h5>
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="includeOpenCollab" name="includeOpenCollab" value="true">
+                                        <label class="form-check-label" for="includeOpenCollab">
+                                            Include Open Collaboration
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="openCollabPercentage" class="form-label">Open Collab Percentage</label>
+                                    <input type="number" class="form-control" id="openCollabPercentage" name="openCollabPercentage" min="0" max="100">
+                                </div>
+                            </div>
+
+                            <div id="openCollabSpacesSection" style="display: none;">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6>Open Collab Spaces</h6>
+                                    <button type="button" class="btn btn-sm btn-success" id="addOpenCollabSpace">
+                                        + Add Open Collab Space
+                                    </button>
+                                </div>
+                                <div id="openCollabSpaces">
+                                    <!-- Dynamic open collab spaces will be added here -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Follow-up Questions -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h5>Follow-up Questions</h5>
+                                <button type="button" class="btn btn-sm btn-success" id="addFollowUpQuestion">
+                                    + Add Question
+                                </button>
+                            </div>
+                            <div id="followUpQuestions">
+                                <!-- Dynamic follow-up questions will be added here -->
+                            </div>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="button" class="btn btn-secondary me-md-2" onclick="history.back()">
+                                Cancel
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                Create Work Style
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden data for JavaScript -->
+<div id="serverData" style="display: none;">
+    <div id="spacesData"><%- JSON.stringify(spaces) %></div>
+    <div id="openCollabSpacesData"><%- JSON.stringify(openCollabSpaces) %></div>
+</div>
+
+<!-- Hidden Templates for Dynamic Content -->
+<div id="templates" style="display: none;">
+    <!-- Interview Space Template -->
+    <div class="interview-space-template">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <h6 class="card-title mb-0">Space Configuration</h6>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-space">
+                        Remove
+                    </button>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <label class="form-label">Reference Space *</label>
+                        <select class="form-select space-select" name="" required>
+                            <option value="">Select a space...</option>
+                            <% spaces.forEach(space => { %>
+                                <option value="<%= space._id %>"><%= space.fullName %></option>
+                            <% }) %>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Display Name *</label>
+                        <input type="text" class="form-control space-name" name="" required>
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-md-2">
+                        <label class="form-label">Min SF</label>
+                        <input type="number" class="form-control" name="" min="0">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Max SF</label>
+                        <input type="number" class="form-control" name="" min="0">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Min HC</label>
+                        <input type="number" class="form-control" name="" min="0">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Max HC</label>
+                        <input type="number" class="form-control" name="" min="0">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Composition (%)</label>
+                        <input type="number" class="form-control composition-field" name="" min="0" max="100" placeholder="0">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Follow-up Question Template -->
+    <div class="follow-up-question-template">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <input type="text" class="form-control" name="" placeholder="Enter follow-up question..." style="flex: 1; margin-right: 10px;">
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-question">
+                        Remove
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/scripts/interview/newWorkStyle.js"></script>

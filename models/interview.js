@@ -13,7 +13,8 @@ const interviewSpaceSchema = new Schema({
         maxSf: { type: Number },
         minHc: { type: Number },
         maxHc: { type: Number }
-    }
+    },
+    composition: { type: Number, default: 0 }
 }, opts)
 
 interviewSpaceSchema.virtual("hasSizeRequirement").get(function () {
@@ -50,6 +51,66 @@ const industrySchema = new Schema({
     officeOptions: [spaceSchema]
 })
 
+// Work Style Schema
+const workStyleSchema = new Schema({
+    name: {
+        type: String,
+        required: true,
+        enum: [
+            "Innovation Lab",
+            "Client-Centric Professional", 
+            "Collaboration Hub",
+            "Deep Work Haven",
+            "Hybrid-First Modern",
+            "Traditional Hierarchy"
+        ]
+    },
+
+    description: { type: String },
+    
+    // Basic Configuration
+    internalMobility: { type: Boolean, required: true }, // true = high mobility, false = low mobility
+    
+    percentAssigned: { type: Number, required: true }, // 0-100
+    
+    // Individual Seats Configuration
+    individualSeatsEnclosed: {
+        assigned: { type: Number, required: true }, // percentage of assigned seats that are offices
+        shared: { type: Number } // percentage of shared seats that are offices
+    },
+    
+    // Alternative individual seats config for non-mobile users
+    individualSeatsEnclosedNonMobile: {
+        assigned: { type: Number },
+        shared: { type: Number }
+    },
+    
+    // Workpoint Coverage
+    workpointCoverage: {
+        individual: { type: Number, required: true },
+        collab: { type: Number, required: true },
+        focus: { type: Number } // optional since not all styles have it
+    },
+    
+    // Alternative workpoint coverage for non-mobile users
+    workpointCoverageNonMobile: {
+        individual: { type: Number },
+        collab: { type: Number },
+        focus: { type: Number }
+    },
+    
+    // Spaces to Add
+    spacesToAdd: [interviewSpaceSchema],
+    
+    // Open Collaboration Configuration
+    includeOpenCollab: { type: Boolean, required: true },
+    openCollabPercentage: { type: Number }, // 0-100
+    openCollabSpaces: [interviewSpaceSchema],
+    
+    // Follow-up Questions
+    followUpQuestions: [{ type: String }]
+});
+
 const responseSchema = new Schema({
   messageType: { type: String, enum: ['user', 'ai'] },
   message: { type: String },
@@ -73,7 +134,8 @@ const dataPointSchema = new Schema({
     evidence: [{ type: String }],
     conflicts: [{ type: String }],
 
-    hasRag: { type: Boolean, default: false },
+    hasPostCalculation: { type: Boolean, default: false },
+    postCalculationId: { type: String, default: "" },
 
     isAnswered: { type: Boolean, default: false }
 })
@@ -109,6 +171,7 @@ const questionSchema = new Schema({
         ref: 'Question',
         default: null
     },
+    relatedQuestions: [{ type: String }],
     phase: { type: Number, default: 1 },
     dataPoints: [
         {
@@ -152,6 +215,9 @@ const questionSchema = new Schema({
     hasRag: { type: Boolean, default: false },
     ragValue: { type: String, default: "" },
 
+    hasPreCalculation: { type: Boolean, default: false },
+    preCalculationId: { type: String, default: "" },
+
     hasPostCalculation: { type: Boolean, default: false },
     postCalculationId: { type: String, default: "" }
 
@@ -179,6 +245,10 @@ const interviewSchema = new Schema({
     // Data Points
     dataPoints: [dataPointSchema],
 
+    industry: industrySchema,
+
+    workStyle: workStyleSchema,
+
     // Observations array
     observations: [{ type: String }],
 
@@ -197,7 +267,8 @@ module.exports = {
     Question: mongoose.model("Question", questionSchema),
     DataPoint: mongoose.model("DataPoint", dataPointSchema),
     InterviewSpace: mongoose.model("InterviewSpace", interviewSpaceSchema),
-    Industry: mongoose.model("Industry", industrySchema)
+    Industry: mongoose.model("Industry", industrySchema),
+    WorkStyle: mongoose.model("WorkStyle", workStyleSchema)
 };
 
 // if (mongoose.models.Question) {

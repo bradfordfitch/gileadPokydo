@@ -39,22 +39,64 @@
     </div>
 
     <div class="col-4">
-        <a href="/admin/interview/newIndustry" class="btn btn-success">Create New Industry</a>
-        <h2>All Industries</h2>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2>All Industries</h2>
+            <a href="/admin/interview/newIndustry" class="btn btn-success">Create New</a>
+        </div>
 
-        <ul class="list-group" id="spacesList" style="max-height: 400px; overflow-y: auto;">
+        <ul class="list-group" style="max-height: 400px; overflow-y: auto;">
             <% industries.forEach(industry => { %>
             <li class="list-group-item d-flex justify-content-between align-items-center">
-                <%= industry.name %>
-                <a href="/admin/interview/industry/<%= industry.id %>" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <div>
+                    <div class="fw-semibold"><%= industry.name %></div>
+                    <small class="text-muted">
+                        <% if (industry.forSureSpaces && industry.forSureSpaces.length > 0) { %>
+                            <%= industry.forSureSpaces.length %> sure spaces
+                        <% } %>
+                        <% if (industry.conditionalSpaces && industry.conditionalSpaces.length > 0) { %>
+                            <% if (industry.forSureSpaces && industry.forSureSpaces.length > 0) { %>, <% } %>
+                            <%= industry.conditionalSpaces.length %> conditional spaces
+                        <% } %>
+                    </small>
+                </div>
+                <a href="/admin/interview/industry/<%= industry._id %>" class="btn btn-sm btn-outline-primary">Edit</a>
             </li>
             <% }) %>
+            <% if (industries.length === 0) { %>
+            <li class="list-group-item text-muted text-center">No industries created yet</li>
+            <% } %>
         </ul>
     </div>
 
     <div class="col-4">
-        <a href="/admin/interview/newWorkStyle" class="btn btn-success">Create New Work Style</a>
-        <h2>All Work Styles</h2>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2>All Work Styles</h2>
+            <a href="/admin/interview/newWorkStyle" class="btn btn-success">Create New</a>
+        </div>
+
+        <ul class="list-group" style="max-height: 400px; overflow-y: auto;">
+            <% workStyles.forEach(workStyle => { %>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-semibold"><%= workStyle.name %></div>
+                    <small class="text-muted">
+                        <%= workStyle.internalMobility ? 'High' : 'Low' %> mobility, 
+                        <%= workStyle.percentAssigned %>% assigned
+                        <% if (workStyle.includeOpenCollab) { %>
+                            <br><span class="badge text-bg-info">Open Collab</span>
+                        <% } %>
+                        <% if (workStyle.spacesToAdd && workStyle.spacesToAdd.length > 0) { %>
+                            <span class="badge text-bg-secondary"><%= workStyle.spacesToAdd.length %> spaces</span>
+                        <% } %>
+                    </small>
+                </div>
+                <a href="/admin/interview/workStyle/<%= workStyle._id %>" class="btn btn-sm btn-outline-primary">Edit</a>
+            </li>
+            <% }) %>
+            <% if (workStyles.length === 0) { %>
+            <li class="list-group-item text-muted text-center">No work styles created yet</li>
+            <% } %>
+        </ul>
     </div>
 </div>
 

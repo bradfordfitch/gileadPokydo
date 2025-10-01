@@ -7,6 +7,7 @@ Question Asked: "${questionText}"
 ${pastResponses}
 
 User's Current Response: "${userResponse}"
+${relatedQuestionsContext}
 
 REQUIRED DATA POINTS:
 ${requiredDataPoints}
@@ -14,6 +15,9 @@ ${requiredDataPoints}
 OPTIONAL DATA POINTS:
 ${optionalDataPoints}
 ${specialtyPrompt}
+
+RECENT OBSERVATIONS MADE IN CONVERSATION (If helpful):
+${observations}
 
 ## CRITICAL FORMATTING RULES:
 
@@ -92,6 +96,10 @@ ${specialtyPrompt}
    - Include contextual information that's relevant but NOT a direct data point answer
    - Focus on industry hints, company characteristics, constraints, or concerns
    - Don't repeat information already captured in data points
+
+5. **OPTIONAL DATA POINT PRECEDENCE:** 
+- For optional data points marked "ALREADY ANSWERED": Only include in your response if the current user response provides significantly stronger or contradictory evidence that would justify updating the previous value.
+- Use your natural confidence assessment based on how clearly the current response addresses that data point.
 
 ## CONFIDENCE SCORING:
 - 1.0 = Completely certain

@@ -32,6 +32,7 @@ const userAccount = require("./controllers/userAccount.js");
 const openAIController = require("./controllers/chatGPT.js");
 const interview = require("./controllers/interview.js");
 const testFitController = require("./controllers/testFit.js");
+const occupancyPlanner = require("./controllers/occupancyPlanner.js");
 // const survey = require("./controllers/survey")
 
 const methodOverride = require("method-override");
@@ -43,7 +44,7 @@ const mongoSanitize = require('express-mongo-sanitize');
 const cookieParser = require('cookie-parser');
 const XLSX = require('xlsx');
 
-// Fancy Math Package
+// Fancy Math Package for occupancy planning like beta distribution
 const jStat = require('jstat');
 
 const openAiKey = process.env.OPENAI_API_KEY
@@ -94,7 +95,8 @@ const {
   Interview,
   Question,
   DataPoint,
-  Industry
+  Industry,
+  WorkStyle
 } = require('./models/interview.js');
 
 const { 
@@ -13912,551 +13914,10 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysOnly/employeeS
 
   await scenario.save();
 
-  console.log("Policy Survey:");
-  console.log(scenario.policySurvey);
+  // Calculate occupancy data using controller
+  const outputData = occupancyPlanner.calculateOccupancyData_employeeSegmentationSpecificDaysOnly(wfhPreference, shifts, hasShift, compliance);
 
-  // Figure out how many required EDGE and MIDDLE days there are
-
-  // Grab the respective probabilities for non-required edge/middle days
-  // NOTE: 6 Day Options are by WFH days, NOT in-office days
-  // [numMiddleDays][numEdgeDays]
-
-  const probabilityTable = [
-    // Zero Required Middle Days
-    [
-      // Zero Required Edge Days
-      // M0 E0
-      // Full Employee Choice
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: .6667,
-          fourDays: .3333,
-          fiveDays: 0      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: .5,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0  
-        }
-      },
-
-      // One Required Edge Day
-      // M0 E1
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: .6667,
-          threeDays: .3333,
-          fourDays: 0,
-          fiveDays: 0      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: 0,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0  
-        }
-      },
-
-      // Two Required Edge Days
-      // M0 E2
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: .6667,
-          twoDays: .3333,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: 1,
-          fourDays: 1,
-          fiveDays: 1  
-        }
-      }
-    ],
-
-    // One Required Middle Day
-    [
-      // Zero Required Edge Days
-      // M1 E0
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: .5,
-          fourDays: 0,
-          fiveDays: 0      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: .5,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0  
-        }
-      },
-
-      // One Required Edge Day
-      // M1 E1
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: .5,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: 0,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0  
-        }
-      },
-
-      // Two Required Edge Days
-      // M1 E2
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: .5,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: 1,
-          fourDays: 1,
-          fiveDays: 1  
-        }
-      }
-    ],
-
-    // Two Required Middle Day
-    [
-      // Zero Required Edge Days
-      // M2 E0
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: .5,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0  
-        }
-      },
-
-      // One Required Edge Day
-      // M2 E1
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: 0,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0  
-        }
-      },
-
-      // Two Required Edge Days
-      // M2 E2
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 0,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: 1,
-          fourDays: 1,
-          fiveDays: 1  
-        }
-      }
-    ],
-
-    // Three Required Middle Day
-    [
-      // Zero Required Edge Days
-      // M3 E0
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: 1,
-          fourDays: 1,
-          fiveDays: 1      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: .5,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0  
-        }
-      },
-
-      // One Required Edge Day
-      // M3 E1
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: 1,
-          fourDays: 1,
-          fiveDays: 1      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: 0,
-          twoDays: 0,
-          threeDays: 0,
-          fourDays: 0,
-          fiveDays: 0  
-        }
-      },
-
-      // Two Required Edge Days
-      // Five days in office
-      // M3 E2
-      {
-        middle: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: 1,
-          fourDays: 1,
-          fiveDays: 1      
-        },
-        edge: {
-          zeroDays: 1,
-          oneDay: 1,
-          twoDays: 1,
-          threeDays: 1,
-          fourDays: 1,
-          fiveDays: 1  
-        }
-      }
-    ]
-  ]
-  
-  // Calculate the expected show-up for each day of the week
- 
-  let expShowUpMon = 0
-  let expShowUpTues = 0
-  let expShowUpWed = 0
-  let expShowUpThur = 0
-  let expShowUpFri = 0
-  
-  console.log("Number of shifts: ", shifts.length)
-  if (hasShift === false || shifts.length === 1) {
-    console.log("Not shifted or there is only 1 shift")
-
-    let probMon = 0
-    let probTues = 0
-    let probWed = 0
-    let probThur = 0
-    let probFri = 0
-
-    let requiredMiddleDays = 0
-    let requiredEdgeDays = 0
-
-    if (shifts[0]['mon'] === true) {
-      requiredEdgeDays += 1;
-    }
-    if (shifts[0]['tues'] === true) {
-      requiredMiddleDays += 1;
-    }
-    if (shifts[0]['wed'] === true) {
-      requiredMiddleDays += 1;
-    }
-    if (shifts[0]['thur'] === true) {
-      requiredMiddleDays += 1;
-    }
-    if (shifts[0]['fri'] === true) {
-      requiredEdgeDays += 1;
-    }
-
-    const totalRequiredDays = requiredMiddleDays + requiredEdgeDays;
-
-    console.log(`${requiredMiddleDays + requiredEdgeDays} required days: ${requiredMiddleDays} middle, ${requiredEdgeDays} edge.`)
-
-    const middleProbability = probabilityTable[requiredMiddleDays][requiredEdgeDays]['middle']
-    const edgeProbability = probabilityTable[requiredMiddleDays][requiredEdgeDays]['edge']
-
-    console.log("Middle Probability: ", middleProbability)
-    console.log("Edge Probability: ", edgeProbability)
-
-    if (shifts[0]['mon'] === true) {
-      probMon = {
-        zeroDays: 5 < totalRequiredDays ? compliance/100 : 1,
-        oneDay: 4 < totalRequiredDays ? compliance/100 : 1,
-        twoDays: 3 < totalRequiredDays ? compliance/100 : 1,
-        threeDays: 2 < totalRequiredDays ? compliance/100 : 1,
-        fourDays: 1 < totalRequiredDays ? compliance/100 : 1,
-        fiveDays: 0 < totalRequiredDays ? compliance/100 : 1      
-      }
-    } else {
-      probMon = edgeProbability
-    }
-
-    expShowUpMon = 
-      probMon['zeroDays'] * wfhPreference['zeroDays'] + 
-      probMon['oneDay'] * wfhPreference['oneDay'] + 
-      probMon['twoDays'] * wfhPreference['twoDays'] +
-      probMon['threeDays'] * wfhPreference['threeDays'] +
-      probMon['fourDays'] * wfhPreference['fourDays'] +
-      probMon['fiveDays'] * wfhPreference['fiveDays'] 
-
-    if (shifts[0]['tues'] === true) {
-      probTues = {
-        zeroDays: 5 < totalRequiredDays ? compliance/100 : 1,
-        oneDay: 4 < totalRequiredDays ? compliance/100 : 1,
-        twoDays: 3 < totalRequiredDays ? compliance/100 : 1,
-        threeDays: 2 < totalRequiredDays ? compliance/100 : 1,
-        fourDays: 1 < totalRequiredDays ? compliance/100 : 1,
-        fiveDays: 0 < totalRequiredDays ? compliance/100 : 1      
-      }
-    } else {
-      probTues = middleProbability
-    }
-
-    expShowUpTues = 
-      probTues['zeroDays'] * wfhPreference['zeroDays'] + 
-      probTues['oneDay'] * wfhPreference['oneDay'] + 
-      probTues['twoDays'] * wfhPreference['twoDays'] +
-      probTues['threeDays'] * wfhPreference['threeDays'] +
-      probTues['fourDays'] * wfhPreference['fourDays'] +
-      probTues['fiveDays'] * wfhPreference['fiveDays'] 
-
-    if (shifts[0]['wed'] === true) {
-      probWed = {
-        zeroDays: 5 < totalRequiredDays ? compliance/100 : 1,
-        oneDay: 4 < totalRequiredDays ? compliance/100 : 1,
-        twoDays: 3 < totalRequiredDays ? compliance/100 : 1,
-        threeDays: 2 < totalRequiredDays ? compliance/100 : 1,
-        fourDays: 1 < totalRequiredDays ? compliance/100 : 1,
-        fiveDays: 0 < totalRequiredDays ? compliance/100 : 1     
-      }
-    } else {
-      probWed = middleProbability
-    }
-
-    expShowUpWed = 
-      probWed['zeroDays'] * wfhPreference['zeroDays'] + 
-      probWed['oneDay'] * wfhPreference['oneDay'] + 
-      probWed['twoDays'] * wfhPreference['twoDays'] +
-      probWed['threeDays'] * wfhPreference['threeDays'] +
-      probWed['fourDays'] * wfhPreference['fourDays'] +
-      probWed['fiveDays'] * wfhPreference['fiveDays'] 
-
-    if (shifts[0]['thur'] === true) {
-      probThur = {
-        zeroDays: 5 < totalRequiredDays ? compliance/100 : 1,
-        oneDay: 4 < totalRequiredDays ? compliance/100 : 1,
-        twoDays: 3 < totalRequiredDays ? compliance/100 : 1,
-        threeDays: 2 < totalRequiredDays ? compliance/100 : 1,
-        fourDays: 1 < totalRequiredDays ? compliance/100 : 1,
-        fiveDays: 0 < totalRequiredDays ? compliance/100 : 1    
-      }
-    } else {
-      probThur = middleProbability
-    }
-
-    expShowUpThur = 
-      probThur['zeroDays'] * wfhPreference['zeroDays'] + 
-      probThur['oneDay'] * wfhPreference['oneDay'] + 
-      probThur['twoDays'] * wfhPreference['twoDays'] +
-      probThur['threeDays'] * wfhPreference['threeDays'] +
-      probThur['fourDays'] * wfhPreference['fourDays'] +
-      probThur['fiveDays'] * wfhPreference['fiveDays'] 
-
-    if (shifts[0]['fri'] === true) {
-      probFri = {
-        zeroDays: 5 < totalRequiredDays ? compliance/100 : 1,
-        oneDay: 4 < totalRequiredDays ? compliance/100 : 1,
-        twoDays: 3 < totalRequiredDays ? compliance/100 : 1,
-        threeDays: 2 < totalRequiredDays ? compliance/100 : 1,
-        fourDays: 1 < totalRequiredDays ? compliance/100 : 1,
-        fiveDays: 0 < totalRequiredDays ? compliance/100 : 1       
-      }
-    } else {
-      probFri = edgeProbability
-    }
-
-    expShowUpFri = 
-    probFri['zeroDays'] * wfhPreference['zeroDays'] + 
-    probFri['oneDay'] * wfhPreference['oneDay'] + 
-    probFri['twoDays'] * wfhPreference['twoDays'] +
-    probFri['threeDays'] * wfhPreference['threeDays'] +
-    probFri['fourDays'] * wfhPreference['fourDays'] +
-    probFri['fiveDays'] * wfhPreference['fiveDays'] 
-
-  } else {
-    console.log("Using shifts... ")
-
-    for (let i = 0; i <= shifts.length - 1; i++) {
-      console.log('****************')
-      console.log(`Shift ${i + 1}:`)
-      let probMon = 0, probTues = 0, probWed = 0, probThur = 0, probFri = 0;
-      let requiredMiddleDays = 0, requiredEdgeDays = 0;
-    
-      if (shifts[i]['mon'] === true) requiredEdgeDays += 1;
-      if (shifts[i]['tues'] === true) requiredMiddleDays += 1;
-      if (shifts[i]['wed'] === true) requiredMiddleDays += 1;
-      if (shifts[i]['thur'] === true) requiredMiddleDays += 1;
-      if (shifts[i]['fri'] === true) requiredEdgeDays += 1;
-
-      const totalRequiredDays = requiredMiddleDays + requiredEdgeDays;
-    
-      const middleProbability = probabilityTable[requiredMiddleDays][requiredEdgeDays]['middle'];
-      const edgeProbability = probabilityTable[requiredMiddleDays][requiredEdgeDays]['edge'];
-    
-      probMon = shifts[i]['mon'] === true ? 
-        { zeroDays: 5 < totalRequiredDays ? compliance/100 : 1, oneDay: 4 < totalRequiredDays ? compliance/100 : 1, twoDays: 3 < totalRequiredDays ? compliance/100 : 1, threeDays: 2 < totalRequiredDays ? compliance/100 : 1, fourDays: 1 < totalRequiredDays ? compliance/100 : 1, fiveDays: 0 < totalRequiredDays ? compliance/100 : 1 } : 
-        edgeProbability;
-      
-      probTues = shifts[i]['tues'] === true ? 
-        { zeroDays: 5 < totalRequiredDays ? compliance/100 : 1, oneDay: 4 < totalRequiredDays ? compliance/100 : 1, twoDays: 3 < totalRequiredDays ? compliance/100 : 1, threeDays: 2 < totalRequiredDays ? compliance/100 : 1, fourDays: 1 < totalRequiredDays ? compliance/100 : 1, fiveDays: 0 < totalRequiredDays ? compliance/100 : 1 } :
-        middleProbability;
-      
-      probWed = shifts[i]['wed'] === true ? 
-        { zeroDays: 5 < totalRequiredDays ? compliance/100 : 1, oneDay: 4 < totalRequiredDays ? compliance/100 : 1, twoDays: 3 < totalRequiredDays ? compliance/100 : 1, threeDays: 2 < totalRequiredDays ? compliance/100 : 1, fourDays: 1 < totalRequiredDays ? compliance/100 : 1, fiveDays: 0 < totalRequiredDays ? compliance/100 : 1 } :
-        middleProbability;
-      
-      probThur = shifts[i]['thur'] === true ? 
-        { zeroDays: 5 < totalRequiredDays ? compliance/100 : 1, oneDay: 4 < totalRequiredDays ? compliance/100 : 1, twoDays: 3 < totalRequiredDays ? compliance/100 : 1, threeDays: 2 < totalRequiredDays ? compliance/100 : 1, fourDays: 1 < totalRequiredDays ? compliance/100 : 1, fiveDays: 0 < totalRequiredDays ? compliance/100 : 1 } :
-        middleProbability;
-      
-      probFri = shifts[i]['fri'] === true ? 
-        { zeroDays: 5 < totalRequiredDays ? compliance/100 : 1, oneDay: 4 < totalRequiredDays ? compliance/100 : 1, twoDays: 3 < totalRequiredDays ? compliance/100 : 1, threeDays: 2 < totalRequiredDays ? compliance/100 : 1, fourDays: 1 < totalRequiredDays ? compliance/100 : 1, fiveDays: 0 < totalRequiredDays ? compliance/100 : 1 } :
-        edgeProbability;
-
-        console.log("ProbMon: ", probMon)
-        console.log("ProbTuesday: ", probTues)
-        console.log("ProbWednesday: ", probWed)
-        console.log("ProbThur: ", probThur)
-        console.log("ProbFri: ", probFri)
-    
-      // Ensure portion is treated as zero if blank
-      let portion = shifts[i]['portion'] ? (shifts[i]['portion'] / 100) : 0;
-      console.log("Portion: ", portion)
-    
-      expShowUpMon += portion * (
-        probMon['zeroDays'] * wfhPreference['zeroDays'] + 
-        probMon['oneDay'] * wfhPreference['oneDay'] + 
-        probMon['twoDays'] * wfhPreference['twoDays'] +
-        probMon['threeDays'] * wfhPreference['threeDays'] +
-        probMon['fourDays'] * wfhPreference['fourDays'] +
-        probMon['fiveDays'] * wfhPreference['fiveDays']
-      );
-    
-      expShowUpTues += portion * (
-        probTues['zeroDays'] * wfhPreference['zeroDays'] + 
-        probTues['oneDay'] * wfhPreference['oneDay'] + 
-        probTues['twoDays'] * wfhPreference['twoDays'] +
-        probTues['threeDays'] * wfhPreference['threeDays'] +
-        probTues['fourDays'] * wfhPreference['fourDays'] +
-        probTues['fiveDays'] * wfhPreference['fiveDays']
-      );
-    
-      expShowUpWed += portion * (
-        probWed['zeroDays'] * wfhPreference['zeroDays'] + 
-        probWed['oneDay'] * wfhPreference['oneDay'] + 
-        probWed['twoDays'] * wfhPreference['twoDays'] +
-        probWed['threeDays'] * wfhPreference['threeDays'] +
-        probWed['fourDays'] * wfhPreference['fourDays'] +
-        probWed['fiveDays'] * wfhPreference['fiveDays']
-      );
-    
-      expShowUpThur += portion * (
-        probThur['zeroDays'] * wfhPreference['zeroDays'] + 
-        probThur['oneDay'] * wfhPreference['oneDay'] + 
-        probThur['twoDays'] * wfhPreference['twoDays'] +
-        probThur['threeDays'] * wfhPreference['threeDays'] +
-        probThur['fourDays'] * wfhPreference['fourDays'] +
-        probThur['fiveDays'] * wfhPreference['fiveDays']
-      );
-    
-      expShowUpFri += portion * (
-        probFri['zeroDays'] * wfhPreference['zeroDays'] + 
-        probFri['oneDay'] * wfhPreference['oneDay'] + 
-        probFri['twoDays'] * wfhPreference['twoDays'] +
-        probFri['threeDays'] * wfhPreference['threeDays'] +
-        probFri['fourDays'] * wfhPreference['fourDays'] +
-        probFri['fiveDays'] * wfhPreference['fiveDays']
-      );
-    }
-    
-  }
-  
-  // Find the max show-up dotw
-  const max = Math.max(expShowUpMon, expShowUpTues, expShowUpWed, expShowUpThur, expShowUpFri)
-  // console.log(max)
-
-  // Use show-up to calculate sharing ratio
-  const sharingRatio = (1 / (max / 100)).toFixed(2)
-
-  const outputData = {
-    max: Math.round(max),
-    sharingRatio,
-    mon: Math.round(expShowUpMon),
-    tues: Math.round(expShowUpTues),
-    wed: Math.round(expShowUpWed),
-    thur: Math.round(expShowUpThur),
-    fri: Math.round(expShowUpFri)
-  }
-
-  res.json({outputData})
+  res.json({ outputData });
 }))
 
 ////////////////////// 
@@ -14514,127 +13975,9 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/minDays/employeeSegmentati
 
   await scenario.save();
 
-  // Calculate the odds
-  // 'Days' is in terms of WFH day preference
-  // Array is ordered 1 to 5 by number of required days in office
-  const probabilityTable = 
-  [
-    // 1 Day In Required
-    {
-      middle: {
-        zeroDays: 1,
-        oneDay: 1,
-        twoDays: 1,
-        threeDays: .6667,
-        fourDays: .3333,
-        fiveDays: .3333 * compliance / 100
-      },
-      edge: {
-        zeroDays: 1,
-        oneDay: .5,
-        twoDays: 0,
-        threeDays: 0,
-        fourDays: 0,
-        fiveDays: 0  
-      }
-    },
-    // 2 Days In Required
-    {
-      middle: {
-        zeroDays: 1,
-        oneDay: 1,
-        twoDays: 1,
-        threeDays: .6667,
-        fourDays: .6667 * compliance / 100,
-        fiveDays: .6667 * compliance / 100
-      },
-      edge: {
-        zeroDays: 1,
-        oneDay: .5,
-        twoDays: 0,
-        threeDays: 0,
-        fourDays: 0,
-        fiveDays: 0  
-      }
-    },
-    // 3 Days In Required
-    {
-      middle: {
-        zeroDays: 1,
-        oneDay: 1,
-        twoDays: 1,
-        threeDays: 1 * compliance / 100,
-        fourDays: 1 * compliance / 100,
-        fiveDays: 1 * compliance / 100
-      },
-      edge: {
-        zeroDays: 1,
-        oneDay: .5,
-        twoDays: 0,
-        threeDays: 0,
-        fourDays: 0,
-        fiveDays: 0  
-      }
-    },
-    // 4 Days In Required
-    {
-      middle: {
-        zeroDays: 1,
-        oneDay: 1,
-        twoDays: 1 * compliance / 100,
-        threeDays: 1 * compliance / 100,
-        fourDays: 1 * compliance / 100,
-        fiveDays: 1 * compliance / 100
-      },
-      edge: {
-        zeroDays: 1,
-        oneDay: .5,
-        twoDays: .5 * compliance / 100,
-        threeDays: .5 * compliance / 100,
-        fourDays: .5 * compliance / 100,
-        fiveDays: .5 * compliance / 100  
-      }
-    }
-  ]
-
-  console.log("Probabilities: ", probabilityTable[minDays-1])
-
-  expShowUpMiddle = 
-    probabilityTable[minDays - 1]['middle']['zeroDays'] * wfhPreference['zeroDays'] +
-    probabilityTable[minDays - 1]['middle']['oneDay'] * wfhPreference['oneDay'] +
-    probabilityTable[minDays - 1]['middle']['twoDays'] * wfhPreference['twoDays'] +
-    probabilityTable[minDays - 1]['middle']['threeDays'] * wfhPreference['threeDays'] +
-    probabilityTable[minDays - 1]['middle']['fourDays'] * wfhPreference['fourDays'] +
-    probabilityTable[minDays - 1]['middle']['fiveDays'] * wfhPreference['fiveDays']
-
-  expShowUpEdge = 
-    probabilityTable[minDays - 1]['edge']['zeroDays'] * wfhPreference['zeroDays'] +
-    probabilityTable[minDays - 1]['edge']['oneDay'] * wfhPreference['oneDay'] +
-    probabilityTable[minDays - 1]['edge']['twoDays'] * wfhPreference['twoDays'] +
-    probabilityTable[minDays - 1]['edge']['threeDays'] * wfhPreference['threeDays'] +
-    probabilityTable[minDays - 1]['edge']['fourDays'] * wfhPreference['fourDays'] +
-    probabilityTable[minDays - 1]['edge']['fiveDays'] * wfhPreference['fiveDays']
-
-  console.log("Middle Day Probability: ", expShowUpMiddle)
-  console.log("Edge Day Probability: ", expShowUpEdge)
-    
-  expShowUpMon = expShowUpEdge
-  expShowUpTues = expShowUpMiddle
-  expShowUpWed = expShowUpMiddle
-  expShowUpThur = expShowUpMiddle
-  expShowUpFri = expShowUpEdge
-
-  const sharingRatio = (1 / (expShowUpMiddle / 100)).toFixed(2)
-
-  const outputData = {
-    max: Math.round(expShowUpMiddle),
-    sharingRatio,
-    mon: Math.round(expShowUpMon),
-    tues: Math.round(expShowUpTues),
-    wed: Math.round(expShowUpWed),
-    thur: Math.round(expShowUpThur),
-    fri: Math.round(expShowUpFri)
-  }
+  const outputData = occupancyPlanner.calculateOccupancyData_employeeSegmentationMinDays(
+    wfhPreference, compliance, minDays
+  );
 
   res.json({outputData})
 }))
@@ -14710,818 +14053,10 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/specificDaysMinDays/employ
   // NOTE: 6 Day Options are by WFH days, NOT in-office days
   // [numMiddleDays][numEdgeDays]
 
-  let probabilityTable;
-
-  if (minDays === 2) {
-    probabilityTable = [
-      // Zero Required Middle Days
-      [
-        // Zero Required Edge Days
-        // M0 E0
-        // Full Employee Choice
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1,
-            threeDays: .6667,
-            fourDays: .6667 * compliance / 100,
-            fiveDays: .6667 * compliance / 100     
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // One Required Edge Day
-        // M0 E1
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: .6667,
-            threeDays: .3333,
-            fourDays: .3333 * compliance / 100,
-            fiveDays: .3333 * compliance / 100     
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: 0,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // Two Required Edge Days
-        // M0 E2
-        {
-          // Not possible
-        }
-      ],
-  
-      // One Required Middle Day
-      [
-        // Zero Required Edge Days
-        // M1 E0
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1,
-            threeDays: .5,
-            fourDays: .5 * compliance / 100,
-            fiveDays: .5 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // One Required Edge Day
-        // M1 E1
-        {
-          // Not possible
-        },
-  
-        // Two Required Edge Days
-        // M1 E2
-        {
-          // Not possible
-        }
-      ],
-  
-      // Two Required Middle Day
-      [
-        // Zero Required Edge Days
-        // M2 E0
-        {
-          // Not possible
-        },
-  
-        // One Required Edge Day
-        // M2 E1
-        {
-         // Not possible
-        },
-  
-        // Two Required Edge Days
-        // M2 E2
-        {
-          // Not possible
-        }
-      ],
-  
-      // Three Required Middle Day
-      [
-        // Zero Required Edge Days
-        // M3 E0
-        {
-          // Not possible
-        },
-  
-        // One Required Edge Day
-        // M3 E1
-        {
-          // Not possible
-        },
-  
-        // Two Required Edge Days
-        // Five days in office
-        // M3 E2
-        {
-          // Not possible
-        }
-      ]
-    ]
-  }
-
-  if (minDays === 3) {
-    probabilityTable = [
-      // Zero Required Middle Days
-      [
-        // Zero Required Edge Days
-        // M0 E0
-        // Full Employee Choice
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100     
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // One Required Edge Day
-        // M0 E1
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: .6667,
-            threeDays: .6667 * compliance / 100,
-            fourDays: .6667 * compliance / 100,
-            fiveDays: .6667 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: 0,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // Two Required Edge Days
-        // M0 E2
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: .6667,
-            twoDays: .3333,
-            threeDays: .3333 * compliance / 100,
-            fourDays: .3333 * compliance / 100,
-            fiveDays: .3333 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100  
-          }
-        }
-      ],
-  
-      // One Required Middle Day
-      [
-        // Zero Required Edge Days
-        // M1 E0
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // One Required Edge Day
-        // M1 E1
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: .5,
-            threeDays: .5 * compliance / 100,
-            fourDays: .5 * compliance / 100,
-            fiveDays: .5 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: 0,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // Two Required Edge Days
-        // M1 E2
-        {
-          // Not Possible
-        }
-      ],
-  
-      // Two Required Middle Day
-      [
-        // Zero Required Edge Days
-        // M2 E0
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // One Required Edge Day
-        // M2 E1
-        {
-          // Not Possible
-        },
-  
-        // Two Required Edge Days
-        // M2 E2
-        {
-          // Not Possible
-        }
-      ],
-  
-      // Three Required Middle Day
-      [
-        // Zero Required Edge Days
-        // M3 E0
-        {
-          // Not Possible
-        },
-  
-        // One Required Edge Day
-        // M3 E1
-        {
-          // Not Possible
-        },
-  
-        // Two Required Edge Days
-        // Five days in office
-        // M3 E2
-        {
-          // Not Possible
-        }
-      ]
-    ]
-  }
-
-  if (minDays === 4) {
-    probabilityTable = [
-      // Zero Required Middle Days
-      [
-        // Zero Required Edge Days
-        // M0 E0
-        // Full Employee Choice
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1 * compliance / 100,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100     
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // One Required Edge Day
-        // M0 E1
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1 * compliance / 100,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: 0,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // Two Required Edge Days
-        // M0 E2
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: .6667,
-            twoDays: .3333 * compliance / 100,
-            threeDays: .3333 * compliance / 100,
-            fourDays: .3333 * compliance / 100,
-            fiveDays: .3333 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1 * compliance / 100,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100  
-          }
-        }
-      ],
-  
-      // One Required Middle Day
-      [
-        // Zero Required Edge Days
-        // M1 E0
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1 * compliance / 100,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: .5 * compliance / 100,
-            threeDays: .5 * compliance / 100,
-            fourDays: .5 * compliance / 100,
-            fiveDays: .5 * compliance / 100  
-          }
-        },
-  
-        // One Required Edge Day
-        // M1 E1
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1 * compliance / 100,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: 0,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // Two Required Edge Days
-        // M1 E2
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: .5 * compliance / 100,
-            threeDays: .5 * compliance / 100,
-            fourDays: .5 * compliance / 100,
-            fiveDays: .5 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1 * compliance / 100,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100  
-          }
-        }
-      ],
-  
-      // Two Required Middle Day
-      [
-        // Zero Required Edge Days
-        // M2 E0
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1 * compliance / 100,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: .5 * compliance / 100,
-            threeDays: .5 * compliance / 100,
-            fourDays: .5 * compliance / 100,
-            fiveDays: .5 * compliance / 100  
-          }
-        },
-  
-        // One Required Edge Day
-        // M2 E1
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1 * compliance / 100,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: 0,
-            twoDays: 0,
-            threeDays: 0,
-            fourDays: 0,
-            fiveDays: 0  
-          }
-        },
-  
-        // Two Required Edge Days
-        // M2 E2
-        {
-          // Not possiblke
-        }
-      ],
-  
-      // Three Required Middle Day
-      [
-        // Zero Required Edge Days
-        // M3 E0
-        {
-          middle: {
-            zeroDays: 1,
-            oneDay: 1,
-            twoDays: 1 * compliance / 100,
-            threeDays: 1 * compliance / 100,
-            fourDays: 1 * compliance / 100,
-            fiveDays: 1 * compliance / 100      
-          },
-          edge: {
-            zeroDays: 1,
-            oneDay: .5,
-            twoDays: .5 * compliance / 100,
-            threeDays: .5 * compliance / 100,
-            fourDays: .5 * compliance / 100,
-            fiveDays: .5 * compliance / 100  
-          }
-        },
-  
-        // One Required Edge Day
-        // M3 E1
-        {
-          // Not Possible
-        },
-  
-        // Two Required Edge Days
-        // Five days in office
-        // M3 E2
-        {
-          // Not Possible
-        }
-      ]
-    ]
-  }
-  
-  // Calculate the expected show-up for each day of the week
- 
-  let expShowUpMon = 0
-  let expShowUpTues = 0
-  let expShowUpWed = 0
-  let expShowUpThur = 0
-  let expShowUpFri = 0
-  
-  console.log("Number of shifts: ", shifts.length)
-  if (hasShift === false || shifts.length === 1) {
-    console.log("Not shifted or there is only 1 shift")
-
-    let probMon = 0
-    let probTues = 0
-    let probWed = 0
-    let probThur = 0
-    let probFri = 0
-
-    let requiredMiddleDays = 0
-    let requiredEdgeDays = 0
-
-    if (shifts[0]['mon'] === true) {
-      requiredEdgeDays += 1;
-    }
-    if (shifts[0]['tues'] === true) {
-      requiredMiddleDays += 1;
-    }
-    if (shifts[0]['wed'] === true) {
-      requiredMiddleDays += 1;
-    }
-    if (shifts[0]['thur'] === true) {
-      requiredMiddleDays += 1;
-    }
-    if (shifts[0]['fri'] === true) {
-      requiredEdgeDays += 1;
-    }
-
-    const totalRequiredDays = requiredMiddleDays + requiredEdgeDays;
-
-    console.log(`${requiredMiddleDays + requiredEdgeDays} required days: ${requiredMiddleDays} middle, ${requiredEdgeDays} edge.`)
-
-    let middleProbability = probabilityTable[requiredMiddleDays][requiredEdgeDays]['middle']
-    let edgeProbability = probabilityTable[requiredMiddleDays][requiredEdgeDays]['edge']
-
-    console.log("Middle Probability: ", middleProbability)
-    console.log("Edge Probability: ", edgeProbability)
-
-    if (shifts[0]['mon'] === true) {
-      probMon = {
-        zeroDays: 5 < minDays ? compliance/100 : 1,
-        oneDay: 4 < minDays ? compliance/100 : 1,
-        twoDays: 3 < minDays ? compliance/100 : 1,
-        threeDays: 2 < minDays ? compliance/100 : 1,
-        fourDays: 1 < minDays ? compliance/100 : 1,
-        fiveDays: 0 < minDays ? compliance/100 : 1      
-      }
-    } else {
-      probMon = edgeProbability
-    }
-
-    expShowUpMon = 
-      probMon['zeroDays'] * wfhPreference['zeroDays'] + 
-      probMon['oneDay'] * wfhPreference['oneDay'] + 
-      probMon['twoDays'] * wfhPreference['twoDays'] +
-      probMon['threeDays'] * wfhPreference['threeDays'] +
-      probMon['fourDays'] * wfhPreference['fourDays'] +
-      probMon['fiveDays'] * wfhPreference['fiveDays'] 
-
-    if (shifts[0]['tues'] === true) {
-      probTues = {
-        zeroDays: 5 < minDays ? compliance/100 : 1,
-        oneDay: 4 < minDays ? compliance/100 : 1,
-        twoDays: 3 < minDays ? compliance/100 : 1,
-        threeDays: 2 < minDays ? compliance/100 : 1,
-        fourDays: 1 < minDays ? compliance/100 : 1,
-        fiveDays: 0 < minDays ? compliance/100 : 1      
-      }
-    } else {
-      probTues = middleProbability
-    }
-
-    expShowUpTues = 
-      probTues['zeroDays'] * wfhPreference['zeroDays'] + 
-      probTues['oneDay'] * wfhPreference['oneDay'] + 
-      probTues['twoDays'] * wfhPreference['twoDays'] +
-      probTues['threeDays'] * wfhPreference['threeDays'] +
-      probTues['fourDays'] * wfhPreference['fourDays'] +
-      probTues['fiveDays'] * wfhPreference['fiveDays'] 
-
-    if (shifts[0]['wed'] === true) {
-      probWed = {
-        zeroDays: 5 < minDays ? compliance/100 : 1,
-        oneDay: 4 < minDays ? compliance/100 : 1,
-        twoDays: 3 < minDays ? compliance/100 : 1,
-        threeDays: 2 < minDays ? compliance/100 : 1,
-        fourDays: 1 < minDays ? compliance/100 : 1,
-        fiveDays: 0 < minDays ? compliance/100 : 1     
-      }
-    } else {
-      probWed = middleProbability
-    }
-
-    expShowUpWed = 
-      probWed['zeroDays'] * wfhPreference['zeroDays'] + 
-      probWed['oneDay'] * wfhPreference['oneDay'] + 
-      probWed['twoDays'] * wfhPreference['twoDays'] +
-      probWed['threeDays'] * wfhPreference['threeDays'] +
-      probWed['fourDays'] * wfhPreference['fourDays'] +
-      probWed['fiveDays'] * wfhPreference['fiveDays'] 
-
-    if (shifts[0]['thur'] === true) {
-      probThur = {
-        zeroDays: 5 < minDays ? compliance/100 : 1,
-        oneDay: 4 < minDays ? compliance/100 : 1,
-        twoDays: 3 < minDays ? compliance/100 : 1,
-        threeDays: 2 < minDays ? compliance/100 : 1,
-        fourDays: 1 < minDays ? compliance/100 : 1,
-        fiveDays: 0 < minDays ? compliance/100 : 1    
-      }
-    } else {
-      probThur = middleProbability
-    }
-
-    expShowUpThur = 
-      probThur['zeroDays'] * wfhPreference['zeroDays'] + 
-      probThur['oneDay'] * wfhPreference['oneDay'] + 
-      probThur['twoDays'] * wfhPreference['twoDays'] +
-      probThur['threeDays'] * wfhPreference['threeDays'] +
-      probThur['fourDays'] * wfhPreference['fourDays'] +
-      probThur['fiveDays'] * wfhPreference['fiveDays'] 
-
-    if (shifts[0]['fri'] === true) {
-      probFri = {
-        zeroDays: 5 < minDays ? compliance/100 : 1,
-        oneDay: 4 < minDays ? compliance/100 : 1,
-        twoDays: 3 < minDays ? compliance/100 : 1,
-        threeDays: 2 < minDays ? compliance/100 : 1,
-        fourDays: 1 < minDays ? compliance/100 : 1,
-        fiveDays: 0 < minDays ? compliance/100 : 1       
-      }
-    } else {
-      probFri = edgeProbability
-    }
-
-    expShowUpFri = 
-    probFri['zeroDays'] * wfhPreference['zeroDays'] + 
-    probFri['oneDay'] * wfhPreference['oneDay'] + 
-    probFri['twoDays'] * wfhPreference['twoDays'] +
-    probFri['threeDays'] * wfhPreference['threeDays'] +
-    probFri['fourDays'] * wfhPreference['fourDays'] +
-    probFri['fiveDays'] * wfhPreference['fiveDays'] 
-
-  } else {
-    console.log("Using shifts... ")
-
-    for (let i = 0; i <= shifts.length - 1; i++) {
-      console.log('****************')
-      console.log(`Shift ${i + 1}:`)
-      let probMon = 0, probTues = 0, probWed = 0, probThur = 0, probFri = 0;
-      let requiredMiddleDays = 0, requiredEdgeDays = 0;
-      
-    
-      if (shifts[i]['mon'] === true) requiredEdgeDays += 1;
-      if (shifts[i]['tues'] === true) requiredMiddleDays += 1;
-      if (shifts[i]['wed'] === true) requiredMiddleDays += 1;
-      if (shifts[i]['thur'] === true) requiredMiddleDays += 1;
-      if (shifts[i]['fri'] === true) requiredEdgeDays += 1;
-
-      const totalRequiredDays = requiredMiddleDays + requiredEdgeDays;
-    
-      const middleProbability = probabilityTable[requiredMiddleDays][requiredEdgeDays]['middle'];
-      const edgeProbability = probabilityTable[requiredMiddleDays][requiredEdgeDays]['edge'];
-    
-      probMon = shifts[i]['mon'] === true ? 
-        { zeroDays: 5 < minDays ? compliance/100 : 1, oneDay: 4 < minDays ? compliance/100 : 1, twoDays: 3 < minDays ? compliance/100 : 1, threeDays: 2 < minDays ? compliance/100 : 1, fourDays: 1 < minDays ? compliance/100 : 1, fiveDays: 0 < minDays ? compliance/100 : 1 } : 
-        edgeProbability;
-      
-      probTues = shifts[i]['tues'] === true ? 
-        { zeroDays: 5 < minDays ? compliance/100 : 1, oneDay: 4 < minDays ? compliance/100 : 1, twoDays: 3 < minDays ? compliance/100 : 1, threeDays: 2 < minDays ? compliance/100 : 1, fourDays: 1 < minDays ? compliance/100 : 1, fiveDays: 0 < minDays ? compliance/100 : 1 } :
-        middleProbability;
-      
-      probWed = shifts[i]['wed'] === true ? 
-        { zeroDays: 5 < minDays ? compliance/100 : 1, oneDay: 4 < minDays ? compliance/100 : 1, twoDays: 3 < minDays ? compliance/100 : 1, threeDays: 2 < minDays ? compliance/100 : 1, fourDays: 1 < minDays ? compliance/100 : 1, fiveDays: 0 < minDays ? compliance/100 : 1 } :
-        middleProbability;
-      
-      probThur = shifts[i]['thur'] === true ? 
-        { zeroDays: 5 < minDays ? compliance/100 : 1, oneDay: 4 < minDays ? compliance/100 : 1, twoDays: 3 < minDays ? compliance/100 : 1, threeDays: 2 < minDays ? compliance/100 : 1, fourDays: 1 < minDays ? compliance/100 : 1, fiveDays: 0 < minDays ? compliance/100 : 1 } :
-        middleProbability;
-      
-      probFri = shifts[i]['fri'] === true ? 
-        { zeroDays: 5 < minDays ? compliance/100 : 1, oneDay: 4 < minDays ? compliance/100 : 1, twoDays: 3 < minDays ? compliance/100 : 1, threeDays: 2 < minDays ? compliance/100 : 1, fourDays: 1 < minDays ? compliance/100 : 1, fiveDays: 0 < minDays ? compliance/100 : 1 } :
-        edgeProbability;
-
-        console.log("ProbMon: ", probMon)
-        console.log("ProbTuesday: ", probTues)
-        console.log("ProbWednesday: ", probWed)
-        console.log("ProbThur: ", probThur)
-        console.log("ProbFri: ", probFri)
-    
-      // Ensure portion is treated as zero if blank
-      let portion = shifts[i]['portion'] ? (shifts[i]['portion'] / 100) : 0;
-      console.log("Portion: ", portion)
-    
-      expShowUpMon += portion * (
-        probMon['zeroDays'] * wfhPreference['zeroDays'] + 
-        probMon['oneDay'] * wfhPreference['oneDay'] + 
-        probMon['twoDays'] * wfhPreference['twoDays'] +
-        probMon['threeDays'] * wfhPreference['threeDays'] +
-        probMon['fourDays'] * wfhPreference['fourDays'] +
-        probMon['fiveDays'] * wfhPreference['fiveDays']
-      );
-    
-      expShowUpTues += portion * (
-        probTues['zeroDays'] * wfhPreference['zeroDays'] + 
-        probTues['oneDay'] * wfhPreference['oneDay'] + 
-        probTues['twoDays'] * wfhPreference['twoDays'] +
-        probTues['threeDays'] * wfhPreference['threeDays'] +
-        probTues['fourDays'] * wfhPreference['fourDays'] +
-        probTues['fiveDays'] * wfhPreference['fiveDays']
-      );
-    
-      expShowUpWed += portion * (
-        probWed['zeroDays'] * wfhPreference['zeroDays'] + 
-        probWed['oneDay'] * wfhPreference['oneDay'] + 
-        probWed['twoDays'] * wfhPreference['twoDays'] +
-        probWed['threeDays'] * wfhPreference['threeDays'] +
-        probWed['fourDays'] * wfhPreference['fourDays'] +
-        probWed['fiveDays'] * wfhPreference['fiveDays']
-      );
-    
-      expShowUpThur += portion * (
-        probThur['zeroDays'] * wfhPreference['zeroDays'] + 
-        probThur['oneDay'] * wfhPreference['oneDay'] + 
-        probThur['twoDays'] * wfhPreference['twoDays'] +
-        probThur['threeDays'] * wfhPreference['threeDays'] +
-        probThur['fourDays'] * wfhPreference['fourDays'] +
-        probThur['fiveDays'] * wfhPreference['fiveDays']
-      );
-    
-      expShowUpFri += portion * (
-        probFri['zeroDays'] * wfhPreference['zeroDays'] + 
-        probFri['oneDay'] * wfhPreference['oneDay'] + 
-        probFri['twoDays'] * wfhPreference['twoDays'] +
-        probFri['threeDays'] * wfhPreference['threeDays'] +
-        probFri['fourDays'] * wfhPreference['fourDays'] +
-        probFri['fiveDays'] * wfhPreference['fiveDays']
-      );
-    }
-    
-  }
-
-  // Find the max show-up dotw
-  const max = Math.max(expShowUpMon, expShowUpTues, expShowUpWed, expShowUpThur, expShowUpFri)
-  // console.log(max)
-
-  // Use show-up to calculate sharing ratio
-  const sharingRatio = (1 / (max / 100)).toFixed(2)
-
-  const outputData = {
-    max: Math.round(max),
-    sharingRatio,
-    mon: Math.round(expShowUpMon),
-    tues: Math.round(expShowUpTues),
-    wed: Math.round(expShowUpWed),
-    thur: Math.round(expShowUpThur),
-    fri: Math.round(expShowUpFri)
-  }
-
-  console.log("Output data: ")
-  console.log(outputData)
+  // In your route handler:
+  const outputData = occupancyPlanner.calculateOccupancyData_employeeSegmentationSpecificDaysMinDays(
+    wfhPreference, shifts, hasShift, compliance, minDays
+  );
 
   // console.log("Hit save assumptions for specific day policy")
   // console.log("Body: ", req.body)
@@ -15578,93 +14113,8 @@ app.put("/user/scenarios/:scenarioId/occupancyPlanner/fullEmployeeChoice/employe
   // NOTE: 6 Day Options are by WFH days, NOT in-office days
   // [numMiddleDays][numEdgeDays]
 
-  const probabilityTable = 
-    {
-      middle: {
-        zeroDays: 1,
-        oneDay: 1,
-        twoDays: 1,
-        threeDays: .6667,
-        fourDays: .3333,
-        fiveDays: 0      
-      },
-      edge: {
-        zeroDays: 1,
-        oneDay: .5,
-        twoDays: 0,
-        threeDays: 0,
-        fourDays: 0,
-        fiveDays: 0  
-      }
-    }
-  
-  // Calculate the expected show-up for each day of the week  
-    let expShowUpMon = 0
-    let expShowUpTues = 0
-    let expShowUpWed = 0
-    let expShowUpThur = 0
-    let expShowUpFri = 0
-    
-    expShowUpMon = 
-      probabilityTable['edge']['zeroDays'] * wfhPreference['zeroDays'] + 
-      probabilityTable['edge']['oneDay'] * wfhPreference['oneDay'] + 
-      probabilityTable['edge']['twoDays'] * wfhPreference['twoDays'] +
-      probabilityTable['edge']['threeDays'] * wfhPreference['threeDays'] +
-      probabilityTable['edge']['fourDays'] * wfhPreference['fourDays'] +
-      probabilityTable['edge']['fiveDays'] * wfhPreference['fiveDays'] 
-
-    expShowUpTues = 
-      probabilityTable['middle']['zeroDays'] * wfhPreference['zeroDays'] + 
-      probabilityTable['middle']['oneDay'] * wfhPreference['oneDay'] + 
-      probabilityTable['middle']['twoDays'] * wfhPreference['twoDays'] +
-      probabilityTable['middle']['threeDays'] * wfhPreference['threeDays'] +
-      probabilityTable['middle']['fourDays'] * wfhPreference['fourDays'] +
-      probabilityTable['middle']['fiveDays'] * wfhPreference['fiveDays'] 
-
-    expShowUpWed = 
-      probabilityTable['middle']['zeroDays'] * wfhPreference['zeroDays'] + 
-      probabilityTable['middle']['oneDay'] * wfhPreference['oneDay'] + 
-      probabilityTable['middle']['twoDays'] * wfhPreference['twoDays'] +
-      probabilityTable['middle']['threeDays'] * wfhPreference['threeDays'] +
-      probabilityTable['middle']['fourDays'] * wfhPreference['fourDays'] +
-      probabilityTable['middle']['fiveDays'] * wfhPreference['fiveDays'] 
-
-    expShowUpThur = 
-      probabilityTable['middle']['zeroDays'] * wfhPreference['zeroDays'] + 
-      probabilityTable['middle']['oneDay'] * wfhPreference['oneDay'] + 
-      probabilityTable['middle']['twoDays'] * wfhPreference['twoDays'] +
-      probabilityTable['middle']['threeDays'] * wfhPreference['threeDays'] +
-      probabilityTable['middle']['fourDays'] * wfhPreference['fourDays'] +
-      probabilityTable['middle']['fiveDays'] * wfhPreference['fiveDays'] 
-
-    expShowUpFri = 
-      probabilityTable['edge']['zeroDays'] * wfhPreference['zeroDays'] + 
-      probabilityTable['edge']['oneDay'] * wfhPreference['oneDay'] + 
-      probabilityTable['edge']['twoDays'] * wfhPreference['twoDays'] +
-      probabilityTable['edge']['threeDays'] * wfhPreference['threeDays'] +
-      probabilityTable['edge']['fourDays'] * wfhPreference['fourDays'] +
-      probabilityTable['edge']['fiveDays'] * wfhPreference['fiveDays'] 
-
-  // Find the max show-up dotw
-  const max = Math.max(expShowUpMon, expShowUpTues, expShowUpWed, expShowUpThur, expShowUpFri)
-  console.log("Max: ", max)
-
-  // Use show-up to calculate sharing ratio
-  const sharingRatio = (1 / (max / 100)).toFixed(2)
-
-  const outputData = {
-    max,
-    planningShowUpRate: Math.round(max),
-    sharingRatio,
-    mon: Math.round(expShowUpMon),
-    tues: Math.round(expShowUpTues),
-    wed: Math.round(expShowUpWed),
-    thur: Math.round(expShowUpThur),
-    fri: Math.round(expShowUpFri)
-  }
-
-  console.log("Output data: ")
-  console.log(outputData)
+  // In your route handler:
+  const outputData = occupancyPlanner.calculateOccupancyData_employeeSegmentationFullEmployeeChoice(wfhPreference);
 
   // console.log("Hit save assumptions for specific day policy")
   // console.log("Body: ", req.body)
@@ -18170,7 +16620,9 @@ app.get("/admin/interview/masterObject", isLoggedIn, deviceUtils.checkDevice, is
 
   const industries = await Industry.find({}).sort({ name: 1 });
 
-  res.render('interview/masterObject', { spaces, industries });
+  const workStyles = await WorkStyle.find({}).sort({ name: 1 });
+
+  res.render('interview/masterObject', { spaces, industries, workStyles });
 }));
 
 app.get("/admin/interview/newIndustry", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
@@ -18319,6 +16771,221 @@ app.put('/admin/interview/industry/:industryId', isLoggedIn, deviceUtils.checkDe
     await Industry.findByIdAndUpdate(industryId, updatedIndustry);
 
     req.flash("success", "Industry updated successfully");
+    res.redirect("/admin/interview/masterObject");
+}));
+
+// GET route for new work style form
+app.get("/admin/interview/newWorkStyle", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    // Fetch all spaces for the form
+    const spaces = await Space.find({}).sort({ name: 1 });
+    
+    // Filter open collab spaces
+    const openCollabSpaces = spaces.filter(space => 
+        space.category === "Collaboration" && space.openEnclosed === "Open"
+    );
+
+    res.render('interview/newWorkStyle', {
+        spaces,
+        openCollabSpaces
+    });
+}));
+
+// GET route for work style details (edit form)
+app.get("/admin/interview/workStyle/:id", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    const workStyle = await WorkStyle.findById(req.params.id).populate('spacesToAdd.referenceSpace').populate('openCollabSpaces.referenceSpace');
+    
+    if (!workStyle) {
+        req.flash('error', 'Work style not found');
+        return res.redirect('/admin/interview/masterObject');
+    }
+
+    // Fetch all spaces for the form
+    const spaces = await Space.find({}).sort({ name: 1 });
+    
+    // Filter open collab spaces
+    const openCollabSpaces = spaces.filter(space => 
+        space.category === "Collaboration" && space.openEnclosed === "Open"
+    );
+
+    res.render('interview/workStyleDetails', {
+        workStyle,
+        spaces,
+        openCollabSpaces
+    });
+}));
+
+// POST route for creating new work style
+app.post('/admin/interview/workStyle', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    let workStyle = {};
+    
+    // Basic fields
+    workStyle.name = req.body.name;
+    workStyle.description = req.body.description;
+    workStyle.internalMobility = req.body.internalMobility === 'true';
+    workStyle.percentAssigned = parseInt(req.body.percentAssigned);
+    
+    // Individual seats configuration
+    workStyle.individualSeatsEnclosed = {
+        assigned: parseInt(req.body.individualSeatsEnclosed.assigned),
+        shared: req.body.individualSeatsEnclosed.shared ? parseInt(req.body.individualSeatsEnclosed.shared) : undefined
+    };
+    
+    // Non-mobile individual seats (if provided)
+    if (req.body.individualSeatsEnclosedNonMobile && (req.body.individualSeatsEnclosedNonMobile.assigned || req.body.individualSeatsEnclosedNonMobile.shared)) {
+        workStyle.individualSeatsEnclosedNonMobile = {
+            assigned: req.body.individualSeatsEnclosedNonMobile.assigned ? parseInt(req.body.individualSeatsEnclosedNonMobile.assigned) : undefined,
+            shared: req.body.individualSeatsEnclosedNonMobile.shared ? parseInt(req.body.individualSeatsEnclosedNonMobile.shared) : undefined
+        };
+    }
+    
+    // Workpoint coverage
+    workStyle.workpointCoverage = {
+        individual: parseInt(req.body.workpointCoverage.individual),
+        collab: parseInt(req.body.workpointCoverage.collab),
+        focus: req.body.workpointCoverage.focus ? parseInt(req.body.workpointCoverage.focus) : undefined
+    };
+    
+    // Non-mobile workpoint coverage (if provided)
+    if (req.body.workpointCoverageNonMobile && (req.body.workpointCoverageNonMobile.individual || req.body.workpointCoverageNonMobile.collab || req.body.workpointCoverageNonMobile.focus)) {
+        workStyle.workpointCoverageNonMobile = {
+            individual: req.body.workpointCoverageNonMobile.individual ? parseInt(req.body.workpointCoverageNonMobile.individual) : undefined,
+            collab: req.body.workpointCoverageNonMobile.collab ? parseInt(req.body.workpointCoverageNonMobile.collab) : undefined,
+            focus: req.body.workpointCoverageNonMobile.focus ? parseInt(req.body.workpointCoverageNonMobile.focus) : undefined
+        };
+    }
+    
+    // Spaces to add
+    if (req.body.spacesToAdd) {
+        const processedSpacesToAdd = req.body.spacesToAdd.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements,
+            composition: space.composition || 0
+        }));
+        workStyle.spacesToAdd = processedSpacesToAdd;
+    }
+    
+    // Open collaboration configuration
+    workStyle.includeOpenCollab = req.body.includeOpenCollab === 'true';
+    workStyle.openCollabPercentage = req.body.openCollabPercentage ? parseInt(req.body.openCollabPercentage) : undefined;
+    
+    // Open collab spaces
+    if (req.body.openCollabSpaces) {
+        const processedOpenCollabSpaces = req.body.openCollabSpaces.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements
+        }));
+        workStyle.openCollabSpaces = processedOpenCollabSpaces;
+    }
+    
+    // Follow-up questions
+    if (req.body.followUpQuestions) {
+        workStyle.followUpQuestions = Array.isArray(req.body.followUpQuestions) 
+            ? req.body.followUpQuestions.filter(q => q.trim() !== '')
+            : [req.body.followUpQuestions].filter(q => q.trim() !== '');
+    }
+
+    await WorkStyle.create(workStyle);
+
+    req.flash("success", "Work style created successfully");
+    res.redirect("/admin/interview/masterObject");
+}));
+
+// PUT route for updating work style
+app.put('/admin/interview/workStyle/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    const workStyleId = req.params.id;
+    
+    let updateData = {};
+    
+    // Basic fields
+    updateData.name = req.body.name;
+    updateData.description = req.body.description;
+    updateData.internalMobility = req.body.internalMobility === 'true';
+    updateData.percentAssigned = parseInt(req.body.percentAssigned);
+    
+    // Individual seats configuration
+    updateData.individualSeatsEnclosed = {
+        assigned: parseInt(req.body.individualSeatsEnclosed.assigned),
+        shared: req.body.individualSeatsEnclosed.shared ? parseInt(req.body.individualSeatsEnclosed.shared) : undefined
+    };
+    
+    // Non-mobile individual seats (if provided)
+    if (req.body.individualSeatsEnclosedNonMobile && (req.body.individualSeatsEnclosedNonMobile.assigned || req.body.individualSeatsEnclosedNonMobile.shared)) {
+        updateData.individualSeatsEnclosedNonMobile = {
+            assigned: req.body.individualSeatsEnclosedNonMobile.assigned ? parseInt(req.body.individualSeatsEnclosedNonMobile.assigned) : undefined,
+            shared: req.body.individualSeatsEnclosedNonMobile.shared ? parseInt(req.body.individualSeatsEnclosedNonMobile.shared) : undefined
+        };
+    } else {
+        updateData.individualSeatsEnclosedNonMobile = undefined;
+    }
+    
+    // Workpoint coverage
+    updateData.workpointCoverage = {
+        individual: parseInt(req.body.workpointCoverage.individual),
+        collab: parseInt(req.body.workpointCoverage.collab),
+        focus: req.body.workpointCoverage.focus ? parseInt(req.body.workpointCoverage.focus) : undefined
+    };
+    
+    // Non-mobile workpoint coverage (if provided)
+    if (req.body.workpointCoverageNonMobile && (req.body.workpointCoverageNonMobile.individual || req.body.workpointCoverageNonMobile.collab || req.body.workpointCoverageNonMobile.focus)) {
+        updateData.workpointCoverageNonMobile = {
+            individual: req.body.workpointCoverageNonMobile.individual ? parseInt(req.body.workpointCoverageNonMobile.individual) : undefined,
+            collab: req.body.workpointCoverageNonMobile.collab ? parseInt(req.body.workpointCoverageNonMobile.collab) : undefined,
+            focus: req.body.workpointCoverageNonMobile.focus ? parseInt(req.body.workpointCoverageNonMobile.focus) : undefined
+        };
+    } else {
+        updateData.workpointCoverageNonMobile = undefined;
+    }
+    
+    // Spaces to add
+    if (req.body.spacesToAdd) {
+        const processedSpacesToAdd = req.body.spacesToAdd.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements,
+            composition: space.composition || 0
+        }));
+        updateData.spacesToAdd = processedSpacesToAdd;
+    } else {
+        updateData.spacesToAdd = [];
+    }
+    
+    // Open collaboration configuration
+    updateData.includeOpenCollab = req.body.includeOpenCollab === 'true';
+    updateData.openCollabPercentage = req.body.openCollabPercentage ? parseInt(req.body.openCollabPercentage) : undefined;
+    
+    // Open collab spaces
+    if (req.body.openCollabSpaces) {
+        const processedOpenCollabSpaces = req.body.openCollabSpaces.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements
+        }));
+        updateData.openCollabSpaces = processedOpenCollabSpaces;
+    } else {
+        updateData.openCollabSpaces = [];
+    }
+    
+    // Follow-up questions
+    if (req.body.followUpQuestions) {
+        updateData.followUpQuestions = Array.isArray(req.body.followUpQuestions) 
+            ? req.body.followUpQuestions.filter(q => q && q.trim() !== '')
+            : [req.body.followUpQuestions].filter(q => q && q.trim() !== '');
+    } else {
+        updateData.followUpQuestions = [];
+    }
+
+    await WorkStyle.findByIdAndUpdate(workStyleId, updateData, { new: true });
+
+    req.flash("success", "Work style updated successfully");
+    res.redirect("/admin/interview/masterObject");
+}));
+
+// DELETE route for work style (optional - if you want to add delete functionality)
+app.delete('/admin/interview/workStyle/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    await WorkStyle.findByIdAndDelete(req.params.id);
+    req.flash("success", "Work style deleted successfully");
     res.redirect("/admin/interview/masterObject");
 }));
 
@@ -18552,7 +17219,7 @@ app.post('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAd
 
 // PUT route for updating question (using POST with method override)
 app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-  console.log(req.body);
+  // console.log(req.body);
   
   const questionId = req.params.questionId;
   const newDisplayOrder = parseInt(req.body.displayOrder) || 0;
@@ -18578,8 +17245,16 @@ app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
       specialtyPrompt: req.body.specialtyPrompt || '',
       whyWeAsk: req.body.whyWeAsk || '',
       shortWhyWeAsk: req.body.shortWhyWeAsk || '',
-      helpIfUserIsStuck: req.body.helpIfUserIsStuck || ''
+      helpIfUserIsStuck: req.body.helpIfUserIsStuck || '',
+      relatedQuestions: req.body.relatedQuestions || [],
+      hasRag: req.body.hasRag === 'true',
+      hasPostCalculation: req.body.hasPostCalculation === 'true',
+      postCalculationId: req.body.postCalculationId || '',
+      hasPreCalculation: req.body.hasPreCalculation === 'true',
+      preCalculationId: req.body.preCalculationId || '' 
   };
+
+  console.log("Update Data:", updateData);
   
   // Remove empty parentQuestion
   if (updateData.parentQuestion === '') {
@@ -18744,7 +17419,9 @@ app.put('/admin/interview/dataPoints/:dataPointId', isLoggedIn, deviceUtils.chec
       cleanName: req.body.cleanName,
       description: req.body.description,
       extractionInstructions: req.body.extractionInstructions,
-      dataType: req.body.dataType
+      dataType: req.body.dataType,
+      hasPostCalculation: req.body.hasPostCalculation === 'true',
+      postCalculationId: req.body.postCalculationId || ''
   };
   
   // Handle numeric fields properly (including zero values)
@@ -19093,6 +17770,28 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
 
     const currentQuestion = isFollowUp === true ? chat.currentQuestion : chat.questionsAsked[chat.questionsAsked.length - 1];
 
+    // SMART OBSERVATION SELECTION
+    let relevantObservations = [];
+    
+    if (chat.observations && chat.observations.length > 15) {
+        console.log(`${chat.observations.length} observations found - selecting most relevant`);
+        try {
+            relevantObservations = await interview.retrieveRelevantObservations(
+                chat.observations,
+                currentQuestion?.questionText,
+                nextQuestion?.questionText
+            );
+        } catch (error) {
+            console.error('Failed to retrieve relevant observations, using fallback:', error);
+            // Fallback to most recent 15 observations
+            relevantObservations = chat.observations.slice(-15);
+        }
+    } else {
+        // Use all observations if 15 or fewer
+        relevantObservations = chat.observations || [];
+        console.log(`Using all ${relevantObservations.length} observations`);
+    }
+
     // Set headers for Server-Sent Events
     res.writeHead(200, {
         'Content-Type': 'text/plain; charset=utf-8',
@@ -19106,7 +17805,7 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
             layer1Response,
             currentQuestion,
             passedDataPoints,
-            observations,
+            relevantObservations,
             nextQuestion,
             componentAnswers
         );
@@ -19168,6 +17867,270 @@ app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.ch
 
     res.json({ shortQuestionText: questionJustAnswered.shortQuestionText, shortWhyWeAsk: questionJustAnswered.shortWhyWeAsk, summary: summary, implications: implications, observations: observationsSummary });
 }));
+
+// app.get("/poky/chats/:chatId/testShowUpCalculations", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+//   const chat = await Interview.findById(req.params.chatId);
+
+//   if (!chat) {
+//     return res.status(404).send('Chat not found');
+//   }
+
+//   console.log("=".repeat(80));
+//   console.log("STARTING SHOW UP CALCULATION TESTS");
+//   console.log("=".repeat(80));
+
+//   const testResults = [];
+
+//   // Helper function to set dataPoint values (only if they exist)
+//   const setDataPoint = (name, value) => {
+//     let dataPoint = chat.dataPoints.find(dp => dp.name === name);
+//     if (dataPoint) {
+//       dataPoint.value = value;
+//     } else {
+//       console.log(`⚠️  WARNING: DataPoint '${name}' not found in chat.`);
+//     }
+//   };
+
+//   // Helper function to check if required dataPoints exist
+//   const checkRequiredDataPoints = () => {
+//     const requiredDataPoints = [
+//       'showUpCalculationMethod', 'planningShowUpRate',
+//       'avgShowUp', 'sdShowUp', 'riskThreshold',
+//       'inOfficePolicy', 'wfhPreferenceZeroDays', 'wfhPreferenceOneDay', 'wfhPreferenceTwoDays',
+//       'wfhPreferenceThreeDays', 'wfhPreferenceFourDays', 'wfhPreferenceFiveDays',
+//       'minDays', 'compliance', 'usesShifts', 'shiftCount',
+//       'shift1Portion', 'shift1Monday', 'shift1Tuesday', 'shift1Wednesday', 'shift1Thursday', 'shift1Friday',
+//       'shift2Portion', 'shift2Monday', 'shift2Tuesday', 'shift2Wednesday', 'shift2Thursday', 'shift2Friday',
+//       'shift3Portion', 'shift3Monday', 'shift3Tuesday', 'shift3Wednesday', 'shift3Thursday', 'shift3Friday',
+//       'peakPolicyVariation', 'peaksOverallValue',
+//       'peaksMondayInclude', 'peaksMondayValue', 'peaksTuesdayInclude', 'peaksTuesdayValue',
+//       'peaksWednesdayInclude', 'peaksWednesdayValue', 'peaksThursdayInclude', 'peaksThursdayValue',
+//       'peaksFridayInclude', 'peaksFridayValue',
+//       'expectedShowUpMonday', 'expectedShowUpTuesday', 'expectedShowUpWednesday', 
+//       'expectedShowUpThursday', 'expectedShowUpFriday'
+//     ];
+
+//     const missingDataPoints = [];
+//     const existingDataPoints = [];
+
+//     requiredDataPoints.forEach(dpName => {
+//       const exists = chat.dataPoints.find(dp => dp.name === dpName);
+//       if (exists) {
+//         existingDataPoints.push(dpName);
+//       } else {
+//         missingDataPoints.push(dpName);
+//       }
+//     });
+
+//     console.log(`DataPoints Status: ${existingDataPoints.length} found, ${missingDataPoints.length} missing`);
+    
+//     if (missingDataPoints.length > 0) {
+//       console.log("Missing DataPoints:");
+//       missingDataPoints.forEach(dp => console.log(`  - ${dp}`));
+//     }
+
+//     console.log("\nExisting DataPoints:");
+//     existingDataPoints.forEach(dp => console.log(`  ✓ ${dp}`));
+//   };
+
+//   // Helper function to clear previous test data (reset to null/default values)
+//   const clearTestData = () => {
+//     const keysToReset = [
+//       'showUpCalculationMethod', 'planningShowUpRate',
+//       'avgShowUp', 'sdShowUp', 'riskThreshold',
+//       'inOfficePolicy', 'wfhPreferenceZeroDays', 'wfhPreferenceOneDay', 'wfhPreferenceTwoDays',
+//       'wfhPreferenceThreeDays', 'wfhPreferenceFourDays', 'wfhPreferenceFiveDays',
+//       'minDays', 'compliance', 'usesShifts', 'shiftCount',
+//       'shift1Portion', 'shift1Monday', 'shift1Tuesday', 'shift1Wednesday', 'shift1Thursday', 'shift1Friday',
+//       'shift2Portion', 'shift2Monday', 'shift2Tuesday', 'shift2Wednesday', 'shift2Thursday', 'shift2Friday',
+//       'shift3Portion', 'shift3Monday', 'shift3Tuesday', 'shift3Wednesday', 'shift3Thursday', 'shift3Friday',
+//       'peakPolicyVariation', 'peaksOverallValue',
+//       'peaksMondayInclude', 'peaksMondayValue', 'peaksTuesdayInclude', 'peaksTuesdayValue',
+//       'peaksWednesdayInclude', 'peaksWednesdayValue', 'peaksThursdayInclude', 'peaksThursdayValue',
+//       'peaksFridayInclude', 'peaksFridayValue',
+//       'expectedShowUpMonday', 'expectedShowUpTuesday', 'expectedShowUpWednesday', 
+//       'expectedShowUpThursday', 'expectedShowUpFriday'
+//     ];
+    
+//     keysToReset.forEach(key => {
+//       let dataPoint = chat.dataPoints.find(dp => dp.name === key);
+//       if (dataPoint) {
+//         dataPoint.value = null;
+//       }
+//     });
+//   };
+
+//   // Check what dataPoints exist before starting
+//   checkRequiredDataPoints();
+
+//   // Helper function to run a test case
+//   const runTestCase = async (testName, setupFunction) => {
+//     console.log("\n" + "-".repeat(60));
+//     console.log(`TEST: ${testName}`);
+//     console.log("-".repeat(60));
+    
+//     try {
+//       clearTestData();
+//       setupFunction();
+//       await chat.save();
+      
+//       console.log("Input dataPoints:");
+//       chat.dataPoints.filter(dp => dp.value !== null && dp.value !== undefined).forEach(dp => {
+//         console.log(`  ${dp.name}: ${dp.value}`);
+//       });
+      
+//       const result = await interview.calculateShowUpRate(chat);
+      
+//       console.log(`\nResult: ${result}`);
+//       console.log("Output dataPoints:");
+//       const outputKeys = ['planningShowUpRate', 'expectedShowUpMonday', 'expectedShowUpTuesday', 
+//                          'expectedShowUpWednesday', 'expectedShowUpThursday', 'expectedShowUpFriday'];
+//       outputKeys.forEach(key => {
+//         const dp = chat.dataPoints.find(dp => dp.name === key);
+//         if (dp && dp.value !== null && dp.value !== undefined) {
+//           console.log(`  ${key}: ${dp.value}`);
+//         }
+//       });
+      
+//       testResults.push({ testName, status: 'PASSED', result });
+//       console.log(`✅ ${testName} PASSED`);
+      
+//     } catch (error) {
+//       console.error(`❌ ${testName} FAILED:`, error.message);
+//       testResults.push({ testName, status: 'FAILED', error: error.message });
+//     }
+//   };
+
+//   // Test Case 1: Beta Distribution
+//   await runTestCase("Beta Distribution - Normal Case", () => {
+//     setDataPoint('showUpCalculationMethod', 'betaDistribution');
+//     setDataPoint('avgShowUp', 75);
+//     setDataPoint('sdShowUp', 10);
+//     setDataPoint('riskThreshold', 90);
+//   });
+
+//   // Test Case 2: Beta Distribution - Edge Case
+//   await runTestCase("Beta Distribution - High Risk", () => {
+//     setDataPoint('showUpCalculationMethod', 'betaDistribution');
+//     setDataPoint('avgShowUp', 80);
+//     setDataPoint('sdShowUp', 15);
+//     setDataPoint('riskThreshold', 95);
+//   });
+
+//   // Test Case 3: Employee Segmentation - Full Choice
+//   await runTestCase("Employee Segmentation - Full Choice", () => {
+//     setDataPoint('showUpCalculationMethod', 'employeeSegmentation');
+//     setDataPoint('inOfficePolicy', 'fullEmployeeChoice');
+//     setDataPoint('wfhPreferenceZeroDays', 10);
+//     setDataPoint('wfhPreferenceOneDay', 20);
+//     setDataPoint('wfhPreferenceTwoDays', 30);
+//     setDataPoint('wfhPreferenceThreeDays', 25);
+//     setDataPoint('wfhPreferenceFourDays', 10);
+//     setDataPoint('wfhPreferenceFiveDays', 5);
+//   });
+
+//   // Test Case 4: Employee Segmentation - Min Days
+//   await runTestCase("Employee Segmentation - Min Days (2 days)", () => {
+//     setDataPoint('showUpCalculationMethod', 'employeeSegmentation');
+//     setDataPoint('inOfficePolicy', 'minDays');
+//     setDataPoint('minDays', 2);
+//     setDataPoint('compliance', 85);
+//     setDataPoint('wfhPreferenceZeroDays', 10);
+//     setDataPoint('wfhPreferenceOneDay', 20);
+//     setDataPoint('wfhPreferenceTwoDays', 30);
+//     setDataPoint('wfhPreferenceThreeDays', 25);
+//     setDataPoint('wfhPreferenceFourDays', 10);
+//     setDataPoint('wfhPreferenceFiveDays', 5);
+//   });
+
+//   // Test Case 5: Specific Days Only - Single Shift
+//   await runTestCase("Specific Days Only - Single Shift (Mon/Wed/Fri)", () => {
+//     setDataPoint('showUpCalculationMethod', 'employeeSegmentation');
+//     setDataPoint('inOfficePolicy', 'specificDaysOnly');
+//     setDataPoint('usesShifts', false);
+//     setDataPoint('shiftCount', 1);
+//     setDataPoint('compliance', 80);
+//     setDataPoint('shift1Portion', 100);
+//     setDataPoint('shift1Monday', true);
+//     setDataPoint('shift1Tuesday', false);
+//     setDataPoint('shift1Wednesday', true);
+//     setDataPoint('shift1Thursday', false);
+//     setDataPoint('shift1Friday', true);
+//     setDataPoint('wfhPreferenceZeroDays', 10);
+//     setDataPoint('wfhPreferenceOneDay', 20);
+//     setDataPoint('wfhPreferenceTwoDays', 30);
+//     setDataPoint('wfhPreferenceThreeDays', 25);
+//     setDataPoint('wfhPreferenceFourDays', 10);
+//     setDataPoint('wfhPreferenceFiveDays', 5);
+//   });
+
+//   // Test Case 6: Full Assigned
+//   await runTestCase("Full Assigned Policy", () => {
+//     setDataPoint('showUpCalculationMethod', 'fullAssigned');
+//   });
+
+//   // Test Case 7: Manual
+//   await runTestCase("Manual Policy", () => {
+//     setDataPoint('showUpCalculationMethod', 'manual');
+//     setDataPoint('planningShowUpRate', 88);
+//   });
+
+//   // Test Case 8: Peak Policy - Overall
+//   await runTestCase("Peak Policy - Overall Peak", () => {
+//     setDataPoint('showUpCalculationMethod', 'peak');
+//     setDataPoint('peakPolicyVariation', 'overallPeak');
+//     setDataPoint('peaksOverallValue', 95);
+//   });
+
+//   // Test Case 9: Peak Policy - DOTW Peak
+//   await runTestCase("Peak Policy - DOTW Peak", () => {
+//     setDataPoint('showUpCalculationMethod', 'peak');
+//     setDataPoint('peakPolicyVariation', 'dotwPeak');
+//     setDataPoint('peaksMondayInclude', false);
+//     setDataPoint('peaksTuesdayInclude', true);
+//     setDataPoint('peaksTuesdayValue', 85);
+//     setDataPoint('peaksWednesdayInclude', true);
+//     setDataPoint('peaksWednesdayValue', 95);
+//     setDataPoint('peaksThursdayInclude', true);
+//     setDataPoint('peaksThursdayValue', 90);
+//     setDataPoint('peaksFridayInclude', false);
+//   });
+
+//   console.log("\n" + "=".repeat(80));
+//   console.log("TEST SUMMARY");
+//   console.log("=".repeat(80));
+  
+//   const passedTests = testResults.filter(t => t.status === 'PASSED').length;
+//   const failedTests = testResults.filter(t => t.status === 'FAILED').length;
+  
+//   console.log(`Total Tests: ${testResults.length}`);
+//   console.log(`Passed: ${passedTests}`);
+//   console.log(`Failed: ${failedTests}`);
+  
+//   if (failedTests > 0) {
+//     console.log("\nFailed Tests:");
+//     testResults.filter(t => t.status === 'FAILED').forEach(test => {
+//       console.log(`  ❌ ${test.testName}: ${test.error}`);
+//     });
+//   }
+
+//   console.log("\nAll Tests:");
+//   testResults.forEach(test => {
+//     const status = test.status === 'PASSED' ? '✅' : '❌';
+//     console.log(`  ${status} ${test.testName}`);
+//   });
+
+//   res.json({
+//     message: "Test completed successfully",
+//     summary: {
+//       total: testResults.length,
+//       passed: passedTests,
+//       failed: failedTests
+//     },
+//     results: testResults
+//   });
+// }));
+
 /////////////////////////////
 
 app.get('/admin/bugLogs', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
