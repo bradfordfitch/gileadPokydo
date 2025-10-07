@@ -63,8 +63,11 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const spacesHtml = spaces.map(space => `
             <li class="list-group-item d-flex justify-content-between align-items-center">
-                ${escapeHtml(space.fullName)}
-                <span class="badge text-bg-secondary">${escapeHtml(space.category)} - ${escapeHtml(space.size.size)} ${escapeHtml(space.size.unitOfMeasurement === 'Square Feet' ? 'SF' : 'SqM')}</span>
+            <span>
+                ${escapeHtml(space.fullName)} - ${escapeHtml(space.size.size)} ${escapeHtml(space.size.unitOfMeasurement === 'Square Feet' ? 'SF' : 'SqM')}
+                <span class="badge text-bg-secondary">${escapeHtml(space.category)}</span>
+            </span>
+            <a href="/admin/interview/masterSpace/${escapeHtml(space._id)}" class="btn btn-sm btn-outline-primary">Edit</a>
             </li>
         `).join('');
         

@@ -1,0 +1,150 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-4">
+    <h1>Edit Master Space</h1>
+    <form action="/admin/interview/masterSpace/<%= space._id %>?_method=PUT" method="POST">
+        <div class="mb-3">
+            <label for="name" class="form-label">Name*</label>
+            <input type="text" class="form-control" id="name" name="name" required value="<%= space.name || '' %>">
+        </div>
+        <div class="mb-3">
+            <label for="category" class="form-label">Category*</label>
+            <input type="text" class="form-control" id="category" name="category" required value="<%= space.category || '' %>">
+        </div>
+        <div class="mb-3">
+            <label for="subcategory" class="form-label">Subcategory</label>
+            <input type="text" class="form-control" id="subcategory" name="subcategory" value="<%= space.subcategory || '' %>">
+        </div>
+        <div class="mb-3">
+            <label for="style" class="form-label">Style</label>
+            <input type="text" class="form-control" id="style" name="style" value="<%= space.style || '' %>">
+        </div>
+        <div class="mb-3">
+            <label for="openEnclosed" class="form-label">Open/Enclosed*</label>
+            <select class="form-select" id="openEnclosed" name="openEnclosed" required>
+                <option value="">Select</option>
+                <option value="Open" <%= space.openEnclosed === 'Open' ? 'selected' : '' %>>Open</option>
+                <option value="Enclosed" <%= space.openEnclosed === 'Enclosed' ? 'selected' : '' %>>Enclosed</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="description" class="form-label">Description</label>
+            <textarea class="form-control" id="description" name="description"><%= space.description || '' %></textarea>
+        </div>
+        <fieldset class="mb-3">
+            <legend>Size</legend>
+            <div class="mb-2">
+                <label for="size" class="form-label">Size</label>
+                <input type="number" class="form-control" id="size" name="size[size]" value="<%= space.size?.size || '' %>">
+            </div>
+            <div class="mb-2">
+                <label for="min" class="form-label">Min</label>
+                <input type="number" class="form-control" id="min" name="size[min]" value="<%= space.size?.min || '' %>">
+            </div>
+            <div class="mb-2">
+                <label for="max" class="form-label">Max</label>
+                <input type="number" class="form-control" id="max" name="size[max]" value="<%= space.size?.max || '' %>">
+            </div>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="fixed" name="size[fixed]" value="true" <%= space.size?.fixed ? 'checked' : '' %>>
+                <label class="form-check-label" for="fixed">Fixed</label>
+            </div>
+            <div class="mb-2">
+                <label for="unitOfMeasurement" class="form-label">Unit of Measurement*</label>
+                <select class="form-select" id="unitOfMeasurement" name="size[unitOfMeasurement]" required>
+                    <option value="">Select</option>
+                    <option value="Square Feet" <%= space.size?.unitOfMeasurement === 'Square Feet' ? 'selected' : '' %>>Square Feet</option>
+                    <option value="Square Meters" <%= space.size?.unitOfMeasurement === 'Square Meters' ? 'selected' : '' %>>Square Meters</option>
+                </select>
+            </div>
+            <div class="mb-2">
+                <label for="dimensionL" class="form-label">Dimension L</label>
+                <input type="number" class="form-control" id="dimensionL" name="size[dimensionL]" value="<%= space.size?.dimensionL || '' %>">
+            </div>
+            <div class="mb-2">
+                <label for="dimensionW" class="form-label">Dimension W</label>
+                <input type="number" class="form-control" id="dimensionW" name="size[dimensionW]" value="<%= space.size?.dimensionW || '' %>">
+            </div>
+            <fieldset class="mt-3">
+                <legend>Variable Size (Allocation)</legend>
+                <div class="mb-2">
+                    <label for="allocationX" class="form-label">X</label>
+                    <input type="number" class="form-control" id="allocationX" name="size[variableSize][x]" value="<%= space.size?.variableSize?.x || '' %>">
+                </div>
+                <div class="mb-2">
+                    <label for="allocationY" class="form-label">Y</label>
+                    <input type="number" class="form-control" id="allocationY" name="size[variableSize][y]" value="<%= space.size?.variableSize?.y || '' %>">
+                </div>
+                <div class="mb-2">
+                    <label for="composition" class="form-label">Composition</label>
+                    <input type="number" class="form-control" id="composition" name="size[variableSize][composition]" value="<%= space.size?.variableSize?.composition || '' %>">
+                </div>
+                <div class="mb-2">
+                    <label for="allocationUnit" class="form-label">Allocation Unit</label>
+                    <select class="form-select" id="allocationUnit" name="size[variableSize][allocationUnit]">
+                        <option value="">Select</option>
+                        <option value="individual seats" <%= space.size?.variableSize?.allocationUnit === 'individual seats' ? 'selected' : '' %>>Individual Seats</option>
+                        <option value="headcount" <%= space.size?.variableSize?.allocationUnit === 'headcount' ? 'selected' : '' %>>Headcount</option>
+                        <option value="sharing population" <%= space.size?.variableSize?.allocationUnit === 'sharing population' ? 'selected' : '' %>>Sharing Population</option>
+                        <option value="building" <%= space.size?.variableSize?.allocationUnit === 'building' ? 'selected' : '' %>>Building</option>
+                        <option value="floors" <%= space.size?.variableSize?.allocationUnit === 'floors' ? 'selected' : '' %>>Floors</option>
+                        <option value="specific departments" <%= space.size?.variableSize?.allocationUnit === 'specific departments' ? 'selected' : '' %>>Specific Departments</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label for="round" class="form-label">Round</label>
+                    <select class="form-select" id="round" name="size[variableSize][round]">
+                        <option value="Nearest" <%= space.size?.variableSize?.round === 'Nearest' ? 'selected' : '' %>>Nearest</option>
+                        <option value="Up" <%= space.size?.variableSize?.round === 'Up' ? 'selected' : '' %>>Up</option>
+                        <option value="Down" <%= space.size?.variableSize?.round === 'Down' ? 'selected' : '' %>>Down</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label for="specificDepartments" class="form-label">Specific Departments (comma separated)</label>
+                    <input type="text" class="form-control" id="specificDepartments" name="size[variableSize][specificDepartments]" value="<%= space.size?.variableSize?.specificDepartments ? space.size.variableSize.specificDepartments.join(', ') : '' %>">
+                </div>
+            </fieldset>
+        </fieldset>
+        <div class="mb-3">
+            <label for="seats" class="form-label">Seats</label>
+            <input type="number" class="form-control" id="seats" name="seats" value="<%= space.seats || '' %>">
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="onByDefault" name="onByDefault" value="true" <%= space.onByDefault ? 'checked' : '' %>>
+            <label class="form-check-label" for="onByDefault">On By Default</label>
+        </div>
+        <fieldset class="mb-3">
+            <legend>Signals</legend>
+            <div class="mb-2">
+                <label class="form-label">Positive High</label>
+                <input type="text" class="form-control" name="signals[positive][high]" value="<%= space.signals?.positive?.high ? space.signals.positive.high.join(', ') : '' %>">
+            </div>
+            <div class="mb-2">
+                <label class="form-label">Positive Medium</label>
+                <input type="text" class="form-control" name="signals[positive][medium]" value="<%= space.signals?.positive?.medium ? space.signals.positive.medium.join(', ') : '' %>">
+            </div>
+            <div class="mb-2">
+                <label class="form-label">Positive Low</label>
+                <input type="text" class="form-control" name="signals[positive][low]" value="<%= space.signals?.positive?.low ? space.signals.positive.low.join(', ') : '' %>">
+            </div>
+            <div class="mb-2">
+                <label class="form-label">Negative High</label>
+                <input type="text" class="form-control" name="signals[negative][high]" value="<%= space.signals?.negative?.high ? space.signals.negative.high.join(', ') : '' %>">
+            </div>
+            <div class="mb-2">
+                <label class="form-label">Negative Medium</label>
+                <input type="text" class="form-control" name="signals[negative][medium]" value="<%= space.signals?.negative?.medium ? space.signals.negative.medium.join(', ') : '' %>">
+            </div>
+            <div class="mb-2">
+                <label class="form-label">Negative Low</label>
+                <input type="text" class="form-control" name="signals[negative][low]" value="<%= space.signals?.negative?.low ? space.signals.negative.low.join(', ') : '' %>">
+            </div>
+            <div class="mb-2">
+                <label for="quickSignalFill" class="form-label">Quick Signal Fill (Paste signals object from Excel)</label>
+                <textarea class="form-control" id="quickSignalFill" name="quickSignalFill" rows="6"></textarea>
+                <small class="form-text text-muted">Paste the signals object here to be parsed and populate the signals fields.</small>
+            </div>
+        </fieldset>
+        <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+</div>

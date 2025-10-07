@@ -16614,6 +16614,38 @@ app.post('/api/knowledge/vector-search', isLoggedIn, deviceUtils.checkDevice, ca
 //   res.send("Spaces Collection Created Successfully");
 // }));
 
+app.get("/admin/testCalculation/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const chat = await Interview.findById(req.params.chatId);
+  // const { chatHistory } = chat;
+
+  let result = await interview.questionCalculation("retrieveConditionalSpaces", chat);
+  console.log("Result:")
+  console.log(result)
+
+  // let resultsWithName = [];
+
+  // if (result.hasCandidates && result.identifiedSpaces) {
+  //   for (let s of result.identifiedSpaces) {
+  //     try {
+  //       const masterSpace = await Space.findOne({ name: s.spaceName });
+  //       if (masterSpace) {
+  //         resultsWithName.push({
+  //           "space": masterSpace.fullName,
+  //           "whyIdentified": s.whyIdentified,
+  //           "confidenceLevel": s.confidenceLevel
+  //         });
+  //       } else {
+  //         console.warn(`No space found with name: ${s.spaceName}`);
+  //       }
+  //     } catch (error) {
+  //       console.error(`Failed to find space with name ${s.spaceName}:`, error.message);
+  //     }
+  //   }
+  // }
+
+  res.send(result);
+}));
+
 app.get("/admin/interview/masterObject", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
 
   const spaces = await Space.find({})
@@ -16623,6 +16655,227 @@ app.get("/admin/interview/masterObject", isLoggedIn, deviceUtils.checkDevice, is
   const workStyles = await WorkStyle.find({}).sort({ name: 1 });
 
   res.render('interview/masterObject', { spaces, industries, workStyles });
+}));
+
+app.get("/admin/interview/masterSpace/:spaceId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { spaceId } = req.params;
+
+  const space = await Space.findById(spaceId);
+
+  if (!space) {
+    req.flash("error", "Space not found");
+    return res.redirect("/admin/interview/masterObject");
+  }
+
+  res.render("interview/editMasterSpace", { space });
+}));
+
+app.put('/admin/interview/masterSpace/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const spaceId = req.params.id;
+    
+  // Find the existing space document
+  const space = await Space.findById(spaceId);
+  if (!space) {
+    return res.status(404).send('Space not found');
+  }
+
+  // Extract form data
+  const {
+    name,
+    category,
+    subcategory,
+    style,
+    openEnclosed,
+    description,
+    size,
+    seats,
+    onByDefault,
+    signals,
+    quickSignalFill
+  } = req.body;
+
+  // Update basic fields
+  space.name = name;
+  space.category = category;
+  space.subcategory = subcategory || '';
+  space.style = style || '';
+  space.openEnclosed = openEnclosed;
+  space.description = description || '';
+  space.seats = seats ? parseInt(seats) : undefined;
+  space.onByDefault = onByDefault === 'true';
+
+  // Handle size object
+  if (size) {
+    // Initialize size object if it doesn't exist
+    if (!space.size) {
+      space.size = {};
+    }
+
+    // Update size fields
+    space.size.size = size.size ? parseFloat(size.size) : undefined;
+    space.size.min = size.min ? parseFloat(size.min) : undefined;
+    space.size.max = size.max ? parseFloat(size.max) : undefined;
+    space.size.fixed = size.fixed === 'true';
+    space.size.unitOfMeasurement = size.unitOfMeasurement;
+    space.size.dimensionL = size.dimensionL ? parseFloat(size.dimensionL) : undefined;
+    space.size.dimensionW = size.dimensionW ? parseFloat(size.dimensionW) : undefined;
+
+    // Handle variableSize (allocation)
+    if (size.variableSize) {
+      if (!space.size.variableSize) {
+        space.size.variableSize = {};
+      }
+      
+      space.size.variableSize.x = size.variableSize.x ? parseFloat(size.variableSize.x) : undefined;
+      space.size.variableSize.y = size.variableSize.y ? parseFloat(size.variableSize.y) : undefined;
+      space.size.variableSize.composition = size.variableSize.composition ? parseFloat(size.variableSize.composition) : undefined;
+      space.size.variableSize.allocationUnit = size.variableSize.allocationUnit || undefined;
+      space.size.variableSize.round = size.variableSize.round || 'Nearest';
+      
+      // Handle specificDepartments as comma-separated string
+      if (size.variableSize.specificDepartments) {
+        space.size.variableSize.specificDepartments = size.variableSize.specificDepartments
+          .split(',')
+          .map(dept => dept.trim())
+          .filter(dept => dept.length > 0);
+      } else {
+        space.size.variableSize.specificDepartments = [];
+      }
+    }
+  }
+
+  // Handle signals - check for quickSignalFill first
+  if (quickSignalFill && quickSignalFill.trim()) {
+    try {
+      // Parse the quickSignalFill content
+      let parsedSignals;
+      
+      // Try multiple parsing strategies
+      const cleanedInput = quickSignalFill.trim();
+      
+      try {
+        // First try: Parse as JSON
+        parsedSignals = JSON.parse(cleanedInput);
+      } catch (jsonError) {
+        try {
+          // Second try: Wrap in braces and parse as object literal
+          if (!cleanedInput.startsWith('{')) {
+            parsedSignals = new Function('return {' + cleanedInput + '}')();
+          } else {
+            parsedSignals = new Function('return ' + cleanedInput)();
+          }
+        } catch (functionError) {
+          try {
+            // Third try: Handle the "signals: {...}" format specifically
+            if (cleanedInput.includes('signals:')) {
+              const signalsMatch = cleanedInput.match(/signals:\s*(\{[\s\S]*\})/);
+              if (signalsMatch) {
+                const signalsObject = new Function('return ' + signalsMatch[1])();
+                parsedSignals = { signals: signalsObject };
+              } else {
+                throw new Error('Could not extract signals object');
+              }
+            } else {
+              throw new Error('All parsing methods failed');
+            }
+          } catch (regexError) {
+            // Fourth try: Use a more robust regex approach
+            try {
+              // Remove any leading property name and colon, then parse
+              const objectMatch = cleanedInput.match(/(?:signals:\s*)?(\{[\s\S]*\})/);
+              if (objectMatch) {
+                parsedSignals = new Function('return ' + objectMatch[1])();
+                // If we stripped off "signals:", add it back to the structure
+                if (cleanedInput.startsWith('signals:')) {
+                  parsedSignals = { signals: parsedSignals };
+                }
+              } else {
+                throw new Error('Could not find valid object structure');
+              }
+            } catch (finalError) {
+              throw new Error('All parsing attempts failed: ' + finalError.message);
+            }
+          }
+        }
+      }
+
+      // Validate the parsed signals structure
+      if (parsedSignals && parsedSignals.signals) {
+        parsedSignals = parsedSignals.signals;
+      }
+
+      if (parsedSignals && 
+          parsedSignals.positive && 
+          parsedSignals.negative &&
+          typeof parsedSignals.positive === 'object' &&
+          typeof parsedSignals.negative === 'object') {
+        
+        // Initialize signals object if it doesn't exist
+        if (!space.signals) {
+          space.signals = {
+            positive: { high: [], medium: [], low: [] },
+            negative: { high: [], medium: [], low: [] }
+          };
+        }
+
+        // Update signals from parsed data
+        space.signals.positive.high = Array.isArray(parsedSignals.positive.high) ? parsedSignals.positive.high : [];
+        space.signals.positive.medium = Array.isArray(parsedSignals.positive.medium) ? parsedSignals.positive.medium : [];
+        space.signals.positive.low = Array.isArray(parsedSignals.positive.low) ? parsedSignals.positive.low : [];
+        
+        space.signals.negative.high = Array.isArray(parsedSignals.negative.high) ? parsedSignals.negative.high : [];
+        space.signals.negative.medium = Array.isArray(parsedSignals.negative.medium) ? parsedSignals.negative.medium : [];
+        space.signals.negative.low = Array.isArray(parsedSignals.negative.low) ? parsedSignals.negative.low : [];
+        
+      } else {
+        throw new Error('Invalid signals structure in quickSignalFill');
+      }
+      
+    } catch (parseError) {
+      console.error('Error parsing quickSignalFill:', parseError);
+      // If parsing fails, fall back to manual signals input
+      updateSignalsFromForm();
+    }
+  } else {
+    // Use manual signals input from form
+    updateSignalsFromForm();
+  }
+
+  function updateSignalsFromForm() {
+    // Initialize signals object if it doesn't exist
+    if (!space.signals) {
+      space.signals = {
+        positive: { high: [], medium: [], low: [] },
+        negative: { high: [], medium: [], low: [] }
+      };
+    }
+
+    // Parse comma-separated signal strings from form
+    if (signals) {
+      if (signals.positive) {
+        space.signals.positive.high = parseSignalString(signals.positive.high);
+        space.signals.positive.medium = parseSignalString(signals.positive.medium);
+        space.signals.positive.low = parseSignalString(signals.positive.low);
+      }
+      
+      if (signals.negative) {
+        space.signals.negative.high = parseSignalString(signals.negative.high);
+        space.signals.negative.medium = parseSignalString(signals.negative.medium);
+        space.signals.negative.low = parseSignalString(signals.negative.low);
+      }
+    }
+  }
+
+  function parseSignalString(signalString) {
+    if (!signalString || signalString.trim() === '') return [];
+    return signalString.split(',').map(signal => signal.trim()).filter(signal => signal.length > 0);
+  }
+
+  // Save the updated space
+  await space.save();
+
+  // Redirect back to the master space list or detail page
+  res.redirect('/admin/interview/masterObject');
 }));
 
 app.get("/admin/interview/newIndustry", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
@@ -17248,6 +17501,7 @@ app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
       helpIfUserIsStuck: req.body.helpIfUserIsStuck || '',
       relatedQuestions: req.body.relatedQuestions || [],
       hasRag: req.body.hasRag === 'true',
+      hasSpecialInput: req.body.hasSpecialInput === 'true',
       hasPostCalculation: req.body.hasPostCalculation === 'true',
       postCalculationId: req.body.postCalculationId || '',
       hasPreCalculation: req.body.hasPreCalculation === 'true',
@@ -18293,6 +18547,29 @@ app.use(async (err, req, res, next) => {
       url: req.originalUrl,
       ipAddress: ipAddress,
     });
+
+    const user = await User.findById(req.user._id)
+
+    if (req.user && !req.user.admin) {
+      console.log("Sending email")
+      const message = {
+        to: 'contact@pokydo.com',
+        from: 'contact@pokydo.com',
+        subject: 'Error detected from Pokydo user',
+        html: `
+          <h2>User: ${user.email}</h2>
+
+          <h3>Error:</h3>
+          <p>${err.message}</p>
+          <hr>
+          <h3>Detailed Message:</h3>
+          <p>${err.stack}</p>
+        `
+      };
+      
+      await sgMail.send(message);
+      
+    }
   } catch (dbError) {
     console.error("Failed to log error to BugLog:", dbError);
   }

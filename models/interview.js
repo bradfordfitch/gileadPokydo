@@ -219,8 +219,11 @@ const questionSchema = new Schema({
     preCalculationId: { type: String, default: "" },
 
     hasPostCalculation: { type: Boolean, default: false },
-    postCalculationId: { type: String, default: "" }
+    postCalculationId: { type: String, default: "" },
 
+    hasSpecialInput: { type: Boolean, default: false },
+    specialInputType: { type: String, default: "" },
+    specialInputData: { type: Schema.Types.Mixed }
 });
 
 
@@ -248,6 +251,9 @@ const interviewSchema = new Schema({
     industry: industrySchema,
 
     workStyle: workStyleSchema,
+
+    // Conditional Spaces Identified by Observations
+    spaceLibrary: [spaceSchema],
 
     // Observations array
     observations: [{ type: String }],

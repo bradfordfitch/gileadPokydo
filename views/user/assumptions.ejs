@@ -406,7 +406,7 @@
                             class="btn btn-primary"
                             >View Details</a
                             >
-                            <% if (!(space.category === "Individual") || (!((space.subcategory === "Workstation" && space.onByDefault === true && numWorkstationsOn === 1) || (space.subcategory === "Office" && space.onByDefault === true && numOfficesOn === 1)))) { %>
+                            <% if (!(space.category === "Individual")) { %>
                               <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
                               <span
                                 class="form-check form-switch position-absolute bottom-0 end-0 me-3 mb-3 text-end">
@@ -569,7 +569,7 @@
                                 class="btn btn-primary"
                                 >View Details</a
                               >
-                              <% if (!(space.category === "Individual") || (!((space.subcategory === "Workstation" && space.onByDefault === true && numWorkstationsOn === 1) || (space.subcategory === "Office" && space.onByDefault === true && numOfficesOn === 1)))) { %>
+                              <% if (!(space.category === "Individual")) { %>
                                 <% if (!(space.category === "Collaboration") || (!((space.openEnclosed === "Enclosed" && space.onByDefault === true && numMeetingRoomsOn === 1) || (space.openEnclosed === "Open" && space.onByDefault === true && numOpenCollabsOn === 1)))) {  %>
                                 <span
                                   class="form-check form-switch position-absolute bottom-0 end-0 me-3 mb-3 text-end">

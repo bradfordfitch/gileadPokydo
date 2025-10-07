@@ -114,30 +114,39 @@
 
         <hr>
         <!-- Boolean Inputs: hasRag and hasPostCalculation -->
-        <div class="row">
-            <div class="col-md-4 mb-3">
+        <div class="row mb-2">
+            <div class="col-md-6 mb-3">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="hasRag" name="hasRag" value="true" <%= question.hasRag ? 'checked' : '' %>>
                     <label class="form-check-label" for="hasRag">Has RAG</label>
                 </div>
             </div>
-            <div class="col-md-4 mb-3">
+            <div class="col-md-6 mb-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="hasSpecialInput" name="hasSpecialInput" value="true" <%= question.hasSpecialInput ? 'checked' : '' %>>
+                    <label class="form-check-label" for="hasSpecialInput">Special Input</label>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            
+            <div class="col-md-6 mb-3">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="hasPostCalculation" name="hasPostCalculation" value="true" <%= question.hasPostCalculation ? 'checked' : '' %>>
                     <label class="form-check-label" for="hasPostCalculation">Has Post Calculation</label>
                 </div>
             </div>
-            <div class="col-md-4 mb-3">
+            <div class="col-md-6 mb-3">
                 <label for="postCalculationId" class="form-label">Post Calculation ID</label>
                 <input type="text" class="form-control" id="postCalculationId" name="postCalculationId" value="<%= question.postCalculationId || '' %>">
             </div>
-            <div class="col-md-4 mb-3">
+            <div class="col-md-6 mb-3">
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="hasPreCalculation" name="hasPreCalculation" value="true" <%= question.hasPreCalculation ? 'checked' : '' %>>
                     <label class="form-check-label" for="hasPreCalculation">Has Pre Calculation</label>
                 </div>
             </div>
-            <div class="col-md-4 mb-3">
+            <div class="col-md-6 mb-3">
                 <label for="preCalculationId" class="form-label">Pre Calculation ID</label>
                 <input type="text" class="form-control" id="preCalculationId" name="preCalculationId" value="<%= question.preCalculationId || '' %>">
             </div>

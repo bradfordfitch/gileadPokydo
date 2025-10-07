@@ -1,4 +1,5 @@
 const { Question, DataPoint, Interview, Industry, WorkStyle } = require('../models/interview');
+const { Space } = require('../models/project');
 const openAIController = require("./chatGPT")
 const occupancyPlanner = require("./occupancyPlanner")
 
@@ -489,7 +490,7 @@ async function extract(userResponse, chat) {
         };
 
         const response = await openAIController.makeCompletion(
-            [{role: "user", content: prompt}],
+            [{role: "system", content: prompt}],
             responseFormat,
             "gpt-4.1-2025-04-14"
         );
@@ -603,7 +604,7 @@ async function retryDataExtraction(userResponse, failedDataPoints, currentQuesti
             
             // Make the retry extraction call
             const response = await openAIController.makeCompletion(
-                [{role: "user", content: prompt}],
+                [{role: "system", content: prompt}],
                 responseFormat,
                 "gpt-4.1-2025-04-14"
             );
@@ -1767,7 +1768,11 @@ async function processExtraction(extraction, chatId) {
         if (nextQuestion.hasPreCalculation) {
             console.log("Next question has pre-calculation. Performing calculations...");
             const preCalculationId = nextQuestion.preCalculationId;
-            await questionCalculation(preCalculationId, chat, nextQuestion);
+            const calculation = await questionCalculation(preCalculationId, chat, nextQuestion);
+
+            if (nextQuestion.hasSpecialInput) {
+                nextQuestion.specialInputData = calculation
+            }
             console.log("*****************")
         } 
 
@@ -2304,10 +2309,10 @@ function generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOffi
     }
     // Policy-specific high rate warnings
     else if (inOfficePolicyBucket === 'virtualFirst' && rate > current.veryHigh) {
-        baseMessage = `A ${rate}% planning rate seems quite high for a virtual-first policy. Virtual-first typically sees much lower peak attendance since people primarily work remotely. This rate suggests you might see higher attendance than expected.`;
+        baseMessage = `A ${rate}% planning rate seems quite high for a virtual-first policy. Virtual-first typically sees much lower peak attendance but not always.`;
     }
     else if (inOfficePolicyBucket === 'lightHybrid' && rate > current.veryHigh) {
-        baseMessage = `An ${rate}% planning rate is on the high side for light hybrid. This suggests most of your team comes in on the same days, which can work but might indicate room for better day distribution.`;
+        baseMessage = `A ${rate}% planning rate is on the high side for a light hybrid model. This suggests most of your team comes in on the same days, which can work but might indicate room for better day distribution.`;
     }
     else if (inOfficePolicyBucket === 'traditional' && rate > current.veryHigh && inOfficePolicy === 'fullTimeInOffice') {
         baseMessage = `A ${rate}% planning rate is quite conservative, even for full-time in-office. Most traditional offices plan for 85-92% to account for vacation, sick days, and business travel. Planning above 95% means building for nearly perfect attendance.`;
@@ -2319,21 +2324,19 @@ function generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOffi
                 baseMessage = `A ${rate}% planning rate is moderately high for virtual-first. This suggests stronger office pull than typical - perhaps driven by client meetings, collaboration needs, or team events.`;
                 break;
             case 'lightHybrid':
-                baseMessage = `A ${rate}% planning rate indicates good office utilization for light hybrid. This suggests people are clustering their in-office days effectively, which is great for collaboration.`;
+                baseMessage = `A ${rate}% planning rate indicates good office utilization for a light hybrid model. This suggests people are clustering their in-office days effectively, which is great for collaboration and magnetizing the office.`;
                 break;
             case 'traditional':
-                baseMessage = rate > 90 
-                    ? `A ${rate}% planning rate is appropriately conservative for traditional in-office work. This accounts for realistic attendance patterns while ensuring adequate space on busier days.`
-                    : `A ${rate}% planning rate is reasonable for traditional work, though you might consider if going slightly higher (88-92%) would better account for seasonal variations or growth.`;
+                baseMessage = `A ${rate}% planning rate is conservative but reasonable for traditional in-office policies. It's unlikely the office will often be over capacity with this level of planning.`;
                 break;
         }
     }
     // Low rate warnings
     else if (rate < current.low) {
         const lowRateMessages = {
-            traditional: `A ${rate}% planning rate seems low for traditional in-office work. Traditional policies usually see 75-85% average attendance.`,
-            lightHybrid: `A ${rate}% planning rate is on the lower end for light hybrid. This suggests either strong work-from-home preference or effective staggering of in-office days.`,
-            virtualFirst: `A ${rate}% planning rate aligns with virtual-first expectations, where the office serves more as a collaboration hub than primary workspace.`
+            traditional: `A ${rate}% planning rate seems low for a traditional in-office policy. To be clear, your planning show-up rate is almost always higher than your average show-up rate. This isn't to say this planning show-up rate is wrong, but it does suggest you're planning for a low percentage of your employees showing up for a traditional policy.`,
+            lightHybrid: `A ${rate}% planning rate is on the lower end, even for a light hybrid policy. This suggests either strong work-from-home preference, poor policy compliance, or effective staggering of in-office days.`,
+            virtualFirst: `A ${rate}% planning rate is fairly low but it aligns with virtual-first expectations, where the office serves more as a collaboration hub than primary workspace.`
         };
         baseMessage = lowRateMessages[inOfficePolicyBucket];
     }
@@ -2360,6 +2363,225 @@ function generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOffi
     }
     
     return baseMessage + sharingAddition;
+}
+
+function retrieveConditionalSpacesFromIndustry(industryConditionalSpaces, flowType, flowValue) {
+    console.log("=== START retrieveConditionalSpacesFromIndustry ===");
+    console.log("Raw parameters received:");
+    console.log("  flowType:", flowType, "| Type:", typeof flowType);
+    console.log("  flowValue (raw):", flowValue, "| Type:", typeof flowValue);
+    console.log("  industryConditionalSpaces length:", industryConditionalSpaces?.length || 0);
+    
+    // Parse flowValue as number if it's a string
+    let parsedFlowValue = flowValue;
+    if (typeof flowValue === 'string') {
+        console.log("Converting flowValue from string to number...");
+        parsedFlowValue = parseFloat(flowValue);
+        console.log("  Parsed flowValue:", parsedFlowValue, "| Type:", typeof parsedFlowValue);
+        
+        if (isNaN(parsedFlowValue)) {
+            console.log("ERROR: flowValue could not be parsed as a number!");
+            return [];
+        }
+    } else if (typeof flowValue === 'number') {
+        console.log("flowValue is already a number");
+    } else {
+        console.log("WARNING: flowValue is neither string nor number, type:", typeof flowValue);
+    }
+    
+    let conditionalSpaces = [];
+    console.log("\n--- Processing each space ---");
+    
+    for (let i = 0; i < industryConditionalSpaces.length; i++) {
+        const interviewSpace = industryConditionalSpaces[i];
+        console.log(`\n[Space ${i + 1}/${industryConditionalSpaces.length}] Processing: "${interviewSpace.name}"`);
+        console.log("  Full space object:", JSON.stringify(interviewSpace, null, 2));
+        
+        const sizeReq = interviewSpace.sizeRequirements;
+        console.log("  Size requirements:", sizeReq);
+        
+        // Check if sizeRequirements exists
+        if (!sizeReq) {
+            console.log("  ❌ No sizeRequirements object found - skipping space");
+            continue;
+        }
+        
+        // Log each size requirement property
+        console.log("  Size requirement details:");
+        console.log("    minSf:", sizeReq.minSf, "| Type:", typeof sizeReq.minSf);
+        console.log("    maxSf:", sizeReq.maxSf, "| Type:", typeof sizeReq.maxSf);
+        console.log("    minHc:", sizeReq.minHc, "| Type:", typeof sizeReq.minHc);
+        console.log("    maxHc:", sizeReq.maxHc, "| Type:", typeof sizeReq.maxHc);
+        
+        // Check if space has size requirements
+        const hasSizeRequirements = sizeReq &&
+            (
+                typeof sizeReq.minSf === 'number' ||
+                typeof sizeReq.maxSf === 'number' ||
+                typeof sizeReq.minHc === 'number' ||
+                typeof sizeReq.maxHc === 'number'
+            );
+        
+        console.log("  Has size requirements:", hasSizeRequirements);
+        
+        if (hasSizeRequirements) {
+            console.log("  ✅ Space has size requirements - checking flow type...");
+            
+            if (flowType === 'headcount') {
+                console.log("  📊 Processing HEADCOUNT flow type");
+                
+                const min = typeof sizeReq.minHc === 'number' ? sizeReq.minHc : -Infinity;
+                const max = typeof sizeReq.maxHc === 'number' ? sizeReq.maxHc : Infinity;
+                
+                console.log("    Headcount range:");
+                console.log("      Min HC:", min, "(original:", sizeReq.minHc, ")");
+                console.log("      Max HC:", max, "(original:", sizeReq.maxHc, ")");
+                console.log("      Flow value:", parsedFlowValue);
+                
+                const withinMin = parsedFlowValue >= min;
+                const withinMax = parsedFlowValue <= max;
+                const matches = withinMin && withinMax;
+                
+                console.log("    Range check:");
+                console.log("      flowValue >= min:", withinMin, `(${parsedFlowValue} >= ${min})`);
+                console.log("      flowValue <= max:", withinMax, `(${parsedFlowValue} <= ${max})`);
+                console.log("      MATCHES:", matches);
+                
+                if (matches) {
+                    console.log("    ✅ SPACE ADDED to results!");
+                    conditionalSpaces.push(interviewSpace);
+                } else {
+                    console.log("    ❌ Space does not match headcount requirements");
+                }
+                
+            } else {
+                console.log("  📏 Processing SQUARE FOOTAGE flow type (flowType:", flowType, ")");
+                
+                const min = typeof sizeReq.minSf === 'number' ? sizeReq.minSf : -Infinity;
+                const max = typeof sizeReq.maxSf === 'number' ? sizeReq.maxSf : Infinity;
+                
+                console.log("    Square footage range:");
+                console.log("      Min SF:", min, "(original:", sizeReq.minSf, ")");
+                console.log("      Max SF:", max, "(original:", sizeReq.maxSf, ")");
+                console.log("      Flow value:", parsedFlowValue);
+                
+                const withinMin = parsedFlowValue >= min;
+                const withinMax = parsedFlowValue <= max;
+                const matches = withinMin && withinMax;
+                
+                console.log("    Range check:");
+                console.log("      flowValue >= min:", withinMin, `(${parsedFlowValue} >= ${min})`);
+                console.log("      flowValue <= max:", withinMax, `(${parsedFlowValue} <= ${max})`);
+                console.log("      MATCHES:", matches);
+                
+                if (matches) {
+                    console.log("    ✅ SPACE ADDED to results!");
+                    conditionalSpaces.push(interviewSpace);
+                } else {
+                    console.log("    ❌ Space does not match square footage requirements");
+                }
+            }
+        } else {
+            console.log("  ℹ️ No size requirements found - adding space by default");
+            conditionalSpaces.push(interviewSpace);
+        }
+    }
+    
+    console.log("\n=== FINAL RESULTS ===");
+    console.log("Total spaces processed:", industryConditionalSpaces.length);
+    console.log("Matching spaces found:", conditionalSpaces.length);
+    console.log("Matching space names:", conditionalSpaces.map(space => space.name));
+    console.log("Full conditionalSpaces result:", JSON.stringify(conditionalSpaces, null, 2));
+    console.log("=== END retrieveConditionalSpacesFromIndustry ===\n");
+    
+    return conditionalSpaces;
+}
+
+async function identifyConditionalSpacesFromSignals(chatHistory) {
+    const userMessages = chatHistory.filter(msg => msg.messageType === "user");
+    const spaces = await Space.find();
+    // Filter spaces that have at least one signal (positive or negative, any level)
+    const spacesWithSignals = spaces.filter(space => {
+        const signals = space.signals;
+        if (!signals) return false;
+        // Check if any positive or negative signals arrays have length > 0
+        const hasPositive = signals.positive &&
+            (signals.positive.high.length > 0 ||
+             signals.positive.medium.length > 0 ||
+             signals.positive.low.length > 0);
+        const hasNegative = signals.negative &&
+            (signals.negative.high.length > 0 ||
+             signals.negative.medium.length > 0 ||
+             signals.negative.low.length > 0);
+        return hasPositive || hasNegative;
+    });
+
+    // Strip down spaces to only what we need for the prompt
+    const simplifiedSpaces = spacesWithSignals.map(space => ({
+        name: space.name,
+        signals: space.signals
+    }));
+
+    let prompt = prompts['interview-conditionalSpacesFromSignals']
+        .replace('${userMessages}', JSON.stringify(userMessages.map(msg => msg.message)))
+        .replace('${spacesWithSignals}', JSON.stringify(simplifiedSpaces));
+
+    // console.log("Prompt: ")
+    // console.log(prompt)
+
+    const responseFormat = {
+        type: "json_schema",
+        json_schema: {
+            name: "conditional_spaces_identification",
+            strict: true,
+            schema: {
+                type: "object",
+                properties: {
+                    hasCandidates: {
+                        type: "boolean",
+                        description: "Whether any good candidates were identified."
+                    },
+                    identifiedSpaces: {
+                        type: "array",
+                        description: "Array of spaces that match signals found in user messages. Maximum 5 spaces.",
+                        items: {
+                            type: "object",
+                            properties: {
+                                spaceName: {
+                                    type: "string",
+                                    description: "The exact name of the identified space as provided in the input data."
+                                },
+                                whyIdentified: {
+                                    type: "string",
+                                    description: "User-facing explanation of why this space was identified based on what the user described."
+                                },
+                                confidenceLevel: {
+                                    type: "string",
+                                    enum: ["high", "medium"],
+                                    description: "Confidence level of the match."
+                                }
+                            },
+                            required: ["spaceName", "whyIdentified", "confidenceLevel"],
+                            additionalProperties: false
+                        }
+                    }
+                },
+                required: ["hasCandidates", "identifiedSpaces"],
+                additionalProperties: false
+            }
+        }
+    };
+
+    const response = await openAIController.makeCompletion(
+        [{role: "user", content: prompt}],
+        responseFormat,
+        "gpt-4.1-2025-04-14"
+    );
+
+    console.log("Spaces from signals:")
+    console.log(response)
+
+    return JSON.parse(response);
 }
 
 // function setRag(question, ragValue, ragValueTwo = null) {
@@ -2428,10 +2650,10 @@ function setRag(question, ragValue, ragValueTwo = null) {
     }
 }
 
-async function questionCalculation(postCalculationId, chat, nextQuestion = null) {
+async function questionCalculation(calculationId, chat, nextQuestion = null) {
     console.log("*****************")
-    console.log(`Performing post-calculation: ${postCalculationId}`);
-    switch (postCalculationId) {
+    console.log(`Performing post-calculation: ${calculationId}`);
+    switch (calculationId) {
         case 'topIndustryCandidate':
             console.log("Calculating top industry candidate...");
             const industryDP = chat.dataPoints.find(dp => dp.name === 'industryArchetypeConfidence');
@@ -2546,8 +2768,76 @@ async function questionCalculation(postCalculationId, chat, nextQuestion = null)
             }
 
             return planningShowUpRate;
+        case 'retrieveConditionalSpaces':
+            console.log("Retrieving conditional spaces...");
+            const industry = chat.industry;
+
+            if (!industry) {
+                console.warn("No industry set on chat, cannot retrieve conditional spaces.");
+                return null;
+            }
+
+            const industryHasConditionalSpaces = industry.conditionalSpaces && industry.conditionalSpaces.length > 0;
+
+            if (!industryHasConditionalSpaces) {
+                console.log("Industry does not have conditional spaces")
+                const signalSpaces = await identifyConditionalSpacesFromSignals();
+
+                if (signalSpaces.hasCandidates) {
+                    return signalSpaces.identifiedSpaces
+                } else {
+                    return []
+                }
+            } else {
+                console.log("Industry has conditional spaces")
+                const flowType = chat.dataPoints.find(dp => dp.name === 'flowType').value;
+                let sizeFilterValue = 0;
+
+                if (flowType === 'headcount') {
+                    sizeFilterValue = chat.dataPoints.find(dp => dp.name === 'totalHeadcount').value
+                } else {
+                    sizeFilterValue = chat.dataPoints.find(dp => dp.name === 'targetArea').value
+                }
+
+                console.log("Industry Conditional Spaces From Indusry Object:")
+                console.log(industry.conditionalSpaces)
+
+                const industrySpacesRaw = retrieveConditionalSpacesFromIndustry(industry.conditionalSpaces, flowType, sizeFilterValue)
+
+                console.log("Industry Spaces Raw")
+                console.log(industrySpacesRaw)
+
+                let industrySpaces = []
+
+                for (let interviewSpace of industrySpacesRaw) {
+                    const space = await Space.findById(interviewSpace.referenceSpace);
+                    if (space) {
+                        industrySpaces.push({
+                            space: space,
+                            whyIdentified: "Common for your industry"
+                        });
+                    } else {
+                        console.log("Industry conditional space not found")
+                    }
+                }
+
+                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory)
+
+                let identifiedSignalSpaces = [];
+
+                if (signalSpaces.hasCandidates) {
+                    for (let signalSpace of signalSpaces.identifiedSpaces) {
+                        const space = await Space.find({ name: signalSpace.spaceName})
+                        identifiedSignalSpaces.push({space: space, whyIdentified: signalSpace.whyIdentified})
+                    }
+                }
+
+                const combinedSpaces = [...new Set([...(industrySpaces || []), ...(identifiedSignalSpaces || [])])];
+
+                return combinedSpaces;
+            }
         default:
-            console.warn(`Unknown post calculation: ${postCalculationId}`);
+            console.warn(`Unknown post calculation: ${calculationId}`);
             return false;
     }
 }
@@ -2566,6 +2856,6 @@ module.exports = {
     retryDataExtraction,
     retrieveRelevantObservations,
     calculateShowUpRate,
-    generateShowUpRateCommentary,
-    setRag
+    identifyConditionalSpacesFromSignals,
+    questionCalculation
 };

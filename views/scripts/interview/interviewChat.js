@@ -4,6 +4,14 @@ const initials = document.getElementById("data").getAttribute("initials");
 const isNewChat = document.getElementById("data").getAttribute("isNewChat") === 'true';
 const currentQuestion = document.getElementById("data").getAttribute("currentQuestion");
 const chatId = document.getElementById("data").getAttribute("chatId");
+
+// Special input state management
+let hasSpecialInput = !!(currentQuestion && typeof currentQuestion === 'object' && 'hasSpecialInput' in currentQuestion) 
+    ? currentQuestion.hasSpecialInput === 'true' 
+    : false;
+
+let isSpecialInputActive = false; // Track if special input container is currently visible/active
+
 let chatHistoryData = [];
 try {
     const chatHistoryAttr = document.getElementById("data").getAttribute("chatHistory");
@@ -171,8 +179,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const messageInput = document.getElementById('messageInput');
     const aiSpinner = document.getElementById('aiSpinner');
     
-    // UPDATE: Modify the existing handleSubmit function
-    // UPDATE: Simplify the handleSubmit function
     async function handleSubmit() {
         const message = messageInput.value.trim();
         if (!message) return;
@@ -191,6 +197,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         let summarizeQuestion = false;
         let observations;
+        let nextQuestion = undefined;
 
         try {
             // LAYER 1: Acknowledgment
@@ -202,7 +209,7 @@ document.addEventListener('DOMContentLoaded', function() {
             console.log("deciphering", deciphering);
 
             // Declare variables before the extraction logic
-            let nextQuestion = undefined;
+            
             let passedDataPoints = [];
             let isFollowUpValue = false;
 
@@ -247,6 +254,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 const { shortQuestionText, shortWhyWeAsk, summary, implications, observations } = questionSummaryData;
                 updateSidebar(shortQuestionText, shortWhyWeAsk, summary, implications, observations);
             }
+
+            if (nextQuestion && nextQuestion.hasSpecialInput) {
+                populateSpecialInput(nextQuestion.specialInputType, nextQuestion.specialInputData)
+            }
         }
     }
     
@@ -261,6 +272,158 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
+
+function populateSpecialInput(specialInputType, specialInputData) {
+    const messageInput = document.getElementById("messageInput");
+    const specialInputContainer = document.getElementById("specialInputContainer");
+
+    // messageInput.classList.add("d-none");
+
+    messageInput.setAttribute("placeholder", "Select spaces that make sense below. Also, feel free to add any additional feedback here...")
+    specialInputContainer.classList.remove("d-none");
+
+    switch (specialInputType) {
+        case 'conditionalSpaces':
+            if (specialInputData && specialInputData.length > 0) {
+                specialInputContainer.innerHTML = ""; // Clear previous content
+                
+                // First, create all the individual space elements
+                specialInputData.forEach(item => {
+                    const spaceElement = document.createElement("div");
+                    spaceElement.classList.add("col-lg-6", "px-1", "pb-2");
+                    spaceElement.innerHTML = `
+                        <div class="card card-body special-card" space-id="${item.space._id}">
+                            <h5>${item.space.name}</h5>
+                            <p class="text-grey twoThirdP ${item.space.description ? item.space.description : ''}">${item.space.description}</p> 
+                            <p class="fw-bold twoThirdP mb-0">Why we suggested this space:</p>
+                            <p class="twoThirdP">${item.whyIdentified}</p>
+                            <button class="btn btn-sm btn-primary special-toggle-space" space-id="${item.space._id}" include="false">Add</button>    
+                        </div>
+                    `
+                    specialInputContainer.appendChild(spaceElement);
+                });
+
+                // Function to check if all spaces are selected
+                function areAllSpacesSelected() {
+                    const allButtons = specialInputContainer.querySelectorAll('.special-toggle-space');
+                    const selectedButtons = specialInputContainer.querySelectorAll('.special-toggle-space[include="true"]');
+                    return allButtons.length > 0 && allButtons.length === selectedButtons.length;
+                }
+
+                // Function to update the "Add All" button text and style
+                function updateAddAllButton(addAllButton) {
+                    const allSelected = areAllSpacesSelected();
+                    console.log("All selected:", allSelected); // Debug log
+                    
+                    // Remove all possible classes first
+                    addAllButton.classList.remove('btn-success', 'btn-outline-danger', 'btn-primary');
+                    
+                    if (allSelected) {
+                        addAllButton.innerHTML = `Remove All Suggested Spaces`;
+                        addAllButton.classList.add('btn-outline-danger');
+                        addAllButton.setAttribute('data-action', 'remove');
+                    } else {
+                        addAllButton.innerHTML = `Add All Suggested Spaces`;
+                        addAllButton.classList.add('btn-success');
+                        addAllButton.setAttribute('data-action', 'add');
+                    }
+                }
+
+                // Add event listeners to the toggle buttons
+                const toggleSpaceButtons = document.querySelectorAll('.special-toggle-space');
+                
+                toggleSpaceButtons.forEach((btn) => {
+                    btn.addEventListener('click', function() {
+                        console.log("Individual button clicked"); // Debug log
+                        const spaceId = this.getAttribute('space-id');
+                        const card = document.querySelector(`.special-card[space-id="${spaceId}"]`);
+
+                        card.classList.toggle('selected');
+                        btn.classList.toggle('added');
+                        btn.classList.toggle('btn-primary');
+
+                        btn.innerHTML = card.classList.contains('selected') ? "Added <i class='bi bi-check-circle'></i>" : "Add";
+                        btn.setAttribute("include", card.classList.contains('selected') ? "true" : "false");
+                        
+                        // Update the "Add All" button after each individual toggle
+                        const addAllButton = specialInputContainer.querySelector('.add-all-button');
+                        if (addAllButton) {
+                            updateAddAllButton(addAllButton);
+                        }
+                    });
+                });
+
+                // Create the "Add All" button
+                const addAllButton = document.createElement("button");
+                addAllButton.classList.add("btn", "btn-sm", "btn-success", "mb-2", "add-all-button");
+                addAllButton.innerHTML = `Add All Suggested Spaces`;
+                addAllButton.setAttribute('data-action', 'add');
+                
+                addAllButton.addEventListener("click", function() {
+                    console.log("Add All button clicked"); // Debug log
+                    const action = this.getAttribute('data-action');
+                    console.log("Current action:", action); // Debug log
+                    const currentButtons = specialInputContainer.querySelectorAll('.special-toggle-space');
+                    
+                    currentButtons.forEach((btn) => {
+                        const spaceId = btn.getAttribute('space-id');
+                        const card = document.querySelector(`.special-card[space-id="${spaceId}"]`);
+                        
+                        if (action === 'add') {
+                            // Add this space if not already selected
+                            if (!card.classList.contains('selected')) {
+                                card.classList.add('selected');
+                                btn.classList.add('added');
+                                btn.classList.remove('btn-primary');
+                                btn.innerHTML = "Added <i class='bi bi-check-circle'></i>";
+                                btn.setAttribute("include", "true");
+                            }
+                        } else if (action === 'remove') {
+                            // Remove this space if currently selected
+                            if (card.classList.contains('selected')) {
+                                card.classList.remove('selected');
+                                btn.classList.remove('added');
+                                btn.classList.add('btn-primary');
+                                btn.innerHTML = "Add";
+                                btn.setAttribute("include", "false");
+                            }
+                        }
+                    });
+                    
+                    // Update the button after the action
+                    updateAddAllButton(this);
+                });
+                
+                // Insert the "Add All" button at the beginning
+                specialInputContainer.insertBefore(addAllButton, specialInputContainer.firstChild);
+                
+                // Initial update of the button state
+                updateAddAllButton(addAllButton);
+            }
+            break;
+        default: 
+            console.log("Unknown special input type: ", specialInputType);
+            break;
+    }
+}
+
+// const toggleSpaceButtons = document.querySelectorAll('.special-toggle-space');
+// const specialCards = document.querySelectorAll('.special-card');
+// toggleSpaceButtons.forEach(btn => {
+//     btn.addEventListener('click', function() {
+//         const spaceId = this.getAttribute('space-id');
+
+//         const card = document.querySelector(`.special-card[space-id="${spaceId}"]`);
+
+//         card.classList.toggle('selected');
+//         btn.classList.toggle('added');
+//         btn.classList.toggle('btn-primary');
+
+//         btn.innerHTML = card.classList.contains('selected') ? "Added <i class='bi bi-check-circle'></i>" : "Add";
+
+//         btn.setAttribute("include", card.classList.contains('selected') ? "true" : "false");
+//     });
+// });
 
 // UPDATE: Modify acknowledgement to return the AI message elements
 // UPDATE: Modify acknowledgement to use showPulsingAfter parameter

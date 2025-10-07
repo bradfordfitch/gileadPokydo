@@ -21,7 +21,7 @@
     <div id="chatInput">
         <div class="d-flex align-items-end">
             <i id="uploadFileButton" class="bi bi-plus-circle me-2 mb-1"></i>
-            <div class="flex-grow-1">
+            <div class="flex-grow-1" id="messageInputContainer">
                 <textarea
                     placeholder="Type here"
                     class="form-control"
@@ -29,6 +29,9 @@
                     id="messageInput"
                     rows="1"
                 ></textarea>
+                <div class="row px-2 d-none pt-2" id="specialInputContainer">
+                    <!-- Special Inputs -->
+                </div>
             </div>
             <button id="submitButton" type="button" class="ms-2">
                 <i class="bi bi-arrow-up-circle-fill"></i>

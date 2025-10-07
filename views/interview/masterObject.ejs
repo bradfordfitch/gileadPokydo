@@ -19,8 +19,9 @@
         <ul class="list-group" id="spacesList" style="max-height: 400px; overflow-y: auto;">
             <% spaces.forEach(space => { %>
             <li class="list-group-item d-flex justify-content-between align-items-center">
-                <%= space.fullName %> - <%= space.size.size %> <%= space.size.unitOfMeasurement === 'Square Feet' ? 'SF' : 'SqM' %>
-                <span class="badge text-bg-secondary"><%= space.category %></span>
+                <span><%= space.fullName %> - <%= space.size.size %> <%= space.size.unitOfMeasurement === 'Square Feet' ? 'SF' : 'SqM' %> <span class="badge text-bg-secondary"><%= space.category %></span></span>
+                
+                <a href="/admin/interview/masterSpace/<%= space._id %>" class="btn btn-sm btn-outline-primary">Edit</a>
             </li>
             <% }) %>
         </ul>

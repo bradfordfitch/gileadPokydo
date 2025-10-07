@@ -141,10 +141,36 @@ const spaceSchema = new Schema(
     individualComposition: {
       assignedComposition: {type: Number, default: 0},
       sharedComposition: {type: Number, default: 0}
+    },
+    signals: {
+        positive: {
+            high: { type: [String], default: [] },
+            medium: { type: [String], default: [] },
+            low: { type: [String], default: [] }
+        },
+        negative: {
+            high: { type: [String], default: [] },
+            medium: { type: [String], default: [] },
+            low: { type: [String], default: [] }
+        }
     }
   },
   opts
 );
+
+spaceSchema.virtual("hasSignals").get(function () {
+  const signals = this.signals;
+  if (!signals) return false;
+  const levels = ["high", "medium", "low"];
+  for (const polarity of ["positive", "negative"]) {
+    for (const level of levels) {
+      if (Array.isArray(signals[polarity]?.[level]) && signals[polarity][level].length > 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+});
 
 
 

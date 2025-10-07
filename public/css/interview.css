@@ -163,6 +163,19 @@ main.sidebar-hidden #chatMessagesContainer {
     line-height: 1.5;
 }
 
+#specialInputContainer {
+    background-color: transparent !important;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    padding: 8px 0;
+    resize: none;
+    min-height: 24px;
+    max-height: 400px;
+    overflow-y: auto;
+    line-height: 1.5;
+}
+
 #messageInput:focus {
     background-color: transparent !important;
     border: none;
@@ -503,4 +516,14 @@ main.sidebar-hidden .sidebar-toggle {
         transform: translateX(0);
         z-index: 1000;
     }
+}
+
+.selected {
+    background-color: #2aa3cf !important;
+    color: white !important;
+}
+
+.added {
+    background-color: white !important;
+    color: #333 !important;
 }
