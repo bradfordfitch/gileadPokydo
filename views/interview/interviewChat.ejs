@@ -43,6 +43,34 @@
     </div>
 </div>
 
+<% if (isAdmin) { %>
+<div class="modal fade" id="jumpToQuestionModal" tabindex="-1" aria-labelledby="modifyInterviewModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #88d8f5; color: white;">
+        <h5 class="modal-title" id="newTestFitModalLabel">Jump to question</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="jumpToQuestionForm" method="POST" action="/poky/chats/<%= chatId %>/jumpToQuestion?_method=PUT">
+          <div class="mb-3">
+            <label for="jumpToQuestion" class="form-label">Jump to Question</label>
+            <select class="form-select" id="jumpToQuestion" name="questionId" required>
+              <% allQuestions.forEach(function(question) { %>
+                <option value="<%= question._id %>"><%= question.displayOrder %>: <%= question.questionText %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn btn-success">Jump</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+<% } %>
+
 <div 
   id="data" 
   style="display: none;" 
@@ -51,6 +79,7 @@
   currentQuestion="<%= currentQuestion.questionText %>"
   chatId="<%= chatId %>"
   chatHistory="<%= JSON.stringify(chatHistory).replace(/"/g, '&quot;') %>"
+  isAdmin="<%= isAdmin %>"
 ></div>
 
 <link rel="stylesheet" href="/css/interview.css" />

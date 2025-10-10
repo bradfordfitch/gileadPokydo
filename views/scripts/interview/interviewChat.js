@@ -5,6 +5,18 @@ const isNewChat = document.getElementById("data").getAttribute("isNewChat") === 
 const currentQuestion = document.getElementById("data").getAttribute("currentQuestion");
 const chatId = document.getElementById("data").getAttribute("chatId");
 
+const isAdmin = document.getElementById("data").getAttribute("isAdmin") === 'true';
+
+if (isAdmin) {
+    console.log("Admin mode enabled");
+    const jumpToQuestionModal = document.getElementById("jumpToQuestionModal");
+    const myJumpToQuestionModal = new bootstrap.Modal(jumpToQuestionModal);
+
+    document.getElementById("userAccountMenu").addEventListener("click", function() {
+        myJumpToQuestionModal.show();
+    });
+}
+
 // Special input state management
 let hasSpecialInput = !!(currentQuestion && typeof currentQuestion === 'object' && 'hasSpecialInput' in currentQuestion) 
     ? currentQuestion.hasSpecialInput === 'true' 
@@ -15,7 +27,7 @@ let isSpecialInputActive = false; // Track if special input container is current
 let chatHistoryData = [];
 try {
     const chatHistoryAttr = document.getElementById("data").getAttribute("chatHistory");
-    console.log("Raw chatHistory attribute:", chatHistoryAttr);
+    // console.log("Raw chatHistory attribute:", chatHistoryAttr);
     
     // Decode HTML entities
     const decodedJSON = chatHistoryAttr
@@ -96,6 +108,45 @@ function isNearBottom() {
     const position = chatContainer.scrollTop + chatContainer.clientHeight;
     const height = chatContainer.scrollHeight;
     return (height - position) < threshold;
+}
+
+function collectSpecialInputData() {
+    if (!isSpecialInputActive) return null;
+    
+    const specialInputContainer = document.getElementById("specialInputContainer");
+    if (specialInputContainer.classList.contains("d-none")) return null;
+    
+    // For conditional spaces
+    const selectedSpaces = [];
+    const spaceButtons = specialInputContainer.querySelectorAll('.special-toggle-space[include="true"]');
+    
+    spaceButtons.forEach(button => {
+        const spaceId = button.getAttribute('space-id');
+        if (spaceId) {
+            selectedSpaces.push(spaceId);
+        }
+    });
+    
+    return {
+        type: 'conditionalSpaces',
+        selectedSpaces: selectedSpaces,
+        totalAvailable: specialInputContainer.querySelectorAll('.special-toggle-space').length
+    };
+}
+
+// NEW: Function to hide special input container
+function hideSpecialInputContainer() {
+    const specialInputContainer = document.getElementById("specialInputContainer");
+    const messageInput = document.getElementById("messageInput");
+    
+    if (!specialInputContainer.classList.contains("d-none")) {
+        specialInputContainer.classList.add("d-none");
+        specialInputContainer.innerHTML = ""; // Clear content
+    }
+    
+    // Reset placeholder text
+    messageInput.setAttribute("placeholder", "Type here");
+    isSpecialInputActive = false;
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -181,10 +232,26 @@ document.addEventListener('DOMContentLoaded', function() {
     
     async function handleSubmit() {
         const message = messageInput.value.trim();
-        if (!message) return;
+        const specialInputData = collectSpecialInputData();
         
-        // Add user message to chat
-        addUserMessage(message);
+        // Require either text message or special input selection
+        if (!message && !specialInputData) {
+            return; // Only prevent submission if no message AND no special input container is active
+        }
+        
+        // Add user message to chat (combine text and special input summary if both exist)
+        let displayMessage = message;
+        if (specialInputData) {
+            let spacesText;
+            if (specialInputData.selectedSpaces.length > 0) {
+                spacesText = `Selected ${specialInputData.selectedSpaces.length} of ${specialInputData.totalAvailable} suggested spaces`;
+            } else {
+                spacesText = `Chose not to add any of the ${specialInputData.totalAvailable} suggested spaces`;
+            }
+            displayMessage = message ? `${message}\n\n${spacesText}` : spacesText;
+        }
+
+        addUserMessage(displayMessage);
         
         // Clear input and reset height
         messageInput.value = '';
@@ -198,23 +265,72 @@ document.addEventListener('DOMContentLoaded', function() {
         let summarizeQuestion = false;
         let observations;
         let nextQuestion = undefined;
+        let specialInputSummary = "";
+        let specialInputDetails = null;
 
         try {
             // LAYER 1: Acknowledgment
-            const acknowledgementResult = await acknowledgement(message);
-            const { textElement, cursorElement } = acknowledgementResult.messageElements;
-            
-            // LAYER 2: Deciphering
-            const deciphering = await decipher(message);
-            console.log("deciphering", deciphering);
+            let textElement, cursorElement;
+            let messageElements;
+            let acknowledgementResultText
 
-            // Declare variables before the extraction logic
+            if (specialInputData && message.length === 0) {
+                acknowledgementResultText = specialInputData.selectedSpaces.length > 0 
+                    ? "Processing your space selections..." 
+                    : "Okay, I won't add any of these spaces.";
+                // UPDATED: Pass showPulsingAfter=true to show pulsing cursor after typing
+                messageElements = await addAIMessage(acknowledgementResultText, 30, true);
+            } else {
+                const acknowledgementResult = await acknowledgement(message);
+                messageElements = acknowledgementResult.messageElements;
+                acknowledgementResultText = acknowledgementResult.text;
+            }
+
+            ({ textElement, cursorElement } = messageElements);
+
+            // LAYER 2: Determine processing approach
+            const hasTextToProcess = message && message.length > 0;
+            const hasSpecialInput = specialInputData && specialInputData.totalAvailable > 0;
+
+            let deciphering = null;
+            let specialInputResult = null;
+
+            if (hasTextToProcess && hasSpecialInput) {
+                // Both text and special input - parallel processing
+                const [decipherResult, specialResult] = await Promise.all([
+                    decipher(message),
+                    processSpecialInput(specialInputData)
+                ]);
+                deciphering = decipherResult;
+                specialInputResult = specialResult;
+            } else if (hasTextToProcess) {
+                // Text only
+                deciphering = await decipher(message);
+            } else if (hasSpecialInput) {
+                // Special input only
+                specialInputResult = await processSpecialInput(specialInputData);
+            }
+
+            console.log("deciphering", deciphering);
+            console.log("specialInputResult", specialInputResult);
             
+            // Store special input data for assembly
+            if (specialInputResult) {
+                specialInputSummary = specialInputResult.summary || "";
+                specialInputDetails = {
+                    spacesAdded: specialInputResult.spacesAdded || 0,
+                    totalSelected: specialInputResult.totalSelected || 0,
+                    spaceNames: specialInputResult.spaceNames || [],
+                    totalAvailable: specialInputData.totalAvailable
+                };
+            }
+
+            // LAYER 3: Extraction (only if we have text AND it's attempting to answer)
             let passedDataPoints = [];
             let isFollowUpValue = false;
 
-            // LAYER 3: Extraction
-            if (deciphering.classification.attemptingToAnswer === true) {
+            // LAYER 3: Extraction (only if attempting to answer)
+            if (hasTextToProcess && deciphering && deciphering.classification.attemptingToAnswer === true) {
                 console.log("Extracting...");
                 const extraction = await extract(message);
                 observations = extraction.observations || [];
@@ -223,20 +339,25 @@ document.addEventListener('DOMContentLoaded', function() {
                 passedDataPoints = extractionResult.passedDataPoints || [];
                 summarizeQuestion = extractionResult.shouldWeSummarizeQuestion || false;
                 isFollowUpValue = extractionResult.isFollowUp || false;
+            } else if (!hasTextToProcess && hasSpecialInput) {
+                nextQuestion = await determineNextQuestion() || 'No next question identified.';
             } else {
                 console.log("Nothing to extract");
             }
 
             // LAYER 4: Response Assembly (NOW WITH STREAMING!)
             await assembleResponseStreaming(
-                acknowledgementResult.text, 
+                acknowledgementResultText, 
                 passedDataPoints, 
                 observations, 
-                nextQuestion, 
+                nextQuestion.questionText, 
                 [],
                 textElement,
                 cursorElement,
-                isFollowUpValue
+                isFollowUpValue,
+                specialInputSummary,
+                specialInputDetails,
+                message || "Message was empty due to a special input"
             );
             
         } catch (error) {
@@ -255,8 +376,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 updateSidebar(shortQuestionText, shortWhyWeAsk, summary, implications, observations);
             }
 
-            if (nextQuestion && nextQuestion.hasSpecialInput) {
-                populateSpecialInput(nextQuestion.specialInputType, nextQuestion.specialInputData)
+            // Handle next question and special input state
+            if (nextQuestion) {
+                console.log("Next question:", nextQuestion);
+                // Check if next question has special input
+                if (nextQuestion.hasSpecialInput) {
+                    console.log("Next question has special input");
+                    populateSpecialInput(nextQuestion.specialInputType, nextQuestion.specialInputData);
+                } else {
+                    console.log("Next question has no special input");
+                    // Hide special input if next question doesn't need it
+                    hideSpecialInputContainer();
+                }
             }
         }
     }
@@ -277,10 +408,9 @@ function populateSpecialInput(specialInputType, specialInputData) {
     const messageInput = document.getElementById("messageInput");
     const specialInputContainer = document.getElementById("specialInputContainer");
 
-    // messageInput.classList.add("d-none");
-
     messageInput.setAttribute("placeholder", "Select spaces that make sense below. Also, feel free to add any additional feedback here...")
     specialInputContainer.classList.remove("d-none");
+    isSpecialInputActive = true; // Set active state
 
     switch (specialInputType) {
         case 'conditionalSpaces':
@@ -407,6 +537,37 @@ function populateSpecialInput(specialInputType, specialInputData) {
     }
 }
 
+// NEW: Process Special Input - PLACEHOLDER
+async function processSpecialInput(specialInputData) {
+    console.time('processSpecialInput');
+    
+    try {
+        const response = await fetch(`/poky/chats/${chatId}/processSpecialInput`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ 
+                specialInputData: specialInputData 
+            })
+        });
+
+        console.timeEnd('processSpecialInput');
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log("Special input processed:", data);
+
+        return data; // Should include summary and any other relevant info
+    } catch (error) {
+        console.error('Error processing special input:', error);
+        return { summary: "Error processing space selections" };
+    }
+}
+
 // const toggleSpaceButtons = document.querySelectorAll('.special-toggle-space');
 // const specialCards = document.querySelectorAll('.special-card');
 // toggleSpaceButtons.forEach(btn => {
@@ -505,7 +666,7 @@ async function processExtraction(extraction) {
     const data = await response.json();
     console.log("Processed extraction response:", data);
 
-    return { nextQuestion: data.nextQuestion.questionText, passedDataPoints: data.passedDataPoints, shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion, isFollowUp: data.isFollowUp  };
+    return { nextQuestion: data.nextQuestion, passedDataPoints: data.passedDataPoints, shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion, isFollowUp: data.isFollowUp  };
 }
 
 // async function assembleResponse(layer1Response, passedDataPoints = [], observations = [], nextQuestion, componentAnswers = []) {
@@ -533,9 +694,242 @@ async function processExtraction(extraction) {
 // }
 
 // Function to process user message via API
-async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestion, componentAnswers, textElement, cursorElement, isFollowUp ) {
+class StreamingTypewriter {
+    constructor(textElement, cursorElement, typingSpeed = 25) {
+        this.textElement = textElement;
+        this.cursorElement = cursorElement;
+        this.typingSpeed = typingSpeed;
+        this.buffer = '';
+        this.isTyping = false;
+        this.isComplete = false;
+        this.htmlStack = []; // Track open HTML tags
+        this.pendingText = '';
+        this.templateVars = new Map(); // Track template variables
+    }
+
+    // Add new content from stream
+    addContent(chunk) {
+        this.buffer += chunk;
+        
+        // Check for template variable replacements in the chunk
+        this.detectTemplateReplacements(chunk);
+        
+        if (!this.isTyping && !this.isComplete) {
+            this.startTyping();
+        }
+    }
+
+    // Detect if template variables are being replaced in real-time
+    detectTemplateReplacements(chunk) {
+        // Look for patterns like "${rag}" being replaced with actual values
+        const templatePattern = /\$\{[^}]+\}/g;
+        const existingTemplates = this.buffer.match(templatePattern);
+        
+        if (existingTemplates) {
+            existingTemplates.forEach(template => {
+                if (!this.templateVars.has(template)) {
+                    this.templateVars.set(template, true);
+                    console.log(`Detected template variable in stream: ${template}`);
+                }
+            });
+        }
+    }
+
+    // Mark stream as complete
+    complete() {
+        this.isComplete = true;
+    }
+
+    startTyping() {
+        this.isTyping = true;
+        this.typeNext();
+    }
+
+    typeNext() {
+        if (this.buffer.length === 0) {
+            if (this.isComplete) {
+                // Stream is done and buffer is empty - finish
+                this.finish();
+                return;
+            } else {
+                // Wait for more content
+                this.isTyping = false;
+                return;
+            }
+        }
+
+        // Process next character or HTML tag
+        const nextItem = this.getNextItem();
+        
+        if (nextItem === null) {
+            // Incomplete HTML tag, wait for more content
+            this.isTyping = false;
+            return;
+        }
+        
+        if (nextItem.type === 'text') {
+            this.typeCharacter(nextItem.content);
+            setTimeout(() => this.typeNext(), this.getDelay(nextItem.content));
+        } else if (nextItem.type === 'html') {
+            this.processHTML(nextItem.content);
+            setTimeout(() => this.typeNext(), this.typingSpeed);
+        } else if (nextItem.type === 'break') {
+            this.addLineBreak();
+            setTimeout(() => this.typeNext(), this.typingSpeed);
+        }
+    }
+
+    getNextItem() {
+        // First, check if we have an incomplete HTML tag at the start
+        if (this.buffer.startsWith('<')) {
+            const tagEnd = this.buffer.indexOf('>');
+            if (tagEnd === -1) {
+                // Incomplete tag, wait for more content
+                return null;
+            }
+            
+            // We have a complete tag at the start
+            const tag = this.buffer.substring(0, tagEnd + 1);
+            this.buffer = this.buffer.substring(tagEnd + 1);
+            
+            if (tag === '<br>' || tag === '<br/>') {
+                return { type: 'break' };
+            } else {
+                return { type: 'html', content: tag };
+            }
+        }
+
+        // Otherwise, get next character
+        if (this.buffer.length > 0) {
+            const char = this.buffer[0];
+            this.buffer = this.buffer.substring(1);
+            return { type: 'text', content: char };
+        }
+
+        return null;
+    }
+
+    typeCharacter(char) {
+        const currentContext = this.getCurrentContext();
+        
+        if (currentContext) {
+            // We're inside a styled element
+            currentContext.textContent += char;
+        } else {
+            // Plain text
+            this.appendToTextNode(char);
+        }
+        
+        scrollToBottom(true);
+    }
+
+    processHTML(tag) {
+        const isClosingTag = tag.startsWith('</');
+        const tagName = tag.match(/<\/?([^>\s]+)/)[1].toLowerCase();
+
+        if (isClosingTag) {
+            // Find and remove matching opening tag from stack
+            for (let i = this.htmlStack.length - 1; i >= 0; i--) {
+                if (this.htmlStack[i].tagName === tagName) {
+                    this.htmlStack.splice(i, 1);
+                    break;
+                }
+            }
+        } else {
+            // Opening tag - create element and add to stack
+            const element = document.createElement(tagName);
+            
+            // Parse attributes if any
+            const attrMatch = tag.match(/\s+([^>]+)/);
+            if (attrMatch) {
+                const attrString = attrMatch[1];
+                const attrs = attrString.match(/(\w+)=["']([^"']+)["']/g);
+                if (attrs) {
+                    attrs.forEach(attr => {
+                        const [name, value] = attr.split('=');
+                        element.setAttribute(name, value.replace(/["']/g, ''));
+                    });
+                }
+            }
+
+            this.textElement.appendChild(element);
+            this.htmlStack.push({ element, tagName });
+        }
+    }
+
+    getCurrentContext() {
+        if (this.htmlStack.length > 0) {
+            return this.htmlStack[this.htmlStack.length - 1].element;
+        }
+        return null;
+    }
+
+    appendToTextNode(char) {
+        const currentContext = this.getCurrentContext();
+        const targetElement = currentContext || this.textElement;
+        
+        const lastChild = targetElement.lastChild;
+        
+        if (lastChild && lastChild.nodeType === Node.TEXT_NODE) {
+            lastChild.textContent += char;
+        } else {
+            const textNode = document.createTextNode(char);
+            targetElement.appendChild(textNode);
+        }
+    }
+
+    addLineBreak() {
+        const currentContext = this.getCurrentContext();
+        const targetElement = currentContext || this.textElement;
+        targetElement.appendChild(document.createElement('br'));
+        scrollToBottom(true);
+    }
+
+    getDelay(char) {
+        // Pause longer on punctuation
+        if (/[.!?;,:]/.test(char)) {
+            return this.typingSpeed * 3;
+        }
+        return this.typingSpeed;
+    }
+
+    finish() {
+        // Hide cursor when done
+        this.cursorElement.style.transition = 'opacity 0.3s ease';
+        this.cursorElement.style.opacity = '0';
+        setTimeout(() => {
+            this.cursorElement.style.display = 'none';
+        }, 300);
+    }
+}
+
+async function determineNextQuestion() {
+    try {
+        const response = await fetch(`/poky/chats/${chatId}/determineNextQuestion`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        console.log("Determined next question:", data);
+        return data.nextQuestion;
+    } catch (error) {
+        console.error('Error determining next question:', error);
+        return null;
+    }
+}
+
+// UPDATED: True streaming assembly function
+async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestion, componentAnswers, textElement, cursorElement, isFollowUp, specialInputSummary = "", specialInputDetails = null, lastUserResponse = "") {
     try {
         console.log("isFollowUp: ", isFollowUp);
+        console.log("specialInputSummary: ", specialInputSummary);
 
         const response = await fetch(`/poky/chats/${chatId}/assemble`, {
             method: 'POST',
@@ -548,7 +942,10 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
                 observations,
                 nextQuestion,
                 componentAnswers,
-                isFollowUp
+                isFollowUp,
+                specialInputSummary,
+                specialInputDetails,
+                lastUserResponse
             })
         });
 
@@ -561,28 +958,29 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
         cursorElement.style.display = 'inline';
         cursorElement.style.opacity = '1';
 
+        // Create streaming typewriter instance
+        const typewriter = new StreamingTypewriter(textElement, cursorElement, 25);
+
         // Get the response as a readable stream
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         
-        let accumulatedText = ' '; // Start with space
-        let currentCharIndex = 0;
+        // Add initial space
+        typewriter.addContent(' ');
 
-        // Process the stream
+        // Process the stream in real-time
         while (true) {
             const { done, value } = await reader.read();
             
             if (done) {
+                typewriter.complete();
                 break;
             }
             
-            // Decode and accumulate the chunk
+            // Decode and add chunk to typewriter
             const chunk = decoder.decode(value, { stream: true });
-            accumulatedText += chunk;
+            typewriter.addContent(chunk);
         }
-
-        // Now type out the accumulated text with HTML parsing (like original typewriter)
-        await typeStreamedContentWithHTML(accumulatedText, textElement, cursorElement);
         
     } catch (error) {
         console.error('Error in streaming assembly:', error);
@@ -591,79 +989,7 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
     }
 }
 
-// Helper function to type streamed content with HTML parsing
-async function typeStreamedContentWithHTML(text, textElement, cursorElement, typingSpeed = 25) {
-    // Parse HTML and create typing sequence (reuse existing logic)
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = text;
-    const typingSequence = parseHTMLForTyping(tempDiv);
-    
-    let currentIndex = 0;
-    
-    function typeNextItem() {
-        if (currentIndex < typingSequence.length) {
-            const item = typingSequence[currentIndex];
-            
-            if (item.type === 'text') {
-                typeTextCharacter(item.content, 0, item.wrapper);
-            } else if (item.type === 'html') {
-                textElement.appendChild(item.element);
-                currentIndex++;
-                scrollToBottom(true);
-                setTimeout(typeNextItem, typingSpeed);
-            }
-        } else {
-            // Hide cursor when done
-            cursorElement.style.transition = 'opacity 0.3s ease';
-            cursorElement.style.opacity = '0';
-            setTimeout(() => {
-                cursorElement.style.display = 'none';
-            }, 300);
-        }
-    }
-    
-    function typeTextCharacter(text, charIndex, wrapper = null) {
-        if (charIndex < text.length) {
-            const char = text[charIndex];
-            
-            if (wrapper && charIndex === 0) {
-                const styledElement = wrapper.cloneNode(true);
-                styledElement.textContent = char;
-                textElement.appendChild(styledElement);
-            } else if (wrapper) {
-                const lastElement = textElement.lastElementChild;
-                if (lastElement && lastElement.tagName === wrapper.tagName) {
-                    lastElement.textContent += char;
-                }
-            } else {
-                let targetNode = null;
-                const lastChild = textElement.lastChild;
-                if (lastChild && lastChild.nodeType === Node.TEXT_NODE) {
-                    targetNode = lastChild;
-                } else {
-                    targetNode = document.createTextNode('');
-                    textElement.appendChild(targetNode);
-                }
-                targetNode.textContent += char;
-            }
-            
-            scrollToBottom(true);
-            
-            let delay = typingSpeed;
-            if (/[.!?;,:]/.test(char)) {
-                delay = typingSpeed * 3;
-            }
-            
-            setTimeout(() => typeTextCharacter(text, charIndex + 1, wrapper), delay);
-        } else {
-            currentIndex++;
-            setTimeout(typeNextItem, typingSpeed);
-        }
-    }
-    
-    // Start typing
-    typeNextItem();
-}
+
 
 async function processMessage(message) {
     const submitButton = document.getElementById('submitButton');
@@ -728,7 +1054,6 @@ function addUserMessage(text, userInitials = initials) {
 
 ///////////////////////////
 
-// UPDATE: Modify the existing addAIMessage function to return message elements
 // UPDATE: Modify the existing addAIMessage function to handle cursor transition
 function addAIMessage(text, typingSpeed = 30, showPulsingAfter = false) {
     const chatContainer = document.getElementById('chatMessagesContainer');

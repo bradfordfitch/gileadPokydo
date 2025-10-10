@@ -63,6 +63,23 @@ async function adjustQuestionDisplayOrder(questionId, newDisplayOrder, isUpdate 
     }
 }
 
+const deleteInterview = async (req, res) => {
+    const { interviewId } = req.params;
+
+    const interview = await Interview.findById(interviewId);
+
+    if (!interview) {
+        // Handle case where interview is not found
+        return res.status(404).send("Interview not found");
+    }
+
+    // Delete the interview
+    await Interview.findByIdAndDelete(interviewId);
+
+    req.flash("success", "Interview deleted successfully.");
+    res.redirect(`/poky/chats`);
+}
+
 // Helper function to get the next available display order (for new questions with default order)
 async function getNextDisplayOrder() {
     try {
@@ -385,64 +402,6 @@ async function extract(userResponse, chat) {
         .replace('${specialtyPrompt}', specialtyPrompt)
         .replace('${observations}', observations)
         .replace('${relatedQuestionsContext}', relatedQuestionsContext);
-
-        // console.log("*************")
-        // console.log("Extraction Prompt:", prompt);
-        // console.log("*************")
-
-        // Build response format based on required and optional data points
-        // const responseFormat = {
-        //     type: "json_schema",
-        //     json_schema: {
-        //         name: "data_point_extraction",
-        //         strict: true,
-        //         schema: {
-        //             type: "object",
-        //             properties: {
-        //                 dataPoints: {
-        //                     type: "array",
-        //                     description: "Array of extracted data points from the user's response.",
-        //                     items: {
-        //                         type: "object",
-        //                         properties: {
-        //                             key: {
-        //                                 type: "string",
-        //                                 description: "The name of the data point being extracted."
-        //                             },
-        //                             value: {
-        //                                 // This field can be one of several types
-        //                                 type: ["string", "number", "boolean", "array"],
-        //                                 description: "The extracted value.",
-        //                                 // This 'items' rule applies ONLY if the value is an array
-        //                                 items: {
-        //                                     type: "string"
-        //                                 }
-        //                             },
-        //                             confidence: {
-        //                                 type: "number",
-        //                                 minimum: 0,
-        //                                 maximum: 1,
-        //                                 description: "Decimal confidence score between 0 and 1."
-        //                             }
-        //                         },
-        //                         // Now, we can list all properties as required, satisfying the API
-        //                         required: ["key", "value", "confidence"],
-        //                         additionalProperties: false
-        //                     }
-        //                 },
-        //                 observations: {
-        //                     type: "array",
-        //                     description: "Contextual information that is relevant but not a direct data point answer.",
-        //                     items: {
-        //                         type: "string"
-        //                     }
-        //                 }
-        //             },
-        //             required: ["dataPoints", "observations"],
-        //             additionalProperties: false
-        //         }
-        //     }
-        // };
 
         const responseFormat = {
             type: "json_schema",
@@ -1770,7 +1729,10 @@ async function processExtraction(extraction, chatId) {
             const preCalculationId = nextQuestion.preCalculationId;
             const calculation = await questionCalculation(preCalculationId, chat, nextQuestion);
 
+            console.log("Pre-calculation result:", calculation);
+
             if (nextQuestion.hasSpecialInput) {
+                console.log("Next question has special input. Saving special input data...");
                 nextQuestion.specialInputData = calculation
             }
             console.log("*****************")
@@ -1843,6 +1805,87 @@ function addAIResponseToLastQuestion(interview, fullResponse) {
     // Push the response to the responses array
     lastQuestion.responses.push(aiResponse);
 }
+
+///////////////////////////////////////////
+// Special Input Section
+///////////////////////////////////////////
+
+// Process Special Input - handles conditional spaces and other special input types
+const processSpecialInput = async (specialInputData, chat) => {
+    console.log("Processing special input:", specialInputData);
+    
+    switch (specialInputData.type) {
+        case 'conditionalSpaces':
+            return await processConditionalSpaces(specialInputData, chat);
+        
+        // Add other special input types here as needed
+        default:
+            throw new Error(`Unknown special input type: ${specialInputData.type}`);
+    }
+};
+
+// Process Conditional Spaces - validates and adds selected spaces to interview
+const processConditionalSpaces = async (specialInputData, chat) => {
+    const { selectedSpaces, totalAvailable } = specialInputData;
+    
+    try {
+        let summary = "";
+        let spacesAdded = 0;
+        let spaceNames = [];
+
+        if (selectedSpaces.length === 0) {
+            // User chose not to add any spaces - this is valid!
+            summary = `The user chose not to add any of the ${totalAvailable} suggested spaces to their program.`;
+        } else {
+            const validSpaces = await Space.find({ 
+                '_id': { $in: selectedSpaces } 
+            });
+            
+            if (validSpaces.length !== selectedSpaces.length) {
+                console.warn(`Some selected spaces not found. Expected: ${selectedSpaces.length}, Found: ${validSpaces.length}`);
+            }
+            
+            const existingSpaceIds = chat.spaceLibrary.map(space => space._id.toString());
+            const newSpaces = validSpaces.filter(space => 
+                !existingSpaceIds.includes(space._id.toString())
+            );
+            
+            chat.spaceLibrary.push(...newSpaces);
+            await chat.save();
+            
+            spacesAdded = newSpaces.length;
+            spaceNames = newSpaces.map(space => space.name);
+            
+            if (selectedSpaces.length === totalAvailable) {
+                summary = `The user added all ${totalAvailable} suggested spaces to their space program.`;
+            } else {
+                summary = `The user added ${selectedSpaces.length} of ${totalAvailable} suggested spaces to their space program.`;
+            }
+            
+            if (spaceNames.length > 0) {
+                summary += ` The added spaces are: ${spaceNames.join(', ')}.`;
+            }
+        }
+        
+        return {
+            success: true,
+            summary: summary,
+            spacesAdded: spacesAdded,
+            totalSelected: selectedSpaces.length,
+            spaceNames: spaceNames
+        };
+        
+    } catch (error) {
+        console.error('Error processing conditional spaces:', error);
+        return {
+            success: false,
+            summary: "There was an error processing the space selections.",
+            error: error.message
+        };
+    }
+};
+///////////////////////////////////////////
+///////////////////////////////////////////
 
 async function retrieveRelevantObservations(observations, currentQuestionText, nextQuestionText) {
     try {
@@ -1920,18 +1963,9 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
     }
 }
 
-async function assembleResponseStreaming(layer1Response, currentQuestion, passedDataPoints, observations, nextQuestion, componentAnswers = []) {
+async function assembleResponseStreaming(layer1Response, currentQuestion, passedDataPoints, observations, nextQuestion, componentAnswers = [], specialInputSummary = '', specialInputDetails = null, lastUserResponse = '') {
     try {
-        let lastUserResponse = '';
-        if (currentQuestion && currentQuestion.responses && currentQuestion.responses.length > 0) {
-            // Find the last user message in the responses
-            const userResponses = currentQuestion.responses.filter(r => r.role === 'user');
-            if (userResponses.length > 0) {
-                lastUserResponse = userResponses[userResponses.length - 1].content;
-            }
-        }
-
-        // Same prompt preparation as before
+        // Same prompt preparation as before 
         let dataPointsSection = "No data extracted";
         if (passedDataPoints && passedDataPoints.length > 0) {
             const meaningfulDataPoints = passedDataPoints.filter(dp => dp.confidence >= 0.6);
@@ -1956,6 +1990,20 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
                 .join('\n');
         }
 
+        let specialInputSection = "No special input actions";
+        if (specialInputSummary && specialInputSummary.trim()) {
+            specialInputSection = specialInputSummary;
+        }
+
+        // In assembleResponseStreaming, add:
+        let specialInputContext = "No special input context";
+        if (specialInputDetails) {
+            specialInputContext = `Available spaces: ${specialInputDetails.totalAvailable}, Selected: ${specialInputDetails.totalSelected}, Added to program: ${specialInputDetails.spacesAdded}`;
+            if (specialInputDetails.spaceNames && specialInputDetails.spaceNames.length > 0) {
+                specialInputContext += `, Space names: ${specialInputDetails.spaceNames.join(', ')}`;
+            }
+        }
+
         let prompt = prompts['interview-responseAssembly']
             .replace('${layer1Response}', layer1Response || '')
             .replace('${currentQuestion}', currentQuestion.questionText || '')
@@ -1964,7 +2012,9 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
             .replace('${nextQuestion}', JSON.stringify(nextQuestion) || 'No new question found.')
             .replace('${dataPointsSection}', dataPointsSection)
             .replace('${observationsSection}', observationsSection)
-            .replace('${componentAnswersSection}', componentAnswersSection);
+            .replace('${componentAnswersSection}', componentAnswersSection)
+            .replace('${specialInputSummary}', specialInputSection)
+            .replace('${specialInputContext}', specialInputContext);
 
         console.time('Layer 4 - Response Assembly (Streaming)');
 
@@ -2312,10 +2362,10 @@ function generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOffi
         baseMessage = `A ${rate}% planning rate seems quite high for a virtual-first policy. Virtual-first typically sees much lower peak attendance but not always.`;
     }
     else if (inOfficePolicyBucket === 'lightHybrid' && rate > current.veryHigh) {
-        baseMessage = `A ${rate}% planning rate is on the high side for a light hybrid model. This suggests most of your team comes in on the same days, which can work but might indicate room for better day distribution.`;
+        baseMessage = `A ${rate}% planning rate is on the high side for a light hybrid model. This suggests most of your team comes in on the same days, which can work but might indicate room for better day distribution by teams.`;
     }
     else if (inOfficePolicyBucket === 'traditional' && rate > current.veryHigh && inOfficePolicy === 'fullTimeInOffice') {
-        baseMessage = `A ${rate}% planning rate is quite conservative, even for full-time in-office. Most traditional offices plan for 85-92% to account for vacation, sick days, and business travel. Planning above 95% means building for nearly perfect attendance.`;
+        baseMessage = `A ${rate}% planning rate is quite conservative, even for full-time in-office. Most traditional offices plan for 85-90% to account for vacation, sick days, and business travel. Planning above 95% means building for nearly perfect attendance.`;
     }
     // Policy-specific moderate high rate advisories
     else if (rate > current.high && rate <= current.veryHigh) {
@@ -2324,7 +2374,7 @@ function generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOffi
                 baseMessage = `A ${rate}% planning rate is moderately high for virtual-first. This suggests stronger office pull than typical - perhaps driven by client meetings, collaboration needs, or team events.`;
                 break;
             case 'lightHybrid':
-                baseMessage = `A ${rate}% planning rate indicates good office utilization for a light hybrid model. This suggests people are clustering their in-office days effectively, which is great for collaboration and magnetizing the office.`;
+                baseMessage = `A ${rate}% planning rate indicates pretty high utilization for a light hybrid model. This suggests people are clustering their in-office days a bit or you just have a magnetic office!`;
                 break;
             case 'traditional':
                 baseMessage = `A ${rate}% planning rate is conservative but reasonable for traditional in-office policies. It's unlikely the office will often be over capacity with this level of planning.`;
@@ -2344,7 +2394,7 @@ function generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOffi
     else if (rate >= current.low && rate <= current.high) {
         const sweetSpotMessages = {
             traditional: `A ${rate}% planning rate is well-balanced for traditional in-office work - conservative enough to handle busy periods without overbuilding.`,
-            lightHybrid: `A ${rate}% planning rate is ideal for light hybrid policies - it accounts for the collaboration days when more people come in while recognizing the flexibility your policy provides.`,
+            lightHybrid: `A ${rate}% planning rate is reasonable for light hybrid policies - it accounts for the collaboration days when more people come in while recognizing the flexibility your policy provides.`,
             virtualFirst: `A ${rate}% planning rate works well for virtual-first - it ensures adequate space for collaboration events and peak days without overcommitting to office space.`
         };
         baseMessage = sweetSpotMessages[inOfficePolicyBucket];
@@ -2359,7 +2409,7 @@ function generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOffi
     if (!isOpenToSharing && rate > current.veryHigh) {
         sharingAddition = ' I know you mentioned you weren\'t open to desk sharing, but even so this is a high show-up rate that will drive up your meeting room, focus space, and other shared area requirements significantly.';
     } else if (isOpenToSharing && rate >= current.sharingThreshold) {
-        sharingAddition = ' Since you\'re open to desk sharing, you could potentially reduce this rate by implementing hot-desking strategies to optimize space usage.';
+        sharingAddition = ' Since you\'re open to desk sharing, you could potentially reduce the planning show up rate and still be covered by thinking in terms of workpoints and activity based working.';
     }
     
     return baseMessage + sharingAddition;
@@ -2497,11 +2547,23 @@ function retrieveConditionalSpacesFromIndustry(industryConditionalSpaces, flowTy
     return conditionalSpaces;
 }
 
-async function identifyConditionalSpacesFromSignals(chatHistory) {
+async function identifyConditionalSpacesFromSignals(chatHistory, industrySpaces = []) {
     const userMessages = chatHistory.filter(msg => msg.messageType === "user");
+    
+    // Extract the space IDs that were already identified by industry (if any)
+    const industrySpaceIds = industrySpaces.length > 0 
+        ? industrySpaces.map(item => item.referenceSpace.toString())
+        : [];
+    
     const spaces = await Space.find();
+    
+    // Filter out spaces that were already identified by industry
+    const spacesNotInIndustry = spaces.filter(space => 
+        !industrySpaceIds.includes(space._id.toString())
+    );
+    
     // Filter spaces that have at least one signal (positive or negative, any level)
-    const spacesWithSignals = spaces.filter(space => {
+    const spacesWithSignals = spacesNotInIndustry.filter(space => {
         const signals = space.signals;
         if (!signals) return false;
         // Check if any positive or negative signals arrays have length > 0
@@ -2612,6 +2674,203 @@ async function identifyConditionalSpacesFromSignals(chatHistory) {
 //     }
 // }
 
+async function extractHybridPolicyDataPoints(chat) {
+    try {
+        const inOfficePolicyValue = chat.dataPoints.find(dp => dp.name === 'inOfficePolicy')?.value;
+        
+        if (!inOfficePolicyValue || 
+            inOfficePolicyValue === 'fullTimeInOffice' || 
+            inOfficePolicyValue === 'fullEmployeeChoice') {
+            console.log("No hybrid policy detected, skipping extraction");
+            return;
+        }
+
+        // Get the previous message that led to the policy determination
+        const previousMessage = chat.currentQuestion?.responses?.length > 0 
+            ? chat.currentQuestion.responses[chat.currentQuestion.responses.length - 1].message
+            : '';
+
+        console.log("Previous Message: ", previousMessage);
+
+        if (!previousMessage) {
+            console.log("No previous message found, skipping extraction");
+            return;
+        }
+
+        let dataPointsToFind = [];
+        if (inOfficePolicyValue === 'minDays') {
+            dataPointsToFind = [
+                'minDays',
+                'compliance'
+            ];
+        } else if (inOfficePolicyValue === 'specificDaysOnly') {
+            dataPointsToFind = [
+                'usesShifts',
+                'shiftCount',
+                'shift1Monday',
+                'shift1Tuesday', 
+                'shift1Wednesday',
+                'shift1Thursday',
+                'shift1Friday',
+                'shift2Monday',
+                'shift2Tuesday',
+                'shift2Wednesday', 
+                'shift2Thursday',
+                'shift2Friday',
+                'shift3Monday',
+                'shift3Tuesday',
+                'shift3Wednesday',
+                'shift3Thursday',
+                'shift3Friday',
+                'compliance'
+            ];
+        } else if (inOfficePolicyValue === 'specificDaysAndMinDays') {
+            dataPointsToFind = [
+                'usesShifts',
+                'shiftCount',
+                'shift1Monday',
+                'shift1Tuesday',
+                'shift1Wednesday', 
+                'shift1Thursday',
+                'shift1Friday',
+                'shift2Monday',
+                'shift2Tuesday',
+                'shift2Wednesday',
+                'shift2Thursday', 
+                'shift2Friday',
+                'shift3Monday',
+                'shift3Tuesday',
+                'shift3Wednesday',
+                'shift3Thursday',
+                'shift3Friday',
+                'compliance',
+                'minDays'
+            ];
+        } else {
+            console.log("Unrecognized policy type, skipping extraction");
+            return;
+        }
+
+        // Get the actual data point definitions from chat.dataPoints
+        let targetDataPoints = [];
+        for (let dpName of dataPointsToFind) {
+            const dp = chat.dataPoints.find(dp => dp.name === dpName);
+            if (dp && !dp.isAnswered) { // Only include unanswered data points
+                targetDataPoints.push(dp);
+            }
+        }
+
+        if (targetDataPoints.length === 0) {
+            console.log("No unanswered target data points found, skipping extraction");
+            return;
+        }
+
+        console.log(`Attempting to extract ${targetDataPoints.length} potential data points from policy response`);
+
+        // Build data points list for prompt
+        const dataPointsList = targetDataPoints
+            .map(dp => 
+                `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}${
+                dp.enum ? `, Options: ${dp.enum.join(', ')}` : ''
+                }${
+                dp.min !== undefined || dp.max !== undefined
+                    ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
+                    : ''
+                }${
+                dp.extractionInstructions && dp.extractionInstructions.trim()
+                    ? `\n  Special Instructions: ${dp.extractionInstructions}`
+                    : ''
+                })`
+            )
+            .join('\n');
+
+        // Build the prompt
+        const prompt = prompts['hybrid-policy-extraction']
+            .replace('${inOfficePolicy}', inOfficePolicyValue)
+            .replace('${previousMessage}', previousMessage)
+            .replace('${dataPoints}', dataPointsList);
+
+        console.log("Prompt:")
+        console.log(prompt)
+
+        const responseFormat = {
+            type: "json_schema",
+            json_schema: {
+                name: "hybrid_policy_extraction",
+                strict: true,
+                schema: {
+                    type: "object",
+                    properties: {
+                        hasDataPoints: {
+                            type: "boolean",
+                            description: "Whether any additional data points were found in the user's response."
+                        },
+                        dataPoints: {
+                            type: "array",
+                            description: "Array of extracted data points from the user's response.",
+                            items: {
+                                type: "object",
+                                properties: {
+                                    key: {
+                                        type: "string",
+                                        description: "The name of the data point being extracted."
+                                    },
+                                    value: {
+                                        type: "string",
+                                        description: "The extracted value as a string."
+                                    },
+                                    confidence: {
+                                        type: "number",
+                                        description: "Confidence score between 0 and 1."
+                                    }
+                                },
+                                required: ["key", "value", "confidence"],
+                                additionalProperties: false
+                            }
+                        }
+                    },
+                    required: ["hasDataPoints", "dataPoints"],
+                    additionalProperties: false
+                }
+            }
+        };
+
+        const response = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}],
+            responseFormat,
+            "gpt-4.1-2025-04-14"
+        );
+
+        const result = JSON.parse(response);
+
+        console.log("Hybrid Policy Extraction Result:");
+        console.log(result);
+        
+        // If we found data points, process them through validation
+        if (result.hasDataPoints && result.dataPoints.length > 0) {
+            console.log(`AI found ${result.dataPoints.length} potential data points, validating...`);
+            
+            const processedResults = await processDataPoints(result.dataPoints, targetDataPoints);
+            
+            // Log successful extractions (processDataPoints already updated the data points)
+            for (const passedDP of processedResults.passed) {
+                console.log(`Successfully extracted and updated: ${passedDP.key} = ${passedDP.value}`);
+            }
+            
+            if (processedResults.failed.length > 0) {
+                console.log(`${processedResults.failed.length} data points failed validation:`, processedResults.failed.map(f => f.key));
+            }
+            
+            console.log(`Policy data point extraction complete: ${processedResults.passed.length} successful extractions`);
+        } else {
+            console.log("No additional data points found in policy response");
+        }
+
+    } catch (error) {
+        console.error("Error in extractHybridPolicyDataPoints:", error);
+    }
+}
+
 function setRag(question, ragValue, ragValueTwo = null) {
     // Replace all instances of ${rag}, ${rag1}, or ${ragOne} with ragValue
     if (question.questionText) {
@@ -2652,7 +2911,7 @@ function setRag(question, ragValue, ragValueTwo = null) {
 
 async function questionCalculation(calculationId, chat, nextQuestion = null) {
     console.log("*****************")
-    console.log(`Performing post-calculation: ${calculationId}`);
+    console.log(`Performing calculation: ${calculationId}`);
     switch (calculationId) {
         case 'topIndustryCandidate':
             console.log("Calculating top industry candidate...");
@@ -2781,7 +3040,7 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
 
             if (!industryHasConditionalSpaces) {
                 console.log("Industry does not have conditional spaces")
-                const signalSpaces = await identifyConditionalSpacesFromSignals();
+                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory);
 
                 if (signalSpaces.hasCandidates) {
                     return signalSpaces.identifiedSpaces
@@ -2821,14 +3080,16 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                     }
                 }
 
-                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory)
+                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory, industrySpacesRaw)
 
                 let identifiedSignalSpaces = [];
 
                 if (signalSpaces.hasCandidates) {
                     for (let signalSpace of signalSpaces.identifiedSpaces) {
-                        const space = await Space.find({ name: signalSpace.spaceName})
-                        identifiedSignalSpaces.push({space: space, whyIdentified: signalSpace.whyIdentified})
+                        const space = await Space.findOne({ name: signalSpace.spaceName})
+                        if (space) {
+                            identifiedSignalSpaces.push({space: space, whyIdentified: signalSpace.whyIdentified})
+                        }
                     }
                 }
 
@@ -2836,6 +3097,10 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
 
                 return combinedSpaces;
             }
+        case 'capturePolicyDataPoints':
+            console.log("Capturing in-office policy data points...");
+            await extractHybridPolicyDataPoints(chat);
+            break;
         default:
             console.warn(`Unknown post calculation: ${calculationId}`);
             return false;
@@ -2857,5 +3122,8 @@ module.exports = {
     retrieveRelevantObservations,
     calculateShowUpRate,
     identifyConditionalSpacesFromSignals,
-    questionCalculation
+    questionCalculation,
+    processSpecialInput,
+    deleteInterview,
+    determineNextQuestion
 };

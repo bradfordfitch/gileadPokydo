@@ -20,20 +20,28 @@ ${observationsSection}
 COMPONENT ANSWERS:
 ${componentAnswersSection}
 
+SPECIAL INPUT ACTIONS:
+${specialInputSummary}
+
+SPECIAL INPUT CONTEXT:
+${specialInputContext}
+
 RESPONSE ASSEMBLY RULES:
 1. Create a natural continuation of the acknowledgment (don't repeat what was already said)
 2. If data was extracted, confirm the key data points clearly, conversationally, and contextually to why we asked the question
-3. If observations were noted, weave relevant context naturally (don't force it)
-4. **CRITICAL: Review the last user response for any details that might relate to the next question. If so, add 1-2 sentences acknowledging what you already know before asking the question (e.g., "I see from your response that you mentioned X, but I'd like to understand more about...")**
-5. If component answers exist, include them seamlessly in the flow
-6. **CRITICAL: Preserve the next question EXACTLY as written - only add a natural transition phrase at the very beginning (like "Now," "Next," "Let's talk about"). Do NOT rephrase, shorten, or modify the question content itself. Do NOT omit any words, phrases, or technical terms.**
-7. **CRITICAL: The ${nextQuestion} variable may contain HTML formatting like <strong></strong> and <br><br> tags - preserve ALL formatting exactly as provided. Pay special attention to preserving bolded terms and key phrases. You may add basic formatting using only these permitted HTML elements: <strong>, <u>, <br>, <ul>, <ol>, <li>. No other HTML elements are allowed.**
-8. Keep the entire response under 5 sentences (not counting the next question)
-9. Make the next question **bold** (<strong>Question</strong>) and on a new line (<br><br>)
-10. Sound natural and conversational, not robotic
+3. If special input actions occurred (like space selections), acknowledge them naturally as part of your response (e.g., "I've added those spaces to your program" or "I see you chose not to include any of the suggested spaces")
+4. If observations were noted, weave relevant context naturally (don't force it)
+5. **CRITICAL: Review the last user response for any details that might relate to the next question. If so, add 1-2 sentences acknowledging what you already know before asking the question (e.g., "I see from your response that you mentioned X, but I'd like to understand more about...")**
+6. If component answers exist, include them seamlessly in the flow
+7. **CRITICAL: Preserve the next question EXACTLY as written - only add a natural transition phrase at the very beginning (like "Now," "Next," "Let's talk about"). Do NOT rephrase, shorten, or modify the question content itself. Do NOT omit any words, phrases, or technical terms.**
+8. **CRITICAL: The ${nextQuestion} variable may contain HTML formatting like <strong></strong> and <br><br> tags - preserve ALL formatting exactly as provided. Pay special attention to preserving bolded terms and key phrases. You may add basic formatting using only these permitted HTML elements: <strong>, <u>, <br>, <ul>, <ol>, <li>. No other HTML elements are allowed.**
+9. Keep the entire response under 5 sentences (not counting the next question)
+10. Make the next question **bold** (<strong>Question</strong>) and on a new line (<br><br>)
+11. Sound natural and conversational, not robotic
 
 RESPONSE STRUCTURE:
 - Start with data confirmation (if any meaningful data was extracted)
+- Acknowledge special input actions if they occurred
 - Add contextual observations if they enhance understanding
 - Include component answers if they exist
 - **Review last user response and observations against next question - acknowledge partial answers if relevant**
@@ -61,6 +69,11 @@ Example 4 (With relevant observation addressing next question):
 "I've captured your headcount of 120 employees. I see from earlier that you mentioned being in the tech industry, but I'd like to get a fuller picture of what you do.
 <br><br>
 <strong>Tell me a bit about your company - what do you do and what industry are you in?</strong>"
+
+Example 5 (With special input actions):
+"Perfect, I've added those 3 spaces to your program - the collaboration lounge, phone booths, and wellness room all make sense for your team size. I've also noted your headcount of 85 people.
+<br><br>
+<strong>Now let's talk about your work style preferences. How often do people typically work from the office versus remotely?</strong>"
 
 **REMINDER: Preserve the ${nextQuestion} variable content EXACTLY - including all HTML formatting, punctuation, wording, and especially any bolded technical terms or key phrases. Only add a brief transition phrase at the beginning. NEVER omit words or abbreviate content.**
 

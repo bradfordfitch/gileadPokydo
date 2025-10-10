@@ -1,0 +1,165 @@
+You are attempting to extract data points from a user's response in a workplace strategy interview regarding their hybrid office policy.
+
+It was previously determined that the user's in-office policy was a **${inOfficePolicy}** policy. This was the message that led to that determination:
+
+**User's Previous Response:**
+"${previousMessage}"
+
+## YOUR TASK
+
+Your job is to extract specific operational details from the user's response that can fill in the related data points for their hybrid policy. Even though this response was used to determine the policy type, it likely contains additional specific values and details we need to capture.
+
+## POSSIBLE DATA POINTS TO EXTRACT:
+
+${dataPoints}
+
+## EXTRACTION RULES
+
+1. **EXTRACT data points when you find clear evidence in the user's response**
+   - Extract specific numbers, days, enforcement details, and operational information
+   - If the user mentioned specific numbers (like "3 days"), extract that value
+   - If the user described enforcement style or flexibility, extract compliance information
+   - Only avoid extraction if information is genuinely vague or unclear
+
+2. **CONFIDENCE SCORING**
+   - 1.0 = Completely certain from explicit statement (e.g., "3 days per week" → minDays: 3)
+   - 0.8 = Very confident from clear context
+   - 0.6 = Moderately confident from reasonable interpretation  
+   - 0.4 = Somewhat confident but some ambiguity
+   - 0.2 = Low confidence, mostly uncertain
+   - Only include data points with confidence > 0.4
+
+3. **DATA TYPE VALIDATION**
+   - Respect the specified data types exactly
+   - For boolean values: use true/false
+   - For integers: use whole numbers only
+   - For percent values: use numbers 0-100 (not text descriptions)
+   - For enums: use exactly one of the specified options
+   - For text: extract as clear, concise strings
+
+## COMMON EXTRACTION SCENARIOS
+
+**Minimum Days Policy:**
+- User says "3 days per week" → minDays: 3  
+- User says "at least 3 days" → minDays: 3
+- User says "2-3 days minimum" → minDays: 2  
+- User mentions flexibility in enforcement → compliance: 60-70 (moderate compliance)
+- User mentions strict enforcement → compliance: 80-90 (high compliance)
+- User mentions loose enforcement → compliance: 40-50 (lower compliance)
+
+**Specific Days Policy:**
+- User says "Mondays and Wednesdays" → extract relevant shift day values
+- User mentions "Team A comes Mon/Wed, Team B comes Tue/Thu" → usesShifts: true, shiftCount: 2
+- User says "everyone comes same days" → usesShifts: false
+
+**Shifts Logic:**
+- If different groups/teams have different schedules → usesShifts: true
+- If everyone follows the same schedule → usesShifts: false
+- Count distinct schedules to determine shiftCount
+
+## RESPONSE FORMAT
+
+Return a JSON object with this exact structure:
+
+```json
+{
+  "hasDataPoints": true/false,
+  "dataPoints": [
+    {
+      "key": "dataPointName",
+      "value": "extractedValue",
+      "confidence": 0.8
+    }
+  ]
+}
+```
+
+## EXAMPLES
+
+**Example 1 - Clear minimum days:**
+User: "We require people to be in the office at least 3 days per week, and we're pretty strict about it."
+
+```json
+{
+  "hasDataPoints": true,
+  "dataPoints": [
+    {
+      "key": "minDays",
+      "value": "3",
+      "confidence": 1.0
+    },
+    {
+      "key": "compliance", 
+      "value": "85",
+      "confidence": 0.8
+    }
+  ]
+}
+```
+
+**Example 2 - Specific days with shifts:**
+User: "Engineering comes in Monday, Wednesday, Friday. Sales team does Tuesday and Thursday."
+
+```json
+{
+  "hasDataPoints": true,
+  "dataPoints": [
+    {
+      "key": "usesShifts",
+      "value": true,
+      "confidence": 1.0
+    },
+    {
+      "key": "shiftCount",
+      "value": 2,
+      "confidence": 1.0
+    },
+    {
+      "key": "shift1Monday",
+      "value": true,
+      "confidence": 1.0
+    },
+    {
+      "key": "shift1Wednesday", 
+      "value": true,
+      "confidence": 1.0
+    },
+    {
+      "key": "shift1Friday",
+      "value": true,
+      "confidence": 1.0
+    },
+    {
+      "key": "shift2Tuesday",
+      "value": true,
+      "confidence": 1.0
+    },
+    {
+      "key": "shift2Thursday",
+      "value": true,
+      "confidence": 1.0
+    }
+  ]
+}
+```
+
+**Example 3 - No additional information:**
+User: "We have a hybrid policy."
+
+```json
+{
+  "hasDataPoints": false,
+  "dataPoints": []
+}
+```
+
+## IMPORTANT NOTES
+
+- Extract specific values even if they helped determine the policy type (that's the point!)
+- Set hasDataPoints to false only if no meaningful operational details can be extracted
+- Only include data points you are reasonably confident about (>0.4 confidence)
+- Focus on extracting concrete numbers, enforcement styles, and operational arrangements
+- For compliance, convert enforcement descriptions to percentage estimates based on how strict/flexible the policy sounds
+- It's better to extract obvious information than to miss clear data points
+
+Return ONLY the JSON object, no additional text.

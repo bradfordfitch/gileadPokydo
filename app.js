@@ -17746,7 +17746,7 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(
   res.render("interview/chats");
 }))
 
-// New Chat Post
+// New Chat Post || New Interview
 app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
 
   // Grab questions
@@ -17775,6 +17775,8 @@ app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync
   res.redirect(`/poky/chats/${newInterview._id}`);
 }))
 
+app.delete("/poky/chats/:interviewId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(interview.deleteInterview));
+
 // Open a specific chat
 app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   const chat = await Interview.findById(req.params.chatId);
@@ -17789,9 +17791,195 @@ app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, cat
     isNewChat = true;
   }
 
+  const isAdmin = req.user.admin;
+
+  let allQuestions = []
+
+  if (isAdmin) {
+    console.log("Is admin - grabbing all questions")
+    // Grab all questions for admin view
+    allQuestions = await Question.find({}).sort({ displayOrder: 1 })
+  }
+
   console.log("Is new chat: ", isNewChat)
 
-  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id, chatHistory: chat.chatHistory, questionsAsked: chat.questionsAsked });
+  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id, chatHistory: chat.chatHistory, questionsAsked: chat.questionsAsked, isAdmin, allQuestions });
+}));
+
+app.put("/poky/chats/:chatId/jumpToQuestion", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const chat = await Interview.findById(req.params.chatId);
+
+  if (!chat) {
+    return res.status(404).send('Chat not found');
+  }
+
+  const questionId = req.body.questionId;
+  const question = await Question.findById(questionId);
+
+  if (!question) {
+    return res.status(404).send('Question not found');
+  }
+
+  const oldCurrentQuestion = chat.currentQuestion;
+  const newCurrentQuestionDisplayOrder = question.displayOrder;
+  
+  console.log(`Jumping from question displayOrder ${oldCurrentQuestion?.displayOrder || 'none'} to ${newCurrentQuestionDisplayOrder}`);
+
+  if (oldCurrentQuestion) {
+    const oldCurrentQuestionDisplayOrder = oldCurrentQuestion.displayOrder;
+
+    if (newCurrentQuestionDisplayOrder < oldCurrentQuestionDisplayOrder) {
+      // JUMPING BACKWARDS - Undo progress and restore chat history
+      console.log("Jumping backwards - undoing progress");
+      
+      const messagesToRemove = [];
+      const questionsToMoveBack = [];
+
+      // Find all questions to undo (those with display order >= new target)
+      for (let i = chat.questionsAsked.length - 1; i >= 0; i--) {
+        const q = chat.questionsAsked[i];
+        if (q.displayOrder >= newCurrentQuestionDisplayOrder) {
+          // Collect messages to remove from chat history
+          q.responses.forEach(response => {
+            messagesToRemove.push(response.message);
+          });
+
+          // Reset question state
+          q.responses = [];
+          q.lastUserResponse = undefined;
+          q.hasMultipleUserResponses = false;
+          q.status = 'inQueue';
+
+          // Clear associated data points
+          const requiredDataPoints = q.dataPoints.filter(dp => dp.isRequired).map(dp => dp.dataPointName);
+          chat.dataPoints.forEach(dp => {
+            if (requiredDataPoints.includes(dp.name)) {
+              dp.value = undefined;
+              dp.confidence = 0;
+              dp.isAnswered = false;
+            }
+          });
+
+          questionsToMoveBack.push(q);
+          chat.questionsAsked.splice(i, 1);
+        }
+      }
+
+      // Move questions back to potentialQuestions
+      if (questionsToMoveBack.length > 0) {
+        // Sort by displayOrder to maintain proper order
+        questionsToMoveBack.sort((a, b) => a.displayOrder - b.displayOrder);
+        chat.potentialQuestions = questionsToMoveBack.concat(chat.potentialQuestions);
+      }
+
+      // Clean up chat history by removing messages
+      if (messagesToRemove.length > 0) {
+        chat.chatHistory = chat.chatHistory.filter(msg => {
+          return !messagesToRemove.includes(msg.message);
+        });
+      }
+
+      // Also need to handle the old current question
+      if (oldCurrentQuestionDisplayOrder >= newCurrentQuestionDisplayOrder) {
+        // Remove current question from chat history and add back to potentialQuestions
+        chat.chatHistory = chat.chatHistory.filter(msg => {
+          return msg.message !== oldCurrentQuestion.questionText;
+        });
+        
+        // Reset current question and add to potentialQuestions if not already there
+        const currentQuestionExists = chat.potentialQuestions.some(q => q.displayOrder === oldCurrentQuestionDisplayOrder);
+        if (!currentQuestionExists) {
+          oldCurrentQuestion.responses = [];
+          oldCurrentQuestion.lastUserResponse = undefined;
+          oldCurrentQuestion.hasMultipleUserResponses = false;
+          oldCurrentQuestion.status = 'inQueue';
+          chat.potentialQuestions.push(oldCurrentQuestion);
+        }
+      }
+
+    } else if (newCurrentQuestionDisplayOrder > oldCurrentQuestionDisplayOrder) {
+      // JUMPING FORWARD - Skip questions but don't add them to chat history
+      console.log("Jumping forward - skipping questions");
+      
+      // Add current question to questionsAsked (mark as answered but no chat history)
+      const currentQuestionInAsked = chat.questionsAsked.some(q => q.displayOrder === oldCurrentQuestionDisplayOrder);
+      if (!currentQuestionInAsked) {
+        oldCurrentQuestion.status = 'answered';
+        chat.questionsAsked.push(oldCurrentQuestion);
+      }
+      
+      const questionsToSkip = [];
+      
+      // Find questions between old and new position and mark as skipped
+      for (let i = chat.potentialQuestions.length - 1; i >= 0; i--) {
+        const q = chat.potentialQuestions[i];
+        if (q.displayOrder > oldCurrentQuestionDisplayOrder && q.displayOrder < newCurrentQuestionDisplayOrder) {
+          q.status = 'answered'; // Mark as answered/skipped
+          questionsToSkip.push(q);
+          chat.potentialQuestions.splice(i, 1);
+        }
+      }
+      
+      // Add skipped questions to questionsAsked (but they won't have chat history)
+      if (questionsToSkip.length > 0) {
+        chat.questionsAsked.push(...questionsToSkip);
+      }
+    }
+  } else {
+    // No previous current question - this is a fresh start
+    console.log("No previous current question - fresh start");
+    
+    if (newCurrentQuestionDisplayOrder > 1) {
+      // We're jumping forward from the beginning - mark earlier questions as skipped
+      const questionsToSkip = [];
+      
+      for (let i = chat.potentialQuestions.length - 1; i >= 0; i--) {
+        const q = chat.potentialQuestions[i];
+        if (q.displayOrder < newCurrentQuestionDisplayOrder) {
+          q.status = 'answered'; // Mark as skipped
+          questionsToSkip.push(q);
+          chat.potentialQuestions.splice(i, 1);
+        }
+      }
+      
+      if (questionsToSkip.length > 0) {
+        chat.questionsAsked.push(...questionsToSkip);
+      }
+      
+      // Clear any existing chat history since we're jumping past the intro
+      chat.chatHistory = [];
+    }
+  }
+
+  // Remove the target question from potentialQuestions if it exists there
+  chat.potentialQuestions = chat.potentialQuestions.filter(q => 
+    q.displayOrder !== newCurrentQuestionDisplayOrder
+  );
+
+  // Remove the target question from questionsAsked if it exists there
+  chat.questionsAsked = chat.questionsAsked.filter(q => 
+    q.displayOrder !== newCurrentQuestionDisplayOrder
+  );
+
+  // Sort arrays to maintain proper order
+  chat.questionsAsked.sort((a, b) => a.displayOrder - b.displayOrder);
+  chat.potentialQuestions.sort((a, b) => a.displayOrder - b.displayOrder);
+
+  // Set the new current question
+  chat.currentQuestion = question;
+
+  // Add ONLY the new current question to chat history
+  chat.chatHistory.push({
+    messageType: 'ai',
+    message: question.questionText
+  });
+
+  console.log(`Jump complete. questionsAsked: ${chat.questionsAsked.length}, potentialQuestions: ${chat.potentialQuestions.length}`);
+  console.log(`Chat history has ${chat.chatHistory.length} messages`);
+
+  await chat.save();
+
+  res.redirect(`/poky/chats/${chat._id}`);
 }));
 
 //////////////// Interview Test Tracking (for Admin Developpment) //////////////////
@@ -18002,10 +18190,46 @@ app.post("/poky/chats/:chatId/generateFollowUp", isLoggedIn, deviceUtils.checkDe
     res.json({ questionText: followUpQuestion });
 }));
 
+
+app.post("/poky/chats/:chatId/processSpecialInput", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    console.log("Hit process special input");
+    
+    const chat = await Interview.findById(req.params.chatId);
+    if (!chat) {
+        return res.status(404).send('Chat not found');
+    }
+
+    const { specialInputData } = req.body;
+    
+    if (!specialInputData || !specialInputData.type) {
+        return res.status(400).json({ error: 'Invalid special input data' });
+    }
+
+    try {
+        const result = await interview.processSpecialInput(specialInputData, chat);
+        console.log("Special input processing result:", result);
+        res.json(result);
+    } catch (error) {
+        console.error('Error processing special input:', error);
+        res.status(500).json({ error: 'Failed to process special input' });
+    }
+}));
+
+app.post("/poky/chats/:chatId/determineNextQuestion", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  console.log("Hit determine next question route")
+
+  const chat = await Interview.findById(req.params.chatId);
+  if (!chat) {
+      return res.status(404).send('Chat not found');
+  }
+
+  const nextQuestion = await interview.determineNextQuestion(chat)
+
+  res.json({ nextQuestion });
+}));
+
 // LAYER 4 - ASSEMBLE RESPONSE
 app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-    // console.log("Hit assemble response");
-
     const chat = await Interview.findById(req.params.chatId);
     if (!chat) {
         return res.status(404).send('Chat not found');
@@ -18017,10 +18241,14 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
         observations = [],
         nextQuestion,
         componentAnswers = [],
-        isFollowUp
+        isFollowUp,
+        specialInputSummary = "",
+        specialInputDetails = null,
+        lastUserResponse // NEW: Accept last user response
     } = req.body;
 
     console.log("IS FOLLOW UP: ", isFollowUp);
+    console.log("Special Input Summary: ", specialInputSummary); // NEW: Log special input
 
     const currentQuestion = isFollowUp === true ? chat.currentQuestion : chat.questionsAsked[chat.questionsAsked.length - 1];
 
@@ -18037,11 +18265,9 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
             );
         } catch (error) {
             console.error('Failed to retrieve relevant observations, using fallback:', error);
-            // Fallback to most recent 15 observations
             relevantObservations = chat.observations.slice(-15);
         }
     } else {
-        // Use all observations if 15 or fewer
         relevantObservations = chat.observations || [];
         console.log(`Using all ${relevantObservations.length} observations`);
     }
@@ -18054,14 +18280,17 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
     });
 
     try {
-        // Get the streaming response
+        // Get the streaming response - NEW: Pass special input summary
         const stream = await interview.assembleResponseStreaming(
             layer1Response,
             currentQuestion,
             passedDataPoints,
             relevantObservations,
             nextQuestion,
-            componentAnswers
+            componentAnswers,
+            specialInputSummary, // NEW: Pass special input summary
+            specialInputDetails, // NEW: Pass special input details
+            lastUserResponse // NEW: Pass last user response
         );
 
         let fullResponse = '';
@@ -18071,12 +18300,10 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
             const content = chunk.choices[0]?.delta?.content || '';
             if (content) {
                 fullResponse += content;
-                // Send each chunk to the client
                 res.write(content);
             }
         }
 
-        // Complete the response
         res.end();
 
         // Save to database after streaming is complete
