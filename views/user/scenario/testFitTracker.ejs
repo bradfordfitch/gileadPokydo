@@ -23,6 +23,7 @@
             <h1><a class="me-3" id="backButton" href="/user/projects/<%= projectId %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Test Fit: <%= testFitName %></h1>
             
             <span>
+                <button class="btn btn-outline-secondary" id="exportExcelButton">Export Excel</button>
                 <button class="btn btn-outline-secondary" id="notesButton">Notes</button>
                 <button class="btn <%= favorited ? 'btn-primary' : 'btn-outline-primary' %>" id="finalProgramButton"><%= favorited ? "Final Program" : "Set as Final Program" %></button>
             </span>
@@ -729,5 +730,6 @@
 }
 </style>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
 <script src="/scripts/user/scenario/testFitTracker.js"></script>
 <script src="/js/toggle.js"></script>

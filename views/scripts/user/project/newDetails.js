@@ -15,6 +15,13 @@ document.addEventListener("DOMContentLoaded", () => {
       console.log("Clicked test fit with ID:", testFitId);
       await grabTestFit(testFitId);
     }
+
+    if (e.target.closest(".exportTestFitExcel")) {
+      const button = e.target.closest(".exportTestFitExcel");
+      const testFitId = button.getAttribute("test-fit-id");
+      console.log("Exporting test fit with ID:", testFitId);
+      await exportTestFitToExcel(testFitId);
+    }
   });
 
   // Event delegation for toggle clicks (icon rotation)
@@ -1182,4 +1189,249 @@ function updateTestFitName(testFitId) {
     .catch(error => {
         showAlert('Error renaming test fit', 'danger');
     });
+}
+
+// Export Test Fit to Excel
+const exportTestFitToExcel = async (testFitId) => {
+  try {
+    showAlert('Generating Excel export...', 'primary', true);
+
+    // Fetch test fit data using the same API as quick view
+    const response = await fetch(`/user/projects/${projectId}/testFits/${testFitId}/retrieveTestFit`);
+    if (!response.ok) throw new Error("Failed to fetch test fit data");
+
+    const retrieveTestFit = await response.json();
+    const { testFit, shortRentableUnitOfMeasurement, shortUsableUnitOfMeasurement, shortNetUnitOfMeasurement } = retrieveTestFit;
+    const { totals, individualSpaces, otherSpaces } = testFit;
+
+    // Get notes from testFit.description
+    const notes = testFit.description ? testFit.description.trim() : '';
+
+    // Create workbook
+    const wb = XLSX.utils.book_new();
+
+    // ========== MAIN PROGRAM SHEET ==========
+    const programData = [];
+
+    // Add header with test fit name and totals
+    programData.push([testFit.name]);
+    programData.push([]);
+    programData.push(['Total Area:', `${Math.round(totals.area.net).toLocaleString("en-US")} ${shortNetUnitOfMeasurement}`, `${Math.round(totals.area.usable).toLocaleString("en-US")} ${shortUsableUnitOfMeasurement}`, `${Math.round(totals.area.rentable).toLocaleString("en-US")} ${shortRentableUnitOfMeasurement}`]);
+    programData.push([]);
+
+    // Process Individual Spaces section
+    if (individualSpaces && individualSpaces.length > 0) {
+      programData.push(['INDIVIDUAL']);
+      programData.push(['Space Name', 'Qty', shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement]);
+
+      let individualTotalNet = 0;
+      let individualTotalUsable = 0;
+      let individualTotalRentable = 0;
+
+      individualSpaces.forEach(department => {
+        const hasWorkstations = department.workstations && department.workstations.length > 0;
+        const hasOffices = department.offices && department.offices.length > 0;
+
+        if (hasWorkstations || hasOffices) {
+          // Add department header
+          programData.push([department.departmentName]);
+
+          // Add workstations
+          if (hasWorkstations) {
+            programData.push(['  Workstations']);
+            department.workstations.forEach(workstation => {
+              if (workstation.finalQty > 0) {
+                individualTotalNet += workstation.areas.net;
+                individualTotalUsable += workstation.areas.usable;
+                individualTotalRentable += workstation.areas.rentable;
+
+                programData.push([
+                  `    ${workstation.name} - ${workstation.size.toLocaleString()} ${shortNetUnitOfMeasurement}`,
+                  workstation.finalQty,
+                  Math.round(workstation.areas.net),
+                  Math.round(workstation.areas.usable),
+                  Math.round(workstation.areas.rentable)
+                ]);
+              }
+            });
+          }
+
+          // Add offices
+          if (hasOffices) {
+            programData.push(['  Offices']);
+            department.offices.forEach(office => {
+              if (office.finalQty > 0) {
+                individualTotalNet += office.areas.net;
+                individualTotalUsable += office.areas.usable;
+                individualTotalRentable += office.areas.rentable;
+
+                programData.push([
+                  `    ${office.name} - ${office.size.toLocaleString()} ${shortNetUnitOfMeasurement}`,
+                  office.finalQty,
+                  Math.round(office.areas.net),
+                  Math.round(office.areas.usable),
+                  Math.round(office.areas.rentable)
+                ]);
+              }
+            });
+          }
+        }
+      });
+
+      // Add Individual subtotal
+      programData.push(['Individual Subtotal', '', Math.round(individualTotalNet), Math.round(individualTotalUsable), Math.round(individualTotalRentable)]);
+      programData.push([]);
+    }
+
+    // Process other spaces by category
+    if (otherSpaces && otherSpaces.length > 0) {
+      // Group spaces by category
+      const categoriesMap = {};
+
+      otherSpaces.forEach(space => {
+        if (space.finalQty > 0) {
+          if (!categoriesMap[space.category]) {
+            categoriesMap[space.category] = {
+              categoryName: space.category,
+              subcategories: {},
+              noSubcategory: []
+            };
+          }
+
+          if (space.subcategory) {
+            if (!categoriesMap[space.category].subcategories[space.subcategory]) {
+              categoriesMap[space.category].subcategories[space.subcategory] = [];
+            }
+            categoriesMap[space.category].subcategories[space.subcategory].push(space);
+          } else {
+            categoriesMap[space.category].noSubcategory.push(space);
+          }
+        }
+      });
+
+      // Add each category
+      Object.values(categoriesMap).forEach(categoryObject => {
+        programData.push([categoryObject.categoryName.toUpperCase()]);
+        programData.push(['Space Name', 'Qty', shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement]);
+
+        let categoryTotalNet = 0;
+        let categoryTotalUsable = 0;
+        let categoryTotalRentable = 0;
+
+        // Add spaces without subcategories
+        if (categoryObject.noSubcategory && categoryObject.noSubcategory.length > 0) {
+          categoryObject.noSubcategory.forEach(space => {
+            categoryTotalNet += space.areas.net;
+            categoryTotalUsable += space.areas.usable;
+            categoryTotalRentable += space.areas.rentable;
+
+            let displayName = space.name;
+            if (space.size) {
+              displayName += ` - ${space.size.toLocaleString()} ${shortNetUnitOfMeasurement}`;
+            }
+            if (space.seats && space.seats > 0) {
+              displayName += ` (${space.seats} seats)`;
+            }
+
+            programData.push([
+              displayName,
+              space.finalQty,
+              Math.round(space.areas.net),
+              Math.round(space.areas.usable),
+              Math.round(space.areas.rentable)
+            ]);
+          });
+        }
+
+        // Add subcategories
+        if (categoryObject.subcategories && Object.keys(categoryObject.subcategories).length > 0) {
+          Object.entries(categoryObject.subcategories).forEach(([subcategoryName, spaces]) => {
+            programData.push([`  ${subcategoryName}`]);
+            spaces.forEach(space => {
+              categoryTotalNet += space.areas.net;
+              categoryTotalUsable += space.areas.usable;
+              categoryTotalRentable += space.areas.rentable;
+
+              let displayName = space.name;
+              if (space.size) {
+                displayName += ` - ${space.size.toLocaleString()} ${shortNetUnitOfMeasurement}`;
+              }
+              if (space.seats && space.seats > 0) {
+                displayName += ` (${space.seats} seats)`;
+              }
+
+              programData.push([
+                `    ${displayName}`,
+                space.finalQty,
+                Math.round(space.areas.net),
+                Math.round(space.areas.usable),
+                Math.round(space.areas.rentable)
+              ]);
+            });
+          });
+        }
+
+        // Add category subtotal
+        programData.push([`${categoryObject.categoryName} Subtotal`, '', Math.round(categoryTotalNet), Math.round(categoryTotalUsable), Math.round(categoryTotalRentable)]);
+        programData.push([]);
+      });
+    }
+
+    // Create main program worksheet
+    const programWs = XLSX.utils.aoa_to_sheet(programData);
+    XLSX.utils.book_append_sheet(wb, programWs, 'Space Program');
+
+    // ========== SUMMARY STATS SHEET ==========
+    const summaryData = [];
+    summaryData.push(['SUMMARY STATISTICS']);
+    summaryData.push([]);
+
+    // Main metrics
+    summaryData.push(['Total Headcount:', totals.headcount.toLocaleString("en-US")]);
+    summaryData.push(['Individual Seats:', (totals.individualSeats.workstations.total + totals.individualSeats.offices.total).toLocaleString("en-US")]);
+    summaryData.push(['Collaboration Seats:', totals.collaboration.seats.total.toLocaleString("en-US")]);
+    summaryData.push([]);
+
+    // Individual seats breakdown
+    summaryData.push(['Individual Seats Breakdown']);
+    summaryData.push(['Workstations - Assigned:', totals.individualSeats.workstations.assigned.toLocaleString("en-US")]);
+    summaryData.push(['Workstations - Shared:', totals.individualSeats.workstations.shared.toLocaleString("en-US")]);
+    summaryData.push(['Workstations - Total:', totals.individualSeats.workstations.total.toLocaleString("en-US")]);
+    summaryData.push(['Offices - Assigned:', totals.individualSeats.offices.assigned.toLocaleString("en-US")]);
+    summaryData.push(['Offices - Shared:', totals.individualSeats.offices.shared.toLocaleString("en-US")]);
+    summaryData.push(['Offices - Total:', totals.individualSeats.offices.total.toLocaleString("en-US")]);
+    summaryData.push([]);
+
+    // Collaboration breakdown
+    summaryData.push(['Collaboration Breakdown']);
+    summaryData.push(['Seats - Enclosed:', totals.collaboration.seats.enclosed.toLocaleString("en-US")]);
+    summaryData.push(['Seats - Open:', totals.collaboration.seats.open.toLocaleString("en-US")]);
+    summaryData.push(['Seats - Total:', totals.collaboration.seats.total.toLocaleString("en-US")]);
+    summaryData.push(['Settings - Enclosed:', totals.collaboration.settings.enclosed.toLocaleString("en-US")]);
+    summaryData.push(['Settings - Open:', totals.collaboration.settings.open.toLocaleString("en-US")]);
+    summaryData.push(['Settings - Total:', totals.collaboration.settings.total.toLocaleString("en-US")]);
+
+    // Create summary worksheet
+    const summaryWs = XLSX.utils.aoa_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(wb, summaryWs, 'Summary Stats');
+
+    // ========== NOTES SHEET (if notes exist) ==========
+    if (notes && notes.length > 0) {
+      const notesData = [];
+      notesData.push(['NOTES']);
+      notesData.push([]);
+      notesData.push([notes]);
+
+      const notesWs = XLSX.utils.aoa_to_sheet(notesData);
+      XLSX.utils.book_append_sheet(wb, notesWs, 'Notes');
+    }
+
+    // Write the workbook
+    XLSX.writeFile(wb, `${testFit.name}_TestFit.xlsx`);
+
+    showAlert('Excel export complete', 'success');
+  } catch (error) {
+    console.error('Error exporting test fit to Excel:', error);
+    showAlert('Error generating Excel file', 'danger');
+  }
 }
