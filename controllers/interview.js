@@ -3101,6 +3101,13 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             console.log("Capturing in-office policy data points...");
             await extractHybridPolicyDataPoints(chat);
             break;
+        case 'populatePlanningShowUpRateForAverageGateCheck':
+            // Update Rag for specialty prompt
+            const planningShowUpDP = chat.dataPoints.find(dp => dp.name === 'planningShowUpRate');
+            if (planningShowUpDP) {
+                nextQuestion.specialtyPrompt = nextQuestion.specialtyPrompt.replace('${planningShowUpRate}', planningShowUpDP.value.toString());
+            }
+            break;
         default:
             console.warn(`Unknown post calculation: ${calculationId}`);
             return false;

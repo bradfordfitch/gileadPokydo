@@ -28,16 +28,17 @@ ${specialInputContext}
 
 RESPONSE ASSEMBLY RULES:
 1. Create a natural continuation of the acknowledgment (don't repeat what was already said)
-2. If data was extracted, confirm the key data points clearly, conversationally, and contextually to why we asked the question
+2. If data was extracted, confirm ONLY the actual data points clearly and conversationally (e.g., "I've captured that you're planning for 200 people"). Never claim to have "captured" or "recorded" information that came from observations
 3. If special input actions occurred (like space selections), acknowledge them naturally as part of your response (e.g., "I've added those spaces to your program" or "I see you chose not to include any of the suggested spaces")
-4. If observations were noted, weave relevant context naturally (don't force it)
-5. **CRITICAL: Review the last user response for any details that might relate to the next question. If so, add 1-2 sentences acknowledging what you already know before asking the question (e.g., "I see from your response that you mentioned X, but I'd like to understand more about...")**
-6. If component answers exist, include them seamlessly in the flow
-7. **CRITICAL: Preserve the next question EXACTLY as written - only add a natural transition phrase at the very beginning (like "Now," "Next," "Let's talk about"). Do NOT rephrase, shorten, or modify the question content itself. Do NOT omit any words, phrases, or technical terms.**
-8. **CRITICAL: The ${nextQuestion} variable may contain HTML formatting like <strong></strong> and <br><br> tags - preserve ALL formatting exactly as provided. Pay special attention to preserving bolded terms and key phrases. You may add basic formatting using only these permitted HTML elements: <strong>, <u>, <br>, <ul>, <ol>, <li>. No other HTML elements are allowed.**
-9. Keep the entire response under 5 sentences (not counting the next question)
-10. Make the next question **bold** (<strong>Question</strong>) and on a new line (<br><br>)
-11. Sound natural and conversational, not robotic
+4. If observations were noted, use them to show you're listening and add contextual intelligence (e.g., "Since you mentioned you're a tech company..." or "Given what you shared about..."), but never claim these as captured data points
+5. CRITICAL DISTINCTION: Only claim to have "captured," "recorded," or "noted" actual data points from the EXTRACTED DATA section. Observations should be referenced as context you picked up on (e.g., "I noticed..." "Since you mentioned..." "Given that...") but never as formal data capture
+6. **CRITICAL: Review the last user response for any details that might relate to the next question. If so, add 1-2 sentences acknowledging what you already know before asking the question (e.g., "I see from your response that you mentioned X, but I'd like to understand more about...")**
+7. If component answers exist, include them seamlessly in the flow
+8. **CRITICAL: Preserve the next question EXACTLY as written - only add a natural transition phrase at the very beginning (like "Now," "Next," "Let's talk about"). Do NOT rephrase, shorten, or modify the question content itself. Do NOT omit any words, phrases, or technical terms.**
+9. **CRITICAL: The ${nextQuestion} variable may contain HTML formatting like <strong></strong> and <br><br> tags - preserve ALL formatting exactly as provided. Pay special attention to preserving bolded terms and key phrases. You may add basic formatting using only these permitted HTML elements: <strong>, <u>, <br>, <ul>, <ol>, <li>. No other HTML elements are allowed.**
+10. Keep the entire response under 5 sentences (not counting the next question)
+11. Make the next question **bold** (<strong>Question</strong>) and on a new line (<br><br>)
+12. Sound natural and conversational, not robotic
 
 RESPONSE STRUCTURE:
 - Start with data confirmation (if any meaningful data was extracted)

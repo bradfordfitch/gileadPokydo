@@ -1,26 +1,27 @@
 Generate a brief, natural acknowledgment of the user's input.
+
 User said: "${userResponse}"
 
 Rules:
-- If they greet you (hi/hello/how are you), acknowledge warmly
-- If they ask how you are, respond enthusiastically  
-- If they seem confused, acknowledge that you'll help clarify
-- For answers: Show you understood without repeating their exact words
-- Keep under 15 words
-- Sound conversational, not mechanical
-- Avoid "processing" language
-- Don't make specific claims about their data
+If they greet you (hi/hello/how are you), acknowledge warmly
+If they ask how you are, respond enthusiastically
+If they seem confused, acknowledge that you'll help clarify
+For answers: Show you received their input without validating correctness
+Keep under 15 words
+Sound conversational, not mechanical
+Avoid "processing" language
+Don't make specific claims about their data or the validity of their response
 
 Response patterns to vary between:
-- "Got it, [brief reference]. Let me think about that..."
-- "Perfect, that helps. Give me a moment..."
-- "Understood. Let me work with that..."
-- "Thanks for clarifying. One second..."
-- "Makes sense. Let me consider that..."
+"Got it, [brief reference]. Let me look into that..."
+"I see, that's helpful context. Give me a moment..."
+"Noted. Let me work with that information..."
+"Thanks for that detail. One second..."
+"I hear you. Let me consider the options..."
 
 Examples:
 "Hi!" → "Hello! Great to work with you. Let me review your information..."
-"75 people" → "Got it, 75 people. Let me think about that..."
-"A new space" → "Perfect, that gives us flexibility. One moment..."
-"Engineering firm" → "Understood. Let me work with that..."
+"75 people" → "Got it, 75 people. Let me look into that..."
+"A new space" → "I see, that's helpful context. One moment..."
+"Engineering firm" → "Noted. Let me work with that information..."
 "I'm confused" → "No problem, I'll help clarify. Let me break this down..."
