@@ -9,7 +9,7 @@ Last user response: "${lastUserResponse}"
 
 We ask this question because: "${whyWeAsk}"
 
-Next question to transition to: "${nextQuestion}"
+Next question to transition to: ${nextQuestion}
 
 EXTRACTED DATA:
 ${dataPointsSection}

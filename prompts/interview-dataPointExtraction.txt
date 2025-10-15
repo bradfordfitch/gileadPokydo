@@ -9,11 +9,31 @@ ${pastResponses}
 User's Current Response: "${userResponse}"
 ${relatedQuestionsContext}
 
-REQUIRED DATA POINTS:
-${requiredDataPoints}
+REQUIRED DATA POINTS (NOT YET ANSWERED):
+${requiredDataPoints_Unanswered}
 
-OPTIONAL DATA POINTS:
-${optionalDataPoints}
+REQUIRED DATA POINTS (ALREADY ANSWERED):
+${requiredDataPoints_Answered}
+
+**Instructions for Already-Answered Required Data Points:**
+- Review the current value and confidence score shown above
+- Only include in your response if the user's latest response provides:
+  * Contradictory information that requires an update
+  * Significantly more specific or accurate information
+  * Higher confidence evidence than the current value
+- If the current value is still accurate, OMIT this data point from your response entirely
+
+OPTIONAL DATA POINTS (NOT YET ANSWERED):
+${optionalDataPoints_Unanswered}
+
+OPTIONAL DATA POINTS (ALREADY ANSWERED):
+${optionalDataPoints_Answered}
+
+**Instructions for Already-Answered Optional Data Points:**
+- Review the current value and confidence score shown above
+- Only include in your response if the user's latest response provides materially stronger or contradictory evidence
+- If the current value is still reasonable, OMIT this data point from your response entirely
+- Your confidence score should reflect how certain you are about the UPDATE, not just the information itself
 
 ${specialtyPrompt}
 
@@ -98,9 +118,10 @@ ${observations}
    - Focus on industry hints, company characteristics, constraints, or concerns
    - Don't repeat information already captured in data points
 
-5. **OPTIONAL DATA POINT PRECEDENCE:** 
-- For optional data points marked "ALREADY ANSWERED": Only include in your response if the current user response provides significantly stronger or contradictory evidence that would justify updating the previous value.
-- Use your natural confidence assessment based on how clearly the current response addresses that data point.
+5. **ALREADY-ANSWERED DATA POINTS:**
+   - For data points marked with "Current Value", only extract if the user's latest response materially changes or contradicts the existing value
+   - The AI should conserve tokens and avoid redundant extractions when current values are still valid
+   - Focus extraction efforts on unanswered data points and genuine updates
 
 ## CONFIDENCE SCORING:
 - 1.0 = Completely certain

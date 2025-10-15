@@ -351,41 +351,64 @@ async function extract(userResponse, chat) {
 
         const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
 
-        // Build required data points list
-        const requiredDPs = requiredDataPoints || []
-        .map(dp =>
-            `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}${
-            dp.enum ? `, Options: ${dp.enum.join(', ')}` : ''
-            }${
-            dp.min !== undefined || dp.max !== undefined
-                ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
-                : ''
-            }${
-            dp.extractionInstructions && dp.extractionInstructions.trim()
-                ? `\n  Special Extraction Instructions for ${dp.name}: ${dp.extractionInstructions}`
-                : ''
-            })`
-        )
-        .join('\n');
+        // Helper function to format data points
+        const formatDataPoint = (dp, showCurrentValue = false) => {
+            let dpString = `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}`;
 
-        // Build optional data points list
-        const optionalDPs = optionalDataPoints || []
-        .map(dp =>
-            `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}${
-            dp.enum ? `, Options: ${dp.enum.join(', ')}` : ''
-            }${
-            dp.min !== undefined || dp.max !== undefined
-                ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
-                : ''
-            }${
-            dp.isAnswered ? ` - ALREADY ANSWERED` : ''
-            }${
-            dp.extractionInstructions && dp.extractionInstructions.trim()
-                ? `\n  Special Extraction Instructions for ${dp.name}: ${dp.extractionInstructions}`
-                : ''
-            })`
-        )
-        .join('\n');
+            if (dp.enum && dp.enum.length > 0) {
+                dpString += `, Options: ${dp.enum.join(', ')}`;
+            }
+
+            if (dp.min !== undefined || dp.max !== undefined) {
+                if (dp.min !== undefined && dp.max !== undefined) {
+                    dpString += `, Range: ${dp.min}-${dp.max}`;
+                } else if (dp.min !== undefined) {
+                    dpString += `, Min: ${dp.min} or more`;
+                } else {
+                    dpString += `, Max: ${dp.max}`;
+                }
+            }
+
+            dpString += ')';
+
+            // Show current value for already-answered data points
+            if (showCurrentValue && dp.value !== undefined) {
+                const valueDisplay = typeof dp.value === 'object'
+                    ? JSON.stringify(dp.value)
+                    : dp.value;
+                dpString += `\n  Current Value: ${valueDisplay}`;
+                if (dp.confidence !== undefined) {
+                    dpString += ` (Confidence: ${dp.confidence})`;
+                }
+            }
+
+            if (dp.extractionInstructions && dp.extractionInstructions.trim()) {
+                dpString += `\n  Special Extraction Instructions: ${dp.extractionInstructions}`;
+            }
+
+            return dpString;
+        };
+
+        // Separate answered and unanswered data points
+        const requiredDPs_Unanswered = (requiredDataPoints || [])
+            .filter(dp => !dp.isAnswered)
+            .map(dp => formatDataPoint(dp, false))
+            .join('\n');
+
+        const requiredDPs_Answered = (requiredDataPoints || [])
+            .filter(dp => dp.isAnswered)
+            .map(dp => formatDataPoint(dp, true))
+            .join('\n');
+
+        const optionalDPs_Unanswered = (optionalDataPoints || [])
+            .filter(dp => !dp.isAnswered)
+            .map(dp => formatDataPoint(dp, false))
+            .join('\n');
+
+        const optionalDPs_Answered = (optionalDataPoints || [])
+            .filter(dp => dp.isAnswered)
+            .map(dp => formatDataPoint(dp, true))
+            .join('\n');
 
         // Specialty prompt (optional)
         const specialtyPrompt = currentQuestion.specialtyPrompt
@@ -397,11 +420,17 @@ async function extract(userResponse, chat) {
         .replace('${questionText}', currentQuestion.questionText || '')
         .replace('${pastResponses}', pastResponses)
         .replace('${userResponse}', userResponse || '')
-        .replace('${requiredDataPoints}', requiredDPs)
-        .replace('${optionalDataPoints}', optionalDPs)
+        .replace('${requiredDataPoints_Unanswered}', requiredDPs_Unanswered || 'None')
+        .replace('${requiredDataPoints_Answered}', requiredDPs_Answered || 'None')
+        .replace('${optionalDataPoints_Unanswered}', optionalDPs_Unanswered || 'None')
+        .replace('${optionalDataPoints_Answered}', optionalDPs_Answered || 'None')
         .replace('${specialtyPrompt}', specialtyPrompt)
         .replace('${observations}', observations)
         .replace('${relatedQuestionsContext}', relatedQuestionsContext);
+
+        // console.log("=== EXTRACTION PROMPT ===");
+        // console.log(prompt);
+        // console.log("=========================");
 
         const responseFormat = {
             type: "json_schema",

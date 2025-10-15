@@ -693,7 +693,8 @@ async function processExtraction(extraction) {
 //     return data.text
 // }
 
-// Function to process user message via API
+// Enhanced StreamingTypewriter class with better HTML handling
+// Robust StreamingTypewriter that properly handles HTML tags and prevents text displacement
 class StreamingTypewriter {
     constructor(textElement, cursorElement, typingSpeed = 25) {
         this.textElement = textElement;
@@ -702,42 +703,29 @@ class StreamingTypewriter {
         this.buffer = '';
         this.isTyping = false;
         this.isComplete = false;
-        this.htmlStack = []; // Track open HTML tags
-        this.pendingText = '';
-        this.templateVars = new Map(); // Track template variables
+        this.htmlStack = [];
+        this.incompleteTagBuffer = '';
+        this.completeHtmlResponse = ''; // Store complete HTML for final replacement
     }
 
-    // Add new content from stream
     addContent(chunk) {
         this.buffer += chunk;
-        
-        // Check for template variable replacements in the chunk
-        this.detectTemplateReplacements(chunk);
+        this.completeHtmlResponse += chunk; // Store complete version
         
         if (!this.isTyping && !this.isComplete) {
             this.startTyping();
         }
     }
 
-    // Detect if template variables are being replaced in real-time
-    detectTemplateReplacements(chunk) {
-        // Look for patterns like "${rag}" being replaced with actual values
-        const templatePattern = /\$\{[^}]+\}/g;
-        const existingTemplates = this.buffer.match(templatePattern);
-        
-        if (existingTemplates) {
-            existingTemplates.forEach(template => {
-                if (!this.templateVars.has(template)) {
-                    this.templateVars.set(template, true);
-                    console.log(`Detected template variable in stream: ${template}`);
-                }
-            });
-        }
-    }
-
-    // Mark stream as complete
     complete() {
         this.isComplete = true;
+        if (this.incompleteTagBuffer) {
+            this.buffer = this.incompleteTagBuffer + this.buffer;
+            this.incompleteTagBuffer = '';
+        }
+        if (!this.isTyping) {
+            this.startTyping();
+        }
     }
 
     startTyping() {
@@ -745,160 +733,252 @@ class StreamingTypewriter {
         this.typeNext();
     }
 
-    typeNext() {
+    getNextItem() {
         if (this.buffer.length === 0) {
+            return null;
+        }
+
+        // Handle incomplete tags
+        if (this.incompleteTagBuffer) {
+            const combinedBuffer = this.incompleteTagBuffer + this.buffer;
+            const tagEnd = combinedBuffer.indexOf('>');
+            
+            if (tagEnd === -1) {
+                if (this.isComplete) {
+                    const char = this.incompleteTagBuffer[0];
+                    this.incompleteTagBuffer = this.incompleteTagBuffer.substring(1);
+                    return { type: 'text', content: char };
+                }
+                return null;
+            } else {
+                const completeTag = combinedBuffer.substring(0, tagEnd + 1);
+                const remainingIncomplete = this.incompleteTagBuffer.length;
+                
+                if (tagEnd + 1 <= remainingIncomplete) {
+                    this.incompleteTagBuffer = this.incompleteTagBuffer.substring(tagEnd + 1);
+                } else {
+                    const usedFromBuffer = tagEnd + 1 - remainingIncomplete;
+                    this.buffer = this.buffer.substring(usedFromBuffer);
+                    this.incompleteTagBuffer = '';
+                }
+                
+                return this.processCompleteTag(completeTag);
+            }
+        }
+
+        // Check for newlines first
+        if (this.buffer.startsWith('\r\n\r\n')) {
+            this.buffer = this.buffer.substring(4);
+            return { type: 'doublebreak' };
+        }
+        if (this.buffer.startsWith('\n\n')) {
+            this.buffer = this.buffer.substring(2);
+            return { type: 'doublebreak' };
+        }
+        if (this.buffer.startsWith('\r\n')) {
+            this.buffer = this.buffer.substring(2);
+            return { type: 'break' };
+        }
+        if (this.buffer.startsWith('\n')) {
+            this.buffer = this.buffer.substring(1);
+            return { type: 'break' };
+        }
+
+        // Check for HTML tags
+        if (this.buffer.startsWith('<')) {
+            const tagEnd = this.buffer.indexOf('>');
+            
+            if (tagEnd === -1) {
+                if (this.isComplete) {
+                    const char = this.buffer[0];
+                    this.buffer = this.buffer.substring(1);
+                    return { type: 'text', content: char };
+                } else {
+                    this.incompleteTagBuffer = this.buffer;
+                    this.buffer = '';
+                    return null;
+                }
+            }
+            
+            const tag = this.buffer.substring(0, tagEnd + 1);
+            this.buffer = this.buffer.substring(tagEnd + 1);
+            
+            return this.processCompleteTag(tag);
+        }
+
+        // Regular character
+        const char = this.buffer[0];
+        this.buffer = this.buffer.substring(1);
+        return { type: 'text', content: char };
+    }
+
+    processCompleteTag(tag) {
+        if (tag === '<br>' || tag === '<br/>') {
+            return { type: 'break' };
+        }
+        if (tag === '<br><br>' || tag === '<br/><br/>') {
+            return { type: 'doublebreak' };
+        }
+        
+        // Handle structural tags that should add spacing in plain text
+        if (tag === '<ul>' || tag === '<ol>') {
+            return { type: 'break' }; // Add line break before list
+        }
+        if (tag === '</ul>' || tag === '</ol>') {
+            return { type: 'break' }; // Add line break after list
+        }
+        if (tag === '<li>') {
+            return { type: 'listitem' }; // Special handling for list items
+        }
+        if (tag === '</li>') {
+            return { type: 'break' }; // Line break after each list item
+        }
+        
+        // All other HTML tags - ignore during streaming
+        return { type: 'ignore' };
+    }
+
+    typeNext() {
+        if (this.buffer.length === 0 && this.incompleteTagBuffer && !this.isComplete) {
+            this.isTyping = false;
+            return;
+        }
+
+        if (this.buffer.length === 0 && !this.incompleteTagBuffer) {
             if (this.isComplete) {
-                // Stream is done and buffer is empty - finish
-                this.finish();
+                this.finishWithHtmlReplacement();
                 return;
             } else {
-                // Wait for more content
                 this.isTyping = false;
                 return;
             }
         }
 
-        // Process next character or HTML tag
         const nextItem = this.getNextItem();
         
         if (nextItem === null) {
-            // Incomplete HTML tag, wait for more content
             this.isTyping = false;
             return;
         }
+        
+        // Always ensure cursor is positioned at the end before processing
+        this.ensureCursorAtEnd();
         
         if (nextItem.type === 'text') {
             this.typeCharacter(nextItem.content);
             setTimeout(() => this.typeNext(), this.getDelay(nextItem.content));
         } else if (nextItem.type === 'html') {
-            this.processHTML(nextItem.content);
-            setTimeout(() => this.typeNext(), this.typingSpeed);
+            // For streaming, ignore HTML tags and just continue
+            // We'll apply the HTML formatting at the end
+            setTimeout(() => this.typeNext(), this.typingSpeed / 4);
         } else if (nextItem.type === 'break') {
             this.addLineBreak();
             setTimeout(() => this.typeNext(), this.typingSpeed);
+        } else if (nextItem.type === 'doublebreak') {
+            this.addLineBreak();
+            this.addLineBreak();
+            setTimeout(() => this.typeNext(), this.typingSpeed * 2);
+        } else if (nextItem.type === 'listitem') {
+            this.addListItem();
+            setTimeout(() => this.typeNext(), this.typingSpeed);
+        } else if (nextItem.type === 'ignore') {
+            // Skip ignored tags and continue immediately
+            setTimeout(() => this.typeNext(), this.typingSpeed / 8);
         }
     }
 
-    getNextItem() {
-        // First, check if we have an incomplete HTML tag at the start
-        if (this.buffer.startsWith('<')) {
-            const tagEnd = this.buffer.indexOf('>');
-            if (tagEnd === -1) {
-                // Incomplete tag, wait for more content
-                return null;
-            }
-            
-            // We have a complete tag at the start
-            const tag = this.buffer.substring(0, tagEnd + 1);
-            this.buffer = this.buffer.substring(tagEnd + 1);
-            
-            if (tag === '<br>' || tag === '<br/>') {
-                return { type: 'break' };
+    ensureCursorAtEnd() {
+        // Move cursor to be immediately after the last content
+        const lastChild = this.textElement.lastChild;
+        if (lastChild) {
+            if (lastChild.nodeType === Node.TEXT_NODE) {
+                // Insert cursor after text node
+                lastChild.parentNode.insertBefore(this.cursorElement, lastChild.nextSibling);
             } else {
-                return { type: 'html', content: tag };
+                // Insert cursor after element
+                this.textElement.appendChild(this.cursorElement);
             }
+        } else {
+            // No content yet, cursor stays at beginning
+            this.textElement.appendChild(this.cursorElement);
         }
-
-        // Otherwise, get next character
-        if (this.buffer.length > 0) {
-            const char = this.buffer[0];
-            this.buffer = this.buffer.substring(1);
-            return { type: 'text', content: char };
-        }
-
-        return null;
     }
 
     typeCharacter(char) {
-        const currentContext = this.getCurrentContext();
+        // Always add text as plain text during streaming
+        const lastChild = this.textElement.lastChild;
         
-        if (currentContext) {
-            // We're inside a styled element
-            currentContext.textContent += char;
-        } else {
-            // Plain text
-            this.appendToTextNode(char);
+        // Remove cursor temporarily
+        if (this.cursorElement.parentNode) {
+            this.cursorElement.remove();
         }
+        
+        if (lastChild && lastChild.nodeType === Node.TEXT_NODE && lastChild !== this.cursorElement) {
+            lastChild.textContent += char;
+        } else {
+            const textNode = document.createTextNode(char);
+            this.textElement.appendChild(textNode);
+        }
+        
+        // Re-add cursor at the end
+        this.textElement.appendChild(this.cursorElement);
         
         scrollToBottom(true);
     }
 
-    processHTML(tag) {
-        const isClosingTag = tag.startsWith('</');
-        const tagName = tag.match(/<\/?([^>\s]+)/)[1].toLowerCase();
-
-        if (isClosingTag) {
-            // Find and remove matching opening tag from stack
-            for (let i = this.htmlStack.length - 1; i >= 0; i--) {
-                if (this.htmlStack[i].tagName === tagName) {
-                    this.htmlStack.splice(i, 1);
-                    break;
-                }
-            }
-        } else {
-            // Opening tag - create element and add to stack
-            const element = document.createElement(tagName);
-            
-            // Parse attributes if any
-            const attrMatch = tag.match(/\s+([^>]+)/);
-            if (attrMatch) {
-                const attrString = attrMatch[1];
-                const attrs = attrString.match(/(\w+)=["']([^"']+)["']/g);
-                if (attrs) {
-                    attrs.forEach(attr => {
-                        const [name, value] = attr.split('=');
-                        element.setAttribute(name, value.replace(/["']/g, ''));
-                    });
-                }
-            }
-
-            this.textElement.appendChild(element);
-            this.htmlStack.push({ element, tagName });
-        }
-    }
-
-    getCurrentContext() {
-        if (this.htmlStack.length > 0) {
-            return this.htmlStack[this.htmlStack.length - 1].element;
-        }
-        return null;
-    }
-
-    appendToTextNode(char) {
-        const currentContext = this.getCurrentContext();
-        const targetElement = currentContext || this.textElement;
-        
-        const lastChild = targetElement.lastChild;
-        
-        if (lastChild && lastChild.nodeType === Node.TEXT_NODE) {
-            lastChild.textContent += char;
-        } else {
-            const textNode = document.createTextNode(char);
-            targetElement.appendChild(textNode);
-        }
-    }
-
     addLineBreak() {
-        const currentContext = this.getCurrentContext();
-        const targetElement = currentContext || this.textElement;
-        targetElement.appendChild(document.createElement('br'));
+        // Remove cursor temporarily
+        if (this.cursorElement.parentNode) {
+            this.cursorElement.remove();
+        }
+        
+        this.textElement.appendChild(document.createElement('br'));
+        
+        // Re-add cursor at the end
+        this.textElement.appendChild(this.cursorElement);
+        
+        scrollToBottom(true);
+    }
+
+    addListItem() {
+        // Remove cursor temporarily
+        if (this.cursorElement.parentNode) {
+            this.cursorElement.remove();
+        }
+        
+        // Add line break and bullet point for list items
+        this.textElement.appendChild(document.createElement('br'));
+        
+        const bulletText = document.createTextNode('• ');
+        this.textElement.appendChild(bulletText);
+        
+        // Re-add cursor at the end
+        this.textElement.appendChild(this.cursorElement);
+        
         scrollToBottom(true);
     }
 
     getDelay(char) {
-        // Pause longer on punctuation
         if (/[.!?;,:]/.test(char)) {
             return this.typingSpeed * 3;
         }
         return this.typingSpeed;
     }
 
-    finish() {
-        // Hide cursor when done
+    finishWithHtmlReplacement() {
+        // Hide cursor with transition
         this.cursorElement.style.transition = 'opacity 0.3s ease';
         this.cursorElement.style.opacity = '0';
+        
+        // After cursor fade, replace content with properly formatted HTML
         setTimeout(() => {
             this.cursorElement.style.display = 'none';
+            
+            // Replace with the complete HTML response
+            this.textElement.innerHTML = ' ' + this.completeHtmlResponse;
+            
+            // Scroll to ensure everything is visible
+            scrollToBottom(true);
         }, 300);
     }
 }
