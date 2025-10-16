@@ -3433,7 +3433,7 @@ app.get("/user/projects/:projectId", isLoggedIn, deviceUtils.checkDevice, valida
       });
     }
 
-    console.log("Test Fits: ", testFits)
+    // console.log("Test Fits: ", testFits)
 
     const { unitOfMeasurement } = project;
 
@@ -18349,268 +18349,74 @@ app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.ch
     res.json({ shortQuestionText: questionJustAnswered.shortQuestionText, shortWhyWeAsk: questionJustAnswered.shortWhyWeAsk, summary: summary, implications: implications, observations: observationsSummary });
 }));
 
-// app.get("/poky/chats/:chatId/testShowUpCalculations", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-//   const chat = await Interview.findById(req.params.chatId);
-
-//   if (!chat) {
-//     return res.status(404).send('Chat not found');
-//   }
-
-//   console.log("=".repeat(80));
-//   console.log("STARTING SHOW UP CALCULATION TESTS");
-//   console.log("=".repeat(80));
-
-//   const testResults = [];
-
-//   // Helper function to set dataPoint values (only if they exist)
-//   const setDataPoint = (name, value) => {
-//     let dataPoint = chat.dataPoints.find(dp => dp.name === name);
-//     if (dataPoint) {
-//       dataPoint.value = value;
-//     } else {
-//       console.log(`⚠️  WARNING: DataPoint '${name}' not found in chat.`);
-//     }
-//   };
-
-//   // Helper function to check if required dataPoints exist
-//   const checkRequiredDataPoints = () => {
-//     const requiredDataPoints = [
-//       'showUpCalculationMethod', 'planningShowUpRate',
-//       'avgShowUp', 'sdShowUp', 'riskThreshold',
-//       'inOfficePolicy', 'wfhPreferenceZeroDays', 'wfhPreferenceOneDay', 'wfhPreferenceTwoDays',
-//       'wfhPreferenceThreeDays', 'wfhPreferenceFourDays', 'wfhPreferenceFiveDays',
-//       'minDays', 'compliance', 'usesShifts', 'shiftCount',
-//       'shift1Portion', 'shift1Monday', 'shift1Tuesday', 'shift1Wednesday', 'shift1Thursday', 'shift1Friday',
-//       'shift2Portion', 'shift2Monday', 'shift2Tuesday', 'shift2Wednesday', 'shift2Thursday', 'shift2Friday',
-//       'shift3Portion', 'shift3Monday', 'shift3Tuesday', 'shift3Wednesday', 'shift3Thursday', 'shift3Friday',
-//       'peakPolicyVariation', 'peaksOverallValue',
-//       'peaksMondayInclude', 'peaksMondayValue', 'peaksTuesdayInclude', 'peaksTuesdayValue',
-//       'peaksWednesdayInclude', 'peaksWednesdayValue', 'peaksThursdayInclude', 'peaksThursdayValue',
-//       'peaksFridayInclude', 'peaksFridayValue',
-//       'expectedShowUpMonday', 'expectedShowUpTuesday', 'expectedShowUpWednesday', 
-//       'expectedShowUpThursday', 'expectedShowUpFriday'
-//     ];
-
-//     const missingDataPoints = [];
-//     const existingDataPoints = [];
-
-//     requiredDataPoints.forEach(dpName => {
-//       const exists = chat.dataPoints.find(dp => dp.name === dpName);
-//       if (exists) {
-//         existingDataPoints.push(dpName);
-//       } else {
-//         missingDataPoints.push(dpName);
-//       }
-//     });
-
-//     console.log(`DataPoints Status: ${existingDataPoints.length} found, ${missingDataPoints.length} missing`);
-    
-//     if (missingDataPoints.length > 0) {
-//       console.log("Missing DataPoints:");
-//       missingDataPoints.forEach(dp => console.log(`  - ${dp}`));
-//     }
-
-//     console.log("\nExisting DataPoints:");
-//     existingDataPoints.forEach(dp => console.log(`  ✓ ${dp}`));
-//   };
-
-//   // Helper function to clear previous test data (reset to null/default values)
-//   const clearTestData = () => {
-//     const keysToReset = [
-//       'showUpCalculationMethod', 'planningShowUpRate',
-//       'avgShowUp', 'sdShowUp', 'riskThreshold',
-//       'inOfficePolicy', 'wfhPreferenceZeroDays', 'wfhPreferenceOneDay', 'wfhPreferenceTwoDays',
-//       'wfhPreferenceThreeDays', 'wfhPreferenceFourDays', 'wfhPreferenceFiveDays',
-//       'minDays', 'compliance', 'usesShifts', 'shiftCount',
-//       'shift1Portion', 'shift1Monday', 'shift1Tuesday', 'shift1Wednesday', 'shift1Thursday', 'shift1Friday',
-//       'shift2Portion', 'shift2Monday', 'shift2Tuesday', 'shift2Wednesday', 'shift2Thursday', 'shift2Friday',
-//       'shift3Portion', 'shift3Monday', 'shift3Tuesday', 'shift3Wednesday', 'shift3Thursday', 'shift3Friday',
-//       'peakPolicyVariation', 'peaksOverallValue',
-//       'peaksMondayInclude', 'peaksMondayValue', 'peaksTuesdayInclude', 'peaksTuesdayValue',
-//       'peaksWednesdayInclude', 'peaksWednesdayValue', 'peaksThursdayInclude', 'peaksThursdayValue',
-//       'peaksFridayInclude', 'peaksFridayValue',
-//       'expectedShowUpMonday', 'expectedShowUpTuesday', 'expectedShowUpWednesday', 
-//       'expectedShowUpThursday', 'expectedShowUpFriday'
-//     ];
-    
-//     keysToReset.forEach(key => {
-//       let dataPoint = chat.dataPoints.find(dp => dp.name === key);
-//       if (dataPoint) {
-//         dataPoint.value = null;
-//       }
-//     });
-//   };
-
-//   // Check what dataPoints exist before starting
-//   checkRequiredDataPoints();
-
-//   // Helper function to run a test case
-//   const runTestCase = async (testName, setupFunction) => {
-//     console.log("\n" + "-".repeat(60));
-//     console.log(`TEST: ${testName}`);
-//     console.log("-".repeat(60));
-    
-//     try {
-//       clearTestData();
-//       setupFunction();
-//       await chat.save();
-      
-//       console.log("Input dataPoints:");
-//       chat.dataPoints.filter(dp => dp.value !== null && dp.value !== undefined).forEach(dp => {
-//         console.log(`  ${dp.name}: ${dp.value}`);
-//       });
-      
-//       const result = await interview.calculateShowUpRate(chat);
-      
-//       console.log(`\nResult: ${result}`);
-//       console.log("Output dataPoints:");
-//       const outputKeys = ['planningShowUpRate', 'expectedShowUpMonday', 'expectedShowUpTuesday', 
-//                          'expectedShowUpWednesday', 'expectedShowUpThursday', 'expectedShowUpFriday'];
-//       outputKeys.forEach(key => {
-//         const dp = chat.dataPoints.find(dp => dp.name === key);
-//         if (dp && dp.value !== null && dp.value !== undefined) {
-//           console.log(`  ${key}: ${dp.value}`);
-//         }
-//       });
-      
-//       testResults.push({ testName, status: 'PASSED', result });
-//       console.log(`✅ ${testName} PASSED`);
-      
-//     } catch (error) {
-//       console.error(`❌ ${testName} FAILED:`, error.message);
-//       testResults.push({ testName, status: 'FAILED', error: error.message });
-//     }
-//   };
-
-//   // Test Case 1: Beta Distribution
-//   await runTestCase("Beta Distribution - Normal Case", () => {
-//     setDataPoint('showUpCalculationMethod', 'betaDistribution');
-//     setDataPoint('avgShowUp', 75);
-//     setDataPoint('sdShowUp', 10);
-//     setDataPoint('riskThreshold', 90);
-//   });
-
-//   // Test Case 2: Beta Distribution - Edge Case
-//   await runTestCase("Beta Distribution - High Risk", () => {
-//     setDataPoint('showUpCalculationMethod', 'betaDistribution');
-//     setDataPoint('avgShowUp', 80);
-//     setDataPoint('sdShowUp', 15);
-//     setDataPoint('riskThreshold', 95);
-//   });
-
-//   // Test Case 3: Employee Segmentation - Full Choice
-//   await runTestCase("Employee Segmentation - Full Choice", () => {
-//     setDataPoint('showUpCalculationMethod', 'employeeSegmentation');
-//     setDataPoint('inOfficePolicy', 'fullEmployeeChoice');
-//     setDataPoint('wfhPreferenceZeroDays', 10);
-//     setDataPoint('wfhPreferenceOneDay', 20);
-//     setDataPoint('wfhPreferenceTwoDays', 30);
-//     setDataPoint('wfhPreferenceThreeDays', 25);
-//     setDataPoint('wfhPreferenceFourDays', 10);
-//     setDataPoint('wfhPreferenceFiveDays', 5);
-//   });
-
-//   // Test Case 4: Employee Segmentation - Min Days
-//   await runTestCase("Employee Segmentation - Min Days (2 days)", () => {
-//     setDataPoint('showUpCalculationMethod', 'employeeSegmentation');
-//     setDataPoint('inOfficePolicy', 'minDays');
-//     setDataPoint('minDays', 2);
-//     setDataPoint('compliance', 85);
-//     setDataPoint('wfhPreferenceZeroDays', 10);
-//     setDataPoint('wfhPreferenceOneDay', 20);
-//     setDataPoint('wfhPreferenceTwoDays', 30);
-//     setDataPoint('wfhPreferenceThreeDays', 25);
-//     setDataPoint('wfhPreferenceFourDays', 10);
-//     setDataPoint('wfhPreferenceFiveDays', 5);
-//   });
-
-//   // Test Case 5: Specific Days Only - Single Shift
-//   await runTestCase("Specific Days Only - Single Shift (Mon/Wed/Fri)", () => {
-//     setDataPoint('showUpCalculationMethod', 'employeeSegmentation');
-//     setDataPoint('inOfficePolicy', 'specificDaysOnly');
-//     setDataPoint('usesShifts', false);
-//     setDataPoint('shiftCount', 1);
-//     setDataPoint('compliance', 80);
-//     setDataPoint('shift1Portion', 100);
-//     setDataPoint('shift1Monday', true);
-//     setDataPoint('shift1Tuesday', false);
-//     setDataPoint('shift1Wednesday', true);
-//     setDataPoint('shift1Thursday', false);
-//     setDataPoint('shift1Friday', true);
-//     setDataPoint('wfhPreferenceZeroDays', 10);
-//     setDataPoint('wfhPreferenceOneDay', 20);
-//     setDataPoint('wfhPreferenceTwoDays', 30);
-//     setDataPoint('wfhPreferenceThreeDays', 25);
-//     setDataPoint('wfhPreferenceFourDays', 10);
-//     setDataPoint('wfhPreferenceFiveDays', 5);
-//   });
-
-//   // Test Case 6: Full Assigned
-//   await runTestCase("Full Assigned Policy", () => {
-//     setDataPoint('showUpCalculationMethod', 'fullAssigned');
-//   });
-
-//   // Test Case 7: Manual
-//   await runTestCase("Manual Policy", () => {
-//     setDataPoint('showUpCalculationMethod', 'manual');
-//     setDataPoint('planningShowUpRate', 88);
-//   });
-
-//   // Test Case 8: Peak Policy - Overall
-//   await runTestCase("Peak Policy - Overall Peak", () => {
-//     setDataPoint('showUpCalculationMethod', 'peak');
-//     setDataPoint('peakPolicyVariation', 'overallPeak');
-//     setDataPoint('peaksOverallValue', 95);
-//   });
-
-//   // Test Case 9: Peak Policy - DOTW Peak
-//   await runTestCase("Peak Policy - DOTW Peak", () => {
-//     setDataPoint('showUpCalculationMethod', 'peak');
-//     setDataPoint('peakPolicyVariation', 'dotwPeak');
-//     setDataPoint('peaksMondayInclude', false);
-//     setDataPoint('peaksTuesdayInclude', true);
-//     setDataPoint('peaksTuesdayValue', 85);
-//     setDataPoint('peaksWednesdayInclude', true);
-//     setDataPoint('peaksWednesdayValue', 95);
-//     setDataPoint('peaksThursdayInclude', true);
-//     setDataPoint('peaksThursdayValue', 90);
-//     setDataPoint('peaksFridayInclude', false);
-//   });
-
-//   console.log("\n" + "=".repeat(80));
-//   console.log("TEST SUMMARY");
-//   console.log("=".repeat(80));
+///////////////////////////
+// New Project Details Routes
+app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  console.log('Hit retrieveScenarioProgram API');
   
-//   const passedTests = testResults.filter(t => t.status === 'PASSED').length;
-//   const failedTests = testResults.filter(t => t.status === 'FAILED').length;
+  const { scenarioId } = req.params;
+  const scenario = await Scenario.findById(scenarioId);
   
-//   console.log(`Total Tests: ${testResults.length}`);
-//   console.log(`Passed: ${passedTests}`);
-//   console.log(`Failed: ${failedTests}`);
-  
-//   if (failedTests > 0) {
-//     console.log("\nFailed Tests:");
-//     testResults.filter(t => t.status === 'FAILED').forEach(test => {
-//       console.log(`  ❌ ${test.testName}: ${test.error}`);
-//     });
-//   }
+  if (!scenario) {
+    return res.status(404).json({ error: 'Scenario not found' });
+  }
 
-//   console.log("\nAll Tests:");
-//   testResults.forEach(test => {
-//     const status = test.status === 'PASSED' ? '✅' : '❌';
-//     console.log(`  ${status} ${test.testName}`);
-//   });
+  console.log(`Found scenario: ${scenario.name}, flow: ${scenario.flow}`);
 
-//   res.json({
-//     message: "Test completed successfully",
-//     summary: {
-//       total: testResults.length,
-//       passed: passedTests,
-//       failed: failedTests
-//     },
-//     results: testResults
-//   });
-// }));
+  const flow = scenario.flow;
+
+  let programHelper;
+  let workstations;
+  let offices;
+  let combinedWorkstations;
+  let combinedOffices;
+  let designAssumptions = {};
+
+  if (flow === "Headcount") {
+    const spacesWithQty = scenario.spaces.filter((space) => {
+      return space.finalQty > 0 && space.onByDefault === true;
+    });
+
+    workstations = scenario.workstations || [];
+    offices = scenario.offices || [];
+
+    programHelper = programFunctions.organizeSpaces(spacesWithQty);
+  } else {
+    const turnedOnSpaces = scenario.spaces.filter(space => space.onByDefault === true);
+    programHelper = area.organizeSpaces(turnedOnSpaces);
+
+    ({ workstations, offices } = await area.grabWorkstationsAndOffices(scenarioId));
+    ({ combinedWorkstations, combinedOffices } = area.combineWorkstationsAndOffices(workstations, offices));
+
+    // Get design assumptions for area calculations
+    // Adjust these property names based on your actual scenario schema
+    designAssumptions = {
+      openCirculation: scenario.designAssumptions?.openCirculation || 0,
+      enclosedCirculation: scenario.designAssumptions?.enclosedCirculation || 0,
+      lossFactor: scenario.designAssumptions?.lossFactor || 0
+    };
+  }
+
+  const project = await projects.findProjectByScenarioId(scenarioId);
+
+  res.json({ 
+    scenarioName: scenario.name,
+    unitOfMeasurement: project.unitOfMeasurement,
+    shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
+    shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
+    shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
+    flow,
+    programHelper, 
+    workstations, 
+    offices, 
+    combinedWorkstations, 
+    combinedOffices,
+    ...designAssumptions,
+    totalArea: scenario.totalArea,
+    scenarioId: scenario._id,
+    projectId: project._id 
+  });
+}));
 
 /////////////////////////////
 
