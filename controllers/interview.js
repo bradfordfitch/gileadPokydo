@@ -428,9 +428,9 @@ async function extract(userResponse, chat) {
         .replace('${observations}', observations)
         .replace('${relatedQuestionsContext}', relatedQuestionsContext);
 
-        // console.log("=== EXTRACTION PROMPT ===");
-        // console.log(prompt);
-        // console.log("=========================");
+        console.log("=== EXTRACTION PROMPT ===");
+        console.log(prompt);
+        console.log("=========================");
 
         const responseFormat = {
             type: "json_schema",
