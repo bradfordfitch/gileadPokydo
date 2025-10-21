@@ -1,4 +1,10 @@
+// Script is loading - this should appear immediately
+console.log('questionDetails.js FILE IS LOADING');
+
+
 document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOM Content Loaded - starting questionDetails.js execution');
+
     let dataPointIndex = 0;
     let groupIndex = 0;
     
@@ -354,4 +360,850 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Initialize everything
     initializeButtonVisibility();
+
+    // ==============================================
+    // LAYERED EXTRACTION FUNCTIONALITY (WITH BRANCHES)
+    // ==============================================
+
+    const hasLayeredExtractionCheckbox = document.getElementById('hasLayeredExtraction');
+    const regularDataPointsSection = document.getElementById('regularDataPointsSection');
+    const layeredExtractionSection = document.getElementById('layeredExtractionSection');
+
+    // Get allDataPoints from the page
+    let allDataPoints = [];
+
+    // Extract data points from existing dropdown
+    const layeredDataPointSelect = document.querySelector('select[name*="dataPoints"][name*="[dataPoint]"]');
+    if (layeredDataPointSelect) {
+        const options = layeredDataPointSelect.querySelectorAll('option');
+        options.forEach(option => {
+            if (option.value) {
+                // Parse the option text to get name and description
+                const text = option.textContent.trim();
+                const match = text.match(/^(.+?)\s*-\s*(.+)$/);
+                if (match) {
+                    allDataPoints.push({
+                        _id: option.value,
+                        name: match[1].trim(),
+                        description: match[2].trim()
+                    });
+                }
+            }
+        });
+    }
+
+    // Toggle between regular and layered extraction modes
+    hasLayeredExtractionCheckbox.addEventListener('change', function() {
+        if (this.checked) {
+            regularDataPointsSection.style.display = 'none';
+            layeredExtractionSection.style.display = 'block';
+            populateLayeredDataPoints();
+        } else {
+            regularDataPointsSection.style.display = 'block';
+            layeredExtractionSection.style.display = 'none';
+        }
+    });
+
+    // Initialize visibility and populate on page load if layered extraction is enabled
+    if (hasLayeredExtractionCheckbox && hasLayeredExtractionCheckbox.checked) {
+        console.log('Layered extraction is checked on page load - initializing...');
+        regularDataPointsSection.style.display = 'none';
+        layeredExtractionSection.style.display = 'block';
+        populateLayeredDataPoints();
+    }
+
+    // Populate data point checkboxes and branches
+    function populateLayeredDataPoints() {
+        // Populate Layer 1 (single path)
+        populateLayer1DataPoints();
+
+        // Populate existing branches for Layers 2 and 3
+        populateExistingBranches();
+    }
+
+    // Populate Layer 1 data points
+    function populateLayer1DataPoints() {
+        console.log('=== POPULATING LAYER 1 DATA POINTS ===');
+        console.log('allDataPoints array length:', allDataPoints.length);
+        console.log('First few data points:', allDataPoints.slice(0, 3));
+
+        const container = document.getElementById('layer1DataPoints');
+        if (!container) {
+            console.error('Layer 1 container not found!');
+            return;
+        }
+
+        container.innerHTML = '';
+
+        allDataPoints.forEach((dp, index) => {
+            console.log(`Creating checkbox for data point ${index}:`, dp.name);
+
+            const checkboxDiv = document.createElement('div');
+            checkboxDiv.className = 'form-check mb-2';
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'form-check-input';
+            checkbox.id = `layer1_dp_${dp._id}`;
+            checkbox.value = dp._id;
+            checkbox.dataset.dpName = dp.name;
+
+            const label = document.createElement('label');
+            label.className = 'form-check-label';
+            label.htmlFor = checkbox.id;
+            label.innerHTML = `<strong>${dp.name}</strong> - ${dp.description}`;
+
+            checkboxDiv.appendChild(checkbox);
+            checkboxDiv.appendChild(label);
+            container.appendChild(checkboxDiv);
+        });
+
+        console.log('Layer 1 population complete. Container has', container.children.length, 'checkboxes');
+        console.log('====================================');
+    }
+
+    // Populate existing branches from saved data
+    function populateExistingBranches() {
+        console.log('=== POPULATING EXISTING BRANCHES ===');
+
+        // Read saved extraction layers from data attribute
+        const extractionLayersDataEl = document.getElementById('extractionLayersData');
+        if (!extractionLayersDataEl) {
+            console.log('No extractionLayersData element found');
+            return;
+        }
+
+        const encodedData = extractionLayersDataEl.dataset.layers;
+        if (!encodedData) {
+            console.log('No layers data found in data attribute');
+            return;
+        }
+
+        let existingExtractionLayers = [];
+        try {
+            existingExtractionLayers = JSON.parse(decodeURIComponent(encodedData));
+            console.log('Loaded existing extraction layers:', existingExtractionLayers);
+        } catch (error) {
+            console.error('Error parsing extraction layers data:', error);
+            return;
+        }
+
+        if (!existingExtractionLayers || existingExtractionLayers.length === 0) {
+            console.log('No existing extraction layers to populate');
+            return;
+        }
+
+        // Group layers by layer number and branch
+        const layerGroups = {
+            1: [],
+            2: [],
+            3: []
+        };
+
+        existingExtractionLayers.forEach(layer => {
+            if (layerGroups[layer.layerNumber]) {
+                layerGroups[layer.layerNumber].push(layer);
+            }
+        });
+
+        console.log('Layer groups:', layerGroups);
+
+        // Populate Layer 1
+        if (layerGroups[1].length > 0) {
+            const layer1 = layerGroups[1][0];
+            console.log('Populating Layer 1:', layer1);
+
+            // Set description
+            const layer1Description = document.getElementById('layer1Description');
+            if (layer1Description) {
+                layer1Description.value = layer1.description || '';
+            }
+
+            // Check the appropriate data points
+            if (layer1.dataPoints && layer1.dataPoints.length > 0) {
+                layer1.dataPoints.forEach(dp => {
+                    // Find checkbox by data point name
+                    const checkboxes = document.querySelectorAll('#layer1DataPoints input[type="checkbox"]');
+                    checkboxes.forEach(checkbox => {
+                        if (checkbox.dataset.dpName === dp.dataPointName) {
+                            checkbox.checked = true;
+                            console.log(`Checked Layer 1 data point: ${dp.dataPointName}`);
+                        }
+                    });
+                });
+
+                // Update summary after checking boxes
+                updateLayer1Summary();
+            }
+        }
+
+        // Populate Layer 2 branches
+        if (layerGroups[2].length > 0) {
+            console.log(`Populating ${layerGroups[2].length} Layer 2 branches`);
+            layerGroups[2].forEach(branch => {
+                populateBranch(2, branch);
+            });
+        }
+
+        // Populate Layer 3 branches
+        if (layerGroups[3].length > 0) {
+            console.log(`Populating ${layerGroups[3].length} Layer 3 branches`);
+            layerGroups[3].forEach(branch => {
+                populateBranch(3, branch);
+            });
+        }
+
+        console.log('=================================');
+    }
+
+    // Populate a specific branch with saved data
+    function populateBranch(layerNumber, branchData) {
+        console.log(`Populating Layer ${layerNumber} branch:`, branchData);
+
+        // Use the saved branchId or generate a new one
+        const branchId = branchData.branchId || `branch_${Date.now()}`;
+        const container = document.getElementById(`layer${layerNumber}Branches`);
+
+        // Remove "no branches" message if present
+        const noMsg = container.querySelector('p.text-muted');
+        if (noMsg) {
+            noMsg.remove();
+        }
+
+        // Create branch card
+        const branchCard = document.createElement('div');
+        branchCard.className = 'card mb-3 layer-branch';
+        branchCard.dataset.layer = layerNumber;
+        branchCard.dataset.branchId = branchId;
+
+        const collapseId = `branchCollapse_${branchId}`;
+
+        branchCard.innerHTML = `
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <input type="text" class="form-control branch-description"
+                           placeholder="Branch description (e.g., Peak Method, Manual Method)"
+                           value="${branchData.description || ''}" style="max-width: 60%;">
+                    <div>
+                        <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
+                            <i class="bi bi-chevron-down"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+                <!-- Selected summary -->
+                <div class="branch-selected-summary small text-muted" style="display: none;">
+                    <strong>Selected:</strong> <span class="branch-selected-list">None</span>
+                </div>
+            </div>
+            <div class="collapse show" id="${collapseId}">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Conditions for this branch</label>
+                        <small class="text-muted d-block mb-2">This branch will execute when these conditions are met</small>
+                        <div class="branch-conditions" style="max-height: 200px; overflow-y: auto;">
+                            <p class="text-muted small">No conditions added yet</p>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2">
+                            <i class="bi bi-plus"></i> Add Condition
+                        </button>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Data Points to extract in this branch</label>
+                        <div class="branch-datapoints border rounded p-3" style="max-height: 250px; overflow-y: auto;">
+                            <!-- Data point checkboxes will be populated -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        container.appendChild(branchCard);
+
+        // Populate data points for this branch
+        populateBranchDataPoints(branchCard);
+
+        // Populate conditions
+        if (branchData.layerConditions && branchData.layerConditions.length > 0) {
+            const conditionsContainer = branchCard.querySelector('.branch-conditions');
+
+            // Remove "no conditions" message
+            const noCondMsg = conditionsContainer.querySelector('p.text-muted');
+            if (noCondMsg) {
+                noCondMsg.remove();
+            }
+
+            // Get available data points for conditions
+            const availableDataPoints = getDataPointsFromPreviousLayers(layerNumber);
+
+            // Add each saved condition
+            branchData.layerConditions.forEach(condition => {
+                const conditionDiv = document.createElement('div');
+                conditionDiv.className = 'condition-row border rounded p-2 mb-2';
+
+                conditionDiv.innerHTML = `
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-4">
+                            <label class="form-label small">Data Point</label>
+                            <select class="form-select form-select-sm layer-condition-datapoint">
+                                <option value="">Select data point...</option>
+                                ${availableDataPoints.map(dp =>
+                                    `<option value="${dp.name}" ${dp.name === condition.dependentDataPoint ? 'selected' : ''}>${dp.name}</option>`
+                                ).join('')}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Condition Type</label>
+                            <select class="form-select form-select-sm layer-condition-type">
+                                <option value="equals" ${condition.conditionType === 'equals' ? 'selected' : ''}>Equals</option>
+                                <option value="doesNotEqual" ${condition.conditionType === 'doesNotEqual' ? 'selected' : ''}>Does Not Equal</option>
+                                <option value="contains" ${condition.conditionType === 'contains' ? 'selected' : ''}>Contains</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">Value</label>
+                            <input type="text" class="form-control form-control-sm layer-condition-value"
+                                   placeholder="Condition value" value="${condition.conditionValue || ''}">
+                        </div>
+                        <div class="col-md-1">
+                            <button type="button" class="btn btn-sm btn-outline-danger remove-branch-condition">
+                                <i class="bi bi-x"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                conditionsContainer.appendChild(conditionDiv);
+                console.log(`Added condition: ${condition.dependentDataPoint} ${condition.conditionType} ${condition.conditionValue}`);
+            });
+        }
+
+        // Check the appropriate data points
+        if (branchData.dataPoints && branchData.dataPoints.length > 0) {
+            branchData.dataPoints.forEach(dp => {
+                const checkboxes = branchCard.querySelectorAll('.branch-datapoints input[type="checkbox"]');
+                checkboxes.forEach(checkbox => {
+                    if (checkbox.dataset.dpName === dp.dataPointName) {
+                        checkbox.checked = true;
+                        console.log(`Checked data point in branch: ${dp.dataPointName}`);
+                    }
+                });
+            });
+        }
+
+        // Add event listener to update summary when checkboxes change
+        setupBranchSummaryUpdater(branchCard);
+
+        // Update summary immediately with loaded data
+        updateBranchSummary(branchCard);
+    }
+
+    // Event delegation for "Add Branch" buttons
+    document.addEventListener('click', function(e) {
+        // Handle "Add Branch" button clicks
+        if (e.target.closest('[data-add-branch]')) {
+            const button = e.target.closest('[data-add-branch]');
+            const layerNumber = parseInt(button.getAttribute('data-add-branch'));
+            addBranch(layerNumber);
+        }
+
+        // Handle "Remove Branch" button clicks
+        if (e.target.closest('.btn-outline-danger') && e.target.closest('.layer-branch')) {
+            const button = e.target.closest('.btn-outline-danger');
+            // Check if this is in the card header (branch remove button)
+            if (button.closest('.card-header')) {
+                removeBranch(button);
+            }
+        }
+
+        // Handle "Add Condition" button clicks
+        if (e.target.closest('.btn-outline-secondary') && e.target.closest('.layer-branch')) {
+            const button = e.target.closest('.btn-outline-secondary');
+            addConditionToBranch(button);
+        }
+
+        // Handle "Remove Condition" button clicks
+        if (e.target.closest('.remove-branch-condition')) {
+            const button = e.target.closest('.remove-branch-condition');
+            const conditionDiv = button.closest('.condition-row');
+            const conditionsContainer = button.closest('.branch-conditions');
+
+            conditionDiv.remove();
+
+            // If no conditions left, show message
+            const remainingConditions = conditionsContainer.querySelectorAll('.condition-row');
+            if (remainingConditions.length === 0) {
+                conditionsContainer.innerHTML = '<p class="text-muted small">No conditions added yet</p>';
+            }
+        }
+    });
+
+    // Add a branch to a layer
+    function addBranch(layerNumber) {
+        const branchId = `branch_${Date.now()}`;
+        const container = document.getElementById(`layer${layerNumber}Branches`);
+
+        // Remove "no branches" message if present
+        const noMsg = container.querySelector('p.text-muted');
+        if (noMsg) {
+            noMsg.remove();
+        }
+
+        const branchCard = document.createElement('div');
+        branchCard.className = 'card mb-3 layer-branch';
+        branchCard.dataset.layer = layerNumber;
+        branchCard.dataset.branchId = branchId;
+
+        const collapseId = `branchCollapse_${branchId}`;
+
+        branchCard.innerHTML = `
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <input type="text" class="form-control branch-description"
+                           placeholder="Branch description (e.g., Peak Method, Manual Method)" style="max-width: 60%;">
+                    <div>
+                        <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
+                            <i class="bi bi-chevron-down"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+                <!-- Selected summary -->
+                <div class="branch-selected-summary small text-muted" style="display: none;">
+                    <strong>Selected:</strong> <span class="branch-selected-list">None</span>
+                </div>
+            </div>
+            <div class="collapse show" id="${collapseId}">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Conditions for this branch</label>
+                        <small class="text-muted d-block mb-2">This branch will execute when these conditions are met</small>
+                        <div class="branch-conditions" style="max-height: 200px; overflow-y: auto;">
+                            <p class="text-muted small">No conditions added yet</p>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2">
+                            <i class="bi bi-plus"></i> Add Condition
+                        </button>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Data Points to extract in this branch</label>
+                        <div class="branch-datapoints border rounded p-3" style="max-height: 250px; overflow-y: auto;">
+                            <!-- Data point checkboxes will be populated -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        container.appendChild(branchCard);
+
+        // Populate data points for this branch
+        populateBranchDataPoints(branchCard);
+
+        // Add event listener to update summary when checkboxes change
+        setupBranchSummaryUpdater(branchCard);
+    }
+
+    // Remove a branch
+    function removeBranch(buttonElement) {
+        const branchCard = buttonElement.closest('.layer-branch');
+        const container = branchCard.parentElement;
+
+        branchCard.remove();
+
+        // If no branches left, show message
+        const remainingBranches = container.querySelectorAll('.layer-branch');
+        if (remainingBranches.length === 0) {
+            container.innerHTML = '<p class="text-muted text-center py-4">No branches added yet. Click "Add Branch" to create conditional extraction paths.</p>';
+        }
+    }
+
+    // Add a condition to a branch
+    function addConditionToBranch(buttonElement) {
+        const branchCard = buttonElement.closest('.layer-branch');
+        const layerNumber = parseInt(branchCard.dataset.layer);
+        const conditionsContainer = branchCard.querySelector('.branch-conditions');
+
+        // Remove "no conditions" message if present
+        const noMsg = conditionsContainer.querySelector('p.text-muted');
+        if (noMsg) {
+            noMsg.remove();
+        }
+
+        // Get available data points from previous layers
+        const availableDataPoints = getDataPointsFromPreviousLayers(layerNumber);
+
+        const conditionDiv = document.createElement('div');
+        conditionDiv.className = 'condition-row border rounded p-2 mb-2';
+
+        conditionDiv.innerHTML = `
+            <div class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <label class="form-label small">Data Point</label>
+                    <select class="form-select form-select-sm layer-condition-datapoint">
+                        <option value="">Select data point...</option>
+                        ${availableDataPoints.map(dp => `<option value="${dp.name}">${dp.name}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Condition Type</label>
+                    <select class="form-select form-select-sm layer-condition-type">
+                        <option value="equals">Equals</option>
+                        <option value="doesNotEqual">Does Not Equal</option>
+                        <option value="contains">Contains</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">Value</label>
+                    <input type="text" class="form-control form-control-sm layer-condition-value"
+                           placeholder="Condition value">
+                </div>
+                <div class="col-md-1">
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-branch-condition">
+                        <i class="bi bi-x"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        conditionsContainer.appendChild(conditionDiv);
+    }
+
+    // Populate data points for a branch
+    function populateBranchDataPoints(branchCard) {
+        const container = branchCard.querySelector('.branch-datapoints');
+        container.innerHTML = '';
+
+        allDataPoints.forEach(dp => {
+            const checkboxDiv = document.createElement('div');
+            checkboxDiv.className = 'form-check mb-2';
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'form-check-input';
+            checkbox.id = `${branchCard.dataset.branchId}_dp_${dp._id}`;
+            checkbox.value = dp._id;
+            checkbox.dataset.dpName = dp.name;
+
+            const label = document.createElement('label');
+            label.className = 'form-check-label';
+            label.htmlFor = checkbox.id;
+            label.innerHTML = `<strong>${dp.name}</strong> - ${dp.description}`;
+
+            checkboxDiv.appendChild(checkbox);
+            checkboxDiv.appendChild(label);
+            container.appendChild(checkboxDiv);
+        });
+    }
+
+    // Get data points from previous layers (including branches)
+    function getDataPointsFromPreviousLayers(currentLayerNum) {
+        const dataPoints = [];
+
+        // Layer 1 data points
+        if (currentLayerNum > 1) {
+            const layer1Checkboxes = document.querySelectorAll('#layer1DataPoints input[type="checkbox"]:checked');
+            layer1Checkboxes.forEach(checkbox => {
+                dataPoints.push({
+                    name: checkbox.dataset.dpName,
+                    _id: checkbox.value
+                });
+            });
+        }
+
+        // Layer 2 branch data points (if we're on layer 3)
+        if (currentLayerNum > 2) {
+            const layer2Branches = document.querySelectorAll('#layer2Branches .layer-branch');
+            layer2Branches.forEach(branch => {
+                const checkboxes = branch.querySelectorAll('.branch-datapoints input[type="checkbox"]:checked');
+                checkboxes.forEach(checkbox => {
+                    // Avoid duplicates
+                    if (!dataPoints.find(dp => dp.name === checkbox.dataset.dpName)) {
+                        dataPoints.push({
+                            name: checkbox.dataset.dpName,
+                            _id: checkbox.value
+                        });
+                    }
+                });
+            });
+        }
+
+        return dataPoints;
+    }
+
+    // Collect Layer 1 data
+    function collectLayer1Data() {
+        const description = document.getElementById('layer1Description').value;
+        const allCheckboxes = document.querySelectorAll('#layer1DataPoints input[type="checkbox"]');
+        const checkedCheckboxes = document.querySelectorAll('#layer1DataPoints input[type="checkbox"]:checked');
+
+        console.log('=== COLLECT LAYER 1 DATA ===');
+        console.log('Layer 1 description:', description);
+        console.log('Total checkboxes found:', allCheckboxes.length);
+        console.log('Checked checkboxes found:', checkedCheckboxes.length);
+
+        const dataPoints = [];
+        checkedCheckboxes.forEach((checkbox, index) => {
+            console.log(`Checkbox ${index}:`, {
+                value: checkbox.value,
+                dpName: checkbox.dataset.dpName,
+                checked: checkbox.checked
+            });
+            
+            dataPoints.push({
+                dataPointName: checkbox.dataset.dpName,
+                isRequired: true
+            });
+        });
+
+        console.log('Final Layer 1 data points:', dataPoints);
+        console.log('=========================');
+
+        return {
+            description: description,
+            dataPoints: dataPoints
+        };
+    }
+
+    // Collect branch data
+    function collectBranchData(branchElement, layerNumber) {
+        const branchId = branchElement.dataset.branchId;
+        const description = branchElement.querySelector('.branch-description').value;
+
+        // Collect conditions
+        const conditions = [];
+        const conditionRows = branchElement.querySelectorAll('.branch-conditions .condition-row');
+        conditionRows.forEach(row => {
+            const dataPoint = row.querySelector('.layer-condition-datapoint').value;
+            const conditionType = row.querySelector('.layer-condition-type').value;
+            const conditionValue = row.querySelector('.layer-condition-value').value;
+
+            if (dataPoint && conditionValue) {
+                conditions.push({
+                    dependentDataPoint: dataPoint,
+                    conditionType: conditionType,
+                    conditionValue: conditionValue
+                });
+            }
+        });
+
+        // Collect data points
+        const dataPoints = [];
+        const checkboxes = branchElement.querySelectorAll('.branch-datapoints input[type="checkbox"]:checked');
+        checkboxes.forEach(checkbox => {
+            dataPoints.push({
+                dataPointName: checkbox.dataset.dpName,
+                isRequired: false
+            });
+        });
+
+        return {
+            layerNumber: layerNumber,
+            branchId: branchId,
+            description: description,
+            dataPoints: dataPoints,
+            layerConditions: conditions,
+            conditionOperator: 'and'
+        };
+    }
+
+    // Collect layered extraction data for form submission
+    function collectLayeredExtractionData() {
+        const layers = [];
+
+        // Collect Layer 1 (single path)
+        const layer1Data = collectLayer1Data();
+        if (layer1Data.dataPoints.length > 0) {
+            layers.push({
+                layerNumber: 1,
+                branchId: 'main',
+                description: layer1Data.description,
+                dataPoints: layer1Data.dataPoints,
+                layerConditions: [],
+                conditionOperator: 'and'
+            });
+        }
+
+        // Collect Layers 2 and 3 (multiple branches)
+        for (let layerNum = 2; layerNum <= 3; layerNum++) {
+            const branches = document.querySelectorAll(`#layer${layerNum}Branches .layer-branch`);
+
+            branches.forEach(branchElement => {
+                const branchData = collectBranchData(branchElement, layerNum);
+                if (branchData.dataPoints.length > 0) {
+                    layers.push(branchData);
+                }
+            });
+        }
+
+        return layers;
+    }
+
+    // Setup summary updater for a branch
+    function setupBranchSummaryUpdater(branchCard) {
+        const datapointsContainer = branchCard.querySelector('.branch-datapoints');
+
+        datapointsContainer.addEventListener('change', function(e) {
+            if (e.target.type === 'checkbox') {
+                updateBranchSummary(branchCard);
+            }
+        });
+    }
+
+    // Update branch summary
+    function updateBranchSummary(branchCard) {
+        const checkboxes = branchCard.querySelectorAll('.branch-datapoints input[type="checkbox"]:checked');
+        const summaryDiv = branchCard.querySelector('.branch-selected-summary');
+        const summaryList = branchCard.querySelector('.branch-selected-list');
+
+        if (checkboxes.length > 0) {
+            const names = Array.from(checkboxes).map(cb => cb.dataset.dpName);
+            summaryList.textContent = names.join(', ');
+            summaryDiv.style.display = 'block';
+        } else {
+            summaryList.textContent = 'None';
+            summaryDiv.style.display = 'none';
+        }
+    }
+
+    // Setup Layer 1 summary updater
+    function setupLayer1SummaryUpdater() {
+        const layer1Container = document.getElementById('layer1DataPoints');
+
+        if (layer1Container) {
+            layer1Container.addEventListener('change', function(e) {
+                if (e.target.type === 'checkbox') {
+                    updateLayer1Summary();
+                }
+            });
+        }
+    }
+
+    // Update Layer 1 summary
+    function updateLayer1Summary() {
+        const checkboxes = document.querySelectorAll('#layer1DataPoints input[type="checkbox"]:checked');
+        const summaryDiv = document.getElementById('layer1SelectedSummary');
+        const summaryList = document.querySelector('.layer1-selected-list');
+
+        if (checkboxes.length > 0) {
+            const names = Array.from(checkboxes).map(cb => cb.dataset.dpName);
+            summaryList.textContent = names.join(', ');
+            summaryDiv.style.display = 'block';
+        } else {
+            summaryList.textContent = 'None';
+            summaryDiv.style.display = 'none';
+        }
+    }
+
+    // Initialize Layer 1 summary updater
+    setupLayer1SummaryUpdater();
+
+    // Intercept form submission to add layered extraction data
+    const form = document.getElementById('updateQuestionForm');
+
+    if (!form) {
+        console.error('Form element not found!');
+    } else {
+        console.log('Form element found, attaching submit handler');
+    }
+
+    if (!hasLayeredExtractionCheckbox) {
+        console.error('hasLayeredExtractionCheckbox not found!');
+    } else {
+        console.log('hasLayeredExtractionCheckbox found:', hasLayeredExtractionCheckbox);
+    }
+
+    // Add this debugging section right after the form event listener code
+    console.log('=== FORM SUBMISSION HANDLER DEBUG ===');
+    console.log('Form element found:', !!form);
+    console.log('Form element:', form);
+    console.log('Form action:', form ? form.action : 'N/A');
+    console.log('Form method:', form ? form.method : 'N/A');
+    console.log('hasLayeredExtractionCheckbox found:', !!hasLayeredExtractionCheckbox);
+    console.log('=====================================');
+
+
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            console.log('=== FORM SUBMIT HANDLER CALLED ===');
+            console.log('hasLayeredExtraction checked:', hasLayeredExtractionCheckbox ? hasLayeredExtractionCheckbox.checked : 'CHECKBOX NOT FOUND');
+
+            if (hasLayeredExtractionCheckbox && hasLayeredExtractionCheckbox.checked) {
+                // PREVENT DEFAULT FIRST
+                e.preventDefault();
+                
+                console.log('Layered extraction is enabled, collecting data...');
+
+                // Validate and collect data
+                const layeredData = collectLayeredExtractionData();
+                console.log('Collected layered data:', JSON.stringify(layeredData, null, 2));
+
+                // Validate that Layer 1 exists
+                const layer1 = layeredData.filter(l => l.layerNumber === 1);
+                console.log('Layer 1 entries found:', layer1.length);
+
+                if (layer1.length !== 1) {
+                    const layer1Checkboxes = document.querySelectorAll('#layer1DataPoints input[type="checkbox"]');
+                    const layer1CheckedCheckboxes = document.querySelectorAll('#layer1DataPoints input[type="checkbox"]:checked');
+
+                    alert(`Layer 1 must have at least one data point assigned for layered extraction.\n\nDebug info:\n- Total checkboxes in Layer 1: ${layer1Checkboxes.length}\n- Checked checkboxes: ${layer1CheckedCheckboxes.length}\n- Layer 1 entries collected: ${layer1.length}\n\nPlease select at least one data point in Layer 1.`);
+                    return false;
+                }
+
+                // Validate that branches have conditions and data points
+                const layer2Branches = layeredData.filter(l => l.layerNumber === 2);
+                const layer3Branches = layeredData.filter(l => l.layerNumber === 3);
+                console.log('Layer 2 branches:', layer2Branches.length);
+                console.log('Layer 3 branches:', layer3Branches.length);
+
+                for (const branch of [...layer2Branches, ...layer3Branches]) {
+                    if (branch.layerConditions.length === 0) {
+                        alert(`Layer ${branch.layerNumber} branch "${branch.description}" requires at least one condition.`);
+                        return false;
+                    }
+                }
+
+                // Remove any existing hidden inputs
+                const existingInputs = form.querySelectorAll('input[name="extractionLayersData"]');
+                existingInputs.forEach(input => input.remove());
+
+                // Add layered extraction data as hidden input
+                const hiddenInput = document.createElement('input');
+                hiddenInput.type = 'hidden';
+                hiddenInput.name = 'extractionLayersData';
+                hiddenInput.value = JSON.stringify(layeredData);
+                form.appendChild(hiddenInput);
+                
+                console.log('Added hidden input with name:', hiddenInput.name);
+                console.log('Hidden input value length:', hiddenInput.value.length);
+                console.log('Hidden input first 200 chars:', hiddenInput.value.substring(0, 200));
+                
+                // NOW SUBMIT THE FORM
+                setTimeout(() => {
+                    console.log('Submitting form programmatically...');
+                    form.submit();
+                }, 100);
+                
+            } else {
+                console.log('Layered extraction is NOT enabled or checkbox not found - allowing normal submission');
+                // Let the form submit normally
+            }
+        });
+    }
+
+    // Log debugging info on page load
+    const lastError = localStorage.getItem('lastLayeredExtractionError');
+    const lastSuccess = localStorage.getItem('lastLayeredExtractionSuccess');
+    if (lastError) {
+        console.log('Last layered extraction error:', JSON.parse(lastError));
+    }
+    if (lastSuccess) {
+        console.log('Last layered extraction success:', JSON.parse(lastSuccess));
+    }
 });

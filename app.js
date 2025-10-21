@@ -17473,6 +17473,13 @@ app.post('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAd
 // PUT route for updating question (using POST with method override)
 app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   // console.log(req.body);
+  // Add this right at the start of the PUT route handler
+  console.log('=== DEBUGGING FORM SUBMISSION ===');
+  console.log('hasLayeredExtraction checkbox value:', req.body.hasLayeredExtraction);
+  console.log('extractionLayersData received:', !!req.body.extractionLayersData);
+  console.log('extractionLayersData length:', req.body.extractionLayersData ? req.body.extractionLayersData.length : 'N/A');
+  console.log('All form keys:', Object.keys(req.body));
+  console.log('===================================');
   
   const questionId = req.params.questionId;
   const newDisplayOrder = parseInt(req.body.displayOrder) || 0;
@@ -17517,7 +17524,7 @@ app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
   
   // Process dataPoints array
   updateData.dataPoints = [];
-  
+
   if (req.body.dataPoints && Array.isArray(req.body.dataPoints)) {
       for (let i = 0; i < req.body.dataPoints.length; i++) {
           const dp = req.body.dataPoints[i];
@@ -17533,7 +17540,102 @@ app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
           }
       }
   }
-  
+
+  // Process layered extraction with branches
+  updateData.hasLayeredExtraction = req.body.hasLayeredExtraction === 'on' || req.body.hasLayeredExtraction === 'true';
+
+  console.log('hasLayeredExtraction:', updateData.hasLayeredExtraction);
+  console.log('extractionLayersData received:', req.body.extractionLayersData ? 'YES' : 'NO');
+
+  if (updateData.hasLayeredExtraction && req.body.extractionLayersData) {
+      try {
+          const layersData = JSON.parse(req.body.extractionLayersData);
+
+          // Group by layer number to check branches
+          const layerGroups = {};
+          layersData.forEach(layer => {
+              if (!layerGroups[layer.layerNumber]) {
+                  layerGroups[layer.layerNumber] = [];
+              }
+              layerGroups[layer.layerNumber].push(layer);
+          });
+
+          // Validate Layer 1 exists and has only one branch
+          if (!layerGroups[1] || layerGroups[1].length !== 1) {
+              console.error('Layered extraction validation failed: Layer 1 must exist and have exactly one branch');
+              req.flash('error', 'Layer 1 must exist and have exactly one branch');
+              return res.redirect(`/admin/interview/questions/${questionId}`);
+          }
+
+          // Validate all branches and their conditions
+          for (const layer of layersData) {
+              // Layer 2 and 3 branches must have conditions
+              if (layer.layerNumber > 1 && (!layer.layerConditions || layer.layerConditions.length === 0)) {
+                  console.error(`Layered extraction validation failed: Layer ${layer.layerNumber} branch "${layer.description}" requires conditions`);
+                  req.flash('error', `Layer ${layer.layerNumber} branch "${layer.description || 'Unnamed'}" requires at least one condition`);
+                  return res.redirect(`/admin/interview/questions/${questionId}`);
+              }
+
+              // Validate that referenced data points exist in dataPoints collection
+              for (const dp of layer.dataPoints) {
+                  const dataPointDoc = await DataPoint.findOne({ name: dp.dataPointName });
+                  if (!dataPointDoc) {
+                      console.error(`Data point ${dp.dataPointName} not found in database`);
+                      req.flash('error', `Data point ${dp.dataPointName} not found`);
+                      return res.redirect(`/admin/interview/questions/${questionId}`);
+                  }
+              }
+
+              // Validate that condition data points exist
+              if (layer.layerConditions && layer.layerConditions.length > 0) {
+                  for (const condition of layer.layerConditions) {
+                      const dataPointDoc = await DataPoint.findOne({ name: condition.dependentDataPoint });
+                      if (!dataPointDoc) {
+                          console.error(`Condition data point ${condition.dependentDataPoint} not found in database`);
+                          req.flash('error', `Condition data point ${condition.dependentDataPoint} not found`);
+                          return res.redirect(`/admin/interview/questions/${questionId}`);
+                      }
+                  }
+              }
+
+              // Validate branchId exists
+              if (!layer.branchId) {
+                  console.error(`Layer ${layer.layerNumber} branch missing branchId`);
+                  req.flash('error', `Layer ${layer.layerNumber} branch is missing a branch ID`);
+                  return res.redirect(`/admin/interview/questions/${questionId}`);
+              }
+          }
+
+          // Check for duplicate branch IDs within same layer
+          for (const layerNum in layerGroups) {
+              const branches = layerGroups[layerNum];
+              const branchIds = branches.map(b => b.branchId);
+              const uniqueBranchIds = new Set(branchIds);
+
+              if (branchIds.length !== uniqueBranchIds.size) {
+                  console.error(`Layer ${layerNum} has duplicate branch IDs`);
+                  req.flash('error', `Layer ${layerNum} has duplicate branch identifiers`);
+                  return res.redirect(`/admin/interview/questions/${questionId}`);
+              }
+          }
+
+          updateData.extractionLayers = layersData;
+          console.log('Layered extraction data (with branches) processed successfully:', JSON.stringify(layersData, null, 2));
+      } catch (error) {
+          console.error('Error parsing layered extraction data:', error);
+          req.flash('error', 'Invalid layered extraction data format');
+          return res.redirect(`/admin/interview/questions/${questionId}`);
+      }
+  } else if (updateData.hasLayeredExtraction && !req.body.extractionLayersData) {
+      // If layered extraction is enabled but no data provided, return error
+      console.error('Layered extraction enabled but no extractionLayersData provided');
+      req.flash('error', 'Layered extraction is enabled but no layer configuration was provided. Please configure at least Layer 1 with data points.');
+      return res.redirect(`/admin/interview/questions/${questionId}`);
+  } else {
+      // Clear layered extraction data if disabled
+      updateData.extractionLayers = [];
+  }
+
   // Process display logic with new nested structure
   updateData.displayLogic = {
       operator: req.body.displayLogic?.operator || 'and',

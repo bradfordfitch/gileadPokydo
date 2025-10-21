@@ -12,7 +12,7 @@
         </div>
     </div>
 
-    <form action="/admin/interview/questions/<%= question._id %>?_method=PUT" method="POST">
+    <form action="/admin/interview/questions/<%= question._id %>?_method=PUT" method="POST" id="updateQuestionForm">
         
         <div class="row">
             <!-- Display Order and Phase -->
@@ -155,14 +155,15 @@
         <hr>
 
         <!-- Data Points Section -->
-        <div class="row">
-            <div class="col-12 mb-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h4>Data Points</h4>
-                    <button type="button" class="btn btn-success btn-sm" id="addDataPoint">
-                        <i class="bi bi-plus-circle"></i> Add Data Point
-                    </button>
-                </div>
+        <div id="regularDataPointsSection">
+            <div class="row">
+                <div class="col-12 mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h4>Data Points</h4>
+                        <button type="button" class="btn btn-success btn-sm" id="addDataPoint">
+                            <i class="bi bi-plus-circle"></i> Add Data Point
+                        </button>
+                    </div>
                 
                 <div id="dataPointsContainer">
                     <% if (question.dataPoints && question.dataPoints.length > 0) { %>
@@ -232,6 +233,125 @@
                             </div>
                         </div>
                     <% } %>
+                </div>
+            </div>
+        </div>
+        </div>
+        <!-- End Regular Data Points Section -->
+
+        <!-- Layered Extraction Toggle -->
+        <div class="mb-3">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="hasLayeredExtraction"
+                       name="hasLayeredExtraction" <%= question.hasLayeredExtraction ? 'checked' : '' %>>
+                <label class="form-check-label" for="hasLayeredExtraction">
+                    Use Layered Extraction
+                </label>
+                <small class="form-text text-muted d-block">
+                    Enable for complex questions that extract different data points based on user responses
+                </small>
+            </div>
+        </div>
+
+        <!-- Layered Extraction Configuration Section -->
+        <div id="layeredExtractionSection" style="display: <%= question.hasLayeredExtraction ? 'block' : 'none' %>;">
+            <!-- Hidden data container for CSP-compliant data passing -->
+            <div id="extractionLayersData" data-layers="<%- encodeURIComponent(JSON.stringify(question.extractionLayers || [])) %>" style="display:none;"></div>
+
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Layered Extraction Configuration</h5>
+                    <small class="text-muted">Configure conditional extraction layers based on previous responses</small>
+                </div>
+                <div class="card-body">
+                    <!-- Layer Tabs -->
+                    <ul class="nav nav-tabs" id="layerTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="layer1-tab" data-bs-toggle="tab"
+                                    data-bs-target="#layer1" type="button" role="tab">
+                                Layer 1
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="layer2-tab" data-bs-toggle="tab"
+                                    data-bs-target="#layer2" type="button" role="tab">
+                                Layer 2
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="layer3-tab" data-bs-toggle="tab"
+                                    data-bs-target="#layer3" type="button" role="tab">
+                                Layer 3
+                            </button>
+                        </li>
+                    </ul>
+
+                    <!-- Layer Tab Content -->
+                    <div class="tab-content border border-top-0 p-3" id="layerTabContent">
+                        <!-- Layer 1 - Single Path (No Branches) -->
+                        <div class="tab-pane fade show active" id="layer1" role="tabpanel">
+                            <div class="mt-3">
+                                <div class="mb-3">
+                                    <label for="layer1Description" class="form-label">Layer 1 Description</label>
+                                    <input type="text" class="form-control" id="layer1Description"
+                                           placeholder="e.g., Extract core calculation method">
+                                </div>
+
+                                <!-- Selected data points summary -->
+                                <div id="layer1SelectedSummary" class="mb-2 p-2 bg-light border rounded" style="display: none;">
+                                    <strong class="small">Selected:</strong>
+                                    <span class="layer1-selected-list small text-muted">None</span>
+                                </div>
+
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <label class="form-label mb-0">Data Points to Extract</label>
+                                        <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#layer1DataPointsCollapse">
+                                            <i class="bi bi-chevron-down"></i> Show/Hide
+                                        </button>
+                                    </div>
+                                    <div class="collapse show" id="layer1DataPointsCollapse">
+                                        <div id="layer1DataPoints" class="border rounded p-3 layer-datapoints" style="max-height: 300px; overflow-y: auto;">
+                                            <!-- Data point checkboxes will be populated by JavaScript -->
+                                        </div>
+                                    </div>
+                                </div>
+                                <small class="text-muted">Layer 1 always executes first and has no conditions</small>
+                            </div>
+                        </div>
+
+                        <!-- Layer 2 - Multiple Branches -->
+                        <div class="tab-pane fade" id="layer2" role="tabpanel">
+                            <div class="mt-3">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="mb-0">Layer 2 Branches</h6>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-branch="2">
+                                        <i class="bi bi-plus-circle"></i> Add Branch
+                                    </button>
+                                </div>
+                                <div id="layer2Branches" class="branches-container">
+                                    <!-- Dynamic branch containers will be added here -->
+                                    <p class="text-muted text-center py-4">No branches added yet. Click "Add Branch" to create conditional extraction paths.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Layer 3 - Multiple Branches -->
+                        <div class="tab-pane fade" id="layer3" role="tabpanel">
+                            <div class="mt-3">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 class="mb-0">Layer 3 Branches</h6>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-branch="3">
+                                        <i class="bi bi-plus-circle"></i> Add Branch
+                                    </button>
+                                </div>
+                                <div id="layer3Branches" class="branches-container">
+                                    <!-- Dynamic branch containers will be added here -->
+                                    <p class="text-muted text-center py-4">No branches added yet. Click "Add Branch" to create conditional extraction paths.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

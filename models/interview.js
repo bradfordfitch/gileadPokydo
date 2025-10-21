@@ -179,6 +179,32 @@ const questionSchema = new Schema({
             isRequired: { type: Boolean, default: false }
         }
     ],
+
+    hasLayeredExtraction: { type: Boolean, default: false },
+
+    extractionLayers: [{
+        layerNumber: { type: Number, required: true }, // 1, 2, 3
+        branchId: { type: String }, // "peak-branch", "segmentation-branch", etc.
+        description: { type: String }, // "Peak-specific data points"
+        
+        // Data points to extract in this layer
+        dataPoints: [{
+            dataPointName: { type: String },
+            isRequired: { type: Boolean, default: false }
+        }],
+        
+        // Conditions for when this layer should execute
+        layerConditions: [{
+            dependentDataPoint: { type: String }, // "showUpCalculationMethod"
+            conditionType: { type: String, enum: ['equals', 'doesNotEqual', 'contains'] },
+            conditionValue: { type: String }, // "peak"
+            sourceLayer: { type: Number } // Which layer this dependency comes from
+        }],
+        
+        // Logical operator for multiple conditions
+        conditionOperator: { type: String, enum: ['and', 'or'], default: 'and' }
+    }],
+
     specialtyPrompt: { type: String },
     whyWeAsk: { type: String },
     shortWhyWeAsk: { type: String },

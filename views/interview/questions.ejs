@@ -33,7 +33,61 @@
 
                             <p class="halfP"><%= question.questionText %></p>
 
-                            <% if (question.dataPoints && question.dataPoints.length > 0) { %>
+                            <% if (question.hasLayeredExtraction && question.extractionLayers && question.extractionLayers.length > 0) { %>
+                                <div class="mt-2">
+                                    <small class="text-muted d-flex align-items-center">
+                                        <i class="bi bi-diagram-3 me-1"></i> Layered Extraction:
+                                    </small>
+                                    <div class="mt-1">
+                                        <%
+                                            // Group extraction layers by layer number
+                                            const layersByNum = {};
+                                            question.extractionLayers.forEach(layer => {
+                                                if (!layersByNum[layer.layerNumber]) {
+                                                    layersByNum[layer.layerNumber] = [];
+                                                }
+                                                layersByNum[layer.layerNumber].push(layer);
+                                            });
+                                        %>
+
+                                        <% Object.keys(layersByNum).sort().forEach(function(layerNum, idx) { %>
+                                            <% const layers = layersByNum[layerNum]; %>
+                                            <div class="mb-2">
+                                                <span class="badge bg-info text-white me-1">Layer <%= layerNum %></span>
+
+                                                <% layers.forEach(function(layer, branchIdx) { %>
+                                                    <% if (layer.description) { %>
+                                                        <span class="badge bg-light text-dark me-1 mb-1">
+                                                            <%= layer.description %>
+                                                        </span>
+                                                    <% } %>
+
+                                                    <% if (layer.dataPoints && layer.dataPoints.length > 0) { %>
+                                                        <% layer.dataPoints.slice(0, 3).forEach(function(dp) { %>
+                                                            <span class="badge <%= dp.isRequired === true ? 'bg-dark' : 'bg-secondary' %> me-1 mb-1">
+                                                                <%= dp.dataPointName %>
+                                                            </span>
+                                                        <% }); %>
+                                                        <% if (layer.dataPoints.length > 3) { %>
+                                                            <span class="badge bg-light text-dark me-1 mb-1">+<%= layer.dataPoints.length - 3 %></span>
+                                                        <% } %>
+                                                    <% } %>
+
+                                                    <% if (layer.layerConditions && layer.layerConditions.length > 0) { %>
+                                                        <span class="badge bg-warning text-dark me-1 mb-1" title="<%= layer.layerConditions.map(c => c.dependentDataPoint + ' ' + c.conditionType + ' ' + c.conditionValue).join(', ') %>">
+                                                            <i class="bi bi-filter"></i> <%= layer.layerConditions.length %> condition<%= layer.layerConditions.length > 1 ? 's' : '' %>
+                                                        </span>
+                                                    <% } %>
+
+                                                    <% if (branchIdx < layers.length - 1) { %>
+                                                        <span class="text-muted small">|</span>
+                                                    <% } %>
+                                                <% }); %>
+                                            </div>
+                                        <% }); %>
+                                    </div>
+                                </div>
+                            <% } else if (question.dataPoints && question.dataPoints.length > 0) { %>
                                 <div class="mt-2">
                                     <small class="text-muted">Data Points:</small>
                                     <div class="mt-1">
