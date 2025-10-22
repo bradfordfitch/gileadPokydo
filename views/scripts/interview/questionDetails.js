@@ -378,16 +378,37 @@ document.addEventListener('DOMContentLoaded', function() {
         const options = layeredDataPointSelect.querySelectorAll('option');
         options.forEach(option => {
             if (option.value) {
-                // Parse the option text to get name and description
-                const text = option.textContent.trim();
-                const match = text.match(/^(.+?)\s*-\s*(.+)$/);
-                if (match) {
-                    allDataPoints.push({
-                        _id: option.value,
-                        name: match[1].trim(),
-                        description: match[2].trim()
-                    });
+                // Get the actual data point name from data attribute if available
+                // Otherwise parse the option text (accounting for HTML like <strong> tags)
+                let dpName = option.dataset.name;
+                let dpDescription = '';
+
+                if (!dpName) {
+                    // Parse the option text to get name and description
+                    // textContent strips HTML tags automatically
+                    const text = option.textContent.trim();
+                    const match = text.match(/^(.+?)\s*-\s*(.+)$/);
+                    if (match) {
+                        dpName = match[1].trim();
+                        dpDescription = match[2].trim();
+                    } else {
+                        // Fallback: use entire text as name
+                        dpName = text;
+                    }
+                } else {
+                    // If we have data-name, try to extract description from visible text
+                    const text = option.textContent.trim();
+                    const match = text.match(/^(.+?)\s*-\s*(.+)$/);
+                    if (match) {
+                        dpDescription = match[2].trim();
+                    }
                 }
+
+                allDataPoints.push({
+                    _id: option.value,
+                    name: dpName,
+                    description: dpDescription
+                });
             }
         });
     }
@@ -584,7 +605,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     <input type="text" class="form-control branch-description"
                            placeholder="Branch description (e.g., Peak Method, Manual Method)"
                            value="${branchData.description || ''}" style="max-width: 60%;">
-                    <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-success branch-unconditional-badge" style="display: none;">Always Executes</span>
                         <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
                             <i class="bi bi-chevron-down"></i>
                         </button>
@@ -699,6 +721,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Update summary immediately with loaded data
         updateBranchSummary(branchCard);
+
+        // Update unconditional badge based on whether branch has conditions
+        updateBranchConditionalBadge(branchCard);
     }
 
     // Event delegation for "Add Branch" buttons
@@ -730,6 +755,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const button = e.target.closest('.remove-branch-condition');
             const conditionDiv = button.closest('.condition-row');
             const conditionsContainer = button.closest('.branch-conditions');
+            const branchCard = button.closest('.layer-branch');
 
             conditionDiv.remove();
 
@@ -738,6 +764,9 @@ document.addEventListener('DOMContentLoaded', function() {
             if (remainingConditions.length === 0) {
                 conditionsContainer.innerHTML = '<p class="text-muted small">No conditions added yet</p>';
             }
+
+            // Update unconditional badge
+            updateBranchConditionalBadge(branchCard);
         }
     });
 
@@ -764,7 +793,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <input type="text" class="form-control branch-description"
                            placeholder="Branch description (e.g., Peak Method, Manual Method)" style="max-width: 60%;">
-                    <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-success branch-unconditional-badge" style="display: none;">Always Executes</span>
                         <button type="button" class="btn btn-sm btn-link" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
                             <i class="bi bi-chevron-down"></i>
                         </button>
@@ -808,6 +838,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Add event listener to update summary when checkboxes change
         setupBranchSummaryUpdater(branchCard);
+
+        // Update unconditional badge (new branches have no conditions, so badge should show)
+        updateBranchConditionalBadge(branchCard);
     }
 
     // Remove a branch
@@ -873,6 +906,9 @@ document.addEventListener('DOMContentLoaded', function() {
         `;
 
         conditionsContainer.appendChild(conditionDiv);
+
+        // Update unconditional badge (should hide now that a condition was added)
+        updateBranchConditionalBadge(branchCard);
     }
 
     // Populate data points for a branch
@@ -1072,6 +1108,25 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    // Update unconditional branch badge visibility
+    function updateBranchConditionalBadge(branchCard) {
+        const conditionsContainer = branchCard.querySelector('.branch-conditions');
+        const conditionRows = conditionsContainer.querySelectorAll('.condition-row');
+        const badge = branchCard.querySelector('.branch-unconditional-badge');
+
+        if (!badge) {
+            console.warn('Branch unconditional badge not found in branch card');
+            return;
+        }
+
+        // Show badge if there are no conditions, hide if there are conditions
+        if (conditionRows.length === 0) {
+            badge.style.display = 'inline-block';
+        } else {
+            badge.style.display = 'none';
+        }
+    }
+
     // Setup Layer 1 summary updater
     function setupLayer1SummaryUpdater() {
         const layer1Container = document.getElementById('layer1DataPoints');
@@ -1156,18 +1211,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     return false;
                 }
 
-                // Validate that branches have conditions and data points
+                // Log branch counts for debugging
                 const layer2Branches = layeredData.filter(l => l.layerNumber === 2);
                 const layer3Branches = layeredData.filter(l => l.layerNumber === 3);
                 console.log('Layer 2 branches:', layer2Branches.length);
                 console.log('Layer 3 branches:', layer3Branches.length);
 
-                for (const branch of [...layer2Branches, ...layer3Branches]) {
-                    if (branch.layerConditions.length === 0) {
-                        alert(`Layer ${branch.layerNumber} branch "${branch.description}" requires at least one condition.`);
-                        return false;
-                    }
-                }
+                // Note: Branches can be unconditional (no conditions required)
+                // Unconditional branches always execute and are useful for breaking up extraction for accuracy
 
                 // Remove any existing hidden inputs
                 const existingInputs = form.querySelectorAll('input[name="extractionLayersData"]');

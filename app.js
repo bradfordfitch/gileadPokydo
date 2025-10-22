@@ -17567,14 +17567,10 @@ app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
               return res.redirect(`/admin/interview/questions/${questionId}`);
           }
 
-          // Validate all branches and their conditions
+          // Validate all branches and their data points
           for (const layer of layersData) {
-              // Layer 2 and 3 branches must have conditions
-              if (layer.layerNumber > 1 && (!layer.layerConditions || layer.layerConditions.length === 0)) {
-                  console.error(`Layered extraction validation failed: Layer ${layer.layerNumber} branch "${layer.description}" requires conditions`);
-                  req.flash('error', `Layer ${layer.layerNumber} branch "${layer.description || 'Unnamed'}" requires at least one condition`);
-                  return res.redirect(`/admin/interview/questions/${questionId}`);
-              }
+              // Note: Branches can be unconditional (no conditions required)
+              // Unconditional branches always execute and are useful for breaking up extraction for accuracy
 
               // Validate that referenced data points exist in dataPoints collection
               for (const dp of layer.dataPoints) {
@@ -18205,21 +18201,45 @@ app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, is
   res.json({ text: deciphered });
 }));
 
+// app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+//   console.log("Hit extraction")
+
+//   const chat = await Interview.findById(req.params.chatId);
+
+//   if (!chat) {
+//     return res.status(404).send('Chat not found');
+//   }
+
+//   const userResponse = req.body.message;
+//   const extracted = await interview.extract(userResponse, chat);
+
+//   console.log("Extraction result: ", extracted);
+
+//   res.json({ text: extracted });
+// }));
+
 app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-  console.log("Hit extraction")
+    console.log("Hit extraction");
 
-  const chat = await Interview.findById(req.params.chatId);
+    const chat = await Interview.findById(req.params.chatId);
+    if (!chat) {
+        return res.status(404).send('Chat not found');
+    }
 
-  if (!chat) {
-    return res.status(404).send('Chat not found');
-  }
+    const userResponse = req.body.message;
+    let extracted;
 
-  const userResponse = req.body.message;
-  const extracted = await interview.extract(userResponse, chat);
+    // Check if current question uses layered extraction
+    if (chat.currentQuestion && chat.currentQuestion.hasLayeredExtraction) {
+        console.log("Using layered extraction");
+        extracted = await interview.extractLayered(userResponse, chat);
+    } else {
+        console.log("Using standard extraction");
+        extracted = await interview.extract(userResponse, chat);
+    }
 
-  console.log("Extraction result: ", extracted);
-
-  res.json({ text: extracted });
+    console.log("Extraction result:", extracted);
+    res.json({ text: extracted });
 }));
 
 // RETRY DATA EXTRACTION - Attempt to fix malformed data points

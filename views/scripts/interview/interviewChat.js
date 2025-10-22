@@ -335,6 +335,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 const extraction = await extract(message);
                 observations = extraction.observations || [];
                 const extractionResult = await processExtraction(extraction);
+
+                if (extraction.isLayered) {
+                    console.log("Processed layered extraction with", extraction.dataPoints.length, "data points");
+                }
+
                 nextQuestion = extractionResult.nextQuestion || 'No next question identified.';
                 passedDataPoints = extractionResult.passedDataPoints || [];
                 summarizeQuestion = extractionResult.shouldWeSummarizeQuestion || false;

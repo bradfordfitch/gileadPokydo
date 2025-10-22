@@ -318,7 +318,179 @@ function retrieveRelatedQuestion(questionId, questionsAsked) {
     };
 }
 
-async function extract(userResponse, chat) {
+// async function extract(userResponse, chat) {
+//     try {
+//         const { currentQuestion } = chat;
+
+//         const relatedQuestions = currentQuestion.relatedQuestions?.map(questionId => 
+//             retrieveRelatedQuestion(questionId, chat.questionsAsked)
+//         ) || [];
+
+//         const relatedQuestionsContext = relatedQuestions.length > 0 
+//             ? `
+//             RELATED QUESTIONS CONTEXT:
+//             The following questions are related to data points in the current question and may provide additional context:
+
+//             ${relatedQuestions.map((rq, index) => `
+//             **Related Question ${index + 1}:** ${rq.questionText}
+//             **User Responses:**
+//             ${rq.userResponses.map(response => `- "${response}"`).join('\n')}
+//             `).join('\n')}
+
+//             When extracting data points, consider this related context but prioritize information from the current response. If there are conflicts between the current response and related question responses, favor the more specific or recent information unless the related question was the "primary" question for that data point.
+//             `
+//             : '';
+
+//         const observations = retrieveLastTenObservations(chat);
+        
+//         // Build past responses string
+//         const pastResponses =
+//         currentQuestion.responses && currentQuestion.responses.length > 0
+//             ? `Past Responses: ${currentQuestion.responses.map(r => r.responseText).join('; ')}`
+//             : '';
+
+//         const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
+
+//         // Helper function to format data points
+//         const formatDataPoint = (dp, showCurrentValue = false) => {
+//             let dpString = `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}`;
+
+//             if (dp.enum && dp.enum.length > 0) {
+//                 dpString += `, Options: ${dp.enum.join(', ')}`;
+//             }
+
+//             if (dp.min !== undefined || dp.max !== undefined) {
+//                 if (dp.min !== undefined && dp.max !== undefined) {
+//                     dpString += `, Range: ${dp.min}-${dp.max}`;
+//                 } else if (dp.min !== undefined) {
+//                     dpString += `, Min: ${dp.min} or more`;
+//                 } else {
+//                     dpString += `, Max: ${dp.max}`;
+//                 }
+//             }
+
+//             dpString += ')';
+
+//             // Show current value for already-answered data points
+//             if (showCurrentValue && dp.value !== undefined) {
+//                 const valueDisplay = typeof dp.value === 'object'
+//                     ? JSON.stringify(dp.value)
+//                     : dp.value;
+//                 dpString += `\n  Current Value: ${valueDisplay}`;
+//                 if (dp.confidence !== undefined) {
+//                     dpString += ` (Confidence: ${dp.confidence})`;
+//                 }
+//             }
+
+//             if (dp.extractionInstructions && dp.extractionInstructions.trim()) {
+//                 dpString += `\n  Special Extraction Instructions: ${dp.extractionInstructions}`;
+//             }
+
+//             return dpString;
+//         };
+
+//         // Separate answered and unanswered data points
+//         const requiredDPs_Unanswered = (requiredDataPoints || [])
+//             .filter(dp => !dp.isAnswered)
+//             .map(dp => formatDataPoint(dp, false))
+//             .join('\n');
+
+//         const requiredDPs_Answered = (requiredDataPoints || [])
+//             .filter(dp => dp.isAnswered)
+//             .map(dp => formatDataPoint(dp, true))
+//             .join('\n');
+
+//         const optionalDPs_Unanswered = (optionalDataPoints || [])
+//             .filter(dp => !dp.isAnswered)
+//             .map(dp => formatDataPoint(dp, false))
+//             .join('\n');
+
+//         const optionalDPs_Answered = (optionalDataPoints || [])
+//             .filter(dp => dp.isAnswered)
+//             .map(dp => formatDataPoint(dp, true))
+//             .join('\n');
+
+//         // Specialty prompt (optional)
+//         const specialtyPrompt = currentQuestion.specialtyPrompt
+//         ? `\nSPECIAL EXTRACTION GUIDANCE:\n${currentQuestion.specialtyPrompt}\n`
+//         : '';
+
+//         // Now replace placeholders in the template
+//         let prompt = prompts['interview-dataPointExtraction']
+//         .replace('${questionText}', currentQuestion.questionText || '')
+//         .replace('${pastResponses}', pastResponses)
+//         .replace('${userResponse}', userResponse || '')
+//         .replace('${requiredDataPoints_Unanswered}', requiredDPs_Unanswered || 'None')
+//         .replace('${requiredDataPoints_Answered}', requiredDPs_Answered || 'None')
+//         .replace('${optionalDataPoints_Unanswered}', optionalDPs_Unanswered || 'None')
+//         .replace('${optionalDataPoints_Answered}', optionalDPs_Answered || 'None')
+//         .replace('${specialtyPrompt}', specialtyPrompt)
+//         .replace('${observations}', observations)
+//         .replace('${relatedQuestionsContext}', relatedQuestionsContext);
+
+//         console.log("=== EXTRACTION PROMPT ===");
+//         console.log(prompt);
+//         console.log("=========================");
+
+//         const responseFormat = {
+//             type: "json_schema",
+//             json_schema: {
+//                 name: "data_point_extraction",
+//                 strict: true,
+//                 schema: {
+//                     type: "object",
+//                     properties: {
+//                         dataPoints: {
+//                             type: "array",
+//                             description: "Array of extracted data points from the user's response.",
+//                             items: {
+//                                 type: "object",
+//                                 properties: {
+//                                     key: {
+//                                         type: "string",
+//                                         description: "The name of the data point being extracted."
+//                                     },
+//                                     value: {
+//                                         type: "string",
+//                                         description: "The extracted value as a string."
+//                                     },
+//                                     confidence: {
+//                                         type: "number",
+//                                         description: "Confidence score between 0 and 1."
+//                                     }
+//                                 },
+//                                 required: ["key", "value", "confidence"],
+//                                 additionalProperties: false
+//                             }
+//                         },
+//                         observations: {
+//                             type: "array",
+//                             description: "Contextual information that is relevant but not a direct data point answer.",
+//                             items: {
+//                                 type: "string"
+//                             }
+//                         }
+//                     },
+//                     required: ["dataPoints", "observations"],
+//                     additionalProperties: false
+//                 }
+//             }
+//         };
+
+//         const response = await openAIController.makeCompletion(
+//             [{role: "system", content: prompt}],
+//             responseFormat,
+//             "gpt-4.1-2025-04-14"
+//         );
+
+//         return JSON.parse(response);
+//     } catch (error) {
+//         console.error("Error in extract:", error);
+//         throw error;
+//     }
+// }
+
+async function extract(userResponse, chat, targetDataPoints = null, layerContext = '') {
     try {
         const { currentQuestion } = chat;
 
@@ -349,9 +521,28 @@ async function extract(userResponse, chat) {
             ? `Past Responses: ${currentQuestion.responses.map(r => r.responseText).join('; ')}`
             : '';
 
-        const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
+        // Use targetDataPoints if provided, otherwise get all question data points
+        let requiredDataPoints, optionalDataPoints;
+        if (targetDataPoints) {
+            // For layered extraction - determine if this is Layer 1 or Layer 2+
+            // We can pass this info or check if we have previous layer results
+            if (layerContext && layerContext.includes('CONTEXT FROM PREVIOUS EXTRACTION LAYERS')) {
+                // This is Layer 2+ - treat as optional
+                requiredDataPoints = [];
+                optionalDataPoints = targetDataPoints;
+            } else {
+                // This is Layer 1 - treat as required
+                requiredDataPoints = targetDataPoints;
+                optionalDataPoints = [];
+            }
+        } else {
+            // Standard extraction - use normal required/optional split
+            const result = retrieveQuestionDataPoints(currentQuestion, chat);
+            requiredDataPoints = result.requiredDataPoints;
+            optionalDataPoints = result.optionalDataPoints;
+        }
 
-        // Helper function to format data points
+        // Helper function to format data points (unchanged)
         const formatDataPoint = (dp, showCurrentValue = false) => {
             let dpString = `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}`;
 
@@ -371,7 +562,6 @@ async function extract(userResponse, chat) {
 
             dpString += ')';
 
-            // Show current value for already-answered data points
             if (showCurrentValue && dp.value !== undefined) {
                 const valueDisplay = typeof dp.value === 'object'
                     ? JSON.stringify(dp.value)
@@ -389,7 +579,7 @@ async function extract(userResponse, chat) {
             return dpString;
         };
 
-        // Separate answered and unanswered data points
+        // Format data points as before
         const requiredDPs_Unanswered = (requiredDataPoints || [])
             .filter(dp => !dp.isAnswered)
             .map(dp => formatDataPoint(dp, false))
@@ -410,12 +600,16 @@ async function extract(userResponse, chat) {
             .map(dp => formatDataPoint(dp, true))
             .join('\n');
 
-        // Specialty prompt (optional)
-        const specialtyPrompt = currentQuestion.specialtyPrompt
-        ? `\nSPECIAL EXTRACTION GUIDANCE:\n${currentQuestion.specialtyPrompt}\n`
-        : '';
+        // Build specialty prompt - include layer context if provided
+        let specialtyPrompt = currentQuestion.specialtyPrompt
+            ? `\nSPECIAL EXTRACTION GUIDANCE:\n${currentQuestion.specialtyPrompt}\n`
+            : '';
+        
+        if (layerContext) {
+            specialtyPrompt += `\nLAYER CONTEXT:\n${layerContext}\n`;
+        }
 
-        // Now replace placeholders in the template
+        // Now replace placeholders in the template (unchanged)
         let prompt = prompts['interview-dataPointExtraction']
         .replace('${questionText}', currentQuestion.questionText || '')
         .replace('${pastResponses}', pastResponses)
@@ -432,6 +626,7 @@ async function extract(userResponse, chat) {
         console.log(prompt);
         console.log("=========================");
 
+        // Response format unchanged
         const responseFormat = {
             type: "json_schema",
             json_schema: {
@@ -488,6 +683,161 @@ async function extract(userResponse, chat) {
         console.error("Error in extract:", error);
         throw error;
     }
+}
+
+async function extractLayered(userResponse, chat) {
+    try {
+        const { currentQuestion } = chat;
+        
+        console.log("Starting layered extraction...");
+        
+        // Get and sort extraction layers
+        const sortedLayers = currentQuestion.extractionLayers
+            .sort((a, b) => a.layerNumber - b.layerNumber);
+
+        // Group layers by layer number
+        const layerGroups = {};
+        sortedLayers.forEach(layer => {
+            if (!layerGroups[layer.layerNumber]) {
+                layerGroups[layer.layerNumber] = [];
+            }
+            layerGroups[layer.layerNumber].push(layer);
+        });
+
+        const allResults = {
+            dataPoints: [],
+            observations: [],
+            layerResults: {}
+        };
+
+        // Execute layers sequentially
+        const maxLayerNumber = Math.max(...Object.keys(layerGroups).map(Number));
+        
+        for (let layerNum = 1; layerNum <= maxLayerNumber; layerNum++) {
+            console.log(`Processing layer ${layerNum}...`);
+            
+            const layerBranches = layerGroups[layerNum] || [];
+            
+            for (const branch of layerBranches) {
+                if (shouldExecuteBranch(branch, allResults.layerResults)) {
+                    console.log(`Executing branch: ${branch.branchId} (Layer ${layerNum})`);
+                    
+                    // Get data points for this branch
+                    const branchDataPointNames = branch.dataPoints.map(dp => dp.dataPointName);
+                    
+                    // Filter out data points already extracted in previous layers
+                    const alreadyExtractedKeys = Object.keys(allResults.layerResults);
+                    const newDataPointNames = branchDataPointNames.filter(name => 
+                        !alreadyExtractedKeys.includes(name)
+                    );
+                    
+                    const branchDataPoints = chat.dataPoints.filter(dp => 
+                        newDataPointNames.includes(dp.name)
+                    );
+                    
+                    // Skip if no new data points to extract
+                    if (branchDataPoints.length === 0) {
+                        console.log(`Branch ${branch.branchId}: No new data points to extract - skipping`);
+                        continue;
+                    }
+                    
+                    // Build context from previous layer results
+                    let layerContext = '';
+                    if (Object.keys(allResults.layerResults).length > 0) {
+                        const knownDataPoints = Object.entries(allResults.layerResults)
+                            .map(([key, value]) => `- ${key}: ${value}`)
+                            .join('\n');
+                        
+                        layerContext = `
+CONTEXT FROM PREVIOUS EXTRACTION LAYERS:
+${knownDataPoints}
+
+Focus on extracting the data points for this specific branch: ${branch.description}
+`;
+                    }
+                    
+                    // Extract data points for this branch
+                    const branchResult = await extract(
+                        userResponse, 
+                        chat, 
+                        branchDataPoints, 
+                        layerContext
+                    );
+
+                    // Filter out any data points that we already have (additional safety)
+                    const newDataPoints = branchResult.dataPoints.filter(dp => 
+                        !allResults.layerResults.hasOwnProperty(dp.key)
+                    );
+
+                    // Store only the new results
+                    allResults.dataPoints.push(...newDataPoints); // Changed this line
+                    allResults.observations.push(...branchResult.observations);
+
+                    // Update layer results for condition checking
+                    newDataPoints.forEach(dp => { // Changed this line too
+                        allResults.layerResults[dp.key] = dp.value;
+                    });
+
+                    console.log(`Layer ${layerNum} branch ${branch.branchId}: extracted ${newDataPoints.length} new data points`);
+                } else {
+                    console.log(`Skipping branch: ${branch.branchId} (conditions not met)`);
+                }
+            }
+        }
+
+        console.log("Layered extraction complete");
+        return {
+            dataPoints: allResults.dataPoints,
+            observations: allResults.observations,
+            isLayered: true
+        };
+
+    } catch (error) {
+        console.error("Error in extractLayered:", error);
+        throw error;
+    }
+}
+
+// Check if a branch should execute based on its conditions
+function shouldExecuteBranch(branch, previousResults) {
+    // Layer 1 always executes (no conditions)
+    if (branch.layerNumber === 1) {
+        return true;
+    }
+
+    // Check branch conditions
+    if (!branch.layerConditions || branch.layerConditions.length === 0) {
+        console.log(`Layer ${branch.layerNumber} branch ${branch.branchId} is unconditional - always executing`);
+        return true; // Unconditional branches always execute
+    }
+
+    // Evaluate each condition
+    const conditionResults = branch.layerConditions.map(condition => {
+        const actualValue = previousResults[condition.dependentDataPoint];
+        
+        console.log(`Evaluating condition: ${condition.dependentDataPoint} ${condition.conditionType} ${condition.conditionValue}`);
+        console.log(`Actual value: ${actualValue}`);
+        
+        switch (condition.conditionType) {
+            case 'equals':
+                return actualValue === condition.conditionValue;
+            case 'doesNotEqual':
+                return actualValue !== condition.conditionValue;
+            case 'contains':
+                return actualValue && actualValue.toString().includes(condition.conditionValue);
+            default:
+                console.warn(`Unknown condition type: ${condition.conditionType}`);
+                return false;
+        }
+    });
+
+    // Apply condition operator (AND/OR)
+    const result = branch.conditionOperator === 'or'
+        ? conditionResults.some(result => result)
+        : conditionResults.every(result => result);
+        
+    console.log(`Branch ${branch.branchId} condition result: ${result}`);
+    return result;
 }
 
 async function retryDataExtraction(userResponse, failedDataPoints, currentQuestion, chat) {
@@ -3161,5 +3511,6 @@ module.exports = {
     questionCalculation,
     processSpecialInput,
     deleteInterview,
-    determineNextQuestion
+    determineNextQuestion,
+    extractLayered
 };

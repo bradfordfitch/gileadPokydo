@@ -185,7 +185,8 @@
                                         <select class="form-select" name="dataPoints[<%= index %>][dataPoint]" required>
                                             <option value="">-- Select Data Point --</option>
                                             <% allDataPoints.forEach(function(dataPoint) { %>
-                                                <option value="<%= dataPoint._id %>" 
+                                                <option value="<%= dataPoint._id %>"
+                                                        data-name="<%= dataPoint.name %>"
                                                         <%= dp.dataPointName === dataPoint.name ? 'selected' : '' %>>
                                                     <strong><%= dataPoint.name %></strong> - <%= dataPoint.description.substring(0, 50) %><%= dataPoint.description.length > 50 ? '...' : ''  %>
                                                 </option>
@@ -219,7 +220,8 @@
                                     <select class="form-select" name="dataPoints[0][dataPoint]" required>
                                         <option value="">-- Select Data Point --</option>
                                         <% allDataPoints.forEach(function(dataPoint) { %>
-                                            <option value="<%= dataPoint._id %>">
+                                            <option value="<%= dataPoint._id %>"
+                                                    data-name="<%= dataPoint.name %>">
                                                 <strong><%= dataPoint.name %></strong> - <%= dataPoint.description.substring(0, 50) %><%= dataPoint.description.length > 50 ? '...' : ''  %>
                                             </option>
                                         <% }); %>
