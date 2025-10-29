@@ -1,18 +1,20 @@
 document.addEventListener('DOMContentLoaded', function() {
     let enumValueIndex = 0;
     const enumSection = document.getElementById('enumSection');
+    const booleanSection = document.getElementById('booleanSection');
     const enumValuesContainer = document.getElementById('enumValuesContainer');
     const addEnumValueButton = document.getElementById('addEnumValue');
     const dataTypeSelect = document.getElementById('dataType');
-    
+
     // Initialize index based on existing enum values
     const existingEnumRows = enumValuesContainer.querySelectorAll('.enum-value-row');
     if (existingEnumRows.length > 0) {
         enumValueIndex = existingEnumRows.length;
     }
-    
-    // Handle data type change to show/hide enum section
+
+    // Handle data type change to show/hide enum and boolean sections
     dataTypeSelect.addEventListener('change', function() {
+        // Handle enum section
         if (this.value === 'enum') {
             enumSection.style.display = 'block';
             // Enable required validation for enum inputs
@@ -20,7 +22,7 @@ document.addEventListener('DOMContentLoaded', function() {
             enumInputs.forEach(input => {
                 input.required = true;
             });
-            
+
             // If no enum values exist, add one
             if (enumValuesContainer.querySelectorAll('.enum-value-row').length === 0) {
                 const newRow = createEnumValueRow(0);
@@ -35,6 +37,13 @@ document.addEventListener('DOMContentLoaded', function() {
             enumInputs.forEach(input => {
                 input.required = false;
             });
+        }
+
+        // Handle boolean section
+        if (this.value === 'boolean') {
+            booleanSection.style.display = 'block';
+        } else {
+            booleanSection.style.display = 'none';
         }
     });
     

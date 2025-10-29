@@ -294,6 +294,9 @@ const invalidRouteLimiter = rateLimit({
 
   keyGenerator: (req) => {
     const clientIP = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+    if (clientIP && clientIP.includes(',')) {
+      clientIP = clientIP.split(',')[0].trim();
+    }
     console.log(`Rate Limit Key for IP: ${clientIP}`);
     return clientIP; // Confirms the key is correct
   },
@@ -17773,7 +17776,8 @@ app.put('/admin/interview/dataPoints/:dataPointId', isLoggedIn, deviceUtils.chec
       extractionInstructions: req.body.extractionInstructions,
       dataType: req.body.dataType,
       hasPostCalculation: req.body.hasPostCalculation === 'true',
-      postCalculationId: req.body.postCalculationId || ''
+      postCalculationId: req.body.postCalculationId || '',
+      mustBeTrueToContinue: req.body.mustBeTrueToContinue === 'true'
   };
   
   // Handle numeric fields properly (including zero values)
@@ -17809,8 +17813,9 @@ app.post('/admin/interview/dataPoints', isLoggedIn, deviceUtils.checkDevice, isA
       name: req.body.name,
       cleanName: req.body.cleanName,
       description: req.body.description,
-      extractionInstructions: req.body.extractionInstructions, 
-      dataType: req.body.dataType
+      extractionInstructions: req.body.extractionInstructions,
+      dataType: req.body.dataType,
+      mustBeTrueToContinue: req.body.mustBeTrueToContinue === 'true'
   };
   
   // Handle numeric fields properly (including zero values)
@@ -18346,6 +18351,8 @@ app.post("/poky/chats/:chatId/determineNextQuestion", isLoggedIn, deviceUtils.ch
   }
 
   const nextQuestion = await interview.determineNextQuestion(chat)
+
+  await chat.save();
 
   res.json({ nextQuestion });
 }));

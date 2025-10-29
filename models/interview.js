@@ -128,6 +128,7 @@ const dataPointSchema = new Schema({
     value: { type: Schema.Types.Mixed }, // Mixed type to allow for different data types
     confidence: { type: Number },
     minConfidence: { type: Number },
+    mustBeTrueToContinue: { type: Boolean, default: false },
 
     min: { type: Number },
     max: { type: Number },
@@ -240,6 +241,7 @@ const questionSchema = new Schema({
 
     hasRag: { type: Boolean, default: false },
     ragValue: { type: String, default: "" },
+    ragTwoValue: { type: String, default: "" },
 
     hasPreCalculation: { type: Boolean, default: false },
     preCalculationId: { type: String, default: "" },

@@ -299,8 +299,8 @@ function retrieveLastTenObservations(chat) {
 }
 
 function retrieveRelatedQuestion(questionId, questionsAsked) {
-    const question = questionsAsked.find(q => q._id === questionId);
-    
+    const question = questionsAsked.find(q => q._id.toString() === questionId);
+
     if (!question) {
         return {
             questionText: 'Unknown Question',
@@ -518,7 +518,7 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
         // Build past responses string
         const pastResponses =
         currentQuestion.responses && currentQuestion.responses.length > 0
-            ? `Past Responses: ${currentQuestion.responses.map(r => r.responseText).join('; ')}`
+            ? currentQuestion.responses.map(r => r.message).join('; ')
             : '';
 
         // Use targetDataPoints if provided, otherwise get all question data points
@@ -622,9 +622,14 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
         .replace('${observations}', observations)
         .replace('${relatedQuestionsContext}', relatedQuestionsContext);
 
+        console.log("===============================================");
+        console.log("===============================================");
+        console.log("===============================================");
         console.log("=== EXTRACTION PROMPT ===");
         console.log(prompt);
-        console.log("=========================");
+        console.log("===============================================");
+        console.log("===============================================");
+        console.log("===============================================");
 
         // Response format unchanged
         const responseFormat = {
@@ -777,6 +782,8 @@ Focus on extracting the data points for this specific branch: ${branch.descripti
                     newDataPoints.forEach(dp => { // Changed this line too
                         allResults.layerResults[dp.key] = dp.value;
                     });
+
+                    console.log("New Data Points from this branch:", newDataPoints);
 
                     console.log(`Layer ${layerNum} branch ${branch.branchId}: extracted ${newDataPoints.length} new data points`);
                 } else {
@@ -1042,7 +1049,7 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
                 key: rawDP.key,
                 value: rawDP.value,
                 confidence: rawDP.confidence,
-                description: dataPointDef.description,
+                description: "...",
                 reason: `No matching data point definition found for key: ${rawDP.key}`
             });
             continue;
@@ -1085,10 +1092,21 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
             dataPointDef.value = finalValue;
             dataPointDef.confidence = rawDP.confidence;
             
-            // Set isAnswered if confidence meets threshold
+            // Set isAnswered if confidence meets threshold AND mustBeTrueToContinue gate (if applicable)
             const minConfidenceThreshold = dataPointDef.minConfidence || 0;
             if (rawDP.confidence >= minConfidenceThreshold) {
-                dataPointDef.isAnswered = true;
+                // Additional check for mustBeTrueToContinue gate
+                if (dataPointDef.mustBeTrueToContinue === true) {
+                    // For gate-check data points, value must be true to continue
+                    if (finalValue === true) {
+                        dataPointDef.isAnswered = true;
+                    } else {
+                        dataPointDef.isAnswered = false;
+                        console.log(`${rawDP.key} is confidently ${finalValue}, but must be true to continue`);
+                    }
+                } else {
+                    dataPointDef.isAnswered = true;
+                }
             } else {
                 dataPointDef.isAnswered = false;
                 console.log(`${rawDP.key} didn't hit ${minConfidenceThreshold} threshold`);
@@ -1101,7 +1119,8 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
                 description: dataPointDef.description,
                 isAnswered: dataPointDef.isAnswered,
                 hasPostCalculation: dataPointDef.hasPostCalculation || false,
-                postCalculationId: dataPointDef.postCalculationId || null
+                postCalculationId: dataPointDef.postCalculationId || null,
+                mustBeTrueToContinue: dataPointDef.mustBeTrueToContinue || false
             });
         } else {
             results.failed.push({
@@ -1654,14 +1673,16 @@ function isQuestionAnswered(requiredDataPoints, passedResults) {
 }
 
 // Helper function to categorize data points for follow-up prompts
-function categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, failedResults) {
+function categorizeDataPointsForFollowUp(requiredDataPoints, allDataPoints, passedResults, failedResults) {
     const categories = {
         completelyMissing: [],
         lowConfidence: [],
         validationFailed: [],
+        gateCheckFailed: [],
         confident: []
     };
 
+    // First, categorize required data points based on their status
     requiredDataPoints.forEach(dp => {
         const name = dp.name;
         const passed = passedResults.find(r => r.key === name);
@@ -1676,25 +1697,44 @@ function categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, fail
                 enum: dp.enum,
                 min: dp.min,
                 max: dp.max,
+                extractionInstructions: dp.extractionInstructions || "",
                 attemptedValue: failed.value,
                 reason: failed.reason
             });
         } else if (passed && !passed.isAnswered) {
-            // Data was extracted, passed validation, but confidence too low
-            categories.lowConfidence.push({
-                name: dp.name,
-                description: dp.description,
-                dataType: dp.dataType,
-                enum: dp.enum,
-                min: dp.min,
-                max: dp.max,
-                extractedValue: passed.value,
-                confidence: passed.confidence
-            });
+            // Check if this is a mustBeTrueToContinue gate-check failure
+            if (dp.mustBeTrueToContinue === true && passed.value === false) {
+                categories.gateCheckFailed.push({
+                    name: dp.name,
+                    description: dp.description,
+                    dataType: dp.dataType,
+                    enum: dp.enum,
+                    extractionInstructions: dp.extractionInstructions || "",
+                    extractedValue: passed.value,
+                    confidence: passed.confidence
+                });
+            } else {
+                // Data was extracted, passed validation, but confidence too low
+                categories.lowConfidence.push({
+                    name: dp.name,
+                    description: dp.description,
+                    dataType: dp.dataType,
+                    enum: dp.enum,
+                    min: dp.min,
+                    max: dp.max,
+                    extractionInstructions: dp.extractionInstructions || "",
+                    extractedValue: passed.value,
+                    confidence: passed.confidence
+                });
+            }
         } else if (passed && passed.isAnswered) {
             // Data was successfully extracted and meets confidence threshold
             categories.confident.push({
                 name: dp.name,
+                description: dp.description,
+                dataType: dp.dataType,
+                enum: dp.enum,
+                extractionInstructions: dp.extractionInstructions || "",
                 extractedValue: passed.value,
                 confidence: passed.confidence
             });
@@ -1706,7 +1746,31 @@ function categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, fail
                 dataType: dp.dataType,
                 enum: dp.enum,
                 min: dp.min,
-                max: dp.max
+                max: dp.max,
+                extractionInstructions: dp.extractionInstructions || ""
+            });
+        }
+    });
+
+    // Second, add any optional data points that were successfully captured to "confident"
+    // This provides additional context for follow-up questions
+    const optionalDataPoints = allDataPoints.filter(dp =>
+        !requiredDataPoints.some(reqDp => reqDp.name === dp.name)
+    );
+
+    optionalDataPoints.forEach(dp => {
+        const passed = passedResults.find(r => r.key === dp.name);
+
+        // Only add to confident if it passed and was answered
+        if (passed && passed.isAnswered) {
+            categories.confident.push({
+                name: dp.name,
+                description: dp.description,
+                dataType: dp.dataType,
+                enum: dp.enum,
+                extractionInstructions: dp.extractionInstructions || "",
+                extractedValue: passed.value,
+                confidence: passed.confidence
             });
         }
     });
@@ -1714,47 +1778,77 @@ function categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, fail
     return categories;
 }
 
-async function generateFollowUpQuestion(currentQuestion, userResponse, requiredDataPoints, passedResults, failedResults) {
+async function generateFollowUpQuestion(currentQuestion, userResponse, requiredDataPoints, allDataPoints, passedResults, failedResults, ragChanged = false, newRagValue = null) {
     try {
         // Categorize data points for clearer prompting
-        const categories = categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, failedResults);
+        // Use allDataPoints for categorization to include optional data points that may have context
+        const categories = categorizeDataPointsForFollowUp(requiredDataPoints, allDataPoints, passedResults, failedResults);
 
         // Prepare sections for the prompt
         const confidentDataPoints = categories.confident.length > 0
-            ? categories.confident.map(dp => `- ${dp.name}: ${dp.extractedValue} ✓`).join('\n')
+            ? categories.confident.map(dp =>
+                `- ${dp.name}: ${dp.extractedValue} ✓${
+                    dp.extractionInstructions ? `\n  Context: ${dp.extractionInstructions}` : ''
+                }${
+                    dp.enum ? `\n  Valid Options: ${dp.enum.join(', ')}` : ''
+                }`
+            ).join('\n')
             : "None yet";
 
         const lowConfidenceDataPoints = categories.lowConfidence.length > 0
-            ? categories.lowConfidence.map(dp => 
-                `- ${dp.name} (${dp.description}): ${dp.extractedValue} (Insufficient confidence: ${Math.round(dp.confidence * 100)}% - needs clarification)`
+            ? categories.lowConfidence.map(dp =>
+                `- ${dp.name} (${dp.description}): ${dp.extractedValue} (Insufficient confidence: ${Math.round(dp.confidence * 100)}% - needs clarification)${
+                    dp.extractionInstructions ? `\n  Extraction Guidance: ${dp.extractionInstructions}` : ''
+                }`
             ).join('\n')
             : "";
 
         const validationFailedDataPoints = categories.validationFailed.length > 0
-            ? categories.validationFailed.map(dp => 
-                `- ${dp.name} (${dp.description}): "${dp.attemptedValue}" (${dp.reason})`
+            ? categories.validationFailed.map(dp =>
+                `- ${dp.name} (${dp.description}): "${dp.attemptedValue}" (${dp.reason})${
+                    dp.extractionInstructions ? `\n  Extraction Guidance: ${dp.extractionInstructions}` : ''
+                }`
             ).join('\n')
             : "";
 
         const completelyMissingDataPoints = categories.completelyMissing.length > 0
-            ? categories.completelyMissing.map(dp => 
+            ? categories.completelyMissing.map(dp =>
                 `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}${
                     dp.enum ? `, Options: ${dp.enum.join(', ')}` : ''
                 }${
                     dp.min !== undefined || dp.max !== undefined
                         ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
                         : ''
-                })`
+                })${
+                    dp.extractionInstructions ? `\n  Extraction Guidance: ${dp.extractionInstructions}` : ''
+                }`
+            ).join('\n')
+            : "";
+
+        const gateCheckFailedDataPoints = categories.gateCheckFailed.length > 0
+            ? categories.gateCheckFailed.map(dp =>
+                `- ${dp.name} (${dp.description}): User indicated this is NOT confirmed, but confirmation is required to proceed.${
+                    dp.enum ? ` Valid options: ${dp.enum.join(', ')}` : ''
+                }${
+                    dp.extractionInstructions ? `\n  Extraction Guidance: ${dp.extractionInstructions}` : ''
+                }`
             ).join('\n')
             : "";
 
         // Build the needs attention section (what the follow-up should focus on)
         let needsAttentionSections = [];
+        if (gateCheckFailedDataPoints) needsAttentionSections.push(`GATE-CHECK NOT PASSED (Empathetic approach needed):\n${gateCheckFailedDataPoints}`);
         if (lowConfidenceDataPoints) needsAttentionSections.push(`NEEDS CLARIFICATION:\n${lowConfidenceDataPoints}`);
         if (validationFailedDataPoints) needsAttentionSections.push(`VALIDATION ERRORS:\n${validationFailedDataPoints}`);
         if (completelyMissingDataPoints) needsAttentionSections.push(`COMPLETELY MISSING:\n${completelyMissingDataPoints}`);
 
         const needsAttention = needsAttentionSections.join('\n\n');
+
+        // Prepare RAG change context
+        let ragChangeContext = "No";
+        if (ragChanged && currentQuestion.hasRag && newRagValue) {
+            ragChangeContext = `Yes - the AI's best guess has been updated to "${newRagValue}" based on the user's latest response. You should re-ask the original question with this new value.`;
+        }
 
         let prompt = prompts['interview-followUpQuestion']
             .replace('${originalQuestion}', currentQuestion.questionText || '')
@@ -1762,11 +1856,12 @@ async function generateFollowUpQuestion(currentQuestion, userResponse, requiredD
             .replace('${helpIfUserIsStuck}', currentQuestion.helpIfUserIsStuck || '')
             .replace('${userResponse}', userResponse || '')
             .replace('${confidentDataPoints}', confidentDataPoints)
-            .replace('${needsAttention}', needsAttention);
+            .replace('${needsAttention}', needsAttention)
+            .replace('${ragChanged}', ragChangeContext);
 
-        // console.log("=== FOLLOW-UP QUESTION PROMPT ===");
-        // console.log(prompt);
-        // console.log("=================================");
+        console.log("=== FOLLOW-UP QUESTION PROMPT ===");
+        console.log(prompt);
+        console.log("=================================");
 
         console.time('Follow-up Question Generation');
         
@@ -2068,6 +2163,10 @@ async function processExtraction(extraction, chatId) {
         }
     }
 
+    // Track if RAG value changed during calculations (for prescriptive follow-ups)
+    const ragValueBeforeCalculations = currentQuestion.ragValue;
+    let ragChangedDuringCalculations = false;
+
     if (results.passed.length > 0) {
         console.log(`Total of ${results.passed.length} passed data points to integrate into chat`);
         // console.log(results.passed.map(dp => `- ${dp.key}: ${dp.hasPostCalculation}`).join('\n'));
@@ -2078,6 +2177,12 @@ async function processExtraction(extraction, chatId) {
             // Process post-calculations for each relevant data point
             for (let dp of postCalculationDataPoints) {
                 await questionCalculation(dp.postCalculationId, chat);
+            }
+
+            // Check if RAG value changed after calculations
+            if (currentQuestion.hasRag && currentQuestion.ragValue !== ragValueBeforeCalculations) {
+                ragChangedDuringCalculations = true;
+                console.log(`RAG value changed during calculations: "${ragValueBeforeCalculations}" → "${currentQuestion.ragValue}"`);
             }
         }
     }
@@ -2124,18 +2229,24 @@ async function processExtraction(extraction, chatId) {
         // Not all required data points answered - generate follow-up
         console.log("Not all required data points answered. Generating follow-up question...");
         isFollowUp = true;
-        
+
         // Get the user's response from the current question
         const userResponse = currentQuestion.responses && currentQuestion.responses.length > 0
             ? currentQuestion.responses[currentQuestion.responses.length - 1].message
             : '';
-            
+
+        // Combine required and optional data points for context
+        const allDataPoints = [...requiredDataPoints, ...optionalDataPoints];
+
         const followUpQuestionText = await generateFollowUpQuestion(
             currentQuestion,
             userResponse,
             requiredDataPoints,
+            allDataPoints,
             results.passed,
-            results.failed
+            results.failed,
+            ragChangedDuringCalculations,
+            currentQuestion.ragValue
         );
         
         nextQuestion = {
@@ -2397,9 +2508,11 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
 
         console.time('Layer 4 - Response Assembly (Streaming)');
 
-        console.log("=== RESPONSE ASSEMBLY PROMPT ===");
-        console.log(prompt);
-        console.log("===============================");
+        // console.log("=== RESPONSE ASSEMBLY PROMPT ===");
+        // console.log(prompt);
+        console.log("===============================================");
+        console.log("===============================================");
+        console.log("===============================================");
         
         // Call with streaming = true
         const stream = await openAIController.makeCompletion(
@@ -3251,38 +3364,64 @@ async function extractHybridPolicyDataPoints(chat) {
 }
 
 function setRag(question, ragValue, ragValueTwo = null) {
-    // Replace all instances of ${rag}, ${rag1}, or ${ragOne} with ragValue
-    if (question.questionText) {
-        question.questionText = question.questionText
-            .replace(/\$\{rag\}/g, ragValue)
-            .replace(/\$\{rag1\}/g, ragValue)
-            .replace(/\$\{ragOne\}/g, ragValue);
-    }
-
-    if (question.shortQuestionText) {
-        question.shortQuestionText = question.shortQuestionText
-            .replace(/\$\{rag\}/g, ragValue)
-            .replace(/\$\{rag1\}/g, ragValue)
-            .replace(/\$\{ragOne\}/g, ragValue);
-    }
-
-    if (ragValueTwo) {
-        console.log(`Replacing second RAG placeholder with value: ${ragValueTwo}`);
-        
-        // Replace all instances of ${ragTwo}, ${rag2}, or ${ragTwoValue} with ragValueTwo
+    // Handle first RAG value
+    if (question.ragValue) {
+        // RAG value already exists - replace old value with new value
+        if (question.questionText) {
+            question.questionText = question.questionText.replace(question.ragValue, ragValue);
+        }
+        if (question.shortQuestionText) {
+            question.shortQuestionText = question.shortQuestionText.replace(question.ragValue, ragValue);
+        }
+    } else {
+        // First time setting RAG - replace placeholders
         if (question.questionText) {
             question.questionText = question.questionText
-                .replace(/\$\{ragTwo\}/g, ragValueTwo)
-                .replace(/\$\{rag2\}/g, ragValueTwo)
-                .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+                .replace(/\$\{rag\}/g, ragValue)
+                .replace(/\$\{rag1\}/g, ragValue)
+                .replace(/\$\{ragOne\}/g, ragValue);
         }
-
         if (question.shortQuestionText) {
             question.shortQuestionText = question.shortQuestionText
-                .replace(/\$\{ragTwo\}/g, ragValueTwo)
-                .replace(/\$\{rag2\}/g, ragValueTwo)
-                .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+                .replace(/\$\{rag\}/g, ragValue)
+                .replace(/\$\{rag1\}/g, ragValue)
+                .replace(/\$\{ragOne\}/g, ragValue);
         }
+    }
+
+    // Update the stored value
+    question.ragValue = ragValue;
+
+    // Handle second RAG value
+    if (ragValueTwo) {
+        console.log(`Replacing second RAG placeholder with value: ${ragValueTwo}`);
+
+        if (question.ragTwoValue) {
+            // RAG two value already exists - replace old value with new value
+            if (question.questionText) {
+                question.questionText = question.questionText.replace(question.ragTwoValue, ragValueTwo);
+            }
+            if (question.shortQuestionText) {
+                question.shortQuestionText = question.shortQuestionText.replace(question.ragTwoValue, ragValueTwo);
+            }
+        } else {
+            // First time setting RAG two - replace placeholders
+            if (question.questionText) {
+                question.questionText = question.questionText
+                    .replace(/\$\{ragTwo\}/g, ragValueTwo)
+                    .replace(/\$\{rag2\}/g, ragValueTwo)
+                    .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+            }
+            if (question.shortQuestionText) {
+                question.shortQuestionText = question.shortQuestionText
+                    .replace(/\$\{ragTwo\}/g, ragValueTwo)
+                    .replace(/\$\{rag2\}/g, ragValueTwo)
+                    .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+            }
+        }
+
+        // Update the stored value
+        question.ragTwoValue = ragValueTwo;
     } else {
         console.log("No second RAG value provided, skipping second placeholder replacement.");
     }
@@ -3310,17 +3449,28 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                 console.log("Top Industry Candidate:", topIndustryCandidate);
             }
 
-            const industryConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === '6892340561c187f269804f4d');
+            const industryConfirmationQuestionId = '6892340561c187f269804f4d';
+
+            // Check potentialQuestions first
+            let industryConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === industryConfirmationQuestionId);
+
+            // If not found, check currentQuestion
+            if (!industryConfirmationQuestion && chat.currentQuestion && chat.currentQuestion._id.toString() === industryConfirmationQuestionId) {
+                industryConfirmationQuestion = chat.currentQuestion;
+            }
+
+            // If still not found, check questionsAsked
+            if (!industryConfirmationQuestion) {
+                industryConfirmationQuestion = chat.questionsAsked.find(q => q._id.toString() === industryConfirmationQuestionId);
+            }
 
             if (industryConfirmationQuestion) {
                 console.log(`Setting industry confirmation question ragValue to ${topIndustryCandidate}`);
-                industryConfirmationQuestion.ragValue = topIndustryCandidate;
-
                 setRag(industryConfirmationQuestion, topIndustryCandidate);
             } else {
-                console.warn("Industry confirmation question not found in potentialQuestions");
+                console.warn("Industry confirmation question not found in potentialQuestions, currentQuestion, or questionsAsked");
             }
-            
+
             return topIndustryCandidate;
         
         case 'setIndustry':
@@ -3357,11 +3507,23 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                 console.log("Top Work Style Candidate:", topWorkStyleCandidate);
             }
 
-            const workStyleConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === '6892340661c187f269804f55');
+            const workStyleConfirmationQuestionId = '6892340661c187f269804f55';
+
+            // Check potentialQuestions first
+            let workStyleConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === workStyleConfirmationQuestionId);
+
+            // If not found, check currentQuestion
+            if (!workStyleConfirmationQuestion && chat.currentQuestion && chat.currentQuestion._id.toString() === workStyleConfirmationQuestionId) {
+                workStyleConfirmationQuestion = chat.currentQuestion;
+            }
+
+            // If still not found, check questionsAsked
+            if (!workStyleConfirmationQuestion) {
+                workStyleConfirmationQuestion = chat.questionsAsked.find(q => q._id.toString() === workStyleConfirmationQuestionId);
+            }
 
             if (workStyleConfirmationQuestion) {
                 console.log(`Setting work style confirmation question ragValue to ${topWorkStyleCandidate}`);
-                workStyleConfirmationQuestion.ragValue = topWorkStyleCandidate;
 
                 const workStyleObject = await WorkStyle.findOne({ name: topWorkStyleCandidate });
 
@@ -3371,7 +3533,7 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
 
                 setRag(workStyleConfirmationQuestion, topWorkStyleCandidate, description);
             } else {
-                console.warn("Work style confirmation question not found in potentialQuestions");
+                console.warn("Work style confirmation question not found in potentialQuestions, currentQuestion, or questionsAsked");
             }
 
             return topWorkStyleCandidate;
@@ -3486,6 +3648,57 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             if (planningShowUpDP) {
                 nextQuestion.specialtyPrompt = nextQuestion.specialtyPrompt.replace('${planningShowUpRate}', planningShowUpDP.value.toString());
             }
+            break;
+        case 'confirmSpecialtySpaces':
+            console.log("Confirming specialty spaces...");
+            const specialtySpacesDP = chat.dataPoints.find(dp => dp.name === 'specialtySpaces');
+
+            if (specialtySpacesDP && specialtySpacesDP.value) {
+                console.log("Found specialty spaces data point:", specialtySpacesDP.value);
+                // Parse the JSON string to get the array of specialty spaces
+                const specialtySpaces = specialtySpacesDP.value;
+
+                if (nextQuestion) {
+                    console.log("Next Question:", nextQuestion.questionText);
+                    // Format the specialty spaces for display
+                    let formattedSpaces = '';
+
+                    if (specialtySpaces && specialtySpaces.length > 0) {
+                        formattedSpaces = specialtySpaces.map(space => {
+                            console.log("Processing specialty space:", space);
+                            let spaceInfo = `${space.name} (${space.size} sq ft)`;
+
+                            // Add quantity or allocation info
+                            if (space.qty) {
+                                spaceInfo += ` - Quantity: ${space.qty}`;
+                            } else if (space.allocation) {
+                                const { x, y, allocationUnit, round } = space.allocation;
+                                spaceInfo += ` - Allocation: ${x} per ${y} ${allocationUnit}`;
+                                if (round) {
+                                    spaceInfo += ` (Round ${round})`;
+                                }
+                            }
+
+                            // Add specific departments if present
+                            if (space.specificDepartments && space.specificDepartments.length > 0) {
+                                spaceInfo += ` - Departments: ${space.specificDepartments.join(', ')}`;
+                            }
+
+                            return spaceInfo;
+                        }).join('\n');
+                    } else {
+                        formattedSpaces = 'No specialty spaces identified';
+                    }
+
+                    console.log(`Setting specialty spaces confirmation question with:\n${formattedSpaces}`);
+                    setRag(nextQuestion, formattedSpaces);
+                } else {
+                    console.log("Specialty spaces confirmation question not found in potentialQuestions");
+                }
+            } else {
+                console.log("No specialty spaces data point found");
+            }
+
             break;
         default:
             console.warn(`Unknown post calculation: ${calculationId}`);

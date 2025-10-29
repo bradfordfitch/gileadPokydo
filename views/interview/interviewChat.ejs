@@ -57,7 +57,8 @@
             <label for="jumpToQuestion" class="form-label">Jump to Question</label>
             <select class="form-select" id="jumpToQuestion" name="questionId" required>
               <% allQuestions.forEach(function(question) { %>
-                <option value="<%= question._id %>"><%= question.displayOrder %>: <%= question.questionText %></option>
+                <% const truncatedText = question.questionText.length > 50 ? question.questionText.substring(0, 50) + '...' : question.questionText %>
+                <option value="<%= question._id %>"><%= question.displayOrder %>: <%= truncatedText %></option>
               <% }) %>
             </select>
           </div>
