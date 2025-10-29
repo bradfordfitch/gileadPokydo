@@ -70,16 +70,36 @@
                         <i class="bi bi-plus-circle"></i> Add Value
                     </button>
                 </div>
-                
+
                 <div id="enumValuesContainer">
                     <div class="enum-value-row mb-2" data-index="0">
                         <div class="input-group">
-                            <input type="text" class="form-control" 
-                                   name="enumValues[0]" 
+                            <input type="text" class="form-control"
+                                   name="enumValues[0]"
                                    placeholder="Enter enum value">
                             <button type="button" class="btn btn-outline-danger remove-enum-value" style="display: none;">
                                 <i class="bi bi-dash-circle"></i>
                             </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Must Be True Section (Only for Boolean data types) -->
+        <div class="row" id="booleanSection" style="display: none;">
+            <div class="col-12 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="mustBeTrueToContinue"
+                                   name="mustBeTrueToContinue" value="true">
+                            <label class="form-check-label" for="mustBeTrueToContinue">
+                                <strong>Must Be True To Continue</strong>
+                            </label>
+                            <div class="form-text">
+                                Check this for "gate check" data points where the question can only be satisfied if the boolean value is true (not just answered).
+                            </div>
                         </div>
                     </div>
                 </div>

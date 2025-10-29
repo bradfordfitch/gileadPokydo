@@ -527,3 +527,8 @@ main.sidebar-hidden .sidebar-toggle {
     background-color: white !important;
     color: #333 !important;
 }
+
+/* Slow down the spinner-grow animation */
+#aispinner {
+    animation-duration: 2.5s !important;
+}

@@ -299,8 +299,8 @@ function retrieveLastTenObservations(chat) {
 }
 
 function retrieveRelatedQuestion(questionId, questionsAsked) {
-    const question = questionsAsked.find(q => q._id === questionId);
-    
+    const question = questionsAsked.find(q => q._id.toString() === questionId);
+
     if (!question) {
         return {
             questionText: 'Unknown Question',
@@ -318,7 +318,179 @@ function retrieveRelatedQuestion(questionId, questionsAsked) {
     };
 }
 
-async function extract(userResponse, chat) {
+// async function extract(userResponse, chat) {
+//     try {
+//         const { currentQuestion } = chat;
+
+//         const relatedQuestions = currentQuestion.relatedQuestions?.map(questionId => 
+//             retrieveRelatedQuestion(questionId, chat.questionsAsked)
+//         ) || [];
+
+//         const relatedQuestionsContext = relatedQuestions.length > 0 
+//             ? `
+//             RELATED QUESTIONS CONTEXT:
+//             The following questions are related to data points in the current question and may provide additional context:
+
+//             ${relatedQuestions.map((rq, index) => `
+//             **Related Question ${index + 1}:** ${rq.questionText}
+//             **User Responses:**
+//             ${rq.userResponses.map(response => `- "${response}"`).join('\n')}
+//             `).join('\n')}
+
+//             When extracting data points, consider this related context but prioritize information from the current response. If there are conflicts between the current response and related question responses, favor the more specific or recent information unless the related question was the "primary" question for that data point.
+//             `
+//             : '';
+
+//         const observations = retrieveLastTenObservations(chat);
+        
+//         // Build past responses string
+//         const pastResponses =
+//         currentQuestion.responses && currentQuestion.responses.length > 0
+//             ? `Past Responses: ${currentQuestion.responses.map(r => r.responseText).join('; ')}`
+//             : '';
+
+//         const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
+
+//         // Helper function to format data points
+//         const formatDataPoint = (dp, showCurrentValue = false) => {
+//             let dpString = `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}`;
+
+//             if (dp.enum && dp.enum.length > 0) {
+//                 dpString += `, Options: ${dp.enum.join(', ')}`;
+//             }
+
+//             if (dp.min !== undefined || dp.max !== undefined) {
+//                 if (dp.min !== undefined && dp.max !== undefined) {
+//                     dpString += `, Range: ${dp.min}-${dp.max}`;
+//                 } else if (dp.min !== undefined) {
+//                     dpString += `, Min: ${dp.min} or more`;
+//                 } else {
+//                     dpString += `, Max: ${dp.max}`;
+//                 }
+//             }
+
+//             dpString += ')';
+
+//             // Show current value for already-answered data points
+//             if (showCurrentValue && dp.value !== undefined) {
+//                 const valueDisplay = typeof dp.value === 'object'
+//                     ? JSON.stringify(dp.value)
+//                     : dp.value;
+//                 dpString += `\n  Current Value: ${valueDisplay}`;
+//                 if (dp.confidence !== undefined) {
+//                     dpString += ` (Confidence: ${dp.confidence})`;
+//                 }
+//             }
+
+//             if (dp.extractionInstructions && dp.extractionInstructions.trim()) {
+//                 dpString += `\n  Special Extraction Instructions: ${dp.extractionInstructions}`;
+//             }
+
+//             return dpString;
+//         };
+
+//         // Separate answered and unanswered data points
+//         const requiredDPs_Unanswered = (requiredDataPoints || [])
+//             .filter(dp => !dp.isAnswered)
+//             .map(dp => formatDataPoint(dp, false))
+//             .join('\n');
+
+//         const requiredDPs_Answered = (requiredDataPoints || [])
+//             .filter(dp => dp.isAnswered)
+//             .map(dp => formatDataPoint(dp, true))
+//             .join('\n');
+
+//         const optionalDPs_Unanswered = (optionalDataPoints || [])
+//             .filter(dp => !dp.isAnswered)
+//             .map(dp => formatDataPoint(dp, false))
+//             .join('\n');
+
+//         const optionalDPs_Answered = (optionalDataPoints || [])
+//             .filter(dp => dp.isAnswered)
+//             .map(dp => formatDataPoint(dp, true))
+//             .join('\n');
+
+//         // Specialty prompt (optional)
+//         const specialtyPrompt = currentQuestion.specialtyPrompt
+//         ? `\nSPECIAL EXTRACTION GUIDANCE:\n${currentQuestion.specialtyPrompt}\n`
+//         : '';
+
+//         // Now replace placeholders in the template
+//         let prompt = prompts['interview-dataPointExtraction']
+//         .replace('${questionText}', currentQuestion.questionText || '')
+//         .replace('${pastResponses}', pastResponses)
+//         .replace('${userResponse}', userResponse || '')
+//         .replace('${requiredDataPoints_Unanswered}', requiredDPs_Unanswered || 'None')
+//         .replace('${requiredDataPoints_Answered}', requiredDPs_Answered || 'None')
+//         .replace('${optionalDataPoints_Unanswered}', optionalDPs_Unanswered || 'None')
+//         .replace('${optionalDataPoints_Answered}', optionalDPs_Answered || 'None')
+//         .replace('${specialtyPrompt}', specialtyPrompt)
+//         .replace('${observations}', observations)
+//         .replace('${relatedQuestionsContext}', relatedQuestionsContext);
+
+//         console.log("=== EXTRACTION PROMPT ===");
+//         console.log(prompt);
+//         console.log("=========================");
+
+//         const responseFormat = {
+//             type: "json_schema",
+//             json_schema: {
+//                 name: "data_point_extraction",
+//                 strict: true,
+//                 schema: {
+//                     type: "object",
+//                     properties: {
+//                         dataPoints: {
+//                             type: "array",
+//                             description: "Array of extracted data points from the user's response.",
+//                             items: {
+//                                 type: "object",
+//                                 properties: {
+//                                     key: {
+//                                         type: "string",
+//                                         description: "The name of the data point being extracted."
+//                                     },
+//                                     value: {
+//                                         type: "string",
+//                                         description: "The extracted value as a string."
+//                                     },
+//                                     confidence: {
+//                                         type: "number",
+//                                         description: "Confidence score between 0 and 1."
+//                                     }
+//                                 },
+//                                 required: ["key", "value", "confidence"],
+//                                 additionalProperties: false
+//                             }
+//                         },
+//                         observations: {
+//                             type: "array",
+//                             description: "Contextual information that is relevant but not a direct data point answer.",
+//                             items: {
+//                                 type: "string"
+//                             }
+//                         }
+//                     },
+//                     required: ["dataPoints", "observations"],
+//                     additionalProperties: false
+//                 }
+//             }
+//         };
+
+//         const response = await openAIController.makeCompletion(
+//             [{role: "system", content: prompt}],
+//             responseFormat,
+//             "gpt-4.1-2025-04-14"
+//         );
+
+//         return JSON.parse(response);
+//     } catch (error) {
+//         console.error("Error in extract:", error);
+//         throw error;
+//     }
+// }
+
+async function extract(userResponse, chat, targetDataPoints = null, layerContext = '') {
     try {
         const { currentQuestion } = chat;
 
@@ -346,12 +518,31 @@ async function extract(userResponse, chat) {
         // Build past responses string
         const pastResponses =
         currentQuestion.responses && currentQuestion.responses.length > 0
-            ? `Past Responses: ${currentQuestion.responses.map(r => r.responseText).join('; ')}`
+            ? currentQuestion.responses.map(r => r.message).join('; ')
             : '';
 
-        const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
+        // Use targetDataPoints if provided, otherwise get all question data points
+        let requiredDataPoints, optionalDataPoints;
+        if (targetDataPoints) {
+            // For layered extraction - determine if this is Layer 1 or Layer 2+
+            // We can pass this info or check if we have previous layer results
+            if (layerContext && layerContext.includes('CONTEXT FROM PREVIOUS EXTRACTION LAYERS')) {
+                // This is Layer 2+ - treat as optional
+                requiredDataPoints = [];
+                optionalDataPoints = targetDataPoints;
+            } else {
+                // This is Layer 1 - treat as required
+                requiredDataPoints = targetDataPoints;
+                optionalDataPoints = [];
+            }
+        } else {
+            // Standard extraction - use normal required/optional split
+            const result = retrieveQuestionDataPoints(currentQuestion, chat);
+            requiredDataPoints = result.requiredDataPoints;
+            optionalDataPoints = result.optionalDataPoints;
+        }
 
-        // Helper function to format data points
+        // Helper function to format data points (unchanged)
         const formatDataPoint = (dp, showCurrentValue = false) => {
             let dpString = `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}`;
 
@@ -371,7 +562,6 @@ async function extract(userResponse, chat) {
 
             dpString += ')';
 
-            // Show current value for already-answered data points
             if (showCurrentValue && dp.value !== undefined) {
                 const valueDisplay = typeof dp.value === 'object'
                     ? JSON.stringify(dp.value)
@@ -389,7 +579,7 @@ async function extract(userResponse, chat) {
             return dpString;
         };
 
-        // Separate answered and unanswered data points
+        // Format data points as before
         const requiredDPs_Unanswered = (requiredDataPoints || [])
             .filter(dp => !dp.isAnswered)
             .map(dp => formatDataPoint(dp, false))
@@ -410,12 +600,16 @@ async function extract(userResponse, chat) {
             .map(dp => formatDataPoint(dp, true))
             .join('\n');
 
-        // Specialty prompt (optional)
-        const specialtyPrompt = currentQuestion.specialtyPrompt
-        ? `\nSPECIAL EXTRACTION GUIDANCE:\n${currentQuestion.specialtyPrompt}\n`
-        : '';
+        // Build specialty prompt - include layer context if provided
+        let specialtyPrompt = currentQuestion.specialtyPrompt
+            ? `\nSPECIAL EXTRACTION GUIDANCE:\n${currentQuestion.specialtyPrompt}\n`
+            : '';
+        
+        if (layerContext) {
+            specialtyPrompt += `\nLAYER CONTEXT:\n${layerContext}\n`;
+        }
 
-        // Now replace placeholders in the template
+        // Now replace placeholders in the template (unchanged)
         let prompt = prompts['interview-dataPointExtraction']
         .replace('${questionText}', currentQuestion.questionText || '')
         .replace('${pastResponses}', pastResponses)
@@ -428,10 +622,16 @@ async function extract(userResponse, chat) {
         .replace('${observations}', observations)
         .replace('${relatedQuestionsContext}', relatedQuestionsContext);
 
+        console.log("===============================================");
+        console.log("===============================================");
+        console.log("===============================================");
         console.log("=== EXTRACTION PROMPT ===");
         console.log(prompt);
-        console.log("=========================");
+        console.log("===============================================");
+        console.log("===============================================");
+        console.log("===============================================");
 
+        // Response format unchanged
         const responseFormat = {
             type: "json_schema",
             json_schema: {
@@ -488,6 +688,163 @@ async function extract(userResponse, chat) {
         console.error("Error in extract:", error);
         throw error;
     }
+}
+
+async function extractLayered(userResponse, chat) {
+    try {
+        const { currentQuestion } = chat;
+        
+        console.log("Starting layered extraction...");
+        
+        // Get and sort extraction layers
+        const sortedLayers = currentQuestion.extractionLayers
+            .sort((a, b) => a.layerNumber - b.layerNumber);
+
+        // Group layers by layer number
+        const layerGroups = {};
+        sortedLayers.forEach(layer => {
+            if (!layerGroups[layer.layerNumber]) {
+                layerGroups[layer.layerNumber] = [];
+            }
+            layerGroups[layer.layerNumber].push(layer);
+        });
+
+        const allResults = {
+            dataPoints: [],
+            observations: [],
+            layerResults: {}
+        };
+
+        // Execute layers sequentially
+        const maxLayerNumber = Math.max(...Object.keys(layerGroups).map(Number));
+        
+        for (let layerNum = 1; layerNum <= maxLayerNumber; layerNum++) {
+            console.log(`Processing layer ${layerNum}...`);
+            
+            const layerBranches = layerGroups[layerNum] || [];
+            
+            for (const branch of layerBranches) {
+                if (shouldExecuteBranch(branch, allResults.layerResults)) {
+                    console.log(`Executing branch: ${branch.branchId} (Layer ${layerNum})`);
+                    
+                    // Get data points for this branch
+                    const branchDataPointNames = branch.dataPoints.map(dp => dp.dataPointName);
+                    
+                    // Filter out data points already extracted in previous layers
+                    const alreadyExtractedKeys = Object.keys(allResults.layerResults);
+                    const newDataPointNames = branchDataPointNames.filter(name => 
+                        !alreadyExtractedKeys.includes(name)
+                    );
+                    
+                    const branchDataPoints = chat.dataPoints.filter(dp => 
+                        newDataPointNames.includes(dp.name)
+                    );
+                    
+                    // Skip if no new data points to extract
+                    if (branchDataPoints.length === 0) {
+                        console.log(`Branch ${branch.branchId}: No new data points to extract - skipping`);
+                        continue;
+                    }
+                    
+                    // Build context from previous layer results
+                    let layerContext = '';
+                    if (Object.keys(allResults.layerResults).length > 0) {
+                        const knownDataPoints = Object.entries(allResults.layerResults)
+                            .map(([key, value]) => `- ${key}: ${value}`)
+                            .join('\n');
+                        
+                        layerContext = `
+CONTEXT FROM PREVIOUS EXTRACTION LAYERS:
+${knownDataPoints}
+
+Focus on extracting the data points for this specific branch: ${branch.description}
+`;
+                    }
+                    
+                    // Extract data points for this branch
+                    const branchResult = await extract(
+                        userResponse, 
+                        chat, 
+                        branchDataPoints, 
+                        layerContext
+                    );
+
+                    // Filter out any data points that we already have (additional safety)
+                    const newDataPoints = branchResult.dataPoints.filter(dp => 
+                        !allResults.layerResults.hasOwnProperty(dp.key)
+                    );
+
+                    // Store only the new results
+                    allResults.dataPoints.push(...newDataPoints); // Changed this line
+                    allResults.observations.push(...branchResult.observations);
+
+                    // Update layer results for condition checking
+                    newDataPoints.forEach(dp => { // Changed this line too
+                        allResults.layerResults[dp.key] = dp.value;
+                    });
+
+                    console.log("New Data Points from this branch:", newDataPoints);
+
+                    console.log(`Layer ${layerNum} branch ${branch.branchId}: extracted ${newDataPoints.length} new data points`);
+                } else {
+                    console.log(`Skipping branch: ${branch.branchId} (conditions not met)`);
+                }
+            }
+        }
+
+        console.log("Layered extraction complete");
+        return {
+            dataPoints: allResults.dataPoints,
+            observations: allResults.observations,
+            isLayered: true
+        };
+
+    } catch (error) {
+        console.error("Error in extractLayered:", error);
+        throw error;
+    }
+}
+
+// Check if a branch should execute based on its conditions
+function shouldExecuteBranch(branch, previousResults) {
+    // Layer 1 always executes (no conditions)
+    if (branch.layerNumber === 1) {
+        return true;
+    }
+
+    // Check branch conditions
+    if (!branch.layerConditions || branch.layerConditions.length === 0) {
+        console.log(`Layer ${branch.layerNumber} branch ${branch.branchId} is unconditional - always executing`);
+        return true; // Unconditional branches always execute
+    }
+
+    // Evaluate each condition
+    const conditionResults = branch.layerConditions.map(condition => {
+        const actualValue = previousResults[condition.dependentDataPoint];
+        
+        console.log(`Evaluating condition: ${condition.dependentDataPoint} ${condition.conditionType} ${condition.conditionValue}`);
+        console.log(`Actual value: ${actualValue}`);
+        
+        switch (condition.conditionType) {
+            case 'equals':
+                return actualValue === condition.conditionValue;
+            case 'doesNotEqual':
+                return actualValue !== condition.conditionValue;
+            case 'contains':
+                return actualValue && actualValue.toString().includes(condition.conditionValue);
+            default:
+                console.warn(`Unknown condition type: ${condition.conditionType}`);
+                return false;
+        }
+    });
+
+    // Apply condition operator (AND/OR)
+    const result = branch.conditionOperator === 'or'
+        ? conditionResults.some(result => result)
+        : conditionResults.every(result => result);
+        
+    console.log(`Branch ${branch.branchId} condition result: ${result}`);
+    return result;
 }
 
 async function retryDataExtraction(userResponse, failedDataPoints, currentQuestion, chat) {
@@ -692,7 +1049,7 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
                 key: rawDP.key,
                 value: rawDP.value,
                 confidence: rawDP.confidence,
-                description: dataPointDef.description,
+                description: "...",
                 reason: `No matching data point definition found for key: ${rawDP.key}`
             });
             continue;
@@ -735,10 +1092,21 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
             dataPointDef.value = finalValue;
             dataPointDef.confidence = rawDP.confidence;
             
-            // Set isAnswered if confidence meets threshold
+            // Set isAnswered if confidence meets threshold AND mustBeTrueToContinue gate (if applicable)
             const minConfidenceThreshold = dataPointDef.minConfidence || 0;
             if (rawDP.confidence >= minConfidenceThreshold) {
-                dataPointDef.isAnswered = true;
+                // Additional check for mustBeTrueToContinue gate
+                if (dataPointDef.mustBeTrueToContinue === true) {
+                    // For gate-check data points, value must be true to continue
+                    if (finalValue === true) {
+                        dataPointDef.isAnswered = true;
+                    } else {
+                        dataPointDef.isAnswered = false;
+                        console.log(`${rawDP.key} is confidently ${finalValue}, but must be true to continue`);
+                    }
+                } else {
+                    dataPointDef.isAnswered = true;
+                }
             } else {
                 dataPointDef.isAnswered = false;
                 console.log(`${rawDP.key} didn't hit ${minConfidenceThreshold} threshold`);
@@ -751,7 +1119,8 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
                 description: dataPointDef.description,
                 isAnswered: dataPointDef.isAnswered,
                 hasPostCalculation: dataPointDef.hasPostCalculation || false,
-                postCalculationId: dataPointDef.postCalculationId || null
+                postCalculationId: dataPointDef.postCalculationId || null,
+                mustBeTrueToContinue: dataPointDef.mustBeTrueToContinue || false
             });
         } else {
             results.failed.push({
@@ -1304,14 +1673,16 @@ function isQuestionAnswered(requiredDataPoints, passedResults) {
 }
 
 // Helper function to categorize data points for follow-up prompts
-function categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, failedResults) {
+function categorizeDataPointsForFollowUp(requiredDataPoints, allDataPoints, passedResults, failedResults) {
     const categories = {
         completelyMissing: [],
         lowConfidence: [],
         validationFailed: [],
+        gateCheckFailed: [],
         confident: []
     };
 
+    // First, categorize required data points based on their status
     requiredDataPoints.forEach(dp => {
         const name = dp.name;
         const passed = passedResults.find(r => r.key === name);
@@ -1326,25 +1697,44 @@ function categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, fail
                 enum: dp.enum,
                 min: dp.min,
                 max: dp.max,
+                extractionInstructions: dp.extractionInstructions || "",
                 attemptedValue: failed.value,
                 reason: failed.reason
             });
         } else if (passed && !passed.isAnswered) {
-            // Data was extracted, passed validation, but confidence too low
-            categories.lowConfidence.push({
-                name: dp.name,
-                description: dp.description,
-                dataType: dp.dataType,
-                enum: dp.enum,
-                min: dp.min,
-                max: dp.max,
-                extractedValue: passed.value,
-                confidence: passed.confidence
-            });
+            // Check if this is a mustBeTrueToContinue gate-check failure
+            if (dp.mustBeTrueToContinue === true && passed.value === false) {
+                categories.gateCheckFailed.push({
+                    name: dp.name,
+                    description: dp.description,
+                    dataType: dp.dataType,
+                    enum: dp.enum,
+                    extractionInstructions: dp.extractionInstructions || "",
+                    extractedValue: passed.value,
+                    confidence: passed.confidence
+                });
+            } else {
+                // Data was extracted, passed validation, but confidence too low
+                categories.lowConfidence.push({
+                    name: dp.name,
+                    description: dp.description,
+                    dataType: dp.dataType,
+                    enum: dp.enum,
+                    min: dp.min,
+                    max: dp.max,
+                    extractionInstructions: dp.extractionInstructions || "",
+                    extractedValue: passed.value,
+                    confidence: passed.confidence
+                });
+            }
         } else if (passed && passed.isAnswered) {
             // Data was successfully extracted and meets confidence threshold
             categories.confident.push({
                 name: dp.name,
+                description: dp.description,
+                dataType: dp.dataType,
+                enum: dp.enum,
+                extractionInstructions: dp.extractionInstructions || "",
                 extractedValue: passed.value,
                 confidence: passed.confidence
             });
@@ -1356,7 +1746,31 @@ function categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, fail
                 dataType: dp.dataType,
                 enum: dp.enum,
                 min: dp.min,
-                max: dp.max
+                max: dp.max,
+                extractionInstructions: dp.extractionInstructions || ""
+            });
+        }
+    });
+
+    // Second, add any optional data points that were successfully captured to "confident"
+    // This provides additional context for follow-up questions
+    const optionalDataPoints = allDataPoints.filter(dp =>
+        !requiredDataPoints.some(reqDp => reqDp.name === dp.name)
+    );
+
+    optionalDataPoints.forEach(dp => {
+        const passed = passedResults.find(r => r.key === dp.name);
+
+        // Only add to confident if it passed and was answered
+        if (passed && passed.isAnswered) {
+            categories.confident.push({
+                name: dp.name,
+                description: dp.description,
+                dataType: dp.dataType,
+                enum: dp.enum,
+                extractionInstructions: dp.extractionInstructions || "",
+                extractedValue: passed.value,
+                confidence: passed.confidence
             });
         }
     });
@@ -1364,47 +1778,77 @@ function categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, fail
     return categories;
 }
 
-async function generateFollowUpQuestion(currentQuestion, userResponse, requiredDataPoints, passedResults, failedResults) {
+async function generateFollowUpQuestion(currentQuestion, userResponse, requiredDataPoints, allDataPoints, passedResults, failedResults, ragChanged = false, newRagValue = null) {
     try {
         // Categorize data points for clearer prompting
-        const categories = categorizeDataPointsForFollowUp(requiredDataPoints, passedResults, failedResults);
+        // Use allDataPoints for categorization to include optional data points that may have context
+        const categories = categorizeDataPointsForFollowUp(requiredDataPoints, allDataPoints, passedResults, failedResults);
 
         // Prepare sections for the prompt
         const confidentDataPoints = categories.confident.length > 0
-            ? categories.confident.map(dp => `- ${dp.name}: ${dp.extractedValue} ✓`).join('\n')
+            ? categories.confident.map(dp =>
+                `- ${dp.name}: ${dp.extractedValue} ✓${
+                    dp.extractionInstructions ? `\n  Context: ${dp.extractionInstructions}` : ''
+                }${
+                    dp.enum ? `\n  Valid Options: ${dp.enum.join(', ')}` : ''
+                }`
+            ).join('\n')
             : "None yet";
 
         const lowConfidenceDataPoints = categories.lowConfidence.length > 0
-            ? categories.lowConfidence.map(dp => 
-                `- ${dp.name} (${dp.description}): ${dp.extractedValue} (Insufficient confidence: ${Math.round(dp.confidence * 100)}% - needs clarification)`
+            ? categories.lowConfidence.map(dp =>
+                `- ${dp.name} (${dp.description}): ${dp.extractedValue} (Insufficient confidence: ${Math.round(dp.confidence * 100)}% - needs clarification)${
+                    dp.extractionInstructions ? `\n  Extraction Guidance: ${dp.extractionInstructions}` : ''
+                }`
             ).join('\n')
             : "";
 
         const validationFailedDataPoints = categories.validationFailed.length > 0
-            ? categories.validationFailed.map(dp => 
-                `- ${dp.name} (${dp.description}): "${dp.attemptedValue}" (${dp.reason})`
+            ? categories.validationFailed.map(dp =>
+                `- ${dp.name} (${dp.description}): "${dp.attemptedValue}" (${dp.reason})${
+                    dp.extractionInstructions ? `\n  Extraction Guidance: ${dp.extractionInstructions}` : ''
+                }`
             ).join('\n')
             : "";
 
         const completelyMissingDataPoints = categories.completelyMissing.length > 0
-            ? categories.completelyMissing.map(dp => 
+            ? categories.completelyMissing.map(dp =>
                 `- ${dp.name}: ${dp.description} (Type: ${dp.dataType}${
                     dp.enum ? `, Options: ${dp.enum.join(', ')}` : ''
                 }${
                     dp.min !== undefined || dp.max !== undefined
                         ? `, Range: ${dp.min ?? 'min'}-${dp.max ?? 'max'}`
                         : ''
-                })`
+                })${
+                    dp.extractionInstructions ? `\n  Extraction Guidance: ${dp.extractionInstructions}` : ''
+                }`
+            ).join('\n')
+            : "";
+
+        const gateCheckFailedDataPoints = categories.gateCheckFailed.length > 0
+            ? categories.gateCheckFailed.map(dp =>
+                `- ${dp.name} (${dp.description}): User indicated this is NOT confirmed, but confirmation is required to proceed.${
+                    dp.enum ? ` Valid options: ${dp.enum.join(', ')}` : ''
+                }${
+                    dp.extractionInstructions ? `\n  Extraction Guidance: ${dp.extractionInstructions}` : ''
+                }`
             ).join('\n')
             : "";
 
         // Build the needs attention section (what the follow-up should focus on)
         let needsAttentionSections = [];
+        if (gateCheckFailedDataPoints) needsAttentionSections.push(`GATE-CHECK NOT PASSED (Empathetic approach needed):\n${gateCheckFailedDataPoints}`);
         if (lowConfidenceDataPoints) needsAttentionSections.push(`NEEDS CLARIFICATION:\n${lowConfidenceDataPoints}`);
         if (validationFailedDataPoints) needsAttentionSections.push(`VALIDATION ERRORS:\n${validationFailedDataPoints}`);
         if (completelyMissingDataPoints) needsAttentionSections.push(`COMPLETELY MISSING:\n${completelyMissingDataPoints}`);
 
         const needsAttention = needsAttentionSections.join('\n\n');
+
+        // Prepare RAG change context
+        let ragChangeContext = "No";
+        if (ragChanged && currentQuestion.hasRag && newRagValue) {
+            ragChangeContext = `Yes - the AI's best guess has been updated to "${newRagValue}" based on the user's latest response. You should re-ask the original question with this new value.`;
+        }
 
         let prompt = prompts['interview-followUpQuestion']
             .replace('${originalQuestion}', currentQuestion.questionText || '')
@@ -1412,11 +1856,12 @@ async function generateFollowUpQuestion(currentQuestion, userResponse, requiredD
             .replace('${helpIfUserIsStuck}', currentQuestion.helpIfUserIsStuck || '')
             .replace('${userResponse}', userResponse || '')
             .replace('${confidentDataPoints}', confidentDataPoints)
-            .replace('${needsAttention}', needsAttention);
+            .replace('${needsAttention}', needsAttention)
+            .replace('${ragChanged}', ragChangeContext);
 
-        // console.log("=== FOLLOW-UP QUESTION PROMPT ===");
-        // console.log(prompt);
-        // console.log("=================================");
+        console.log("=== FOLLOW-UP QUESTION PROMPT ===");
+        console.log(prompt);
+        console.log("=================================");
 
         console.time('Follow-up Question Generation');
         
@@ -1718,6 +2163,10 @@ async function processExtraction(extraction, chatId) {
         }
     }
 
+    // Track if RAG value changed during calculations (for prescriptive follow-ups)
+    const ragValueBeforeCalculations = currentQuestion.ragValue;
+    let ragChangedDuringCalculations = false;
+
     if (results.passed.length > 0) {
         console.log(`Total of ${results.passed.length} passed data points to integrate into chat`);
         // console.log(results.passed.map(dp => `- ${dp.key}: ${dp.hasPostCalculation}`).join('\n'));
@@ -1728,6 +2177,12 @@ async function processExtraction(extraction, chatId) {
             // Process post-calculations for each relevant data point
             for (let dp of postCalculationDataPoints) {
                 await questionCalculation(dp.postCalculationId, chat);
+            }
+
+            // Check if RAG value changed after calculations
+            if (currentQuestion.hasRag && currentQuestion.ragValue !== ragValueBeforeCalculations) {
+                ragChangedDuringCalculations = true;
+                console.log(`RAG value changed during calculations: "${ragValueBeforeCalculations}" → "${currentQuestion.ragValue}"`);
             }
         }
     }
@@ -1774,18 +2229,24 @@ async function processExtraction(extraction, chatId) {
         // Not all required data points answered - generate follow-up
         console.log("Not all required data points answered. Generating follow-up question...");
         isFollowUp = true;
-        
+
         // Get the user's response from the current question
         const userResponse = currentQuestion.responses && currentQuestion.responses.length > 0
             ? currentQuestion.responses[currentQuestion.responses.length - 1].message
             : '';
-            
+
+        // Combine required and optional data points for context
+        const allDataPoints = [...requiredDataPoints, ...optionalDataPoints];
+
         const followUpQuestionText = await generateFollowUpQuestion(
             currentQuestion,
             userResponse,
             requiredDataPoints,
+            allDataPoints,
             results.passed,
-            results.failed
+            results.failed,
+            ragChangedDuringCalculations,
+            currentQuestion.ragValue
         );
         
         nextQuestion = {
@@ -2047,9 +2508,11 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
 
         console.time('Layer 4 - Response Assembly (Streaming)');
 
-        console.log("=== RESPONSE ASSEMBLY PROMPT ===");
-        console.log(prompt);
-        console.log("===============================");
+        // console.log("=== RESPONSE ASSEMBLY PROMPT ===");
+        // console.log(prompt);
+        console.log("===============================================");
+        console.log("===============================================");
+        console.log("===============================================");
         
         // Call with streaming = true
         const stream = await openAIController.makeCompletion(
@@ -2901,38 +3364,64 @@ async function extractHybridPolicyDataPoints(chat) {
 }
 
 function setRag(question, ragValue, ragValueTwo = null) {
-    // Replace all instances of ${rag}, ${rag1}, or ${ragOne} with ragValue
-    if (question.questionText) {
-        question.questionText = question.questionText
-            .replace(/\$\{rag\}/g, ragValue)
-            .replace(/\$\{rag1\}/g, ragValue)
-            .replace(/\$\{ragOne\}/g, ragValue);
-    }
-
-    if (question.shortQuestionText) {
-        question.shortQuestionText = question.shortQuestionText
-            .replace(/\$\{rag\}/g, ragValue)
-            .replace(/\$\{rag1\}/g, ragValue)
-            .replace(/\$\{ragOne\}/g, ragValue);
-    }
-
-    if (ragValueTwo) {
-        console.log(`Replacing second RAG placeholder with value: ${ragValueTwo}`);
-        
-        // Replace all instances of ${ragTwo}, ${rag2}, or ${ragTwoValue} with ragValueTwo
+    // Handle first RAG value
+    if (question.ragValue) {
+        // RAG value already exists - replace old value with new value
+        if (question.questionText) {
+            question.questionText = question.questionText.replace(question.ragValue, ragValue);
+        }
+        if (question.shortQuestionText) {
+            question.shortQuestionText = question.shortQuestionText.replace(question.ragValue, ragValue);
+        }
+    } else {
+        // First time setting RAG - replace placeholders
         if (question.questionText) {
             question.questionText = question.questionText
-                .replace(/\$\{ragTwo\}/g, ragValueTwo)
-                .replace(/\$\{rag2\}/g, ragValueTwo)
-                .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+                .replace(/\$\{rag\}/g, ragValue)
+                .replace(/\$\{rag1\}/g, ragValue)
+                .replace(/\$\{ragOne\}/g, ragValue);
         }
-
         if (question.shortQuestionText) {
             question.shortQuestionText = question.shortQuestionText
-                .replace(/\$\{ragTwo\}/g, ragValueTwo)
-                .replace(/\$\{rag2\}/g, ragValueTwo)
-                .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+                .replace(/\$\{rag\}/g, ragValue)
+                .replace(/\$\{rag1\}/g, ragValue)
+                .replace(/\$\{ragOne\}/g, ragValue);
         }
+    }
+
+    // Update the stored value
+    question.ragValue = ragValue;
+
+    // Handle second RAG value
+    if (ragValueTwo) {
+        console.log(`Replacing second RAG placeholder with value: ${ragValueTwo}`);
+
+        if (question.ragTwoValue) {
+            // RAG two value already exists - replace old value with new value
+            if (question.questionText) {
+                question.questionText = question.questionText.replace(question.ragTwoValue, ragValueTwo);
+            }
+            if (question.shortQuestionText) {
+                question.shortQuestionText = question.shortQuestionText.replace(question.ragTwoValue, ragValueTwo);
+            }
+        } else {
+            // First time setting RAG two - replace placeholders
+            if (question.questionText) {
+                question.questionText = question.questionText
+                    .replace(/\$\{ragTwo\}/g, ragValueTwo)
+                    .replace(/\$\{rag2\}/g, ragValueTwo)
+                    .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+            }
+            if (question.shortQuestionText) {
+                question.shortQuestionText = question.shortQuestionText
+                    .replace(/\$\{ragTwo\}/g, ragValueTwo)
+                    .replace(/\$\{rag2\}/g, ragValueTwo)
+                    .replace(/\$\{ragTwoValue\}/g, ragValueTwo);
+            }
+        }
+
+        // Update the stored value
+        question.ragTwoValue = ragValueTwo;
     } else {
         console.log("No second RAG value provided, skipping second placeholder replacement.");
     }
@@ -2960,17 +3449,28 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                 console.log("Top Industry Candidate:", topIndustryCandidate);
             }
 
-            const industryConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === '6892340561c187f269804f4d');
+            const industryConfirmationQuestionId = '6892340561c187f269804f4d';
+
+            // Check potentialQuestions first
+            let industryConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === industryConfirmationQuestionId);
+
+            // If not found, check currentQuestion
+            if (!industryConfirmationQuestion && chat.currentQuestion && chat.currentQuestion._id.toString() === industryConfirmationQuestionId) {
+                industryConfirmationQuestion = chat.currentQuestion;
+            }
+
+            // If still not found, check questionsAsked
+            if (!industryConfirmationQuestion) {
+                industryConfirmationQuestion = chat.questionsAsked.find(q => q._id.toString() === industryConfirmationQuestionId);
+            }
 
             if (industryConfirmationQuestion) {
                 console.log(`Setting industry confirmation question ragValue to ${topIndustryCandidate}`);
-                industryConfirmationQuestion.ragValue = topIndustryCandidate;
-
                 setRag(industryConfirmationQuestion, topIndustryCandidate);
             } else {
-                console.warn("Industry confirmation question not found in potentialQuestions");
+                console.warn("Industry confirmation question not found in potentialQuestions, currentQuestion, or questionsAsked");
             }
-            
+
             return topIndustryCandidate;
         
         case 'setIndustry':
@@ -3007,11 +3507,23 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                 console.log("Top Work Style Candidate:", topWorkStyleCandidate);
             }
 
-            const workStyleConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === '6892340661c187f269804f55');
+            const workStyleConfirmationQuestionId = '6892340661c187f269804f55';
+
+            // Check potentialQuestions first
+            let workStyleConfirmationQuestion = chat.potentialQuestions.find(q => q._id.toString() === workStyleConfirmationQuestionId);
+
+            // If not found, check currentQuestion
+            if (!workStyleConfirmationQuestion && chat.currentQuestion && chat.currentQuestion._id.toString() === workStyleConfirmationQuestionId) {
+                workStyleConfirmationQuestion = chat.currentQuestion;
+            }
+
+            // If still not found, check questionsAsked
+            if (!workStyleConfirmationQuestion) {
+                workStyleConfirmationQuestion = chat.questionsAsked.find(q => q._id.toString() === workStyleConfirmationQuestionId);
+            }
 
             if (workStyleConfirmationQuestion) {
                 console.log(`Setting work style confirmation question ragValue to ${topWorkStyleCandidate}`);
-                workStyleConfirmationQuestion.ragValue = topWorkStyleCandidate;
 
                 const workStyleObject = await WorkStyle.findOne({ name: topWorkStyleCandidate });
 
@@ -3021,7 +3533,7 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
 
                 setRag(workStyleConfirmationQuestion, topWorkStyleCandidate, description);
             } else {
-                console.warn("Work style confirmation question not found in potentialQuestions");
+                console.warn("Work style confirmation question not found in potentialQuestions, currentQuestion, or questionsAsked");
             }
 
             return topWorkStyleCandidate;
@@ -3137,6 +3649,57 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                 nextQuestion.specialtyPrompt = nextQuestion.specialtyPrompt.replace('${planningShowUpRate}', planningShowUpDP.value.toString());
             }
             break;
+        case 'confirmSpecialtySpaces':
+            console.log("Confirming specialty spaces...");
+            const specialtySpacesDP = chat.dataPoints.find(dp => dp.name === 'specialtySpaces');
+
+            if (specialtySpacesDP && specialtySpacesDP.value) {
+                console.log("Found specialty spaces data point:", specialtySpacesDP.value);
+                // Parse the JSON string to get the array of specialty spaces
+                const specialtySpaces = specialtySpacesDP.value;
+
+                if (nextQuestion) {
+                    console.log("Next Question:", nextQuestion.questionText);
+                    // Format the specialty spaces for display
+                    let formattedSpaces = '';
+
+                    if (specialtySpaces && specialtySpaces.length > 0) {
+                        formattedSpaces = specialtySpaces.map(space => {
+                            console.log("Processing specialty space:", space);
+                            let spaceInfo = `${space.name} (${space.size} sq ft)`;
+
+                            // Add quantity or allocation info
+                            if (space.qty) {
+                                spaceInfo += ` - Quantity: ${space.qty}`;
+                            } else if (space.allocation) {
+                                const { x, y, allocationUnit, round } = space.allocation;
+                                spaceInfo += ` - Allocation: ${x} per ${y} ${allocationUnit}`;
+                                if (round) {
+                                    spaceInfo += ` (Round ${round})`;
+                                }
+                            }
+
+                            // Add specific departments if present
+                            if (space.specificDepartments && space.specificDepartments.length > 0) {
+                                spaceInfo += ` - Departments: ${space.specificDepartments.join(', ')}`;
+                            }
+
+                            return spaceInfo;
+                        }).join('\n');
+                    } else {
+                        formattedSpaces = 'No specialty spaces identified';
+                    }
+
+                    console.log(`Setting specialty spaces confirmation question with:\n${formattedSpaces}`);
+                    setRag(nextQuestion, formattedSpaces);
+                } else {
+                    console.log("Specialty spaces confirmation question not found in potentialQuestions");
+                }
+            } else {
+                console.log("No specialty spaces data point found");
+            }
+
+            break;
         default:
             console.warn(`Unknown post calculation: ${calculationId}`);
             return false;
@@ -3161,5 +3724,6 @@ module.exports = {
     questionCalculation,
     processSpecialInput,
     deleteInterview,
-    determineNextQuestion
+    determineNextQuestion,
+    extractLayered
 };

@@ -13,6 +13,9 @@
                 <div class="card h-100 highlightable" object-id="<%= dataPoint._id %>" id="datapoint-<%= dataPoint._id %>">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <span class="fw-bold"><%= dataPoint.cleanName %></span>
+                        <% if (dataPoint.mustBeTrueToContinue) { %>
+                            <span class="badge bg-success halfP">Must Be True to Continue</span>
+                        <% } %>
                         <span class="badge bg-secondary"><%= dataPoint.dataType %></span>
                     </div>
                     <div class="card-body">
