@@ -7,10 +7,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let dataPointIndex = 0;
     let groupIndex = 0;
-    
+
     const dataPointContainer = document.getElementById('dataPointsContainer');
     const displayLogicGroupsContainer = document.getElementById('displayLogicGroups');
     const addDataPointButton = document.getElementById('addDataPoint');
+    const addDataPointBottomButton = document.getElementById('addDataPointBottom');
     const addGroupButton = document.getElementById('addGroup');
     const clearDisplayLogicButton = document.getElementById('clearDisplayLogic');
     
@@ -36,13 +37,25 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // DATA POINTS FUNCTIONALITY
-    // Add new data point row
+    // Add new data point row (top button)
     addDataPointButton.addEventListener('click', function() {
         const newRow = createDataPointRow(dataPointIndex);
         dataPointContainer.appendChild(newRow);
         dataPointIndex++;
         updateDataPointRemoveButtons();
     });
+
+    // Add new data point row (bottom button)
+    if (addDataPointBottomButton) {
+        addDataPointBottomButton.addEventListener('click', function() {
+            const newRow = createDataPointRow(dataPointIndex);
+            dataPointContainer.appendChild(newRow);
+            dataPointIndex++;
+            updateDataPointRemoveButtons();
+            // Scroll to the new row
+            newRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+    }
     
     // Handle data point remove button clicks (using event delegation)
     dataPointContainer.addEventListener('click', function(e) {
@@ -366,61 +379,150 @@ document.addEventListener('DOMContentLoaded', function() {
     // ==============================================
 
     const hasLayeredExtractionCheckbox = document.getElementById('hasLayeredExtraction');
-    const regularDataPointsSection = document.getElementById('regularDataPointsSection');
     const layeredExtractionSection = document.getElementById('layeredExtractionSection');
 
-    // Get allDataPoints from the page
-    let allDataPoints = [];
+    // Function to build allDataPoints array from the main data points section
+    function buildDataPointsArrayFromMainList() {
+        const dataPoints = [];
+        const seenIds = new Set(); // Track seen IDs to prevent duplicates
+        const dataPointRows = dataPointContainer.querySelectorAll('.data-point-row');
 
-    // Extract data points from existing dropdown
-    const layeredDataPointSelect = document.querySelector('select[name*="dataPoints"][name*="[dataPoint]"]');
-    if (layeredDataPointSelect) {
-        const options = layeredDataPointSelect.querySelectorAll('option');
-        options.forEach(option => {
-            if (option.value) {
-                // Get the actual data point name from data attribute if available
-                // Otherwise parse the option text (accounting for HTML like <strong> tags)
-                let dpName = option.dataset.name;
-                let dpDescription = '';
+        dataPointRows.forEach(row => {
+            const select = row.querySelector('select[name*="dataPoints"][name*="[dataPoint]"]');
+            const checkbox = row.querySelector('input[type="checkbox"][name*="isRequired"]');
 
-                if (!dpName) {
-                    // Parse the option text to get name and description
-                    // textContent strips HTML tags automatically
-                    const text = option.textContent.trim();
-                    const match = text.match(/^(.+?)\s*-\s*(.+)$/);
-                    if (match) {
-                        dpName = match[1].trim();
-                        dpDescription = match[2].trim();
+            if (select && select.value) {
+                const selectedOption = select.options[select.selectedIndex];
+                if (selectedOption && selectedOption.value) {
+                    // Skip if we've already seen this ID (prevents duplicates)
+                    if (seenIds.has(selectedOption.value)) {
+                        console.warn(`Duplicate data point detected: ${selectedOption.value}, skipping...`);
+                        return;
+                    }
+                    seenIds.add(selectedOption.value);
+
+                    let dpName = selectedOption.dataset.name;
+                    let dpDescription = '';
+
+                    if (!dpName) {
+                        // Parse the option text to get name and description
+                        const text = selectedOption.textContent.trim();
+                        const match = text.match(/^(.+?)\s*-\s*(.+)$/);
+                        if (match) {
+                            dpName = match[1].trim();
+                            dpDescription = match[2].trim();
+                        } else {
+                            dpName = text;
+                        }
                     } else {
-                        // Fallback: use entire text as name
-                        dpName = text;
+                        const text = selectedOption.textContent.trim();
+                        const match = text.match(/^(.+?)\s*-\s*(.+)$/);
+                        if (match) {
+                            dpDescription = match[2].trim();
+                        }
                     }
-                } else {
-                    // If we have data-name, try to extract description from visible text
-                    const text = option.textContent.trim();
-                    const match = text.match(/^(.+?)\s*-\s*(.+)$/);
-                    if (match) {
-                        dpDescription = match[2].trim();
-                    }
-                }
 
-                allDataPoints.push({
-                    _id: option.value,
-                    name: dpName,
-                    description: dpDescription
+                    dataPoints.push({
+                        _id: selectedOption.value,
+                        name: dpName,
+                        description: dpDescription,
+                        isRequired: checkbox ? checkbox.checked : false
+                    });
+                }
+            }
+        });
+
+        console.log(`Built data points array with ${dataPoints.length} unique items`);
+        return dataPoints;
+    }
+
+    // Get initial allDataPoints from the page
+    let allDataPoints = buildDataPointsArrayFromMainList();
+
+    // Track pending refresh to prevent multiple simultaneous refreshes
+    let refreshPending = false;
+
+    // Function to refresh all layer checkboxes when main data points change
+    function refreshAllLayerDataPoints() {
+        console.log('Refreshing all layer data points...');
+
+        // Rebuild the allDataPoints array from current state
+        allDataPoints = buildDataPointsArrayFromMainList();
+
+        // Only refresh if layered extraction is enabled
+        if (hasLayeredExtractionCheckbox && hasLayeredExtractionCheckbox.checked) {
+            // Refresh Layer 1
+            populateLayer1DataPoints(true);
+
+            // Refresh all Layer 2 branches
+            const layer2Branches = document.querySelectorAll('#layer2Branches .layer-branch');
+            layer2Branches.forEach(branch => populateBranchDataPoints(branch, true));
+
+            // Refresh all Layer 3 branches
+            const layer3Branches = document.querySelectorAll('#layer3Branches .layer-branch');
+            layer3Branches.forEach(branch => populateBranchDataPoints(branch, true));
+        }
+    }
+
+    // Add event listeners to detect changes in main data points
+    dataPointContainer.addEventListener('change', function(e) {
+        // Check if the change was to a data point select dropdown
+        if (e.target.matches('select[name*="dataPoints"][name*="[dataPoint]"]')) {
+            if (!refreshPending) {
+                console.log('Data point selection changed, refreshing layers...');
+                refreshPending = true;
+                // Use a small delay to batch multiple rapid changes
+                setTimeout(() => {
+                    refreshAllLayerDataPoints();
+                    refreshPending = false;
+                }, 150);
+            }
+        }
+    });
+
+    // Observe when data points are added or removed
+    const dataPointObserver = new MutationObserver(function(mutations) {
+        let shouldRefresh = false;
+        mutations.forEach(mutation => {
+            if (mutation.type === 'childList') {
+                // Only refresh on removal (not addition) to avoid premature refresh
+                // Addition will be handled by the change event when a value is selected
+                mutation.removedNodes.forEach(node => {
+                    if (node.classList && node.classList.contains('data-point-row')) {
+                        shouldRefresh = true;
+                    }
                 });
             }
         });
-    }
 
-    // Toggle between regular and layered extraction modes
+        if (shouldRefresh && !refreshPending) {
+            console.log('Data point rows removed, refreshing layers...');
+            refreshPending = true;
+            // Use a small delay to allow the DOM to settle
+            setTimeout(() => {
+                refreshAllLayerDataPoints();
+                refreshPending = false;
+            }, 100);
+        }
+    });
+
+    // Start observing the data points container
+    dataPointObserver.observe(dataPointContainer, { childList: true });
+
+    // Toggle layered extraction section visibility
     hasLayeredExtractionCheckbox.addEventListener('change', function() {
         if (this.checked) {
-            regularDataPointsSection.style.display = 'none';
             layeredExtractionSection.style.display = 'block';
-            populateLayeredDataPoints();
+            // Only populate if not already populated (prevent duplicates on re-checking)
+            const layer1Container = document.getElementById('layer1DataPoints');
+
+            // Check if layers are already populated by checking if layer1 has checkboxes
+            const alreadyPopulated = layer1Container && layer1Container.children.length > 0;
+
+            if (!alreadyPopulated) {
+                populateLayeredDataPoints();
+            }
         } else {
-            regularDataPointsSection.style.display = 'block';
             layeredExtractionSection.style.display = 'none';
         }
     });
@@ -428,7 +530,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize visibility and populate on page load if layered extraction is enabled
     if (hasLayeredExtractionCheckbox && hasLayeredExtractionCheckbox.checked) {
         console.log('Layered extraction is checked on page load - initializing...');
-        regularDataPointsSection.style.display = 'none';
         layeredExtractionSection.style.display = 'block';
         populateLayeredDataPoints();
     }
@@ -443,7 +544,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Populate Layer 1 data points
-    function populateLayer1DataPoints() {
+    function populateLayer1DataPoints(preserveSelections = false) {
         console.log('=== POPULATING LAYER 1 DATA POINTS ===');
         console.log('allDataPoints array length:', allDataPoints.length);
         console.log('First few data points:', allDataPoints.slice(0, 3));
@@ -452,6 +553,13 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!container) {
             console.error('Layer 1 container not found!');
             return;
+        }
+
+        // Save existing selections if preserving
+        const existingSelections = new Set();
+        if (preserveSelections) {
+            const existingCheckboxes = container.querySelectorAll('input[type="checkbox"]:checked');
+            existingCheckboxes.forEach(cb => existingSelections.add(cb.dataset.dpName));
         }
 
         container.innerHTML = '';
@@ -469,10 +577,17 @@ document.addEventListener('DOMContentLoaded', function() {
             checkbox.value = dp._id;
             checkbox.dataset.dpName = dp.name;
 
+            // Restore selection if preserving
+            if (preserveSelections && existingSelections.has(dp.name)) {
+                checkbox.checked = true;
+            }
+
             const label = document.createElement('label');
             label.className = 'form-check-label';
             label.htmlFor = checkbox.id;
-            label.innerHTML = `<strong>${dp.name}</strong> - ${dp.description}`;
+            // Add a badge if the data point is marked as required in the main list
+            const requiredBadge = dp.isRequired ? '<span class="badge bg-warning text-dark ms-2">Required</span>' : '';
+            label.innerHTML = `<strong>${dp.name}</strong> - ${dp.description}${requiredBadge}`;
 
             checkboxDiv.appendChild(checkbox);
             checkboxDiv.appendChild(label);
@@ -481,6 +596,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
         console.log('Layer 1 population complete. Container has', container.children.length, 'checkboxes');
         console.log('====================================');
+
+        // Update summary after populating
+        updateLayer1Summary();
     }
 
     // Populate existing branches from saved data
@@ -912,8 +1030,16 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Populate data points for a branch
-    function populateBranchDataPoints(branchCard) {
+    function populateBranchDataPoints(branchCard, preserveSelections = false) {
         const container = branchCard.querySelector('.branch-datapoints');
+
+        // Save existing selections if preserving
+        const existingSelections = new Set();
+        if (preserveSelections) {
+            const existingCheckboxes = container.querySelectorAll('input[type="checkbox"]:checked');
+            existingCheckboxes.forEach(cb => existingSelections.add(cb.dataset.dpName));
+        }
+
         container.innerHTML = '';
 
         allDataPoints.forEach(dp => {
@@ -927,15 +1053,25 @@ document.addEventListener('DOMContentLoaded', function() {
             checkbox.value = dp._id;
             checkbox.dataset.dpName = dp.name;
 
+            // Restore selection if preserving
+            if (preserveSelections && existingSelections.has(dp.name)) {
+                checkbox.checked = true;
+            }
+
             const label = document.createElement('label');
             label.className = 'form-check-label';
             label.htmlFor = checkbox.id;
-            label.innerHTML = `<strong>${dp.name}</strong> - ${dp.description}`;
+            // Add a badge if the data point is marked as required in the main list
+            const requiredBadge = dp.isRequired ? '<span class="badge bg-warning text-dark ms-2">Required</span>' : '';
+            label.innerHTML = `<strong>${dp.name}</strong> - ${dp.description}${requiredBadge}`;
 
             checkboxDiv.appendChild(checkbox);
             checkboxDiv.appendChild(label);
             container.appendChild(checkboxDiv);
         });
+
+        // Update branch summary after populating
+        updateBranchSummary(branchCard);
     }
 
     // Get data points from previous layers (including branches)
@@ -991,10 +1127,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 dpName: checkbox.dataset.dpName,
                 checked: checkbox.checked
             });
-            
+
+            // Find the isRequired value from the main dataPoints array
+            const mainDataPoint = allDataPoints.find(dp => dp.name === checkbox.dataset.dpName);
+            const isRequired = mainDataPoint ? mainDataPoint.isRequired : false;
+
             dataPoints.push({
                 dataPointName: checkbox.dataset.dpName,
-                isRequired: true
+                isRequired: isRequired
             });
         });
 
@@ -1033,9 +1173,13 @@ document.addEventListener('DOMContentLoaded', function() {
         const dataPoints = [];
         const checkboxes = branchElement.querySelectorAll('.branch-datapoints input[type="checkbox"]:checked');
         checkboxes.forEach(checkbox => {
+            // Find the isRequired value from the main dataPoints array
+            const mainDataPoint = allDataPoints.find(dp => dp.name === checkbox.dataset.dpName);
+            const isRequired = mainDataPoint ? mainDataPoint.isRequired : false;
+
             dataPoints.push({
                 dataPointName: checkbox.dataset.dpName,
-                isRequired: false
+                isRequired: isRequired
             });
         });
 
