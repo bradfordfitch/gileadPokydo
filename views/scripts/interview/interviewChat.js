@@ -138,14 +138,35 @@ function collectSpecialInputData() {
 function hideSpecialInputContainer() {
     const specialInputContainer = document.getElementById("specialInputContainer");
     const messageInput = document.getElementById("messageInput");
-    
+    const chatInput = document.getElementById("chatInput");
+
     if (!specialInputContainer.classList.contains("d-none")) {
         specialInputContainer.classList.add("d-none");
         specialInputContainer.innerHTML = ""; // Clear content
     }
-    
-    // Reset placeholder text
+
+    // Reset placeholder text and textarea size
     messageInput.setAttribute("placeholder", "Type here");
+    messageInput.style.minHeight = "24px"; // Reset to default
+
+    // Force textarea and chatInput to recalculate heights
+    messageInput.style.height = 'auto';
+    const newHeight = Math.min(messageInput.scrollHeight, 180) + 'px';
+    messageInput.style.height = newHeight;
+
+    // Force a reflow to ensure the chatInput container adjusts
+    void chatInput.offsetHeight;
+
+    // Small delay to let the browser finish rendering, then update spacer
+    setTimeout(() => {
+        const inputHeight = chatInput.offsetHeight;
+        const chatSpacer = document.getElementById('chatSpacer');
+        if (chatSpacer) {
+            const totalBuffer = inputHeight + 40 + 10;
+            chatSpacer.style.minHeight = totalBuffer + 'px';
+        }
+    }, 10);
+
     isSpecialInputActive = false;
 }
 
@@ -394,6 +415,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     hideSpecialInputContainer();
                 }
             }
+
+            // Always focus the message input after AI response completes
+            setTimeout(() => {
+                messageInput.focus();
+            }, 100);
         }
     }
     
@@ -413,7 +439,11 @@ function populateSpecialInput(specialInputType, specialInputData) {
     const messageInput = document.getElementById("messageInput");
     const specialInputContainer = document.getElementById("specialInputContainer");
 
-    messageInput.setAttribute("placeholder", "Select spaces that make sense below. Also, feel free to add any additional feedback here...")
+    // Shorter, clearer placeholder text
+    messageInput.setAttribute("placeholder", "Add any additional comments here (optional)...")
+    // Expand textarea to be more visible
+    messageInput.style.minHeight = "48px";
+
     specialInputContainer.classList.remove("d-none");
     isSpecialInputActive = true; // Set active state
 
@@ -421,18 +451,32 @@ function populateSpecialInput(specialInputType, specialInputData) {
         case 'conditionalSpaces':
             if (specialInputData && specialInputData.length > 0) {
                 specialInputContainer.innerHTML = ""; // Clear previous content
-                
+
+                // Add a header section
+                const headerDiv = document.createElement("div");
+                headerDiv.className = "col-12 mb-2 mt-2";
+                headerDiv.innerHTML = `
+                    <div class="d-flex align-items-center justify-content-between">
+                        <h6 class="mb-0 text-muted">Suggested Spaces</h6>
+                        <span class="badge bg-secondary">${specialInputData.length} ${specialInputData.length === 1 ? 'space' : 'spaces'}</span>
+                    </div>
+                    <hr class="my-2" style="border-color: #ddd;">
+                `;
+                specialInputContainer.appendChild(headerDiv);
+
                 // First, create all the individual space elements
                 specialInputData.forEach(item => {
                     const spaceElement = document.createElement("div");
-                    spaceElement.classList.add("col-lg-6", "px-1", "pb-2");
+                    spaceElement.classList.add("col-lg-6", "px-1", "pb-2", "d-flex");
                     spaceElement.innerHTML = `
-                        <div class="card card-body special-card" space-id="${item.space._id}">
+                        <div class="card card-body special-card h-100" space-id="${item.space._id}">
                             <h5>${item.space.name}</h5>
-                            <p class="text-grey twoThirdP ${item.space.description ? item.space.description : ''}">${item.space.description}</p> 
+                            <p class="text-grey twoThirdP ${item.space.description ? item.space.description : ''}">${item.space.description}</p>
                             <p class="fw-bold twoThirdP mb-0">Why we suggested this space:</p>
                             <p class="twoThirdP">${item.whyIdentified}</p>
-                            <button class="btn btn-sm btn-primary special-toggle-space" space-id="${item.space._id}" include="false">Add</button>    
+                            <div class="mt-auto">
+                                <button class="btn btn-sm btn-primary special-toggle-space" space-id="${item.space._id}" include="false">Add</button>
+                            </div>
                         </div>
                     `
                     specialInputContainer.appendChild(spaceElement);
@@ -488,22 +532,24 @@ function populateSpecialInput(specialInputType, specialInputData) {
                     });
                 });
 
-                // Create the "Add All" button
+                // Create the "Add All" button wrapped in a column
+                const addAllContainer = document.createElement("div");
+                addAllContainer.className = "col-12 mb-2";
                 const addAllButton = document.createElement("button");
-                addAllButton.classList.add("btn", "btn-sm", "btn-success", "mb-2", "add-all-button");
+                addAllButton.classList.add("btn", "btn-sm", "btn-success", "add-all-button");
                 addAllButton.innerHTML = `Add All Suggested Spaces`;
                 addAllButton.setAttribute('data-action', 'add');
-                
+
                 addAllButton.addEventListener("click", function() {
                     console.log("Add All button clicked"); // Debug log
                     const action = this.getAttribute('data-action');
                     console.log("Current action:", action); // Debug log
                     const currentButtons = specialInputContainer.querySelectorAll('.special-toggle-space');
-                    
+
                     currentButtons.forEach((btn) => {
                         const spaceId = btn.getAttribute('space-id');
                         const card = document.querySelector(`.special-card[space-id="${spaceId}"]`);
-                        
+
                         if (action === 'add') {
                             // Add this space if not already selected
                             if (!card.classList.contains('selected')) {
@@ -524,14 +570,20 @@ function populateSpecialInput(specialInputType, specialInputData) {
                             }
                         }
                     });
-                    
+
                     // Update the button after the action
                     updateAddAllButton(this);
                 });
-                
-                // Insert the "Add All" button at the beginning
-                specialInputContainer.insertBefore(addAllButton, specialInputContainer.firstChild);
-                
+
+                addAllContainer.appendChild(addAllButton);
+
+                // Insert the "Add All" button after the header (which is the first child)
+                if (specialInputContainer.children.length > 0) {
+                    specialInputContainer.insertBefore(addAllContainer, specialInputContainer.children[1]);
+                } else {
+                    specialInputContainer.appendChild(addAllContainer);
+                }
+
                 // Initial update of the button state
                 updateAddAllButton(addAllButton);
             }
@@ -818,13 +870,25 @@ class StreamingTypewriter {
     }
 
     processCompleteTag(tag) {
-        if (tag === '<br>' || tag === '<br/>') {
-            return { type: 'break' };
-        }
         if (tag === '<br><br>' || tag === '<br/><br/>') {
             return { type: 'doublebreak' };
         }
-        
+        if (tag === '<br>' || tag === '<br/>') {
+            // Peek ahead to see if there's another <br> coming
+            // This helps handle <br><br> that arrives as separate tags
+            const nextBrIndex = this.buffer.indexOf('<br');
+            const nextTagIndex = this.buffer.indexOf('<');
+
+            // If the very next tag is also a <br>, return doublebreak
+            if (nextBrIndex === 0 || (nextTagIndex === 0 && this.buffer.startsWith('<br', nextTagIndex))) {
+                // Consume the next <br> tag from buffer
+                const endOfNextBr = this.buffer.indexOf('>', nextBrIndex) + 1;
+                this.buffer = this.buffer.substring(endOfNextBr);
+                return { type: 'doublebreak' };
+            }
+            return { type: 'break' };
+        }
+
         // Handle structural tags that should add spacing in plain text
         if (tag === '<ul>' || tag === '<ol>') {
             return { type: 'break' }; // Add line break before list
@@ -838,7 +902,7 @@ class StreamingTypewriter {
         if (tag === '</li>') {
             return { type: 'break' }; // Line break after each list item
         }
-        
+
         // All other HTML tags - ignore during streaming
         return { type: 'ignore' };
     }
@@ -880,7 +944,7 @@ class StreamingTypewriter {
             this.addLineBreak();
             setTimeout(() => this.typeNext(), this.typingSpeed);
         } else if (nextItem.type === 'doublebreak') {
-            this.addLineBreak();
+            // Only add one break - the final HTML replacement will handle proper paragraph spacing
             this.addLineBreak();
             setTimeout(() => this.typeNext(), this.typingSpeed * 2);
         } else if (nextItem.type === 'listitem') {

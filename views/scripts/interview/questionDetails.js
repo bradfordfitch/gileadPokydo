@@ -461,6 +461,13 @@ document.addEventListener('DOMContentLoaded', function() {
             // Refresh all Layer 3 branches
             const layer3Branches = document.querySelectorAll('#layer3Branches .layer-branch');
             layer3Branches.forEach(branch => populateBranchDataPoints(branch, true));
+
+            // Update coverage tracking after refresh
+            setTimeout(() => {
+                if (typeof checkDataPointCoverage === 'function') {
+                    checkDataPointCoverage();
+                }
+            }, 200);
         }
     }
 
@@ -1303,6 +1310,236 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize Layer 1 summary updater
     setupLayer1SummaryUpdater();
 
+    // ==============================================
+    // DATA POINT COVERAGE TRACKING
+    // ==============================================
+
+    // Check which dataPoints from main list are assigned to layers
+    function checkDataPointCoverage() {
+        if (!hasLayeredExtractionCheckbox || !hasLayeredExtractionCheckbox.checked) {
+            // Hide coverage indicators if layered extraction is disabled
+            const badge = document.getElementById('dataPointCoverageBadge');
+            const alert = document.getElementById('dataPointCoverageAlert');
+            if (badge) badge.style.display = 'none';
+            if (alert) alert.style.display = 'none';
+            return;
+        }
+
+        // Get all dataPoints from the main list
+        const mainDataPoints = buildDataPointsArrayFromMainList();
+
+        // Track which dataPoints are assigned to layers
+        const assignedDataPoints = new Set();
+
+        // Check Layer 1
+        const layer1Checkboxes = document.querySelectorAll('#layer1DataPoints input[type="checkbox"]:checked');
+        layer1Checkboxes.forEach(cb => {
+            if (cb.dataset.dpName) {
+                assignedDataPoints.add(cb.dataset.dpName);
+            }
+        });
+
+        // Check Layer 2 branches
+        const layer2Branches = document.querySelectorAll('#layer2Branches .layer-branch');
+        layer2Branches.forEach(branch => {
+            const branchCheckboxes = branch.querySelectorAll('.branch-datapoints input[type="checkbox"]:checked');
+            branchCheckboxes.forEach(cb => {
+                if (cb.dataset.dpName) {
+                    assignedDataPoints.add(cb.dataset.dpName);
+                }
+            });
+        });
+
+        // Check Layer 3 branches
+        const layer3Branches = document.querySelectorAll('#layer3Branches .layer-branch');
+        layer3Branches.forEach(branch => {
+            const branchCheckboxes = branch.querySelectorAll('.branch-datapoints input[type="checkbox"]:checked');
+            branchCheckboxes.forEach(cb => {
+                if (cb.dataset.dpName) {
+                    assignedDataPoints.add(cb.dataset.dpName);
+                }
+            });
+        });
+
+        // Find unassigned dataPoints
+        const unassignedDataPoints = mainDataPoints.filter(dp => !assignedDataPoints.has(dp.name));
+
+        // Update coverage badge
+        updateCoverageBadge(mainDataPoints.length, assignedDataPoints.size);
+
+        // Update coverage alert
+        updateCoverageAlert(unassignedDataPoints);
+
+        // Update indicators in main dataPoints list
+        updateMainListIndicators(assignedDataPoints);
+
+        return {
+            total: mainDataPoints.length,
+            assigned: assignedDataPoints.size,
+            unassigned: unassignedDataPoints
+        };
+    }
+
+    // Update the coverage badge
+    function updateCoverageBadge(total, assigned) {
+        const badge = document.getElementById('dataPointCoverageBadge');
+        const countSpan = document.getElementById('coverageCount');
+
+        if (!badge || !countSpan) return;
+
+        badge.style.display = 'block';
+        countSpan.textContent = `${assigned}/${total}`;
+
+        // Update badge color based on coverage
+        badge.className = 'badge';
+        if (assigned === total && total > 0) {
+            badge.classList.add('bg-success');
+            badge.innerHTML = `<i class="bi bi-check-circle-fill"></i> <span id="coverageCount">${assigned}/${total}</span> assigned`;
+        } else if (assigned === 0) {
+            badge.classList.add('bg-danger');
+            badge.innerHTML = `<i class="bi bi-exclamation-circle-fill"></i> <span id="coverageCount">${assigned}/${total}</span> assigned`;
+        } else {
+            badge.classList.add('bg-warning');
+            badge.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i> <span id="coverageCount">${assigned}/${total}</span> assigned`;
+        }
+    }
+
+    // Update the coverage alert
+    function updateCoverageAlert(unassignedDataPoints) {
+        const alert = document.getElementById('dataPointCoverageAlert');
+        const list = document.getElementById('unassignedDataPointsList');
+
+        if (!alert || !list) return;
+
+        if (unassignedDataPoints.length > 0) {
+            // Show alert with list of unassigned dataPoints
+            list.innerHTML = '';
+            unassignedDataPoints.forEach(dp => {
+                const li = document.createElement('li');
+                li.innerHTML = `<strong>${dp.name}</strong> - ${dp.description}`;
+                list.appendChild(li);
+            });
+            alert.style.display = 'block';
+        } else {
+            // Hide alert if all dataPoints are assigned
+            alert.style.display = 'none';
+        }
+    }
+
+    // Update visual indicators in the main dataPoints list
+    function updateMainListIndicators(assignedDataPoints) {
+        if (!hasLayeredExtractionCheckbox || !hasLayeredExtractionCheckbox.checked) {
+            // Remove all indicators if layered extraction is disabled
+            const allIndicators = dataPointContainer.querySelectorAll('.layer-assignment-indicator');
+            allIndicators.forEach(indicator => indicator.remove());
+            return;
+        }
+
+        const dataPointRows = dataPointContainer.querySelectorAll('.data-point-row');
+        dataPointRows.forEach(row => {
+            const select = row.querySelector('select[name*="dataPoints"][name*="[dataPoint]"]');
+            if (!select || !select.value) return;
+
+            const selectedOption = select.options[select.selectedIndex];
+            if (!selectedOption) return;
+
+            const dpName = selectedOption.dataset.name || selectedOption.textContent.split('-')[0].trim();
+
+            // Remove existing indicator if present
+            const existingIndicator = row.querySelector('.layer-assignment-indicator');
+            if (existingIndicator) {
+                existingIndicator.remove();
+            }
+
+            // Add new indicator
+            const indicator = document.createElement('span');
+            indicator.className = 'layer-assignment-indicator ms-2';
+
+            if (assignedDataPoints.has(dpName)) {
+                indicator.innerHTML = '<span class="badge bg-success" style="font-size: 0.7rem;"><i class="bi bi-check-circle"></i> Assigned</span>';
+            } else {
+                indicator.innerHTML = '<span class="badge bg-warning text-dark" style="font-size: 0.7rem;"><i class="bi bi-exclamation-triangle"></i> Not in layers</span>';
+            }
+
+            // Insert indicator after the select element
+            const selectCol = row.querySelector('.col-md-8');
+            if (selectCol) {
+                selectCol.appendChild(indicator);
+            }
+        });
+    }
+
+    // Setup event listeners to update coverage tracking
+    function setupCoverageTracking() {
+        // Track changes in Layer 1
+        const layer1Container = document.getElementById('layer1DataPoints');
+        if (layer1Container) {
+            layer1Container.addEventListener('change', function(e) {
+                if (e.target.type === 'checkbox') {
+                    checkDataPointCoverage();
+                }
+            });
+        }
+
+        // Track changes in Layer 2 branches
+        const layer2BranchesContainer = document.getElementById('layer2Branches');
+        if (layer2BranchesContainer) {
+            layer2BranchesContainer.addEventListener('change', function(e) {
+                if (e.target.type === 'checkbox' && e.target.closest('.branch-datapoints')) {
+                    checkDataPointCoverage();
+                }
+            });
+        }
+
+        // Track changes in Layer 3 branches
+        const layer3BranchesContainer = document.getElementById('layer3Branches');
+        if (layer3BranchesContainer) {
+            layer3BranchesContainer.addEventListener('change', function(e) {
+                if (e.target.type === 'checkbox' && e.target.closest('.branch-datapoints')) {
+                    checkDataPointCoverage();
+                }
+            });
+        }
+
+        // Also track when branches are added or removed
+        const observer = new MutationObserver(function(mutations) {
+            let shouldCheck = false;
+            mutations.forEach(mutation => {
+                if (mutation.type === 'childList') {
+                    const added = Array.from(mutation.addedNodes);
+                    const removed = Array.from(mutation.removedNodes);
+
+                    if (added.some(node => node.classList && node.classList.contains('layer-branch')) ||
+                        removed.some(node => node.classList && node.classList.contains('layer-branch'))) {
+                        shouldCheck = true;
+                    }
+                }
+            });
+
+            if (shouldCheck) {
+                setTimeout(() => checkDataPointCoverage(), 100);
+            }
+        });
+
+        if (layer2BranchesContainer) {
+            observer.observe(layer2BranchesContainer, { childList: true });
+        }
+        if (layer3BranchesContainer) {
+            observer.observe(layer3BranchesContainer, { childList: true });
+        }
+
+        // Initial coverage check
+        checkDataPointCoverage();
+    }
+
+    // Initialize coverage tracking
+    setupCoverageTracking();
+
+    // Re-check coverage when layered extraction is toggled
+    hasLayeredExtractionCheckbox.addEventListener('change', function() {
+        checkDataPointCoverage();
+    });
+
     // Intercept form submission to add layered extraction data
     const form = document.getElementById('updateQuestionForm');
 
@@ -1336,8 +1573,24 @@ document.addEventListener('DOMContentLoaded', function() {
             if (hasLayeredExtractionCheckbox && hasLayeredExtractionCheckbox.checked) {
                 // PREVENT DEFAULT FIRST
                 e.preventDefault();
-                
+
                 console.log('Layered extraction is enabled, collecting data...');
+
+                // Check for unassigned dataPoints before submitting
+                const coverageResult = checkDataPointCoverage();
+                if (coverageResult && coverageResult.unassigned && coverageResult.unassigned.length > 0) {
+                    const unassignedNames = coverageResult.unassigned.map(dp => dp.name).join('\n- ');
+                    const confirmSubmit = confirm(
+                        `Warning: ${coverageResult.unassigned.length} data point(s) are not assigned to any layer:\n\n- ${unassignedNames}\n\n` +
+                        `These data points will NOT be extracted during the interview.\n\n` +
+                        `Do you want to continue saving anyway?`
+                    );
+
+                    if (!confirmSubmit) {
+                        console.log('User cancelled submission due to unassigned data points');
+                        return false;
+                    }
+                }
 
                 // Validate and collect data
                 const layeredData = collectLayeredExtractionData();

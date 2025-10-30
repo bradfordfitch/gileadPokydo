@@ -80,6 +80,21 @@ const deleteInterview = async (req, res) => {
     res.redirect(`/poky/chats`);
 }
 
+const deleteAllInterviews = async (req, res) => {
+    try {
+        // Get count before deletion for confirmation message
+        const count = await Interview.countDocuments();
+
+        // Delete all interviews
+        await Interview.deleteMany({});
+
+        res.send(`All chats deleted. Successfully deleted ${count} interview(s).`);
+    } catch (error) {
+        console.error("Error deleting all interviews:", error);
+        res.send(`Failed to delete interviews. Error: ${error.message}`);
+    }
+}
+
 // Helper function to get the next available display order (for new questions with default order)
 async function getNextDisplayOrder() {
     try {
@@ -3724,6 +3739,7 @@ module.exports = {
     questionCalculation,
     processSpecialInput,
     deleteInterview,
+    deleteAllInterviews,
     determineNextQuestion,
     extractLayered
 };

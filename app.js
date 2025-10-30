@@ -17896,6 +17896,10 @@ app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync
 
 app.delete("/poky/chats/:interviewId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(interview.deleteInterview));
 
+// WARNING: DELETE ALL CHATS - Comment out this route after use!
+// This route deletes ALL interviews/chats from the database for admin cleanup purposes.
+// app.get("/poky/chats/deleteAll", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(interview.deleteAllInterviews));
+
 // Open a specific chat
 app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   const chat = await Interview.findById(req.params.chatId);
