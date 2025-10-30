@@ -13420,6 +13420,22 @@ app.get("/user/scenarios/:scenarioId/occupancyPlanner/retrieveCalculationMethods
               "Change management if switching to unassigned seating"
             ],
             url: `/user/scenarios/${scenarioId}/occupancyPlanner/fullTimeInOffice/betaDistribution` 
+          },
+          {
+            shortName: 'Peak Occupancy Planning',
+            sharing: 'Low to Aggressive',
+            description: 'Plan seating requirements around empirical or expected attendance peaks in the office',
+            needsMoreData: true,
+            dataRequirements: 'Existing office peak attendance data is recommended, either overall or broken out by day of the week.',
+            pros: ["Might be more representative of the days you really need to plan for"],  
+            cons: [
+              "Not a reliable calculation method if the policy is new and lacks data", 
+              "Historical peak attendance data may not be indicative of future attendance data",
+              "Possibility of running out of seats",
+              "Potential for too many seats on non-peak days", 
+              "Change management if switching to unassigned seating"
+            ],
+            url: `/user/scenarios/${scenarioId}/occupancyPlanner/peakAttendance`
           } 
         ],
 
