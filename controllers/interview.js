@@ -2234,8 +2234,11 @@ async function processExtraction(extraction, chatId) {
                 console.log("Next question has special input. Saving special input data...");
                 nextQuestion.specialInputData = calculation
             }
+
+            // Mark currentQuestion as modified so Mongoose saves the RAG value replacements
+            chat.currentQuestion = nextQuestion;
             console.log("*****************")
-        } 
+        }
 
         console.log("Next Question:", nextQuestion?.questionText);
         shouldWeSummarizeQuestion = true;
