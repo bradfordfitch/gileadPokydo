@@ -365,6 +365,26 @@ document.addEventListener('DOMContentLoaded', function() {
                 passedDataPoints = extractionResult.passedDataPoints || [];
                 summarizeQuestion = extractionResult.shouldWeSummarizeQuestion || false;
                 isFollowUpValue = extractionResult.isFollowUp || false;
+
+                // CHECK IF INTERVIEW IS COMPLETE
+                if (nextQuestion && nextQuestion.isInterviewComplete) {
+                    console.log("🎉 Interview complete - generating program");
+
+                    // Replace acknowledgment with hard-coded completion message
+                    textElement.textContent = '';
+                    const completionTypewriter = new StreamingTypewriter(textElement, cursorElement, 30);
+                    completionTypewriter.addContent(nextQuestion.questionText);
+                    completionTypewriter.complete();
+
+                    // Wait for completion message to finish, then generate program
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+
+                    // Generate and display program
+                    await generateAndDisplayProgram(textElement, cursorElement);
+
+                    // Return early - skip normal assembly
+                    return;
+                }
             } else if (!hasTextToProcess && hasSpecialInput) {
                 nextQuestion = await determineNextQuestion() || 'No next question identified.';
             } else {
@@ -373,10 +393,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // LAYER 4: Response Assembly (NOW WITH STREAMING!)
             await assembleResponseStreaming(
-                acknowledgementResultText, 
-                passedDataPoints, 
-                observations, 
-                nextQuestion.questionText, 
+                acknowledgementResultText,
+                passedDataPoints,
+                observations,
+                nextQuestion.questionText,
                 [],
                 textElement,
                 cursorElement,
@@ -1072,6 +1092,85 @@ async function determineNextQuestion() {
         console.error('Error determining next question:', error);
         return null;
     }
+}
+
+// Generate and display program when interview is complete
+async function generateAndDisplayProgram(textElement, cursorElement) {
+    try {
+        console.log("Calling generateProgram endpoint...");
+
+        // Call backend to generate program
+        const response = await fetch(`/poky/chats/${chatId}/generateProgram`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const programData = await response.json();
+        console.log("Program generated:", programData);
+
+        // Display the program
+        await displayProgram(textElement, cursorElement, programData);
+
+    } catch (error) {
+        console.error('Error generating program:', error);
+        // Display error message
+        await displayProgram(textElement, cursorElement, {
+            error: true,
+            message: "Sorry, there was an error generating your program."
+        });
+    }
+}
+
+// Display program results with typewriter effect
+async function displayProgram(textElement, cursorElement, programData) {
+    // Convert pulsing cursor back to typing cursor
+    cursorElement.innerHTML = '<img src="/visualAssets/pokydoLogo.svg" alt="typing" class="typing-icon" style="width: 18px; height: 18px;">';
+    cursorElement.style.display = 'inline';
+    cursorElement.style.opacity = '1';
+
+    // Format program data for display
+    const programDisplay = formatProgramForDisplay(programData);
+
+    // Use typewriter effect for nice UX
+    const typewriter = new StreamingTypewriter(textElement, cursorElement, 15);
+    typewriter.addContent(programDisplay);
+    typewriter.complete();
+}
+
+// Format program data as HTML for display
+function formatProgramForDisplay(programData) {
+    // Handle errors
+    if (programData.error) {
+        return `<br><br>${programData.message}`;
+    }
+
+    // PLACEHOLDER: Format the program data
+    // This will be expanded when you build the actual program generation logic
+    let html = `<br><br><strong>Your Space Program</strong><br><br>`;
+
+    if (programData.summary) {
+        html += `${programData.summary}<br><br>`;
+    }
+
+    if (programData.spaces && programData.spaces.length > 0) {
+        html += `<strong>Spaces (${programData.spaces.length}):</strong><br>`;
+        html += `<em>Space details will be displayed here...</em><br><br>`;
+    }
+
+    if (programData.assumptions) {
+        html += `<strong>Key Assumptions:</strong><br>`;
+        html += `<em>Assumptions will be displayed here...</em><br><br>`;
+    }
+
+    html += `<em>Full program generation coming soon...</em>`;
+
+    return html;
 }
 
 // UPDATED: True streaming assembly function

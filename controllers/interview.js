@@ -1904,46 +1904,52 @@ async function generateFollowUpQuestion(currentQuestion, userResponse, requiredD
 function determineNextQuestion(chat) {
     try {
         console.log("Determining next question...");
-        
+
         // Get all potential questions
         const potentialQuestions = chat.potentialQuestions || [];
-        
+
         if (potentialQuestions.length === 0) {
-            // console.log("No more potential questions - interview complete");
-            return null; // Interview is complete
+            console.log("No more potential questions - interview complete");
+            return {
+                isInterviewComplete: true,
+                questionText: "Thank you for taking the time to provide such thoughtful answers to my questions. I'm generating a program for you now."
+            };
         }
-        
+
         // Filter questions that satisfy display logic
         const fairGameQuestions = potentialQuestions.filter(question => {
             const isEligible = evaluateDisplayLogic(question.displayLogic, chat.dataPoints);
             // console.log(`Question "${question.questionText}" is ${isEligible ? 'eligible' : 'not eligible'}`);
             return isEligible;
         });
-        
+
         if (fairGameQuestions.length === 0) {
-            console.log("No questions currently satisfy display logic");
-            return null; // No questions available right now
+            console.log("No questions currently satisfy display logic - interview complete");
+            return {
+                isInterviewComplete: true,
+                questionText: "Thank you for taking the time to provide such thoughtful answers to my questions. I'm generating a program for you now."
+            };
         }
-        
+
         // Find question with lowest displayOrder
-        const nextQuestion = fairGameQuestions.reduce((lowest, current) => 
+        const nextQuestion = fairGameQuestions.reduce((lowest, current) =>
             current.displayOrder < lowest.displayOrder ? current : lowest
         );
-        
+
         console.log(`Selected next question: "${nextQuestion.questionText}" (displayOrder: ${nextQuestion.displayOrder})`);
-        
+
         // Remove from potentialQuestions array
-        chat.potentialQuestions = chat.potentialQuestions.filter(q => 
+        chat.potentialQuestions = chat.potentialQuestions.filter(q =>
             q._id ? q._id.toString() !== nextQuestion._id.toString() : q !== nextQuestion
         );
-        
+
         // Set as current question
         chat.currentQuestion = nextQuestion;
-        
+
         console.log(`Moved to currentQuestion. ${chat.potentialQuestions.length} questions remaining in queue.`);
-        
+
         return nextQuestion;
-        
+
     } catch (error) {
         console.error("Error in determineNextQuestion:", error);
         throw error;
@@ -2218,11 +2224,26 @@ async function processExtraction(extraction, chatId) {
             console.log("*****************")
         }
 
-        chat.questionsAsked.push(currentQuestion);      
+        chat.questionsAsked.push(currentQuestion);
         console.log("All required data points answered. Determining Next Question...");
-        
+
         nextQuestion = determineNextQuestion(chat);
-        
+
+        // Check if interview is complete
+        if (nextQuestion && nextQuestion.isInterviewComplete) {
+            console.log("🎉 Interview is complete! Flagging for program generation...");
+            shouldWeSummarizeQuestion = true;
+
+            // Save observations and return early
+            chat.observations.push(...observations);
+            chat.markModified('dataPoints');
+            chat.markModified('industry');
+            chat.markModified('workStyle');
+            await chat.save();
+
+            return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, isFollowUp: false };
+        }
+
         if (nextQuestion.hasPreCalculation) {
             console.log("Next question has pre-calculation. Performing calculations...");
             const preCalculationId = nextQuestion.preCalculationId;
@@ -3724,6 +3745,42 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
     }
 }
 
+async function generateProgram(chatId) {
+    console.log("=== GENERATING PROGRAM ===");
+
+    try {
+        const chat = await Interview.findById(chatId);
+
+        if (!chat) {
+            throw new Error('Chat not found');
+        }
+
+        // Update interview status to completed
+        chat.interviewStatus = 'completed';
+        await chat.save();
+
+        // PLACEHOLDER: Minimal placeholder data structure
+        // You will build out the actual program generation logic here
+        const program = {
+            chatId: chat._id,
+            summary: `Interview completed successfully. Collected ${chat.dataPoints.filter(dp => dp.isAnswered).length} data points across ${chat.questionsAsked.length} questions.`,
+            spaces: [],
+            assumptions: {},
+            industry: chat.industry?.name || null,
+            workStyle: chat.workStyle?.name || null,
+            placeholder: true
+        };
+
+        console.log("Program generation placeholder executed");
+
+        return program;
+
+    } catch (error) {
+        console.error("Error in generateProgram:", error);
+        throw error;
+    }
+}
+
 module.exports = {
     adjustQuestionDisplayOrder,
     getNextDisplayOrder,
@@ -3744,5 +3801,6 @@ module.exports = {
     deleteInterview,
     deleteAllInterviews,
     determineNextQuestion,
-    extractLayered
+    extractLayered,
+    generateProgram
 };

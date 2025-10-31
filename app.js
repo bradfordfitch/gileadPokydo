@@ -18317,6 +18317,15 @@ app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkD
   res.json({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp });
 }));
 
+// Generate program when interview is complete
+app.post("/poky/chats/:chatId/generateProgram", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  console.log("Hit generate program route");
+
+  const program = await interview.generateProgram(req.params.chatId);
+
+  res.json(program);
+}));
+
 app.post("/poky/chats/:chatId/generateFollowUp", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
     console.log("Hit generate follow-up question");
     
