@@ -3749,11 +3749,43 @@ async function generateProgram(chatId) {
     console.log("=== GENERATING PROGRAM ===");
 
     try {
-        const chat = await Interview.findById(chatId);
+        const chat = await Interview.findById(chatId)
+            .populate('industry.forSureSpaces.referenceSpace')
 
         if (!chat) {
             throw new Error('Chat not found');
         }
+
+        const industry = chat.industry;
+        let forSureSpaces = [];
+        let workstations = [];
+        let offices = [];
+        let defaultWorkstation = null;
+        let defaultOffice = null;
+
+        if (!industry) {
+            throw new Error('Industry not set on chat');
+        } else {
+            // Extract the actual Space documents from forSureSpaces
+            forSureSpaces = industry.forSureSpaces?.map(interviewSpace => interviewSpace.referenceSpace) || [];
+            
+            // Fix the property names to match your schema
+            workstations = industry.workstationOptions || [];
+            offices = industry.officeOptions || [];
+
+            // Push all spaces to the library
+            chat.spaceLibrary.push(...forSureSpaces, ...workstations, ...offices);
+
+            defaultWorkstation = workstations[0];
+            defaultOffice = offices[0];
+        }
+
+        const workStyle = chat.workStyle;
+
+        if (!workStyle) {
+            throw new Error('Work style not set on chat');
+        }
+
 
         // Update interview status to completed
         chat.interviewStatus = 'completed';
