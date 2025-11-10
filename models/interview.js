@@ -315,6 +315,18 @@ const workpointCoverageSet = new Schema({
     }
 })
 
+const focusMix = new Schema({
+    name: { 
+        type: String, 
+        required: true, 
+        enum: [
+            'traditional', 
+            'innovative'
+        ] 
+    },
+    spaces: [spaceSchema]
+})
+
 module.exports = {
     Interview: mongoose.model("Interview", interviewSchema),
     Question: mongoose.model("Question", questionSchema),
@@ -322,7 +334,8 @@ module.exports = {
     InterviewSpace: mongoose.model("InterviewSpace", interviewSpaceSchema),
     Industry: mongoose.model("Industry", industrySchema),
     WorkStyle: mongoose.model("WorkStyle", workStyleSchema),
-    WorkpointCoverageSet: mongoose.model("WorkpointCoverageSet", workpointCoverageSet)
+    WorkpointCoverageSet: mongoose.model("WorkpointCoverageSet", workpointCoverageSet),
+    FocusMix: mongoose.model("FocusMix", focusMix)
 };
 
 // if (mongoose.models.Question) {

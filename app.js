@@ -97,7 +97,8 @@ const {
   DataPoint,
   Industry,
   WorkStyle,
-  WorkpointCoverageSet
+  WorkpointCoverageSet,
+  FocusMix
 } = require('./models/interview.js');
 
 const { 
@@ -16676,7 +16677,17 @@ app.get("/admin/interview/masterObject", isLoggedIn, deviceUtils.checkDevice, is
 
   const workpointCoverageSets = await WorkpointCoverageSet.find({}).sort({ inOfficePolicy: 1, internalMobility: 1 });
 
-  res.render('interview/masterObject', { spaces, industries, workStyles, workpointCoverageSets });
+  const focusMixes = await FocusMix.find({}).sort({ name: 1 });
+
+  res.render('interview/masterObject', { spaces, industries, workStyles, workpointCoverageSets, focusMixes });
+}));
+
+app.get("/addFocusMixes", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const focusMixes = [ {name: 'traditional'}, {name: 'innovative'} ];
+
+  await FocusMix.insertMany(focusMixes);
+
+  res.send("Focus Mixes Added");
 }));
 
 app.get("/admin/interview/masterSpace/:spaceId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
@@ -17121,6 +17132,53 @@ app.put('/admin/interview/workpointCoverageSet/:setId', isLoggedIn, deviceUtils.
     await WorkpointCoverageSet.findByIdAndUpdate(setId, updatedSet);
 
     req.flash("success", "Workpoint Coverage Set updated successfully");
+    res.redirect("/admin/interview/masterObject");
+}));
+
+// GET route for editing a focus mix
+app.get("/admin/interview/focusMix/:mixId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    const { mixId } = req.params;
+
+    // Fetch the focus mix to edit
+    const focusMix = await FocusMix.findById(mixId);
+
+    if (!focusMix) {
+        req.flash("error", "Focus Mix not found");
+        return res.redirect("/admin/interview/masterObject");
+    }
+
+    // Fetch all Focus category spaces
+    const focusSpaces = await Space.find({ category: "Focus" }).sort({ name: 1 });
+
+    res.render('interview/editFocusMix', {
+        focusMix,
+        focusSpaces
+    });
+}));
+
+// PUT route for updating a focus mix
+app.put('/admin/interview/focusMix/:mixId', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    const { mixId } = req.params;
+
+    let updatedMix = {
+        name: req.body.name,
+        spaces: []
+    };
+
+    // Process spaces array - fetch full space objects
+    if (req.body.spaces) {
+        for (const spaceId of req.body.spaces) {
+            const space = await Space.findById(spaceId);
+            if (space) {
+                const spaceData = space.toObject ? space.toObject() : { ...space };
+                updatedMix.spaces.push(spaceData);
+            }
+        }
+    }
+
+    await FocusMix.findByIdAndUpdate(mixId, updatedMix);
+
+    req.flash("success", "Focus Mix updated successfully");
     res.redirect("/admin/interview/masterObject");
 }));
 

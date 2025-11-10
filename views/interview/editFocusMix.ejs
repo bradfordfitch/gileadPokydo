@@ -1,0 +1,99 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-4">
+    <a class="btn btn-secondary" href="/admin/interview/masterObject">Back</a>
+
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="mb-0">Edit Focus Mix: <%= focusMix.name.charAt(0).toUpperCase() + focusMix.name.slice(1) %></h2>
+                </div>
+                <div class="card-body">
+                    <form action="/admin/interview/focusMix/<%= focusMix._id %>?_method=PUT" method="POST">
+                        <!-- Focus Mix Name (hidden, since it's an enum and shouldn't change) -->
+                        <input type="hidden" name="name" value="<%= focusMix.name %>">
+
+                        <!-- Focus Spaces -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h4>Focus Spaces</h4>
+                                <button type="button" class="btn btn-sm btn-success" id="addFocusSpace">
+                                    + Add Space
+                                </button>
+                            </div>
+                            <div id="focusSpaces">
+                                <!-- Pre-populate existing focus spaces -->
+                                <% if (focusMix.spaces && focusMix.spaces.length > 0) { %>
+                                    <% focusMix.spaces.forEach((space, index) => { %>
+                                        <div class="card mb-3">
+                                            <div class="card-body">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <select class="form-select" name="spaces[<%= index %>]" style="flex: 1; margin-right: 10px;" required>
+                                                        <option value="">Select a space...</option>
+                                                        <% focusSpaces.forEach(focusSpace => { %>
+                                                            <option value="<%= focusSpace._id %>" <%= space._id.toString() === focusSpace._id.toString() ? 'selected' : '' %>>
+                                                                <%= focusSpace.fullName %> - <%= focusSpace.size.size %> <%= focusSpace.size.unitOfMeasurement === 'Square Feet' ? 'SF' : 'SqM' %>
+                                                            </option>
+                                                        <% }) %>
+                                                    </select>
+                                                    <button type="button" class="btn btn-sm btn-outline-danger remove-space">
+                                                        Remove
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <% }) %>
+                                <% } %>
+                            </div>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="button" class="btn btn-secondary me-md-2" onclick="history.back()">
+                                Cancel
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                Update Focus Mix
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden data for JavaScript -->
+<div id="serverData" style="display: none;">
+    <div id="focusSpacesData"><%- JSON.stringify(focusSpaces) %></div>
+    <div id="existingDataCounts"><%- JSON.stringify({
+        focusSpaces: focusMix.spaces ? focusMix.spaces.length : 0
+    }) %></div>
+</div>
+
+<!-- Hidden Templates for Dynamic Content -->
+<div id="templates" style="display: none;">
+    <!-- Focus Space Template -->
+    <div class="focus-space-template">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <select class="form-select" name="" style="flex: 1; margin-right: 10px;" required>
+                        <option value="">Select a space...</option>
+                        <% focusSpaces.forEach(space => { %>
+                            <option value="<%= space._id %>">
+                                <%= space.fullName %> - <%= space.size.size %> <%= space.size.unitOfMeasurement === 'Square Feet' ? 'SF' : 'SqM' %>
+                            </option>
+                        <% }) %>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-space">
+                        Remove
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/scripts/interview/editFocusMix.js"></script>

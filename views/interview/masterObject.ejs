@@ -128,4 +128,31 @@
     </div>
 </div>
 
+<div class="row mt-4">
+    <div class="col-12">
+        <h2 class="mb-2">All Focus Mixes</h2>
+
+        <ul class="list-group" style="max-height: 400px; overflow-y: auto;">
+            <% focusMixes.forEach(mix => { %>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-semibold"><%= mix.name.charAt(0).toUpperCase() + mix.name.slice(1) %></div>
+                    <small class="text-muted">
+                        <% if (mix.spaces && mix.spaces.length > 0) { %>
+                            <%= mix.spaces.length %> space<%= mix.spaces.length !== 1 ? 's' : '' %>
+                        <% } else { %>
+                            No spaces added yet
+                        <% } %>
+                    </small>
+                </div>
+                <a href="/admin/interview/focusMix/<%= mix._id %>" class="btn btn-sm btn-outline-primary">Edit</a>
+            </li>
+            <% }) %>
+            <% if (focusMixes.length === 0) { %>
+            <li class="list-group-item text-muted text-center">No focus mixes created yet</li>
+            <% } %>
+        </ul>
+    </div>
+</div>
+
 <script src="/scripts/searchSpaces.js"></script>
