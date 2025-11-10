@@ -96,7 +96,8 @@ const {
   Question,
   DataPoint,
   Industry,
-  WorkStyle
+  WorkStyle,
+  WorkpointCoverageSet
 } = require('./models/interview.js');
 
 const { 
@@ -16673,7 +16674,9 @@ app.get("/admin/interview/masterObject", isLoggedIn, deviceUtils.checkDevice, is
 
   const workStyles = await WorkStyle.find({}).sort({ name: 1 });
 
-  res.render('interview/masterObject', { spaces, industries, workStyles });
+  const workpointCoverageSets = await WorkpointCoverageSet.find({}).sort({ inOfficePolicy: 1, internalMobility: 1 });
+
+  res.render('interview/masterObject', { spaces, industries, workStyles, workpointCoverageSets });
 }));
 
 app.get("/admin/interview/masterSpace/:spaceId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
@@ -16707,6 +16710,7 @@ app.put('/admin/interview/masterSpace/:id', isLoggedIn, deviceUtils.checkDevice,
     openEnclosed,
     description,
     size,
+    sizeRequirements,
     seats,
     onByDefault,
     signals,
@@ -16760,6 +16764,43 @@ app.put('/admin/interview/masterSpace/:id', isLoggedIn, deviceUtils.checkDevice,
       } else {
         space.size.variableSize.specificDepartments = [];
       }
+    }
+  }
+
+  // Handle size requirements
+  if (sizeRequirements) {
+    // Initialize sizeRequirements object if it doesn't exist
+    if (!space.sizeRequirements) {
+      space.sizeRequirements = {};
+    }
+
+    // Parse and set values, using -Infinity/Infinity for blank fields
+    // minHc
+    if (sizeRequirements.minHc && sizeRequirements.minHc.trim() !== '') {
+      space.sizeRequirements.minHc = parseFloat(sizeRequirements.minHc);
+    } else {
+      space.sizeRequirements.minHc = -Infinity;
+    }
+
+    // maxHc
+    if (sizeRequirements.maxHc && sizeRequirements.maxHc.trim() !== '') {
+      space.sizeRequirements.maxHc = parseFloat(sizeRequirements.maxHc);
+    } else {
+      space.sizeRequirements.maxHc = Infinity;
+    }
+
+    // minSf
+    if (sizeRequirements.minSf && sizeRequirements.minSf.trim() !== '') {
+      space.sizeRequirements.minSf = parseFloat(sizeRequirements.minSf);
+    } else {
+      space.sizeRequirements.minSf = -Infinity;
+    }
+
+    // maxSf
+    if (sizeRequirements.maxSf && sizeRequirements.maxSf.trim() !== '') {
+      space.sizeRequirements.maxSf = parseFloat(sizeRequirements.maxSf);
+    } else {
+      space.sizeRequirements.maxSf = Infinity;
     }
   }
 
@@ -17043,6 +17084,43 @@ app.put('/admin/interview/industry/:industryId', isLoggedIn, deviceUtils.checkDe
     await Industry.findByIdAndUpdate(industryId, updatedIndustry);
 
     req.flash("success", "Industry updated successfully");
+    res.redirect("/admin/interview/masterObject");
+}));
+
+// GET route for editing a workpoint coverage set
+app.get("/admin/interview/workpointCoverageSet/:setId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    const { setId } = req.params;
+
+    // Fetch the workpoint coverage set to edit
+    const workpointCoverageSet = await WorkpointCoverageSet.findById(setId);
+
+    if (!workpointCoverageSet) {
+        req.flash("error", "Workpoint Coverage Set not found");
+        return res.redirect("/admin/interview/masterObject");
+    }
+
+    res.render('interview/editWorkpointCoverageSet', {
+        workpointCoverageSet
+    });
+}));
+
+// PUT route for updating a workpoint coverage set
+app.put('/admin/interview/workpointCoverageSet/:setId', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+    const { setId } = req.params;
+
+    const updatedSet = {
+        inOfficePolicy: req.body.inOfficePolicy,
+        internalMobility: req.body.internalMobility,
+        coverage: {
+            individual: parseFloat(req.body['coverage.individual']) || 0,
+            collab: parseFloat(req.body['coverage.collab']) || 0,
+            focus: parseFloat(req.body['coverage.focus']) || 0
+        }
+    };
+
+    await WorkpointCoverageSet.findByIdAndUpdate(setId, updatedSet);
+
+    req.flash("success", "Workpoint Coverage Set updated successfully");
     res.redirect("/admin/interview/masterObject");
 }));
 

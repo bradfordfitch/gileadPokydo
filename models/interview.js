@@ -9,10 +9,10 @@ const interviewSpaceSchema = new Schema({
     referenceSpace: { type: Schema.Types.ObjectId, ref: 'Space', required: true },
     name: { type: String, required: true },
     sizeRequirements: {
-        minSf: { type: Number },
-        maxSf: { type: Number },
-        minHc: { type: Number },
-        maxHc: { type: Number }
+        minSf: { type: Number, default: -Infinity },
+        maxSf: { type: Number, default: Infinity },
+        minHc: { type: Number, default: -Infinity },
+        maxHc: { type: Number, default: Infinity }
     },
     composition: { type: Number, default: 0 }
 }, opts)
@@ -74,16 +74,25 @@ const workStyleSchema = new Schema({
     percentAssigned: { type: Number, required: true }, // 0-100
     
     // Individual Seats Configuration
-    individualSeatsEnclosed: {
-        assigned: { type: Number, required: true }, // percentage of assigned seats that are offices
-        shared: { type: Number } // percentage of shared seats that are offices
-    },
+    // individualSeatsEnclosed: {
+    //     assigned: { type: Number, required: true }, // percentage of assigned seats that are offices
+    //     shared: { type: Number } // percentage of shared seats that are offices
+    // },
     
-    // Alternative individual seats config for non-mobile users
-    individualSeatsEnclosedNonMobile: {
-        assigned: { type: Number },
-        shared: { type: Number }
-    },
+    // // Alternative individual seats config for non-mobile users
+    // individualSeatsEnclosedNonMobile: {
+    //     assigned: { type: Number },
+    //     shared: { type: Number }
+    // },
+    sharedPercentEnclosed: { type: Number, required: true, default: 0 }, // percentage of shared seats that are enclosed spaces
+    focusMix: { 
+        type: String, 
+        required: true, 
+        enum: [
+            'traditional', 
+            'innovative'
+        ] 
+    }, // low, medium, high focus work mix
     
     // Workpoint Coverage
     workpointCoverage: {
@@ -296,13 +305,24 @@ const interviewSchema = new Schema({
     interviewStatus: { type: String, enum: ['in_progress', 'completed', 'abandoned'], default: 'in_progress' }
 })
 
+const workpointCoverageSet = new Schema({
+    inOfficePolicy: { type: String, required: true, enum: ['traditional', 'lightHybrid', 'virtualFirst'] },
+    internalMobility: { type: String, required: true, enum: ['none', 'medium', 'high'] },
+    coverage: {
+        individual: { type: Number, required: true, default: 0 },
+        collab: { type: Number, required: true, default: 0 },
+        focus: { type: Number, required: true, default: 0 }
+    }
+})
+
 module.exports = {
     Interview: mongoose.model("Interview", interviewSchema),
     Question: mongoose.model("Question", questionSchema),
     DataPoint: mongoose.model("DataPoint", dataPointSchema),
     InterviewSpace: mongoose.model("InterviewSpace", interviewSpaceSchema),
     Industry: mongoose.model("Industry", industrySchema),
-    WorkStyle: mongoose.model("WorkStyle", workStyleSchema)
+    WorkStyle: mongoose.model("WorkStyle", workStyleSchema),
+    WorkpointCoverageSet: mongoose.model("WorkpointCoverageSet", workpointCoverageSet)
 };
 
 // if (mongoose.models.Question) {

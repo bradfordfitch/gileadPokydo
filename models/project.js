@@ -153,6 +153,12 @@ const spaceSchema = new Schema(
             medium: { type: [String], default: [] },
             low: { type: [String], default: [] }
         }
+    },
+    sizeRequirements: {
+        minSf: { type: Number, default: -Infinity },
+        maxSf: { type: Number, default: Infinity },
+        minHc: { type: Number, default: -Infinity },
+        maxHc: { type: Number, default: Infinity }
     }
   },
   opts

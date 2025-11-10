@@ -1,0 +1,87 @@
+<% layout('/layouts/boilerplate') %>
+
+<div class="container mt-4">
+    <a class="btn btn-secondary" href="/admin/interview/masterObject">Back</a>
+
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="mb-0">Edit Workpoint Coverage Set</h2>
+                </div>
+                <div class="card-body">
+                    <form action="/admin/interview/workpointCoverageSet/<%= workpointCoverageSet._id %>?_method=PUT" method="POST">
+                        <!-- In Office Policy -->
+                        <div class="mb-3">
+                            <label for="inOfficePolicy" class="form-label">In Office Policy *</label>
+                            <select class="form-select" id="inOfficePolicy" name="inOfficePolicy" required>
+                                <option value="">Select a policy...</option>
+                                <option value="traditional" <%= workpointCoverageSet.inOfficePolicy === 'traditional' ? 'selected' : '' %>>Traditional</option>
+                                <option value="lightHybrid" <%= workpointCoverageSet.inOfficePolicy === 'lightHybrid' ? 'selected' : '' %>>Light Hybrid</option>
+                                <option value="virtualFirst" <%= workpointCoverageSet.inOfficePolicy === 'virtualFirst' ? 'selected' : '' %>>Virtual First</option>
+                            </select>
+                        </div>
+
+                        <!-- Internal Mobility -->
+                        <div class="mb-3">
+                            <label for="internalMobility" class="form-label">Internal Mobility *</label>
+                            <select class="form-select" id="internalMobility" name="internalMobility" required>
+                                <option value="">Select mobility level...</option>
+                                <option value="none" <%= workpointCoverageSet.internalMobility === 'none' ? 'selected' : '' %>>None</option>
+                                <option value="medium" <%= workpointCoverageSet.internalMobility === 'medium' ? 'selected' : '' %>>Medium</option>
+                                <option value="high" <%= workpointCoverageSet.internalMobility === 'high' ? 'selected' : '' %>>High</option>
+                            </select>
+                        </div>
+
+                        <!-- Coverage Section -->
+                        <div class="mb-4">
+                            <h4 class="mb-3">Coverage Percentages</h4>
+
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <label for="coverage.individual" class="form-label">Individual *</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="coverage.individual" name="coverage.individual"
+                                               value="<%= workpointCoverageSet.coverage.individual %>"
+                                               min="0" max="100" step="0.1" required>
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label for="coverage.collab" class="form-label">Collaboration *</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="coverage.collab" name="coverage.collab"
+                                               value="<%= workpointCoverageSet.coverage.collab %>"
+                                               min="0" max="100" step="0.1" required>
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label for="coverage.focus" class="form-label">Focus *</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="coverage.focus" name="coverage.focus"
+                                               value="<%= workpointCoverageSet.coverage.focus %>"
+                                               min="0" max="100" step="0.1" required>
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="button" class="btn btn-secondary me-md-2" onclick="history.back()">
+                                Cancel
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                Update Workpoint Coverage Set
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

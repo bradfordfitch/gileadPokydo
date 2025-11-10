@@ -105,6 +105,41 @@
                 </div>
             </fieldset>
         </fieldset>
+        <fieldset class="mb-3">
+            <legend>Size Requirements (for Interview Conditional Spaces)</legend>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-2">
+                        <label for="minHc" class="form-label">Minimum Headcount</label>
+                        <input type="number" class="form-control" id="minHc" name="sizeRequirements[minHc]" value="<%= space.sizeRequirements?.minHc !== -Infinity && space.sizeRequirements?.minHc != null ? space.sizeRequirements.minHc : '' %>">
+                        <small class="form-text text-muted">Leave blank for no minimum</small>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-2">
+                        <label for="maxHc" class="form-label">Maximum Headcount</label>
+                        <input type="number" class="form-control" id="maxHc" name="sizeRequirements[maxHc]" value="<%= space.sizeRequirements?.maxHc !== Infinity && space.sizeRequirements?.maxHc != null ? space.sizeRequirements.maxHc : '' %>">
+                        <small class="form-text text-muted">Leave blank for no maximum</small>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-2">
+                        <label for="minSf" class="form-label">Minimum Square Footage</label>
+                        <input type="number" class="form-control" id="minSf" name="sizeRequirements[minSf]" value="<%= space.sizeRequirements?.minSf !== -Infinity && space.sizeRequirements?.minSf != null ? space.sizeRequirements.minSf : '' %>">
+                        <small class="form-text text-muted">Leave blank for no minimum</small>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-2">
+                        <label for="maxSf" class="form-label">Maximum Square Footage</label>
+                        <input type="number" class="form-control" id="maxSf" name="sizeRequirements[maxSf]" value="<%= space.sizeRequirements?.maxSf !== Infinity && space.sizeRequirements?.maxSf != null ? space.sizeRequirements.maxSf : '' %>">
+                        <small class="form-text text-muted">Leave blank for no maximum</small>
+                    </div>
+                </div>
+            </div>
+        </fieldset>
         <div class="mb-3">
             <label for="seats" class="form-label">Seats</label>
             <input type="number" class="form-control" id="seats" name="seats" value="<%= space.seats || '' %>">

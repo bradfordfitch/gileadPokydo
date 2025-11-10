@@ -2946,6 +2946,46 @@ function generateShowUpRateCommentary(planningShowUpRate, inOfficePolicy, inOffi
     return baseMessage + sharingAddition;
 }
 
+/**
+ * Checks if a space meets size requirements based on flow type and value
+ * @param {Object} sizeRequirements - The sizeRequirements object from interviewSpace
+ * @param {string} flowType - Either 'headcount' or 'targetArea'/'area'
+ * @param {number} flowValue - The parsed flow value to check against
+ * @returns {boolean} - True if space meets requirements, false if it should be skipped
+ */
+function meetsSizeRequirements(sizeRequirements, flowType, flowValue) {
+    // If no size requirements object, include space by default
+    if (!sizeRequirements) {
+        return true;
+    }
+
+    // Check if space has any actual size requirements defined
+    const hasSizeRequirements =
+        typeof sizeRequirements.minSf === 'number' ||
+        typeof sizeRequirements.maxSf === 'number' ||
+        typeof sizeRequirements.minHc === 'number' ||
+        typeof sizeRequirements.maxHc === 'number';
+
+    // If no actual size requirements specified, include space by default
+    if (!hasSizeRequirements) {
+        return true;
+    }
+
+    // Determine which min/max values to use based on flow type
+    let min, max;
+    if (flowType === 'headcount') {
+        min = typeof sizeRequirements.minHc === 'number' ? sizeRequirements.minHc : -Infinity;
+        max = typeof sizeRequirements.maxHc === 'number' ? sizeRequirements.maxHc : Infinity;
+    } else {
+        // Assume area/targetArea for non-headcount flows
+        min = typeof sizeRequirements.minSf === 'number' ? sizeRequirements.minSf : -Infinity;
+        max = typeof sizeRequirements.maxSf === 'number' ? sizeRequirements.maxSf : Infinity;
+    }
+
+    // Check if flowValue falls within range (handles cases with only min or only max)
+    return flowValue >= min && flowValue <= max;
+}
+
 function retrieveConditionalSpacesFromIndustry(industryConditionalSpaces, flowType, flowValue) {
     console.log("=== START retrieveConditionalSpacesFromIndustry ===");
     console.log("Raw parameters received:");
@@ -2977,94 +3017,28 @@ function retrieveConditionalSpacesFromIndustry(industryConditionalSpaces, flowTy
         const interviewSpace = industryConditionalSpaces[i];
         console.log(`\n[Space ${i + 1}/${industryConditionalSpaces.length}] Processing: "${interviewSpace.name}"`);
         console.log("  Full space object:", JSON.stringify(interviewSpace, null, 2));
-        
+
         const sizeReq = interviewSpace.sizeRequirements;
         console.log("  Size requirements:", sizeReq);
-        
-        // Check if sizeRequirements exists
-        if (!sizeReq) {
-            console.log("  ❌ No sizeRequirements object found - skipping space");
-            continue;
+
+        // Log each size requirement property if they exist
+        if (sizeReq) {
+            console.log("  Size requirement details:");
+            console.log("    minSf:", sizeReq.minSf, "| Type:", typeof sizeReq.minSf);
+            console.log("    maxSf:", sizeReq.maxSf, "| Type:", typeof sizeReq.maxSf);
+            console.log("    minHc:", sizeReq.minHc, "| Type:", typeof sizeReq.minHc);
+            console.log("    maxHc:", sizeReq.maxHc, "| Type:", typeof sizeReq.maxHc);
         }
-        
-        // Log each size requirement property
-        console.log("  Size requirement details:");
-        console.log("    minSf:", sizeReq.minSf, "| Type:", typeof sizeReq.minSf);
-        console.log("    maxSf:", sizeReq.maxSf, "| Type:", typeof sizeReq.maxSf);
-        console.log("    minHc:", sizeReq.minHc, "| Type:", typeof sizeReq.minHc);
-        console.log("    maxHc:", sizeReq.maxHc, "| Type:", typeof sizeReq.maxHc);
-        
-        // Check if space has size requirements
-        const hasSizeRequirements = sizeReq &&
-            (
-                typeof sizeReq.minSf === 'number' ||
-                typeof sizeReq.maxSf === 'number' ||
-                typeof sizeReq.minHc === 'number' ||
-                typeof sizeReq.maxHc === 'number'
-            );
-        
-        console.log("  Has size requirements:", hasSizeRequirements);
-        
-        if (hasSizeRequirements) {
-            console.log("  ✅ Space has size requirements - checking flow type...");
-            
-            if (flowType === 'headcount') {
-                console.log("  📊 Processing HEADCOUNT flow type");
-                
-                const min = typeof sizeReq.minHc === 'number' ? sizeReq.minHc : -Infinity;
-                const max = typeof sizeReq.maxHc === 'number' ? sizeReq.maxHc : Infinity;
-                
-                console.log("    Headcount range:");
-                console.log("      Min HC:", min, "(original:", sizeReq.minHc, ")");
-                console.log("      Max HC:", max, "(original:", sizeReq.maxHc, ")");
-                console.log("      Flow value:", parsedFlowValue);
-                
-                const withinMin = parsedFlowValue >= min;
-                const withinMax = parsedFlowValue <= max;
-                const matches = withinMin && withinMax;
-                
-                console.log("    Range check:");
-                console.log("      flowValue >= min:", withinMin, `(${parsedFlowValue} >= ${min})`);
-                console.log("      flowValue <= max:", withinMax, `(${parsedFlowValue} <= ${max})`);
-                console.log("      MATCHES:", matches);
-                
-                if (matches) {
-                    console.log("    ✅ SPACE ADDED to results!");
-                    conditionalSpaces.push(interviewSpace);
-                } else {
-                    console.log("    ❌ Space does not match headcount requirements");
-                }
-                
-            } else {
-                console.log("  📏 Processing SQUARE FOOTAGE flow type (flowType:", flowType, ")");
-                
-                const min = typeof sizeReq.minSf === 'number' ? sizeReq.minSf : -Infinity;
-                const max = typeof sizeReq.maxSf === 'number' ? sizeReq.maxSf : Infinity;
-                
-                console.log("    Square footage range:");
-                console.log("      Min SF:", min, "(original:", sizeReq.minSf, ")");
-                console.log("      Max SF:", max, "(original:", sizeReq.maxSf, ")");
-                console.log("      Flow value:", parsedFlowValue);
-                
-                const withinMin = parsedFlowValue >= min;
-                const withinMax = parsedFlowValue <= max;
-                const matches = withinMin && withinMax;
-                
-                console.log("    Range check:");
-                console.log("      flowValue >= min:", withinMin, `(${parsedFlowValue} >= ${min})`);
-                console.log("      flowValue <= max:", withinMax, `(${parsedFlowValue} <= ${max})`);
-                console.log("      MATCHES:", matches);
-                
-                if (matches) {
-                    console.log("    ✅ SPACE ADDED to results!");
-                    conditionalSpaces.push(interviewSpace);
-                } else {
-                    console.log("    ❌ Space does not match square footage requirements");
-                }
-            }
-        } else {
-            console.log("  ℹ️ No size requirements found - adding space by default");
+
+        // Use helper function to determine if space meets requirements
+        const meetsRequirements = meetsSizeRequirements(sizeReq, flowType, parsedFlowValue);
+        console.log("  Meets size requirements:", meetsRequirements);
+
+        if (meetsRequirements) {
+            console.log("  ✅ SPACE ADDED to results!");
             conditionalSpaces.push(interviewSpace);
+        } else {
+            console.log("  ❌ Space does not meet requirements - skipping");
         }
     }
     
@@ -3078,21 +3052,25 @@ function retrieveConditionalSpacesFromIndustry(industryConditionalSpaces, flowTy
     return conditionalSpaces;
 }
 
-async function identifyConditionalSpacesFromSignals(chatHistory, industrySpaces = []) {
+async function identifyConditionalSpacesFromSignals(chatHistory, industrySpaces = [], flowType = null, flowValue = null) {
+    console.log("=== identifyConditionalSpacesFromSignals ===");
+    console.log("  flowType:", flowType);
+    console.log("  flowValue:", flowValue);
+
     const userMessages = chatHistory.filter(msg => msg.messageType === "user");
-    
+
     // Extract the space IDs that were already identified by industry (if any)
-    const industrySpaceIds = industrySpaces.length > 0 
+    const industrySpaceIds = industrySpaces.length > 0
         ? industrySpaces.map(item => item.referenceSpace.toString())
         : [];
-    
+
     const spaces = await Space.find();
-    
+
     // Filter out spaces that were already identified by industry
-    const spacesNotInIndustry = spaces.filter(space => 
+    const spacesNotInIndustry = spaces.filter(space =>
         !industrySpaceIds.includes(space._id.toString())
     );
-    
+
     // Filter spaces that have at least one signal (positive or negative, any level)
     const spacesWithSignals = spacesNotInIndustry.filter(space => {
         const signals = space.signals;
@@ -3109,8 +3087,32 @@ async function identifyConditionalSpacesFromSignals(chatHistory, industrySpaces 
         return hasPositive || hasNegative;
     });
 
+    console.log("  Spaces with signals (before size filter):", spacesWithSignals.length);
+
+    // Apply size requirements filter if flowType and flowValue are provided
+    let filteredSpaces = spacesWithSignals;
+    if (flowType && flowValue) {
+        console.log("  Applying size requirements filter...");
+
+        // Parse flowValue if it's a string
+        let parsedFlowValue = flowValue;
+        if (typeof flowValue === 'string') {
+            parsedFlowValue = parseFloat(flowValue);
+        }
+
+        filteredSpaces = spacesWithSignals.filter(space => {
+            const meetsRequirements = meetsSizeRequirements(space.sizeRequirements, flowType, parsedFlowValue);
+            console.log(`    - ${space.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
+            return meetsRequirements;
+        });
+
+        console.log("  Spaces after size filter:", filteredSpaces.length);
+    } else {
+        console.log("  No size filter applied (flowType or flowValue not provided)");
+    }
+
     // Strip down spaces to only what we need for the prompt
-    const simplifiedSpaces = spacesWithSignals.map(space => ({
+    const simplifiedSpaces = filteredSpaces.map(space => ({
         name: space.name,
         signals: space.signals
     }));
@@ -3616,11 +3618,20 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                 return null;
             }
 
+            const flowType = chat.dataPoints.find(dp => dp.name === 'flowType').value;
+            let sizeFilterValue = 0;
+
+            if (flowType === 'headcount') {
+                sizeFilterValue = chat.dataPoints.find(dp => dp.name === 'totalHeadcount').value
+            } else {
+                sizeFilterValue = chat.dataPoints.find(dp => dp.name === 'targetArea').value
+            }
+
             const industryHasConditionalSpaces = industry.conditionalSpaces && industry.conditionalSpaces.length > 0;
 
             if (!industryHasConditionalSpaces) {
                 console.log("Industry does not have conditional spaces")
-                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory);
+                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory, [], flowType, sizeFilterValue);
 
                 if (signalSpaces.hasCandidates) {
                     return signalSpaces.identifiedSpaces
@@ -3629,14 +3640,7 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                 }
             } else {
                 console.log("Industry has conditional spaces")
-                const flowType = chat.dataPoints.find(dp => dp.name === 'flowType').value;
-                let sizeFilterValue = 0;
-
-                if (flowType === 'headcount') {
-                    sizeFilterValue = chat.dataPoints.find(dp => dp.name === 'totalHeadcount').value
-                } else {
-                    sizeFilterValue = chat.dataPoints.find(dp => dp.name === 'targetArea').value
-                }
+                
 
                 console.log("Industry Conditional Spaces From Indusry Object:")
                 console.log(industry.conditionalSpaces)
@@ -3660,7 +3664,7 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                     }
                 }
 
-                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory, industrySpacesRaw)
+                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory, industrySpacesRaw, flowType, sizeFilterValue)
 
                 let identifiedSignalSpaces = [];
 
@@ -3751,10 +3755,101 @@ async function generateProgram(chatId) {
     try {
         const chat = await Interview.findById(chatId)
             .populate('industry.forSureSpaces.referenceSpace')
+            .populate('workStyle.spacesToAdd.referenceSpace')
+            .populate('workStyle.openCollabSpaces.referenceSpace');
 
         if (!chat) {
             throw new Error('Chat not found');
+        } 
+        
+        // Data Points With Clear Logic Ramifications
+        let desireOpenCollab = chat.dataPoints.find(dp => dp.name === 'desireOpenCollab')?.value || true;
+        let desireClientSpace = chat.dataPoints.find(dp => dp.name === 'desireClientSpace')?.value || false;
+        let desireProjectSpace = chat.dataPoints.find(dp => dp.name === 'desireProjectSpace')?.value || false;
+        let isOpenToSharing = chat.dataPoints.find(dp => dp.name === 'isOpenToSharing')?.value || true;
+        // let isPartiallyAssigned = chat.dataPoints.find(dp => dp.name === 'isPartiallyAssigned')?.value || false;
+        let percentAssigned = chat.dataPoints.find(dp => dp.name === 'percentAssigned')?.value || 0;
+
+        if (isOpenToSharing === false) {
+            percentAssigned = 100;
         }
+       
+        let sharedPercentEnclosed = 0; // Determined by the work style archetype?
+
+        let assignedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'assignedPercentEnclosed')?.value || 10;
+
+        let flowType = chat.dataPoints.find(dp => dp.name === 'flowType')?.value || 'headcount';
+
+        // Flow Type Headcount
+        let totalHeadcount;
+        let departments = [];
+
+        let targetAreaType;
+        let targetArea;
+        let targetAreaLossFactor;
+
+        // Determine flow value for size requirements filtering
+        let flowValue;
+        if (flowType === 'headcount') {
+            totalHeadcount = chat.dataPoints.find(dp => dp.name === 'totalHeadcount')?.value || 0
+            const headcountLumpSum = chat.dataPoints.find(dp => dp.name === 'headcountLumpSum')?.value || true;
+
+            if (!headcountLumpSum) {
+                departments = chat.dataPoints.find(dp => dp.name === 'departments')?.value || [];
+            }
+
+            flowValue = totalHeadcount;
+        } else {
+            targetAreaType = chat.dataPoints.find(dp => dp.name === 'targetAreaType')?.value || 'rentable';
+            targetArea = chat.dataPoints.find(dp => dp.name === 'targetArea')?.value || 0;
+
+            // if (targetAreaType === 'rentable') {
+            //     targetAreaLossFactor = chat.dataPoints.find(dp => dp.name === 'targetAreaLossFactor')?.value || 15;
+            //     targetArea = targetArea * (1 - targetAreaLossFactor / 100);
+            // }
+
+            flowValue = targetArea;
+        }
+
+        console.log(`\n=== SIZE REQUIREMENTS FILTERING (generateProgram) ===`);
+        console.log(`  flowType: ${flowType}`);
+        console.log(`  flowValue: ${flowValue}`);      
+
+        // Data Points With Some Ambiguity
+        let focusSpaceAllocation = chat.dataPoints.find(dp => dp.name === 'focusSpaceAllocation')?.value || 'low';
+        let focusSpaceStyle = chat.dataPoints.find(dp => dp.name === 'mixDedicatedFocus')?.value || 'low';
+        let meetingRoomFormality = chat.dataPoints.find(dp => dp.name === 'meetingRoomFormality')?.value || 'medium';
+
+        // let percentIndividual = chat.dataPoints.find(dp => dp.name === 'percentIndividual')?.value || 50;
+        // Is this substantively going to move the needle
+        
+        // let isNewSpace = chat.dataPoints.find(dp => dp.name === 'isNewSpace')?.value || true;
+        // let levelOfDisruption = chat.dataPoints.find(dp => dp.name === 'levelOfDisruption')?.value || 'low';
+
+        
+
+        // let sizeBucket = chat.dataPoints.find(dp => dp.name === 'sizeBucket')?.value || 'medium';
+        // Size Bucket not really needed for program... it was more for question flow control
+        let levelOfInternalMobility = chat.dataPoints.find(dp => dp.name === 'levelOfInternalMobility')?.value || 'medium';
+        let soloCallsCommon = chat.dataPoints.find(dp => dp.name === 'soloCallsCommon')?.value || 'medium';
+        let teamDistribution = chat.dataPoints.find(dp => dp.name === 'teamDistribution')?.value || 'low';
+
+        // Data Points I'm NOT SURE how to use yet OR are NOT NEEDED
+        // let overallDsrTarget = chat.dataPoints.find(dp => dp.name === 'overallDsrTarget')?.value || 1.1;
+        // let whatIsNotWorkingInOffice = chat.dataPoints.find(dp => dp.name === 'whatIsNotWorkingInOffice')?.value || '';
+        // targetAreaLossFactor = chat.dataPoints.find(dp => dp.name === 'targetAreaLossFactor')?.value || 15;
+
+        if (percentAssigned > 0) {
+            assignedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'assignedPercentEnclosed')?.value;
+
+            if (percentAssigned < 100) {
+                sharedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'sharedPercentEnclosed')?.value || 0;
+            }
+        } else {
+            sharedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'sharedPercentEnclosed')?.value || 0;
+        }
+
+        
 
         const industry = chat.industry;
         let forSureSpaces = [];
@@ -3766,9 +3861,21 @@ async function generateProgram(chatId) {
         if (!industry) {
             throw new Error('Industry not set on chat');
         } else {
-            // Extract the actual Space documents from forSureSpaces
-            forSureSpaces = industry.forSureSpaces?.map(interviewSpace => interviewSpace.referenceSpace) || [];
-            
+            console.log(`\n--- FILTERING INDUSTRY SPACES ---`);
+            console.log(`  Total forSureSpaces (before filter): ${industry.forSureSpaces?.length || 0}`);
+
+            // Filter forSureSpaces by size requirements, then extract the actual Space documents
+            const filteredForSureInterviewSpaces = (industry.forSureSpaces || []).filter(interviewSpace => {
+                const meetsRequirements = meetsSizeRequirements(interviewSpace.sizeRequirements, flowType, flowValue);
+                console.log(`    - ${interviewSpace.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
+                return meetsRequirements;
+            });
+
+            console.log(`  Total forSureSpaces (after filter): ${filteredForSureInterviewSpaces.length}`);
+
+            // Extract the actual Space documents from filtered forSureSpaces
+            forSureSpaces = filteredForSureInterviewSpaces.map(interviewSpace => interviewSpace.referenceSpace);
+
             // Fix the property names to match your schema
             workstations = industry.workstationOptions || [];
             offices = industry.officeOptions || [];
@@ -3781,9 +3888,36 @@ async function generateProgram(chatId) {
         }
 
         const workStyle = chat.workStyle;
+        let spacesToAdd;
+        let openCollabSpaces;
 
         if (!workStyle) {
             throw new Error('Work style not set on chat');
+        } else {
+            console.log(`\n--- FILTERING WORKSTYLE SPACES ---`);
+            console.log(`  Total spacesToAdd (before filter): ${workStyle.spacesToAdd?.length || 0}`);
+
+            // Filter spacesToAdd by size requirements
+            spacesToAdd = (workStyle.spacesToAdd || []).filter(interviewSpace => {
+                const meetsRequirements = meetsSizeRequirements(interviewSpace.sizeRequirements, flowType, flowValue);
+                console.log(`    - ${interviewSpace.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
+                return meetsRequirements;
+            });
+
+            console.log(`  Total spacesToAdd (after filter): ${spacesToAdd.length}`);
+
+            console.log(`\n  Total openCollabSpaces (before filter): ${workStyle.openCollabSpaces?.length || 0}`);
+
+            // Filter openCollabSpaces by size requirements
+            openCollabSpaces = (workStyle.openCollabSpaces || []).filter(interviewSpace => {
+                const meetsRequirements = meetsSizeRequirements(interviewSpace.sizeRequirements, flowType, flowValue);
+                console.log(`    - ${interviewSpace.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
+                return meetsRequirements;
+            });
+
+            sharedPercentEnclosed = workStyle.individualSeatsEnclosed.shared;
+
+            console.log(`  Total openCollabSpaces (after filter): ${openCollabSpaces.length}`);
         }
 
 

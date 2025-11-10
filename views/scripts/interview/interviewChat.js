@@ -165,6 +165,7 @@ function hideSpecialInputContainer() {
             const totalBuffer = inputHeight + 40 + 10;
             chatSpacer.style.minHeight = totalBuffer + 'px';
         }
+        messageInput.focus();
     }, 10);
 
     isSpecialInputActive = false;
@@ -276,6 +277,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Clear input and reset height
         messageInput.value = '';
+        hideSpecialInputContainer();
         autoResize();
         
         // Show loading state

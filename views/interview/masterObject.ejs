@@ -101,4 +101,31 @@
     </div>
 </div>
 
+<div class="row mt-4">
+    <div class="col-12">
+        <h2 class="mb-2">All Workpoint Coverage Sets</h2>
+
+        <ul class="list-group" style="max-height: 400px; overflow-y: auto;">
+            <% workpointCoverageSets.forEach(set => { %>
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-semibold">
+                        <%= set.inOfficePolicy %> / <%= set.internalMobility %> mobility
+                    </div>
+                    <small class="text-muted">
+                        Individual: <%= set.coverage.individual %>%,
+                        Collab: <%= set.coverage.collab %>%,
+                        Focus: <%= set.coverage.focus %>%
+                    </small>
+                </div>
+                <a href="/admin/interview/workpointCoverageSet/<%= set._id %>" class="btn btn-sm btn-outline-primary">Edit</a>
+            </li>
+            <% }) %>
+            <% if (workpointCoverageSets.length === 0) { %>
+            <li class="list-group-item text-muted text-center">No workpoint coverage sets created yet</li>
+            <% } %>
+        </ul>
+    </div>
+</div>
+
 <script src="/scripts/searchSpaces.js"></script>
