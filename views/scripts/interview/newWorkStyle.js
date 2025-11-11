@@ -6,28 +6,26 @@ document.addEventListener('DOMContentLoaded', function() {
     
     try {
         const spacesElement = document.getElementById('spacesData');
-        const openCollabSpacesElement = document.getElementById('openCollabSpacesData');
-        
-        if (!spacesElement || !openCollabSpacesElement) {
+
+        if (!spacesElement) {
             console.error('Missing data elements');
             return;
         }
-        
+
         serverData = {
-            spaces: JSON.parse(spacesElement.textContent) || [],
-            openCollabSpaces: JSON.parse(openCollabSpacesElement.textContent) || []
+            spaces: JSON.parse(spacesElement.textContent) || []
         };
-        
+
         console.log('Loaded server data:', serverData);
     } catch (error) {
         console.error('Error parsing server data:', error);
-        serverData = { spaces: [], openCollabSpaces: [] };
+        serverData = { spaces: [] };
     }
 
     // Counter variables to ensure unique form field names
     // Initialize counters based on existing items to avoid index conflicts
     let spacesToAddCounter = document.querySelectorAll('#spacesToAdd > .card').length;
-    let openCollabSpaceCounter = document.querySelectorAll('#openCollabSpaces > .card').length;
+    let conditionalSpacesCounter = document.querySelectorAll('#conditionalSpaces > .card').length;
     let followUpQuestionCounter = document.querySelectorAll('#followUpQuestions > .card').length;
 
     // Add event listeners to add buttons
@@ -35,45 +33,32 @@ document.addEventListener('DOMContentLoaded', function() {
         addInterviewSpace('spacesToAdd', 'spacesToAdd', spacesToAddCounter++, serverData.spaces);
     });
 
-    document.getElementById('addOpenCollabSpace').addEventListener('click', function() {
-        addInterviewSpace('openCollabSpaces', 'openCollabSpaces', openCollabSpaceCounter++, serverData.openCollabSpaces);
+    document.getElementById('addConditionalSpace').addEventListener('click', function() {
+        addInterviewSpace('conditionalSpaces', 'conditionalSpaces', conditionalSpacesCounter++, serverData.spaces);
     });
 
     document.getElementById('addFollowUpQuestion').addEventListener('click', function() {
         addFollowUpQuestion('followUpQuestions', 'followUpQuestions', followUpQuestionCounter++);
     });
 
-    // Handle open collaboration checkbox
-    const includeOpenCollabCheckbox = document.getElementById('includeOpenCollab');
-    const openCollabSpacesSection = document.getElementById('openCollabSpacesSection');
-
-    includeOpenCollabCheckbox.addEventListener('change', function() {
-        if (this.checked) {
-            openCollabSpacesSection.style.display = 'block';
-        } else {
-            openCollabSpacesSection.style.display = 'none';
-        }
-    });
-
     // Handle work style selection to show/hide non-mobile configurations
     const workStyleSelect = document.getElementById('name');
-    const nonMobileConfig = document.getElementById('nonMobileConfig');
     const nonMobileWorkpointConfig = document.getElementById('nonMobileWorkpointConfig');
 
-    workStyleSelect.addEventListener('change', function() {
-        const workStylesWithNonMobileConfig = ['Deep Work Haven', 'Traditional Hierarchy'];
-        
-        if (workStylesWithNonMobileConfig.includes(this.value)) {
-            nonMobileConfig.style.display = 'block';
-            nonMobileWorkpointConfig.style.display = 'block';
-        } else {
-            nonMobileConfig.style.display = 'none';
-            nonMobileWorkpointConfig.style.display = 'none';
-        }
-    });
+    if (workStyleSelect && nonMobileWorkpointConfig) {
+        workStyleSelect.addEventListener('change', function() {
+            const workStylesWithNonMobileConfig = ['Deep Work Haven', 'Traditional Hierarchy'];
+
+            if (workStylesWithNonMobileConfig.includes(this.value)) {
+                nonMobileWorkpointConfig.style.display = 'block';
+            } else {
+                nonMobileWorkpointConfig.style.display = 'none';
+            }
+        });
+    }
 
     /**
-     * Add an interview space (for spacesToAdd and openCollabSpaces)
+     * Add an interview space (for spacesToAdd)
      */
     function addInterviewSpace(containerId, fieldPrefix, index, spaceOptions) {
         console.log('Adding interview space:', { containerId, fieldPrefix, index, spaceOptions });
@@ -201,7 +186,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function initializeExistingSpaceSelections() {
         // For existing spaces, the dropdowns are already populated from the server
         // We just need to add event listeners for the remove buttons
-        
+
         // Add remove event listeners for existing space configurations
         document.querySelectorAll('#spacesToAdd .remove-space').forEach(button => {
             button.addEventListener('click', function() {
@@ -209,8 +194,8 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
-        // Add remove event listeners for existing open collab spaces
-        document.querySelectorAll('#openCollabSpaces .remove-space').forEach(button => {
+        // Add remove event listeners for existing conditional spaces
+        document.querySelectorAll('#conditionalSpaces .remove-space').forEach(button => {
             button.addEventListener('click', function() {
                 button.closest('.card').remove();
             });
@@ -260,14 +245,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            const individualAssignedElement = document.getElementById('individualSeatsEnclosed.assigned');
-            if (individualAssignedElement) {
-                const individualAssigned = individualAssignedElement.value;
-                if (!individualAssigned || individualAssigned < 0 || individualAssigned > 100) {
+            const sharedPercentEnclosedElement = document.getElementById('sharedPercentEnclosed');
+            if (sharedPercentEnclosedElement) {
+                const sharedPercentEnclosed = sharedPercentEnclosedElement.value;
+                if (!sharedPercentEnclosed || sharedPercentEnclosed < 0 || sharedPercentEnclosed > 100) {
                     e.preventDefault();
-                    alert('Please enter a valid percentage for individual seats enclosed assigned (0-100).');
+                    alert('Please enter a valid shared percent enclosed (0-100).');
                     return;
                 }
+            }
+
+            const focusMix = document.getElementById('focusMix').value;
+            if (!focusMix) {
+                e.preventDefault();
+                alert('Please select a focus mix.');
+                return;
             }
 
             const workpointIndividualElement = document.getElementById('workpointCoverage.individual');
@@ -287,18 +279,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!workpointCollab || workpointCollab < 0) {
                     e.preventDefault();
                     alert('Please enter a valid collaboration workpoint coverage.');
-                    return;
-                }
-            }
-
-            const includeOpenCollab = document.getElementById('includeOpenCollab').checked;
-            
-            // If open collab is included, validate percentage
-            if (includeOpenCollab) {
-                const openCollabPercentage = document.getElementById('openCollabPercentage').value;
-                if (!openCollabPercentage || openCollabPercentage < 0 || openCollabPercentage > 100) {
-                    e.preventDefault();
-                    alert('Please enter a valid open collaboration percentage (0-100).');
                     return;
                 }
             }

@@ -110,11 +110,12 @@ const workStyleSchema = new Schema({
     
     // Spaces to Add
     spacesToAdd: [interviewSpaceSchema],
-    
+    conditionalSpaces: [interviewSpaceSchema],
+
     // Open Collaboration Configuration
     includeOpenCollab: { type: Boolean, required: true },
     openCollabPercentage: { type: Number }, // 0-100
-    openCollabSpaces: [interviewSpaceSchema],
+    // openCollabSpaces: [interviewSpaceSchema],
     
     // Follow-up Questions
     followUpQuestions: [{ type: String }]

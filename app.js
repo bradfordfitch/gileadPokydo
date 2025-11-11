@@ -17186,22 +17186,16 @@ app.put('/admin/interview/focusMix/:mixId', isLoggedIn, deviceUtils.checkDevice,
 app.get("/admin/interview/newWorkStyle", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
     // Fetch all spaces for the form
     const spaces = await Space.find({}).sort({ name: 1 });
-    
-    // Filter open collab spaces
-    const openCollabSpaces = spaces.filter(space => 
-        space.category === "Collaboration" && space.openEnclosed === "Open"
-    );
 
     res.render('interview/newWorkStyle', {
-        spaces,
-        openCollabSpaces
+        spaces
     });
 }));
 
 // GET route for work style details (edit form)
 app.get("/admin/interview/workStyle/:id", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-    const workStyle = await WorkStyle.findById(req.params.id).populate('spacesToAdd.referenceSpace').populate('openCollabSpaces.referenceSpace');
-    
+    const workStyle = await WorkStyle.findById(req.params.id).populate('spacesToAdd.referenceSpace conditionalSpaces.referenceSpace');
+
     if (!workStyle) {
         req.flash('error', 'Work style not found');
         return res.redirect('/admin/interview/masterObject');
@@ -17209,16 +17203,10 @@ app.get("/admin/interview/workStyle/:id", isLoggedIn, deviceUtils.checkDevice, i
 
     // Fetch all spaces for the form
     const spaces = await Space.find({}).sort({ name: 1 });
-    
-    // Filter open collab spaces
-    const openCollabSpaces = spaces.filter(space => 
-        space.category === "Collaboration" && space.openEnclosed === "Open"
-    );
 
     res.render('interview/workStyleDetails', {
         workStyle,
-        spaces,
-        openCollabSpaces
+        spaces
     });
 }));
 
@@ -17231,20 +17219,8 @@ app.post('/admin/interview/workStyle', isLoggedIn, deviceUtils.checkDevice, isAd
     workStyle.description = req.body.description;
     workStyle.internalMobility = req.body.internalMobility === 'true';
     workStyle.percentAssigned = parseInt(req.body.percentAssigned);
-    
-    // Individual seats configuration
-    workStyle.individualSeatsEnclosed = {
-        assigned: parseInt(req.body.individualSeatsEnclosed.assigned),
-        shared: req.body.individualSeatsEnclosed.shared ? parseInt(req.body.individualSeatsEnclosed.shared) : undefined
-    };
-    
-    // Non-mobile individual seats (if provided)
-    if (req.body.individualSeatsEnclosedNonMobile && (req.body.individualSeatsEnclosedNonMobile.assigned || req.body.individualSeatsEnclosedNonMobile.shared)) {
-        workStyle.individualSeatsEnclosedNonMobile = {
-            assigned: req.body.individualSeatsEnclosedNonMobile.assigned ? parseInt(req.body.individualSeatsEnclosedNonMobile.assigned) : undefined,
-            shared: req.body.individualSeatsEnclosedNonMobile.shared ? parseInt(req.body.individualSeatsEnclosedNonMobile.shared) : undefined
-        };
-    }
+    workStyle.sharedPercentEnclosed = parseInt(req.body.sharedPercentEnclosed);
+    workStyle.focusMix = req.body.focusMix;
     
     // Workpoint coverage
     workStyle.workpointCoverage = {
@@ -17272,21 +17248,22 @@ app.post('/admin/interview/workStyle', isLoggedIn, deviceUtils.checkDevice, isAd
         }));
         workStyle.spacesToAdd = processedSpacesToAdd;
     }
-    
+
+    // Conditional spaces
+    if (req.body.conditionalSpaces) {
+        const processedConditionalSpaces = req.body.conditionalSpaces.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements,
+            composition: space.composition || 0
+        }));
+        workStyle.conditionalSpaces = processedConditionalSpaces;
+    }
+
     // Open collaboration configuration
     workStyle.includeOpenCollab = req.body.includeOpenCollab === 'true';
     workStyle.openCollabPercentage = req.body.openCollabPercentage ? parseInt(req.body.openCollabPercentage) : undefined;
-    
-    // Open collab spaces
-    if (req.body.openCollabSpaces) {
-        const processedOpenCollabSpaces = req.body.openCollabSpaces.map(space => ({
-            referenceSpace: space.referenceSpace,
-            name: space.name,
-            sizeRequirements: space.sizeRequirements
-        }));
-        workStyle.openCollabSpaces = processedOpenCollabSpaces;
-    }
-    
+
     // Follow-up questions
     if (req.body.followUpQuestions) {
         workStyle.followUpQuestions = Array.isArray(req.body.followUpQuestions) 
@@ -17311,22 +17288,8 @@ app.put('/admin/interview/workStyle/:id', isLoggedIn, deviceUtils.checkDevice, i
     updateData.description = req.body.description;
     updateData.internalMobility = req.body.internalMobility === 'true';
     updateData.percentAssigned = parseInt(req.body.percentAssigned);
-    
-    // Individual seats configuration
-    updateData.individualSeatsEnclosed = {
-        assigned: parseInt(req.body.individualSeatsEnclosed.assigned),
-        shared: req.body.individualSeatsEnclosed.shared ? parseInt(req.body.individualSeatsEnclosed.shared) : undefined
-    };
-    
-    // Non-mobile individual seats (if provided)
-    if (req.body.individualSeatsEnclosedNonMobile && (req.body.individualSeatsEnclosedNonMobile.assigned || req.body.individualSeatsEnclosedNonMobile.shared)) {
-        updateData.individualSeatsEnclosedNonMobile = {
-            assigned: req.body.individualSeatsEnclosedNonMobile.assigned ? parseInt(req.body.individualSeatsEnclosedNonMobile.assigned) : undefined,
-            shared: req.body.individualSeatsEnclosedNonMobile.shared ? parseInt(req.body.individualSeatsEnclosedNonMobile.shared) : undefined
-        };
-    } else {
-        updateData.individualSeatsEnclosedNonMobile = undefined;
-    }
+    updateData.sharedPercentEnclosed = parseInt(req.body.sharedPercentEnclosed);
+    updateData.focusMix = req.body.focusMix;
     
     // Workpoint coverage
     updateData.workpointCoverage = {
@@ -17358,23 +17321,24 @@ app.put('/admin/interview/workStyle/:id', isLoggedIn, deviceUtils.checkDevice, i
     } else {
         updateData.spacesToAdd = [];
     }
-    
+
+    // Conditional spaces
+    if (req.body.conditionalSpaces) {
+        const processedConditionalSpaces = req.body.conditionalSpaces.map(space => ({
+            referenceSpace: space.referenceSpace,
+            name: space.name,
+            sizeRequirements: space.sizeRequirements,
+            composition: space.composition || 0
+        }));
+        updateData.conditionalSpaces = processedConditionalSpaces;
+    } else {
+        updateData.conditionalSpaces = [];
+    }
+
     // Open collaboration configuration
     updateData.includeOpenCollab = req.body.includeOpenCollab === 'true';
     updateData.openCollabPercentage = req.body.openCollabPercentage ? parseInt(req.body.openCollabPercentage) : undefined;
-    
-    // Open collab spaces
-    if (req.body.openCollabSpaces) {
-        const processedOpenCollabSpaces = req.body.openCollabSpaces.map(space => ({
-            referenceSpace: space.referenceSpace,
-            name: space.name,
-            sizeRequirements: space.sizeRequirements
-        }));
-        updateData.openCollabSpaces = processedOpenCollabSpaces;
-    } else {
-        updateData.openCollabSpaces = [];
-    }
-    
+
     // Follow-up questions
     if (req.body.followUpQuestions) {
         updateData.followUpQuestions = Array.isArray(req.body.followUpQuestions) 

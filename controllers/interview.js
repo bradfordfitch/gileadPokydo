@@ -3618,6 +3618,13 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                 return null;
             }
 
+            const workStyle = chat.workStyle;
+
+            if (!workStyle) {
+                console.warn("No work style set on chat, cannot retrieve conditional spaces.");
+                return null;
+            }
+
             const flowType = chat.dataPoints.find(dp => dp.name === 'flowType').value;
             let sizeFilterValue = 0;
 
@@ -3628,6 +3635,7 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             }
 
             const industryHasConditionalSpaces = industry.conditionalSpaces && industry.conditionalSpaces.length > 0;
+            const workStyleHasConditionalSpaces = workStyle.conditionalSpaces && workStyle.conditionalSpaces.length > 0;
 
             if (!industryHasConditionalSpaces) {
                 console.log("Industry does not have conditional spaces")

@@ -34,7 +34,7 @@
 
                         <!-- Basic Configuration -->
                         <div class="row mb-3">
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <label for="internalMobility" class="form-label">Internal Mobility *</label>
                                 <select class="form-select" id="internalMobility" name="internalMobility" required>
                                     <option value="">Select...</option>
@@ -42,39 +42,21 @@
                                     <option value="false">Low Mobility</option>
                                 </select>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <label for="percentAssigned" class="form-label">Percent Assigned *</label>
                                 <input type="number" class="form-control" id="percentAssigned" name="percentAssigned" min="0" max="100" required>
                             </div>
-                        </div>
-
-                        <!-- Individual Seats Configuration -->
-                        <div class="mb-4">
-                            <h5>Individual Seats Enclosed</h5>
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <label for="individualSeatsEnclosed.assigned" class="form-label">Assigned (% offices) *</label>
-                                    <input type="number" class="form-control" id="individualSeatsEnclosed.assigned" name="individualSeatsEnclosed[assigned]" min="0" max="100" required>
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="individualSeatsEnclosed.shared" class="form-label">Shared (% offices)</label>
-                                    <input type="number" class="form-control" id="individualSeatsEnclosed.shared" name="individualSeatsEnclosed[shared]" min="0" max="100">
-                                </div>
+                            <div class="col-md-3">
+                                <label for="sharedPercentEnclosed" class="form-label">Shared % Enclosed *</label>
+                                <input type="number" class="form-control" id="sharedPercentEnclosed" name="sharedPercentEnclosed" min="0" max="100" required>
                             </div>
-                        </div>
-
-                        <!-- Non-Mobile Configuration -->
-                        <div class="mb-4" id="nonMobileConfig" style="display: none;">
-                            <h5>Non-Mobile Configuration</h5>
-                            <div class="row mb-3">
-                                <div class="col-md-6">
-                                    <label for="individualSeatsEnclosedNonMobile.assigned" class="form-label">Assigned (% offices)</label>
-                                    <input type="number" class="form-control" id="individualSeatsEnclosedNonMobile.assigned" name="individualSeatsEnclosedNonMobile[assigned]" min="0" max="100">
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="individualSeatsEnclosedNonMobile.shared" class="form-label">Shared (% offices)</label>
-                                    <input type="number" class="form-control" id="individualSeatsEnclosedNonMobile.shared" name="individualSeatsEnclosedNonMobile[shared]" min="0" max="100">
-                                </div>
+                            <div class="col-md-3">
+                                <label for="focusMix" class="form-label">Focus Mix *</label>
+                                <select class="form-select" id="focusMix" name="focusMix" required>
+                                    <option value="">Select...</option>
+                                    <option value="traditional">Traditional</option>
+                                    <option value="innovative">Innovative</option>
+                                </select>
                             </div>
                         </div>
 
@@ -129,6 +111,19 @@
                             </div>
                         </div>
 
+                        <!-- Conditional Spaces -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h4>Conditional Spaces</h4>
+                                <button type="button" class="btn btn-sm btn-success" id="addConditionalSpace">
+                                    + Add Space
+                                </button>
+                            </div>
+                            <div id="conditionalSpaces">
+                                <!-- Dynamic conditional spaces will be added here -->
+                            </div>
+                        </div>
+
                         <!-- Open Collaboration Configuration -->
                         <div class="mb-4">
                             <h5>Open Collaboration Configuration</h5>
@@ -144,18 +139,6 @@
                                 <div class="col-md-6">
                                     <label for="openCollabPercentage" class="form-label">Open Collab Percentage</label>
                                     <input type="number" class="form-control" id="openCollabPercentage" name="openCollabPercentage" min="0" max="100">
-                                </div>
-                            </div>
-
-                            <div id="openCollabSpacesSection" style="display: none;">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <h6>Open Collab Spaces</h6>
-                                    <button type="button" class="btn btn-sm btn-success" id="addOpenCollabSpace">
-                                        + Add Open Collab Space
-                                    </button>
-                                </div>
-                                <div id="openCollabSpaces">
-                                    <!-- Dynamic open collab spaces will be added here -->
                                 </div>
                             </div>
                         </div>
@@ -192,7 +175,6 @@
 <!-- Hidden data for JavaScript -->
 <div id="serverData" style="display: none;">
     <div id="spacesData"><%- JSON.stringify(spaces) %></div>
-    <div id="openCollabSpacesData"><%- JSON.stringify(openCollabSpaces) %></div>
 </div>
 
 <!-- Hidden Templates for Dynamic Content -->

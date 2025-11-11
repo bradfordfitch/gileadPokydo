@@ -34,7 +34,7 @@
 
                         <!-- Basic Configuration -->
                         <div class="row mb-3">
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <label for="internalMobility" class="form-label">Internal Mobility *</label>
                                 <select class="form-select" id="internalMobility" name="internalMobility" required>
                                     <option value="">Select...</option>
@@ -42,39 +42,21 @@
                                     <option value="false" <%= workStyle.internalMobility === false ? 'selected' : '' %>>Low Mobility</option>
                                 </select>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <label for="percentAssigned" class="form-label">Percent Assigned *</label>
                                 <input type="number" class="form-control" id="percentAssigned" name="percentAssigned" min="0" max="100" value="<%= workStyle.percentAssigned %>" required>
                             </div>
-                        </div>
-
-                        <!-- Individual Seats Configuration -->
-                        <div class="mb-4">
-                            <h5>Individual Seats Enclosed</h5>
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <label for="individualSeatsEnclosed.assigned" class="form-label">Assigned (% offices) *</label>
-                                    <input type="number" class="form-control" id="individualSeatsEnclosed.assigned" name="individualSeatsEnclosed[assigned]" min="0" max="100" value="<%= workStyle.individualSeatsEnclosed.assigned %>" required>
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="individualSeatsEnclosed.shared" class="form-label">Shared (% offices)</label>
-                                    <input type="number" class="form-control" id="individualSeatsEnclosed.shared" name="individualSeatsEnclosed[shared]" min="0" max="100" value="<%= workStyle.individualSeatsEnclosed.shared || '' %>">
-                                </div>
+                            <div class="col-md-3">
+                                <label for="sharedPercentEnclosed" class="form-label">Shared % Enclosed *</label>
+                                <input type="number" class="form-control" id="sharedPercentEnclosed" name="sharedPercentEnclosed" min="0" max="100" value="<%= workStyle.sharedPercentEnclosed %>" required>
                             </div>
-                        </div>
-
-                        <!-- Non-Mobile Configuration -->
-                        <div class="mb-4" id="nonMobileConfig" style="<%= workStyle.individualSeatsEnclosedNonMobile && (workStyle.individualSeatsEnclosedNonMobile.assigned || workStyle.individualSeatsEnclosedNonMobile.shared) ? 'display: block;' : 'display: none;' %>">
-                            <h5>Non-Mobile Configuration</h5>
-                            <div class="row mb-3">
-                                <div class="col-md-6">
-                                    <label for="individualSeatsEnclosedNonMobile.assigned" class="form-label">Assigned (% offices)</label>
-                                    <input type="number" class="form-control" id="individualSeatsEnclosedNonMobile.assigned" name="individualSeatsEnclosedNonMobile[assigned]" min="0" max="100" value="<%= workStyle.individualSeatsEnclosedNonMobile?.assigned || '' %>">
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="individualSeatsEnclosedNonMobile.shared" class="form-label">Shared (% offices)</label>
-                                    <input type="number" class="form-control" id="individualSeatsEnclosedNonMobile.shared" name="individualSeatsEnclosedNonMobile[shared]" min="0" max="100" value="<%= workStyle.individualSeatsEnclosedNonMobile?.shared || '' %>">
-                                </div>
+                            <div class="col-md-3">
+                                <label for="focusMix" class="form-label">Focus Mix *</label>
+                                <select class="form-select" id="focusMix" name="focusMix" required>
+                                    <option value="">Select...</option>
+                                    <option value="traditional" <%= workStyle.focusMix === 'traditional' ? 'selected' : '' %>>Traditional</option>
+                                    <option value="innovative" <%= workStyle.focusMix === 'innovative' ? 'selected' : '' %>>Innovative</option>
+                                </select>
                             </div>
                         </div>
 
@@ -179,6 +161,53 @@
                             </div>
                         </div>
 
+                        <!-- Conditional Spaces -->
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h4>Conditional Spaces</h4>
+                                <button type="button" class="btn btn-sm btn-success" id="addConditionalSpace">
+                                    + Add Space
+                                </button>
+                            </div>
+                            <div id="conditionalSpaces">
+                                <% if (workStyle.conditionalSpaces && workStyle.conditionalSpaces.length > 0) { %>
+                                    <% workStyle.conditionalSpaces.forEach((space, index) => { %>
+                                        <div class="card mb-3">
+                                            <div class="card-body">
+                                                <div class="d-flex justify-content-between align-items-start mb-3">
+                                                    <h6 class="card-title mb-0">Space Configuration</h6>
+                                                    <button type="button" class="btn btn-sm btn-outline-danger remove-space">
+                                                        Remove
+                                                    </button>
+                                                </div>
+                                                <div class="row">
+                                                    <div class="col-md-6">
+                                                        <label class="form-label">Reference Space *</label>
+                                                        <select class="form-select space-select" name="conditionalSpaces[<%= index %>][referenceSpace]" required>
+                                                            <option value="">Select a space...</option>
+                                                            <% spaces.forEach(s => { %>
+                                                                <option value="<%= s._id %>" <%= space.referenceSpace && space.referenceSpace._id.toString() === s._id.toString() ? 'selected' : '' %>><%= s.fullName %></option>
+                                                            <% }) %>
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label">Display Name *</label>
+                                                        <input type="text" class="form-control space-name" name="conditionalSpaces[<%= index %>][name]" value="<%= space.name %>" required>
+                                                    </div>
+                                                </div>
+                                                <div class="row mt-3">
+                                                    <div class="col-md-12">
+                                                        <label class="form-label">Composition (%)</label>
+                                                        <input type="number" class="form-control composition-field" name="conditionalSpaces[<%= index %>][composition]" min="0" max="100" value="<%= space.composition || '' %>" placeholder="0">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <% }) %>
+                                <% } %>
+                            </div>
+                        </div>
+
                         <!-- Open Collaboration Configuration -->
                         <div class="mb-4">
                             <h5>Open Collaboration Configuration</h5>
@@ -194,68 +223,6 @@
                                 <div class="col-md-6">
                                     <label for="openCollabPercentage" class="form-label">Open Collab Percentage</label>
                                     <input type="number" class="form-control" id="openCollabPercentage" name="openCollabPercentage" min="0" max="100" value="<%= workStyle.openCollabPercentage || '' %>">
-                                </div>
-                            </div>
-
-                            <div id="openCollabSpacesSection" style="<%= workStyle.includeOpenCollab ? 'display: block;' : 'display: none;' %>">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <h6>Open Collab Spaces</h6>
-                                    <button type="button" class="btn btn-sm btn-success" id="addOpenCollabSpace">
-                                        + Add Open Collab Space
-                                    </button>
-                                </div>
-                                <div id="openCollabSpaces">
-                                    <% if (workStyle.openCollabSpaces && workStyle.openCollabSpaces.length > 0) { %>
-                                        <% workStyle.openCollabSpaces.forEach((space, index) => { %>
-                                            <div class="card mb-3">
-                                                <div class="card-body">
-                                                    <div class="d-flex justify-content-between align-items-start mb-3">
-                                                        <h6 class="card-title mb-0">Open Collab Space Configuration</h6>
-                                                        <button type="button" class="btn btn-sm btn-outline-danger remove-space">
-                                                            Remove
-                                                        </button>
-                                                    </div>
-                                                    <div class="row">
-                                                        <div class="col-md-6">
-                                                            <label class="form-label">Reference Space *</label>
-                                                            <select class="form-select space-select" name="openCollabSpaces[<%= index %>][referenceSpace]" required>
-                                                                <option value="">Select a space...</option>
-                                                                <% spaces.forEach(s => { %>
-                                                                    <option value="<%= s._id %>" <%= space.referenceSpace && space.referenceSpace._id.toString() === s._id.toString() ? 'selected' : '' %>><%= s.fullName %></option>
-                                                                <% }) %>
-                                                            </select>
-                                                        </div>
-                                                        <div class="col-md-6">
-                                                            <label class="form-label">Display Name *</label>
-                                                            <input type="text" class="form-control space-name" name="openCollabSpaces[<%= index %>][name]" value="<%= space.name %>" required>
-                                                        </div>
-                                                    </div>
-                                                    <div class="row mt-3">
-                                                        <div class="col-md-2">
-                                                            <label class="form-label">Min SF</label>
-                                                            <input type="number" class="form-control" name="openCollabSpaces[<%= index %>][sizeRequirements][minSf]" min="0" value="<%= space.sizeRequirements?.minSf || '' %>">
-                                                        </div>
-                                                        <div class="col-md-2">
-                                                            <label class="form-label">Max SF</label>
-                                                            <input type="number" class="form-control" name="openCollabSpaces[<%= index %>][sizeRequirements][maxSf]" min="0" value="<%= space.sizeRequirements?.maxSf || '' %>">
-                                                        </div>
-                                                        <div class="col-md-2">
-                                                            <label class="form-label">Min HC</label>
-                                                            <input type="number" class="form-control" name="openCollabSpaces[<%= index %>][sizeRequirements][minHc]" min="0" value="<%= space.sizeRequirements?.minHc || '' %>">
-                                                        </div>
-                                                        <div class="col-md-2">
-                                                            <label class="form-label">Max HC</label>
-                                                            <input type="number" class="form-control" name="openCollabSpaces[<%= index %>][sizeRequirements][maxHc]" min="0" value="<%= space.sizeRequirements?.maxHc || '' %>">
-                                                        </div>
-                                                        <div class="col-md-4">
-                                                            <label class="form-label">Composition (%)</label>
-                                                            <input type="number" class="form-control composition-field" name="openCollabSpaces[<%= index %>][composition]" min="0" max="100" value="<%= space.composition || '' %>" placeholder="0">
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        <% }) %>
-                                    <% } %>
                                 </div>
                             </div>
                         </div>
@@ -305,7 +272,6 @@
 <!-- Hidden data for JavaScript -->
 <div id="serverData" style="display: none;">
     <div id="spacesData"><%- JSON.stringify(spaces) %></div>
-    <div id="openCollabSpacesData"><%- JSON.stringify(openCollabSpaces) %></div>
 </div>
 
 <!-- Hidden Templates for Dynamic Content -->
