@@ -2986,20 +2986,20 @@ function meetsSizeRequirements(sizeRequirements, flowType, flowValue) {
     return flowValue >= min && flowValue <= max;
 }
 
-function retrieveConditionalSpacesFromIndustry(industryConditionalSpaces, flowType, flowValue) {
-    console.log("=== START retrieveConditionalSpacesFromIndustry ===");
+async function retrieveConditionalSpaces(conditionalSpaces, flowType, flowValue, source = 'unknown') {
+    console.log(`=== START retrieveConditionalSpaces (${source}) ===`);
     console.log("Raw parameters received:");
     console.log("  flowType:", flowType, "| Type:", typeof flowType);
     console.log("  flowValue (raw):", flowValue, "| Type:", typeof flowValue);
-    console.log("  industryConditionalSpaces length:", industryConditionalSpaces?.length || 0);
-    
+    console.log(`  ${source} conditionalSpaces length:`, conditionalSpaces?.length || 0);
+
     // Parse flowValue as number if it's a string
     let parsedFlowValue = flowValue;
     if (typeof flowValue === 'string') {
         console.log("Converting flowValue from string to number...");
         parsedFlowValue = parseFloat(flowValue);
         console.log("  Parsed flowValue:", parsedFlowValue, "| Type:", typeof parsedFlowValue);
-        
+
         if (isNaN(parsedFlowValue)) {
             console.log("ERROR: flowValue could not be parsed as a number!");
             return [];
@@ -3009,17 +3009,26 @@ function retrieveConditionalSpacesFromIndustry(industryConditionalSpaces, flowTy
     } else {
         console.log("WARNING: flowValue is neither string nor number, type:", typeof flowValue);
     }
-    
-    let conditionalSpaces = [];
+
+    let matchingSpaces = [];
     console.log("\n--- Processing each space ---");
-    
-    for (let i = 0; i < industryConditionalSpaces.length; i++) {
-        const interviewSpace = industryConditionalSpaces[i];
-        console.log(`\n[Space ${i + 1}/${industryConditionalSpaces.length}] Processing: "${interviewSpace.name}"`);
+
+    for (let i = 0; i < conditionalSpaces.length; i++) {
+        const interviewSpace = conditionalSpaces[i];
+        console.log(`\n[Space ${i + 1}/${conditionalSpaces.length}] Processing: "${interviewSpace.name}"`);
         console.log("  Full space object:", JSON.stringify(interviewSpace, null, 2));
 
-        const sizeReq = interviewSpace.sizeRequirements;
-        console.log("  Size requirements:", sizeReq);
+        // Fetch the actual Space to get sizeRequirements from spaceSchema
+        const spaceId = interviewSpace.referenceSpace?._id || interviewSpace.referenceSpace;
+        const space = await Space.findById(spaceId);
+
+        if (!space) {
+            console.log("  ❌ Space not found - skipping");
+            continue;
+        }
+
+        const sizeReq = space.sizeRequirements;
+        console.log("  Size requirements from Space schema:", sizeReq);
 
         // Log each size requirement property if they exist
         if (sizeReq) {
@@ -3036,43 +3045,49 @@ function retrieveConditionalSpacesFromIndustry(industryConditionalSpaces, flowTy
 
         if (meetsRequirements) {
             console.log("  ✅ SPACE ADDED to results!");
-            conditionalSpaces.push(interviewSpace);
+            matchingSpaces.push(interviewSpace);
         } else {
             console.log("  ❌ Space does not meet requirements - skipping");
         }
     }
-    
+
     console.log("\n=== FINAL RESULTS ===");
-    console.log("Total spaces processed:", industryConditionalSpaces.length);
-    console.log("Matching spaces found:", conditionalSpaces.length);
-    console.log("Matching space names:", conditionalSpaces.map(space => space.name));
-    console.log("Full conditionalSpaces result:", JSON.stringify(conditionalSpaces, null, 2));
-    console.log("=== END retrieveConditionalSpacesFromIndustry ===\n");
-    
-    return conditionalSpaces;
+    console.log("Total spaces processed:", conditionalSpaces.length);
+    console.log("Matching spaces found:", matchingSpaces.length);
+    console.log("Matching space names:", matchingSpaces.map(space => space.name));
+    console.log("Full matchingSpaces result:", JSON.stringify(matchingSpaces, null, 2));
+    console.log(`=== END retrieveConditionalSpaces (${source}) ===\n`);
+
+    return matchingSpaces;
 }
 
-async function identifyConditionalSpacesFromSignals(chatHistory, industrySpaces = [], flowType = null, flowValue = null) {
+async function identifyConditionalSpacesFromSignals(chatHistory, industrySpaces = [], workStyleSpaces = [], flowType = null, flowValue = null) {
     console.log("=== identifyConditionalSpacesFromSignals ===");
     console.log("  flowType:", flowType);
     console.log("  flowValue:", flowValue);
 
     const userMessages = chatHistory.filter(msg => msg.messageType === "user");
 
-    // Extract the space IDs that were already identified by industry (if any)
+    // Extract the space IDs that were already identified by industry and workStyle
     const industrySpaceIds = industrySpaces.length > 0
-        ? industrySpaces.map(item => item.referenceSpace.toString())
+        ? industrySpaces.map(item => item.referenceSpace?.toString() || item.referenceSpace)
         : [];
+
+    const workStyleSpaceIds = workStyleSpaces.length > 0
+        ? workStyleSpaces.map(item => item.referenceSpace?.toString() || item.referenceSpace)
+        : [];
+
+    const excludedSpaceIds = [...new Set([...industrySpaceIds, ...workStyleSpaceIds])];
 
     const spaces = await Space.find();
 
-    // Filter out spaces that were already identified by industry
-    const spacesNotInIndustry = spaces.filter(space =>
-        !industrySpaceIds.includes(space._id.toString())
+    // Filter out spaces that were already identified by industry or workStyle
+    const spacesNotAlreadyIdentified = spaces.filter(space =>
+        !excludedSpaceIds.includes(space._id.toString())
     );
 
     // Filter spaces that have at least one signal (positive or negative, any level)
-    const spacesWithSignals = spacesNotInIndustry.filter(space => {
+    const spacesWithSignals = spacesNotAlreadyIdentified.filter(space => {
         const signals = space.signals;
         if (!signals) return false;
         // Check if any positive or negative signals arrays have length > 0
@@ -3637,28 +3652,19 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             const industryHasConditionalSpaces = industry.conditionalSpaces && industry.conditionalSpaces.length > 0;
             const workStyleHasConditionalSpaces = workStyle.conditionalSpaces && workStyle.conditionalSpaces.length > 0;
 
-            if (!industryHasConditionalSpaces) {
-                console.log("Industry does not have conditional spaces")
-                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory, [], flowType, sizeFilterValue);
+            let industrySpacesRaw = [];
+            let workStyleSpacesRaw = [];
+            let industrySpaces = [];
+            let workStyleSpaces = [];
 
-                if (signalSpaces.hasCandidates) {
-                    return signalSpaces.identifiedSpaces
-                } else {
-                    return []
-                }
-            } else {
-                console.log("Industry has conditional spaces")
-                
+            // Retrieve industry conditional spaces if available
+            if (industryHasConditionalSpaces) {
+                console.log("Industry has conditional spaces");
+                console.log("Industry Conditional Spaces:", industry.conditionalSpaces);
 
-                console.log("Industry Conditional Spaces From Indusry Object:")
-                console.log(industry.conditionalSpaces)
+                industrySpacesRaw = await retrieveConditionalSpaces(industry.conditionalSpaces, flowType, sizeFilterValue, 'industry');
 
-                const industrySpacesRaw = retrieveConditionalSpacesFromIndustry(industry.conditionalSpaces, flowType, sizeFilterValue)
-
-                console.log("Industry Spaces Raw")
-                console.log(industrySpacesRaw)
-
-                let industrySpaces = []
+                console.log("Industry Spaces Raw:", industrySpacesRaw);
 
                 for (let interviewSpace of industrySpacesRaw) {
                     const space = await Space.findById(interviewSpace.referenceSpace);
@@ -3668,27 +3674,76 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                             whyIdentified: "Common for your industry"
                         });
                     } else {
-                        console.log("Industry conditional space not found")
+                        console.log("Industry conditional space not found");
                     }
                 }
-
-                const signalSpaces = await identifyConditionalSpacesFromSignals(chat.chatHistory, industrySpacesRaw, flowType, sizeFilterValue)
-
-                let identifiedSignalSpaces = [];
-
-                if (signalSpaces.hasCandidates) {
-                    for (let signalSpace of signalSpaces.identifiedSpaces) {
-                        const space = await Space.findOne({ name: signalSpace.spaceName})
-                        if (space) {
-                            identifiedSignalSpaces.push({space: space, whyIdentified: signalSpace.whyIdentified})
-                        }
-                    }
-                }
-
-                const combinedSpaces = [...new Set([...(industrySpaces || []), ...(identifiedSignalSpaces || [])])];
-
-                return combinedSpaces;
+            } else {
+                console.log("Industry does not have conditional spaces");
             }
+
+            // Retrieve workStyle conditional spaces if available
+            if (workStyleHasConditionalSpaces) {
+                console.log("WorkStyle has conditional spaces");
+                console.log("WorkStyle Conditional Spaces:", workStyle.conditionalSpaces);
+
+                workStyleSpacesRaw = await retrieveConditionalSpaces(workStyle.conditionalSpaces, flowType, sizeFilterValue, 'workStyle');
+
+                console.log("WorkStyle Spaces Raw:", workStyleSpacesRaw);
+
+                for (let interviewSpace of workStyleSpacesRaw) {
+                    const space = await Space.findById(interviewSpace.referenceSpace);
+                    if (space) {
+                        workStyleSpaces.push({
+                            space: space,
+                            whyIdentified: "Common for your work style"
+                        });
+                    } else {
+                        console.log("WorkStyle conditional space not found");
+                    }
+                }
+            } else {
+                console.log("WorkStyle does not have conditional spaces");
+            }
+
+            // Combine industry and workStyle spaces (raw for signal exclusion)
+            const combinedRawSpaces = [...industrySpacesRaw, ...workStyleSpacesRaw];
+
+            // Identify additional spaces based on signals (excluding industry and workStyle spaces)
+            const signalSpaces = await identifyConditionalSpacesFromSignals(
+                chat.chatHistory,
+                industrySpacesRaw,
+                workStyleSpacesRaw,
+                flowType,
+                sizeFilterValue
+            );
+
+            let identifiedSignalSpaces = [];
+
+            if (signalSpaces.hasCandidates) {
+                for (let signalSpace of signalSpaces.identifiedSpaces) {
+                    const space = await Space.findOne({ name: signalSpace.spaceName });
+                    if (space) {
+                        identifiedSignalSpaces.push({
+                            space: space,
+                            whyIdentified: signalSpace.whyIdentified
+                        });
+                    }
+                }
+            }
+
+            // Combine all spaces (industry + workStyle + signal-based)
+            const allConditionalSpaces = [
+                ...(industrySpaces || []),
+                ...(workStyleSpaces || []),
+                ...(identifiedSignalSpaces || [])
+            ];
+
+            // Remove duplicates based on space._id
+            const uniqueSpaces = allConditionalSpaces.filter((space, index, self) =>
+                index === self.findIndex(s => s.space._id.toString() === space.space._id.toString())
+            );
+
+            return uniqueSpaces;
         case 'capturePolicyDataPoints':
             console.log("Capturing in-office policy data points...");
             await extractHybridPolicyDataPoints(chat);
@@ -3875,6 +3930,7 @@ async function generateProgram(chatId) {
             // Filter forSureSpaces by size requirements, then extract the actual Space documents
             const filteredForSureInterviewSpaces = (industry.forSureSpaces || []).filter(interviewSpace => {
                 const meetsRequirements = meetsSizeRequirements(interviewSpace.sizeRequirements, flowType, flowValue);
+                // Interview Space needs to be updated ^
                 console.log(`    - ${interviewSpace.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
                 return meetsRequirements;
             });

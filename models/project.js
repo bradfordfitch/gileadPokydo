@@ -159,7 +159,8 @@ const spaceSchema = new Schema(
         maxSf: { type: Number, default: Infinity },
         minHc: { type: Number, default: -Infinity },
         maxHc: { type: Number, default: Infinity }
-    }
+    },
+    inPlayForConditional: { type: Boolean, default: false }
   },
   opts
 );
