@@ -98,7 +98,8 @@ const {
   Industry,
   WorkStyle,
   WorkpointCoverageSet,
-  FocusMix
+  FocusMix,
+  StarterSpaces
 } = require('./models/interview.js');
 
 const { 
@@ -16679,7 +16680,28 @@ app.get("/admin/interview/masterObject", isLoggedIn, deviceUtils.checkDevice, is
 
   const focusMixes = await FocusMix.find({}).sort({ name: 1 });
 
-  res.render('interview/masterObject', { spaces, industries, workStyles, workpointCoverageSets, focusMixes });
+  // Fetch StarterSpaces for Square Feet (primary unit)
+  const starterSpaces = await StarterSpaces.findOne({ unitOfMeasurement: 'Square Feet' });
+
+  // Filter spaces that have signals (for conditional eligibility modal)
+  const spacesWithSignals = spaces.filter(space => {
+    const signals = space.signals;
+    if (!signals) return false;
+
+    const hasPositive = signals.positive &&
+      (signals.positive.high.length > 0 ||
+       signals.positive.medium.length > 0 ||
+       signals.positive.low.length > 0);
+
+    const hasNegative = signals.negative &&
+      (signals.negative.high.length > 0 ||
+       signals.negative.medium.length > 0 ||
+       signals.negative.low.length > 0);
+
+    return hasPositive || hasNegative;
+  });
+
+  res.render('interview/masterObject', { spaces, spacesWithSignals, industries, workStyles, workpointCoverageSets, focusMixes, starterSpaces });
 }));
 
 app.get("/addFocusMixes", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
@@ -16724,8 +16746,12 @@ app.put('/admin/interview/masterSpace/:id', isLoggedIn, deviceUtils.checkDevice,
     sizeRequirements,
     seats,
     onByDefault,
+    inPlayForConditional,
     signals,
-    quickSignalFill
+    quickSignalFill,
+    primaryAllocation,
+    alternativeAllocation,
+    composition
   } = req.body;
 
   // Update basic fields
@@ -16737,6 +16763,11 @@ app.put('/admin/interview/masterSpace/:id', isLoggedIn, deviceUtils.checkDevice,
   space.description = description || '';
   space.seats = seats ? parseInt(seats) : undefined;
   space.onByDefault = onByDefault === 'true';
+  space.inPlayForConditional = inPlayForConditional === 'true';
+  space.primaryAllocation = primaryAllocation;
+  space.alternativeAllocations = alternativeAllocation;
+  space.composition = composition;
+
 
   // Handle size object
   if (size) {
@@ -16946,6 +16977,82 @@ app.put('/admin/interview/masterSpace/:id', isLoggedIn, deviceUtils.checkDevice,
   await space.save();
 
   // Redirect back to the master space list or detail page
+  res.redirect('/admin/interview/masterObject');
+}));
+
+// PUT route for batch updating inPlayForConditional for all spaces
+app.put('/admin/interview/spaces/toggleConditional', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { spaces: spaceToggles } = req.body;
+
+  // Get all spaces from database
+  const allSpaces = await Space.find({});
+
+  // Update each space based on checkbox state
+  for (const space of allSpaces) {
+    const spaceId = space._id.toString();
+    // If checkbox was checked, it will be in spaceToggles; otherwise it won't be
+    space.inPlayForConditional = spaceToggles && spaceToggles[spaceId] === 'true';
+    await space.save();
+  }
+
+  req.flash('success', 'Conditional space eligibility updated successfully');
+  res.redirect('/admin/interview/masterObject');
+}));
+
+// POST route for creating StarterSpaces
+app.post('/admin/interview/starterSpaces', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { unitOfMeasurement, spaces: selectedSpaces } = req.body;
+
+  // Build the spaces array from selected space IDs
+  let spacesArray = [];
+  if (selectedSpaces) {
+    const spaceIds = Array.isArray(selectedSpaces) ? selectedSpaces : [selectedSpaces];
+    for (const spaceId of spaceIds) {
+      const space = await Space.findById(spaceId);
+      if (space) {
+        spacesArray.push(space.toObject ? space.toObject() : { ...space });
+      }
+    }
+  }
+
+  const newStarterSpaces = new StarterSpaces({
+    unitOfMeasurement: unitOfMeasurement || 'Square Feet',
+    spaces: spacesArray
+  });
+
+  await newStarterSpaces.save();
+
+  req.flash('success', 'Starter spaces created successfully');
+  res.redirect('/admin/interview/masterObject');
+}));
+
+// PUT route for updating StarterSpaces
+app.put('/admin/interview/starterSpaces/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { id } = req.params;
+  const { spaces: selectedSpaces } = req.body;
+
+  const starterSpaces = await StarterSpaces.findById(id);
+  if (!starterSpaces) {
+    req.flash('error', 'Starter spaces not found');
+    return res.redirect('/admin/interview/masterObject');
+  }
+
+  // Build the spaces array from selected space IDs
+  let spacesArray = [];
+  if (selectedSpaces) {
+    const spaceIds = Array.isArray(selectedSpaces) ? selectedSpaces : [selectedSpaces];
+    for (const spaceId of spaceIds) {
+      const space = await Space.findById(spaceId);
+      if (space) {
+        spacesArray.push(space.toObject ? space.toObject() : { ...space });
+      }
+    }
+  }
+
+  starterSpaces.spaces = spacesArray;
+  await starterSpaces.save();
+
+  req.flash('success', 'Starter spaces updated successfully');
   res.redirect('/admin/interview/masterObject');
 }));
 

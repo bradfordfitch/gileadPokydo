@@ -3087,7 +3087,11 @@ async function identifyConditionalSpacesFromSignals(chatHistory, industrySpaces 
     );
 
     // Filter spaces that have at least one signal (positive or negative, any level)
+    // AND are marked as inPlayForConditional
     const spacesWithSignals = spacesNotAlreadyIdentified.filter(space => {
+        // First check if space is eligible for conditional identification
+        if (!space.inPlayForConditional) return false;
+
         const signals = space.signals;
         if (!signals) return false;
         // Check if any positive or negative signals arrays have length > 0

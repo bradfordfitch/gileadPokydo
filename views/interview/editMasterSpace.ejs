@@ -65,6 +65,7 @@
                 <label for="dimensionW" class="form-label">Dimension W</label>
                 <input type="number" class="form-control" id="dimensionW" name="size[dimensionW]" value="<%= space.size?.dimensionW || '' %>">
             </div>
+            <hr>
             <fieldset class="mt-3">
                 <legend>Variable Size (Allocation)</legend>
                 <div class="mb-2">
@@ -104,6 +105,156 @@
                     <input type="text" class="form-control" id="specificDepartments" name="size[variableSize][specificDepartments]" value="<%= space.size?.variableSize?.specificDepartments ? space.size.variableSize.specificDepartments.join(', ') : '' %>">
                 </div>
             </fieldset>
+            <hr>
+            <div class="row allocationRow d-flex">
+                <!-- Primary Qty Allocation -->
+                <div class="col-xl-6 col-12 allocationRow mb-3" id="primaryAllocationCard">
+                    <div class="card p-2 me-0">
+                        <div class="h6" id="primaryAllocationHeader">Primary Allocation</div>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <input
+                                    type="number"
+                                    class="form-control"
+                                    id="x"
+                                    name="primaryAllocation[x]"
+                                    min="1"
+                                    value="<%= space.primaryAllocation.x %>"
+                                    <%= space.category !== "Individual" ? 'required' : '' %>
+                                    />
+                                <label for="x" class="form-label">
+                                    X
+                                </label>
+                            </div>
+                            <div class="col-md-3">
+                                <input
+                                    type="number"
+                                    class="form-control"
+                                    id="y"
+                                    name="primaryAllocation[y]"
+                                    min="1"
+                                    value="<%= space.primaryAllocation.y %>"
+                                    <%= space.category !== "Individual" ? 'required' : '' %>
+                                    />
+                                <label for="y" class="form-label">Y</label>
+                            </div>
+                    
+                            <div class="col-md-6">
+                                <select name="primaryAllocation[allocationUnit]" id="unit" class="form-select" aria-label="Default select example">
+                                    <option value="individual seats" <%= space.primaryAllocation.allocationUnit === 'individual seats' ? 'selected' : '' %>>individual seats</option>
+                                    <option value="headcount" <%= space.primaryAllocation.allocationUnit === 'headcount' ? 'selected' : '' %>>headcount</option>
+                                    <option value="sharing population" <%= space.primaryAllocation.allocationUnit === 'sharing population' ? 'selected' : '' %>>sharing population</option>
+                                    <option value="building" <%= space.primaryAllocation.allocationUnit === 'building' ? 'selected' : '' %>>building</option>
+                                    <option value="floors" <%= space.primaryAllocation.allocationUnit === 'floors' ? 'selected' : '' %>>floors</option>
+                                </select>
+                                <label for="unit" class="form-label">Unit</label>
+                            </div>
+                            
+                            <p class="d-inline-flex gap-1 mb-0 mt-2" id="primaryAllocationButtons">
+                                <a class="btn btn-outline-secondary" data-bs-toggle="collapse" href="#specifyRoundingPrimary" role="button" aria-expanded="false" aria-controls="specifyRoundingPrimary">
+                                    Optional: Rounding
+                                </a>
+                            </p>
+                            <div class="collapse mt-2" id="specifyRoundingPrimary">
+                                <div class="btn-group" role="group" id="primaryRounding" aria-label="Specify how to round quantity">
+                                <input type="radio" value="Down" class="btn-check" name="primaryAllocation[round]" id="primaryRoundingDown" autocomplete="off" <%= space.primaryAllocation.round === "Down" ? 'checked' : '' %>>
+                                <label class="btn btn-outline-secondary" for="primaryRoundingDown">Down</label>
+                                
+                                <input type="radio" value="Nearest" class="btn-check" name="primaryAllocation[round]" id="primaryRoundingNearest" autocomplete="off" <%= space.primaryAllocation.round === "Nearest" ? 'checked' : '' %>>
+                                <label class="btn btn-outline-secondary" for="primaryRoundingNearest">Nearest Whole</label>
+                                
+                                <input type="radio" value="Up" class="btn-check" name="primaryAllocation[round]" id="primaryRoundingUp" autocomplete="off" <%= space.primaryAllocation.round === "Up" ? 'checked' : '' %>>
+                                <label class="btn btn-outline-secondary" for="primaryRoundingUp">Up</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Alternative Qty Allocation -->
+                <div class="col-xl-6 col-12 allocationRow mb-3" id="alternativeAllocationCard">
+                    <div class="card p-2 ">
+                    <div class="h6">Alternative Allocation</div>
+                    <div class="row">
+                        <div class="col-md-3">
+                        <input
+                            type="number"
+                            class="form-control"
+                            id="alternativeX"
+                            name="alternativeAllocation[x]"
+                            min="1"
+                            value="<%= space.alternativeAllocation.x %>"
+                            />
+                        <label for="alternativeX" class="form-label">
+                            X
+                        </label>
+                        </div>
+                        <div class="col-md-3">
+                        <input
+                            type="number"
+                            class="form-control"
+                            id="alternativeY"
+                            name="alternativeAllocation[y]"
+                            min="1"
+                            value="<%= space.alternativeAllocation.y %>"
+                            />
+                        <label for="alternativeY" class="form-label">Y</label>
+                        </div>
+                        <div class="col-md-6">
+                        <select name="alternativeAllocation[allocationUnit]" id="alternativeUnit" class="form-select" aria-label="Default select example">
+                            <option value="individual seats" <%= space.alternativeAllocation.allocationUnit === 'individual seats' ? 'selected' : '' %>>individual seats</option>
+                            <option value="headcount" <%= space.alternativeAllocation.allocationUnit === 'headcount' ? 'selected' : '' %>>headcount</option>
+                            <option value="sharing population" <%= space.alternativeAllocation.allocationUnit === 'sharing population' ? 'selected' : '' %>>sharing population</option>
+                            <option value="building" <%= space.alternativeAllocation.allocationUnit === 'building' ? 'selected' : '' %>>building</option>
+                            <option value="floors" <%= space.alternativeAllocation.allocationUnit === 'floors' ? 'selected' : '' %>>floors</option>
+                        </select>
+                        <label for="alternativeUnit" class="form-label">Unit</label>
+                        </div>
+                        
+                        <p class="d-inline-flex gap-1 mb-0 mt-2" id="alternativeAllocationButtons">
+                        <a class="btn btn-outline-secondary" data-bs-toggle="collapse" href="#specifyRoundingAlternative" role="button" aria-expanded="false" aria-controls="specifyRoundingAlternative">
+                            Optional: Rounding
+                        </a>
+                        </p>
+                        <div class="collapse mt-2" id="specifyRoundingAlternative">
+                            <div class="btn-group" role="group" aria-label="Specify how to round quantity">
+                            <input type="radio" value="Down" class="btn-check" name="alternativeAllocation[round]" id="alternativeRoundingDown" autocomplete="off" <%= space.alternativeAllocation.round === "Down" ? 'checked' : '' %>>
+                            <label class="btn btn-outline-secondary" for="alternativeRoundingDown">Down</label>
+                            
+                            <input type="radio" value="Nearest" class="btn-check" name="alternativeAllocation[round]" id="alternativeRoundingNearest" autocomplete="off" <%= space.alternativeAllocation.round === "Nearest" ? 'checked' : '' %>>
+                            <label class="btn btn-outline-secondary" for="alternativeRoundingNearest">Nearest Whole</label>
+                            
+                            <input type="radio" value="Up" class="btn-check" name="alternativeAllocation[round]" id="alternativeRoundingUp" autocomplete="off" <%= space.alternativeAllocation.round === "Up" ? 'checked' : '' %>>
+                            <label class="btn btn-outline-secondary" for="alternativeRoundingUp">Up</label>
+                            </div>
+                        </div>
+                    </div>
+                    </div>
+                </div>
+                <!-- Composition -->
+                <div class="col-xl-6 col-12 allocationRow mb-3" id="compositionCard">
+                    <div class="card p-2">
+                        <div class="h6">Composition %</div>
+
+                        <div class="input-group">
+                            <input 
+                                type="number"
+                                class="form-control"
+                                id="composition"
+                                name="composition"
+                                min="0"
+                                max="100"
+                                placeholder="Ex: 20"
+                                aria-label="Composition Percentage"
+                                aria-describedby="compPercent"
+                                value="<%= space.composition %>"
+                                >
+                                <span class="input-group-text" id="compPercent">%</span>
+                            </div>
+
+                    </div>
+                </div>
+            </div>
+            <hr>
         </fieldset>
         <fieldset class="mb-3">
             <legend>Size Requirements (for Interview Conditional Spaces)</legend>
@@ -147,6 +298,10 @@
         <div class="form-check mb-3">
             <input class="form-check-input" type="checkbox" id="onByDefault" name="onByDefault" value="true" <%= space.onByDefault ? 'checked' : '' %>>
             <label class="form-check-label" for="onByDefault">On By Default</label>
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="inPlayForConditional" name="inPlayForConditional" value="true" <%= space.inPlayForConditional ? 'checked' : '' %>>
+            <label class="form-check-label" for="inPlayForConditional">In Play for Conditional Spaces</label>
         </div>
         <fieldset class="mb-3">
             <legend>Signals</legend>

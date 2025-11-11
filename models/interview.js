@@ -328,6 +328,11 @@ const focusMix = new Schema({
     spaces: [spaceSchema]
 })
 
+const starterSpaces = new Schema({
+    unitOfMeasurement: { type: String, required: true, enum: ['Square Feet', 'Square Meters'], default: 'Square Feet' },
+    spaces: [spaceSchema]
+})
+
 module.exports = {
     Interview: mongoose.model("Interview", interviewSchema),
     Question: mongoose.model("Question", questionSchema),
@@ -336,7 +341,8 @@ module.exports = {
     Industry: mongoose.model("Industry", industrySchema),
     WorkStyle: mongoose.model("WorkStyle", workStyleSchema),
     WorkpointCoverageSet: mongoose.model("WorkpointCoverageSet", workpointCoverageSet),
-    FocusMix: mongoose.model("FocusMix", focusMix)
+    FocusMix: mongoose.model("FocusMix", focusMix),
+    StarterSpaces: mongoose.model("StarterSpaces", starterSpaces)
 };
 
 // if (mongoose.models.Question) {

@@ -4,9 +4,14 @@
 
 <div class="row">
     <div class="col-4">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <h2>All Spaces</h2>
-            <a href="/admin/spaces/new" class="btn btn-success">Create New</a>
+        <h2>All Spaces</h2>
+        <div class="d-flex justify-content-between align-items-center mb-2 halfP">
+            <div>
+                <button type="button" class="btn btn-sm btn-outline-secondary me-2" data-bs-toggle="modal" data-bs-target="#conditionalToggleModal">
+                    Manage Conditional Eligibility
+                </button>
+                <a href="/admin/spaces/new" class="btn btn-success">Create New</a>
+            </div>
         </div>
 
         <!-- Search Input -->
@@ -158,4 +163,172 @@
     </div>
 </div>
 
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2>Starter Spaces (Square Feet)</h2>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#starterSpacesModal">
+                Manage Starter Spaces
+            </button>
+        </div>
+
+        <% if (starterSpaces && starterSpaces.spaces && starterSpaces.spaces.length > 0) { %>
+            <div class="alert alert-info">
+                <%= starterSpaces.spaces.length %> space<%= starterSpaces.spaces.length !== 1 ? 's' : '' %> configured as starter spaces
+            </div>
+        <% } else { %>
+            <div class="alert alert-warning">
+                No starter spaces configured yet. Click "Manage Starter Spaces" to set them up.
+            </div>
+        <% } %>
+    </div>
+</div>
+
+<!-- Modal for managing inPlayForConditional toggles -->
+<div class="modal fade" id="conditionalToggleModal" tabindex="-1" aria-labelledby="conditionalToggleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="conditionalToggleModalLabel">Manage Conditional Space Eligibility</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="conditionalToggleForm" action="/admin/interview/spaces/toggleConditional?_method=PUT" method="POST">
+                <div class="modal-body">
+                    <p class="text-muted">Toggle which spaces can be identified as conditional spaces from interview signals.</p>
+
+                    <!-- Search within modal -->
+                    <div class="mb-3">
+                        <input type="text" class="form-control" id="modalSpaceSearch" placeholder="Search spaces in this list...">
+                    </div>
+
+                    <div class="list-group" id="conditionalSpacesList" style="max-height: 400px; overflow-y: auto;">
+                        <% if (spacesWithSignals.length > 0) { %>
+                            <% spacesWithSignals.forEach(space => { %>
+                            <div class="list-group-item space-toggle-item" data-space-name="<%= space.fullName.toLowerCase() %>">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="fw-semibold"><%= space.fullName %></div>
+                                        <small class="text-muted"><%= space.category %> - <%= space.subcategory || 'N/A' %></small>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input
+                                            class="form-check-input"
+                                            type="checkbox"
+                                            name="spaces[<%= space._id %>]"
+                                            id="toggle_<%= space._id %>"
+                                            value="true"
+                                            <%= space.inPlayForConditional ? 'checked' : '' %>>
+                                        <label class="form-check-label" for="toggle_<%= space._id %>">
+                                            In Play
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <% }) %>
+                        <% } else { %>
+                            <div class="alert alert-info">
+                                No spaces with signals found. Add signals to spaces to make them eligible for conditional identification.
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal for managing Starter Spaces -->
+<div class="modal fade" id="starterSpacesModal" tabindex="-1" aria-labelledby="starterSpacesModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="starterSpacesModalLabel">Manage Starter Spaces</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="<% if (starterSpaces) { %>/admin/interview/starterSpaces/<%= starterSpaces._id %>?_method=PUT<% } else { %>/admin/interview/starterSpaces<% } %>" method="POST">
+                <div class="modal-body">
+                    <p class="text-muted">Select spaces that should always be programmed (barring size requirements).</p>
+
+                    <% if (starterSpaces && starterSpaces.spaces && starterSpaces.spaces.length > 0) { %>
+                        <!-- Current Starter Spaces Display -->
+                        <div class="mb-4">
+                            <h6 class="fw-bold">Currently Selected Spaces (<span id="selectedCount"><%= starterSpaces.spaces.length %></span>):</h6>
+                            <div id="currentStarterSpaces">
+                                <%
+                                // Group spaces by category
+                                const groupedSpaces = {};
+                                starterSpaces.spaces.forEach(space => {
+                                    const category = space.category || 'Uncategorized';
+                                    if (!groupedSpaces[category]) {
+                                        groupedSpaces[category] = {};
+                                    }
+                                    const subcategory = space.subcategory || 'General';
+                                    if (!groupedSpaces[category][subcategory]) {
+                                        groupedSpaces[category][subcategory] = [];
+                                    }
+                                    groupedSpaces[category][subcategory].push(space);
+                                });
+                                %>
+                                <% Object.keys(groupedSpaces).sort().forEach(category => { %>
+                                    <div class="mb-2">
+                                        <strong><%= category %>:</strong>
+                                        <% Object.keys(groupedSpaces[category]).sort().forEach(subcategory => { %>
+                                            <div class="ms-3">
+                                                <em><%= subcategory %>:</em>
+                                                <span class="text-muted">
+                                                    <% groupedSpaces[category][subcategory].forEach((space, index) => { %>
+                                                        <a href="/admin/interview/masterSpace/<%= space._id %>" target="_blank"><%= space.fullName %></a><% if (index < groupedSpaces[category][subcategory].length - 1) { %>, <% } %>
+                                                    <% }) %>
+                                                </span>
+                                            </div>
+                                        <% }) %>
+                                    </div>
+                                <% }) %>
+                            </div>
+                            <hr>
+                        </div>
+                    <% } %>
+
+                    <!-- Search -->
+                    <div class="mb-3">
+                        <input type="text" class="form-control" id="starterSpacesSearch" placeholder="Search spaces...">
+                    </div>
+
+                    <!-- All Spaces List with Checkboxes -->
+                    <div id="starterSpacesList" style="max-height: 400px; overflow-y: auto;">
+                        <% spaces.forEach(space => {
+                            const isSelected = starterSpaces && starterSpaces.spaces &&
+                                starterSpaces.spaces.some(s => s._id && s._id.toString() === space._id.toString());
+                        %>
+                        <div class="form-check space-item" data-space-name="<%= space.fullName.toLowerCase() %>" data-category="<%= space.category || '' %>" data-subcategory="<%= space.subcategory || '' %>">
+                            <input
+                                class="form-check-input starter-space-checkbox"
+                                type="checkbox"
+                                name="spaces[]"
+                                value="<%= space._id %>"
+                                id="starter_<%= space._id %>"
+                                <%= isSelected ? 'checked' : '' %>>
+                            <label class="form-check-label" for="starter_<%= space._id %>">
+                                <strong><%= space.fullName %></strong>
+                                <small class="text-muted">- <%= space.category %><% if (space.subcategory) { %> / <%= space.subcategory %><% } %></small>
+                            </label>
+                        </div>
+                        <% }) %>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Starter Spaces</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script src="/scripts/searchSpaces.js"></script>
+<script src="/scripts/interview/toggleConditional.js"></script>
+<script src="/scripts/interview/manageStarterSpaces.js"></script>
