@@ -1,7 +1,8 @@
-const { Question, DataPoint, Interview, Industry, WorkStyle } = require('../models/interview');
+const { Question, DataPoint, Interview, Industry, WorkStyle, FocusMix, StarterSpaces } = require('../models/interview');
 const { Space } = require('../models/project');
 const openAIController = require("./chatGPT")
 const occupancyPlanner = require("./occupancyPlanner")
+const { calcGrowth } = require("./projects")
 
 const prompts = require('../utils/prompts');
 
@@ -624,8 +625,12 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
             specialtyPrompt += `\nLAYER CONTEXT:\n${layerContext}\n`;
         }
 
-        // Now replace placeholders in the template (unchanged)
+        // Get current date for date extraction context
+        const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+
+        // Now replace placeholders in the template
         let prompt = prompts['interview-dataPointExtraction']
+        .replace('${currentDate}', currentDate)
         .replace('${questionText}', currentQuestion.questionText || '')
         .replace('${pastResponses}', pastResponses)
         .replace('${userResponse}', userResponse || '')
@@ -1638,6 +1643,23 @@ function validateDataType(value, dataType, enumValues, dataPointName) {
                 return { isValid: false, error: `Expected one of [${enumValues.join(', ')}], got "${value}"` };
             }
             break;
+        case 'date':
+            // Accept either Date object or string that can be parsed as a date
+            let dateValue;
+            if (value instanceof Date) {
+                dateValue = value;
+            } else if (typeof value === 'string') {
+                dateValue = new Date(value);
+            } else {
+                return { isValid: false, error: `Expected date string or Date object, got ${typeof value}` };
+            }
+
+            // Check if the date is valid
+            if (isNaN(dateValue.getTime())) {
+                return { isValid: false, error: `Invalid date value: "${value}"` };
+            }
+
+            return { isValid: true, transformedValue: dateValue };
         default:
             return { isValid: false, error: `Unknown data type: ${dataType}` };
     }
@@ -3490,6 +3512,10 @@ function setRag(question, ragValue, ragValueTwo = null) {
 async function questionCalculation(calculationId, chat, nextQuestion = null) {
     console.log("*****************")
     console.log(`Performing calculation: ${calculationId}`);
+    let flowType;
+    let isOpenToSharing;
+    let isPartiallyAssigned;
+
     switch (calculationId) {
         case 'topIndustryCandidate':
             console.log("Calculating top industry candidate...");
@@ -3618,7 +3644,7 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             const planningShowUpRate = await calculateShowUpRate(chat);
             const inOfficePolicy = chat.dataPoints.find(dp => dp.name === 'inOfficePolicy').value;
             const inOfficePolicyBucket = chat.dataPoints.find(dp => dp.name === 'inOfficePolicyBucket').value;
-            const isOpenToSharing = chat.dataPoints.find(dp => dp.name === 'isOpenToSharing').value;
+            isOpenToSharing = chat.dataPoints.find(dp => dp.name === 'isOpenToSharing').value;
             // 
 
             if (planningShowUpRate) {
@@ -3644,7 +3670,7 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                 return null;
             }
 
-            const flowType = chat.dataPoints.find(dp => dp.name === 'flowType').value;
+            flowType = chat.dataPoints.find(dp => dp.name === 'flowType').value;
             let sizeFilterValue = 0;
 
             if (flowType === 'headcount') {
@@ -3810,8 +3836,195 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             }
 
             break;
+        case 'calcSizeBucket':
+            console.log("Calculating size bucket...");
+            // Determine size bucket based on flow type (headcount => people, targetArea => sf)
+            flowType = chat.dataPoints.find(dp => dp.name === 'flowType')?.value || 'headcount';
+            console.log(`Flow type determined: ${flowType}`);
+
+            const sizeBucketFromPeople = (people) => {
+                // Ensure numeric
+                const p = Number(people) || 0;
+                if (p < 25) return 'tiny';
+                if (p >= 25 && p < 50) return 'small';
+                if (p >= 50 && p < 100) return 'medium';
+                if (p >= 100 && p < 200) return 'large';
+                return 'massive';
+            };
+
+            const sizeBucketFromArea = (area) => {
+                // Ensure numeric
+                const a = Number(area) || 0;
+                if (a < 10000) return 'tiny';
+                if (a >= 10000 && a < 25000) return 'small';
+                if (a >= 25000 && a < 50000) return 'medium';
+                if (a >= 50000 && a < 100000) return 'large';
+                return 'massive';
+            };
+
+            let bucket = 'tiny'; // default fallback
+
+            if (flowType === 'headcount') {
+                let people = chat.dataPoints.find(dp => dp.name === 'totalHeadcount')?.value;
+                bucket = sizeBucketFromPeople(people);
+            } else {
+                // targetArea flow
+                let targetArea = chat.dataPoints.find(dp => dp.name === 'targetArea')?.value;
+                targetArea = Number(targetArea) || 0;
+
+                // Determine if targetAreaType indicates 'usable' (needs conversion to rentable)
+                const targetAreaTypeDP = chat.dataPoints.find(dp => dp.name === 'targetAreaType');
+                const targetAreaType = targetAreaTypeDP ? String(targetAreaTypeDP.value).toLowerCase() : null;
+
+                // Get loss factor (default to 16 if targetAreaType exists but loss factor missing)
+                let lossFactorDP = chat.dataPoints.find(dp => dp.name === 'targetAreaLossFactor')?.value;
+                let lossFactor = (lossFactorDP !== undefined && lossFactorDP !== null) ? Number(lossFactorDP) : null;
+
+                if (targetAreaType) {
+                    // If lossFactor missing, assume 16
+                    if (lossFactor === null || isNaN(lossFactor)) {
+                        lossFactor = 16;
+                    }
+                }
+
+                let adjustedTargetArea = targetArea;
+
+                // If targetAreaType explicitly indicates 'usable' then convert usable -> rentable
+                if (targetAreaType === 'usable') {
+                    console.log(`Adjusting target area from usable to rentable using loss factor of ${lossFactor}%`);
+                    const denom = (1 - (Number(lossFactor) / 100));
+                    if (denom > 0) {
+                        adjustedTargetArea = targetArea / denom;
+                    } else {
+                        // fallback: avoid division by zero/negative
+                        adjustedTargetArea = targetArea;
+                    }
+                } else {
+                    console.log(`No adjustment to target area needed for type: ${targetAreaType || 'not specified'}`);
+                    // If targetAreaType missing, assume targetArea is rentable (no adjustment)
+                    // If targetAreaType exists but is not 'usable' (e.g., 'rentable'), do not adjust
+                }
+
+                bucket = sizeBucketFromArea(adjustedTargetArea);
+            }
+
+            // Persist sizeBucket back to chat.dataPoints (create if missing)
+            chat.dataPoints.find(dp => dp.name === 'sizeBucket').value = bucket;
+            chat.dataPoints.find(dp => dp.name === 'sizeBucket').isAnswered = true;
+            console.log(`Calculated size bucket: ${bucket}`);
+            break;
+        
+        case 'adjustPercentAssigned':
+            console.log("Adjusting percent assigned based on sharing openness...");
+            isOpenToSharing = chat.dataPoints.find(dp => dp.name === 'isOpenToSharing').value;
+            isPartiallyAssigned = chat.dataPoints.find(dp => dp.name === 'isPartiallyAssigned').value;
+
+            if (isOpenToSharing === false) {
+                chat.dataPoints.find(dp => dp.name === 'percentAssigned').value = 100;
+                chat.dataPoints.find(dp => dp.name === 'percentAssigned').isAnswered = true;
+                console.log("Set percentAssigned to 100% due to closed sharing preference");
+            } else if (isOpenToSharing === true && isPartiallyAssigned === false) {
+                chat.dataPoints.find(dp => dp.name === 'percentAssigned').value = 0;
+                chat.dataPoints.find(dp => dp.name === 'percentAssigned').isAnswered = true;
+                console.log("Set percentAssigned to 0% due to sharing with no partially assigned population");
+            }
+
+            break;
+        case 'processDepartments':
+            console.log("Processing departments for headcount growth...");
+            const departmentsDP = chat.dataPoints.find(dp => dp.name === 'departments');
+            const departments = departmentsDP?.value || [];
+
+            if (departments.length > 0) {
+                console.log(`Found ${departments.length} departments to process`);
+
+                // Calculate time horizon from datePlanning and interview dateCreated
+                const datePlanningDP = chat.dataPoints.find(dp => dp.name === 'datePlanning');
+                const datePlanning = datePlanningDP?.value;
+                const dateCreated = chat.dateCreated;
+
+                let timeHorizon = 1; // Default to 1 year if dates aren't available
+
+                if (datePlanning && dateCreated) {
+                    // Calculate year difference
+                    const d1 = new Date(dateCreated);
+                    const d2 = new Date(datePlanning);
+                    const differenceInMilliseconds = Math.abs(d2 - d1);
+                    timeHorizon = differenceInMilliseconds / (1000 * 60 * 60 * 24 * 365.25);
+                    timeHorizon = Math.round(timeHorizon * 100) / 100; // Round to 2 decimals
+                    console.log(`Calculated time horizon: ${timeHorizon} years (from ${dateCreated} to ${datePlanning})`);
+                } else {
+                    console.log("Date planning or date created not available, using default time horizon of 1 year");
+                }
+
+                // Calculate current and total headcount from departments
+                let calculatedCurrentHeadcount = 0;
+                let calculatedTotalHeadcount = 0;
+
+                departments.forEach(dept => {
+                    const currentHC = Number(dept.currentHeadcount) || 0;
+                    calculatedCurrentHeadcount += currentHC;
+
+                    // Calculate future headcount for this department
+                    let futureHC = currentHC;
+
+                    if (dept.growth) {
+                        const { typeOfGrowth, growthRate } = dept.growth;
+
+                        if (typeOfGrowth === 'No Growth') {
+                            futureHC = currentHC;
+                        } else if (typeOfGrowth === 'Manual') {
+                            futureHC = currentHC + Number(growthRate);
+                        } else if (typeOfGrowth === 'Straight-Line') {
+                            // Use calcGrowth for straight-line growth
+                            // calcGrowth expects department object with currentHeadcount and growth
+                            futureHC = calcGrowth(dept, timeHorizon, true);
+                        }
+                    }
+
+                    calculatedTotalHeadcount += futureHC;
+                    console.log(`  ${dept.name}: current=${currentHC}, future=${futureHC}`);
+                });
+
+                console.log(`Calculated totals: current=${calculatedCurrentHeadcount}, total=${calculatedTotalHeadcount}`);
+
+                // Update or verify currentHeadcount data point
+                let currentHeadcountDP = chat.dataPoints.find(dp => dp.name === 'currentHeadcount');
+                if (currentHeadcountDP) {
+                    currentHeadcountDP.value = calculatedCurrentHeadcount;
+                    currentHeadcountDP.isAnswered = true;
+                    console.log(`Updated currentHeadcount to ${calculatedCurrentHeadcount}`);
+                } else {
+                    console.log("currentHeadcount data point not found");
+                }
+
+                // Update or verify totalHeadcount data point
+                let totalHeadcountDP = chat.dataPoints.find(dp => dp.name === 'totalHeadcount');
+                if (totalHeadcountDP) {
+                    totalHeadcountDP.value = calculatedTotalHeadcount;
+                    totalHeadcountDP.isAnswered = true;
+                } else {
+                    console.log("totalHeadcount data point not found");
+                }
+
+                // Calculate and update headcountGrowth data point
+                const calculatedGrowth = calculatedTotalHeadcount - calculatedCurrentHeadcount;
+                let headcountGrowthDP = chat.dataPoints.find(dp => dp.name === 'headcountGrowth');
+                if (headcountGrowthDP) {
+                    headcountGrowthDP.value = calculatedGrowth;
+                    headcountGrowthDP.isAnswered = true;
+                    console.log(`Updated headcountGrowth to ${calculatedGrowth}`);
+                } else {
+                    console.log("headcountGrowth data point not found");
+                }
+
+            } else {
+                console.log("No departments found - skipping department processing");
+            }
+            break;
+
         default:
-            console.warn(`Unknown post calculation: ${calculationId}`);
+            console.log(`Unknown post calculation: ${calculationId}`);
             return false;
     }
 }
@@ -3827,7 +4040,11 @@ async function generateProgram(chatId) {
 
         if (!chat) {
             throw new Error('Chat not found');
-        } 
+        }
+        
+        // Conditional Spaces Already In Space Library
+        const starterSpaces = await StarterSpaces.findOne({ unitOfMeasurement: "Square Feet" });
+        chat.spaceLibrary.push(...starterSpaces.spaces);
         
         // Data Points With Clear Logic Ramifications
         let desireOpenCollab = chat.dataPoints.find(dp => dp.name === 'desireOpenCollab')?.value || true;
@@ -3836,10 +4053,6 @@ async function generateProgram(chatId) {
         let isOpenToSharing = chat.dataPoints.find(dp => dp.name === 'isOpenToSharing')?.value || true;
         // let isPartiallyAssigned = chat.dataPoints.find(dp => dp.name === 'isPartiallyAssigned')?.value || false;
         let percentAssigned = chat.dataPoints.find(dp => dp.name === 'percentAssigned')?.value || 0;
-
-        if (isOpenToSharing === false) {
-            percentAssigned = 100;
-        }
        
         let sharedPercentEnclosed = 0; // Determined by the work style archetype?
 
@@ -3884,8 +4097,8 @@ async function generateProgram(chatId) {
 
         // Data Points With Some Ambiguity
         let focusSpaceAllocation = chat.dataPoints.find(dp => dp.name === 'focusSpaceAllocation')?.value || 'low';
-        let focusSpaceStyle = chat.dataPoints.find(dp => dp.name === 'mixDedicatedFocus')?.value || 'low';
-        let meetingRoomFormality = chat.dataPoints.find(dp => dp.name === 'meetingRoomFormality')?.value || 'medium';
+
+
 
         // let percentIndividual = chat.dataPoints.find(dp => dp.name === 'percentIndividual')?.value || 50;
         // Is this substantively going to move the needle
@@ -3977,17 +4190,19 @@ async function generateProgram(chatId) {
             console.log(`\n  Total openCollabSpaces (before filter): ${workStyle.openCollabSpaces?.length || 0}`);
 
             // Filter openCollabSpaces by size requirements
-            openCollabSpaces = (workStyle.openCollabSpaces || []).filter(interviewSpace => {
-                const meetsRequirements = meetsSizeRequirements(interviewSpace.sizeRequirements, flowType, flowValue);
-                console.log(`    - ${interviewSpace.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
-                return meetsRequirements;
-            });
+            // openCollabSpaces = (workStyle.openCollabSpaces || []).filter(interviewSpace => {
+            //     const meetsRequirements = meetsSizeRequirements(interviewSpace.sizeRequirements, flowType, flowValue);
+            //     console.log(`    - ${interviewSpace.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
+            //     return meetsRequirements;
+            // });
 
             sharedPercentEnclosed = workStyle.individualSeatsEnclosed.shared;
 
             console.log(`  Total openCollabSpaces (after filter): ${openCollabSpaces.length}`);
         }
 
+        const focusMix = await FocusMix.findOne({ name: workStyle.focusMix });
+        chat.spaceLibrary.push(...focusMix.spaces);
 
         // Update interview status to completed
         chat.interviewStatus = 'completed';

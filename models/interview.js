@@ -132,7 +132,7 @@ const dataPointSchema = new Schema({
     cleanName: { type: String, required: true }, 
     description: { type: String, required: true },
     extractionInstructions: { type: String, default: "" },
-    dataType: { type: String, enum: ['text', 'number', 'integer', 'percent', 'boolean', 'enum', 'object', 'arrayOfObjects'], required: true },
+    dataType: { type: String, enum: ['text', 'number', 'integer', 'percent', 'boolean', 'enum', 'object', 'arrayOfObjects', 'date'], required: true },
     enum: [{ type: String }],
 
     value: { type: Schema.Types.Mixed }, // Mixed type to allow for different data types

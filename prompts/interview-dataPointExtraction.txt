@@ -1,5 +1,7 @@
 You are extracting data points and observations from a user's response in a workplace strategy interview.
 
+**TODAY'S DATE:** ${currentDate}
+
 CURRENT CONTEXT:
 
 Question Asked: "${questionText}"
@@ -98,6 +100,7 @@ ${observations}
    - For numeric types, respect min/max ranges if specified
    - **For object dataType: Return a proper JSON object with the exact structure shown in the data point description**
    - **For text dataType that expects arrays: Return a properly escaped JSON string containing the array of objects**
+   - **For date dataType: Return a string in ISO 8601 format (YYYY-MM-DD) or a parseable date string like "MM/DD/YYYY" or "Month DD, YYYY". CRITICAL: When interpreting relative dates like "next January" or "this summer", always calculate from TODAY'S DATE. Planning dates should always be in the FUTURE, never in the past.**
 
 2. **HEADCOUNT MAPPING LOGIC**
    When a user provides a single headcount number (e.g., "200 people", "150 employees"):
@@ -254,6 +257,59 @@ User: "We have about 150 people that we're planning for. It's hard to say though
 }
 ```
 
+### Example 4: Date Data Type (Explicit Date)
+User: "We're planning to move in around March 2025, probably mid-March."
+
+```json
+{
+  "dataPoints": [
+    {
+      "key": "datePlanning",
+      "value": "2025-03-15",
+      "confidence": 0.7
+    }
+  ],
+  "observations": [
+    "Move-in date targeted for mid-March 2025"
+  ]
+}
+```
+
+### Example 5: Date Data Type (Relative Date - requires TODAY'S DATE context)
+User: "We're looking at January next year for the move."
+(Assume TODAY'S DATE is 2025-11-12)
+
+**CORRECT Response:**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "datePlanning",
+      "value": "2026-01-15",
+      "confidence": 0.8
+    }
+  ],
+  "observations": [
+    "Planning timeline is approximately 2 months out"
+  ]
+}
+```
+
+**WRONG Response (don't do this):**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "datePlanning",
+      "value": "2025-01-15",
+      "confidence": 0.8
+    }
+  ],
+  "observations": []
+}
+```
+(This is wrong because January 2025 has already passed relative to today's date of November 2025)
+
 ## INVALID EXAMPLES - DO NOT DO THIS:
 
 **Bad Example 1 - Wrong object format:**
@@ -285,5 +341,11 @@ User: "We have about 150 people that we're planning for. It's hard to say though
 ```json
 {"key": "departments", "value": "[{name: Engineering}]", "confidence": 1}
 ```
+
+**Bad Example 7 - Invalid date format:**
+```json
+{"key": "datePlanning", "value": "next March", "confidence": 0.8}
+```
+(Should be: "2025-03-15" or similar parseable format)
 
 Return ONLY the JSON object, no additional text.

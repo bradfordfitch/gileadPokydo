@@ -56,6 +56,12 @@ Based on the data type "${dataType}", you must format the value correctly:
 **For dataType "boolean":**
 - Must be true or false (not "true" or "false" strings)
 
+**For dataType "date":**
+- Must be a string that can be parsed as a valid date
+- Preferred format: ISO 8601 (YYYY-MM-DD)
+- Also accepted: "MM/DD/YYYY", "Month DD, YYYY"
+- NOT relative dates like "next month" or "in 6 months"
+
 ## EXAMPLES OF CORRECT RETRY RESPONSES:
 
 **Object Data Type Retry:**
@@ -107,6 +113,20 @@ Based on the data type "${dataType}", you must format the value correctly:
       "key": "flowType",
       "value": "headcount",
       "confidence": 1.0
+    }
+  ],
+  "observations": []
+}
+```
+
+**Date Data Type Retry:**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "datePlanning",
+      "value": "2025-06-01",
+      "confidence": 0.8
     }
   ],
   "observations": []
