@@ -1136,6 +1136,29 @@ document.getElementById('exportExcelButton').addEventListener('click', async () 
     await exportTestFitToExcel();
 });
 
+// Helper function to apply numeric formatting to worksheets
+function applyNumericFormatting(worksheet, data) {
+    const range = XLSX.utils.decode_range(worksheet['!ref']);
+
+    for (let row = range.s.r; row <= range.e.r; row++) {
+        const rowData = data[row];
+        if (!rowData) continue;
+
+        for (let col = range.s.c; col <= range.e.c; col++) {
+            const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+            const cell = worksheet[cellAddress];
+            const originalValue = rowData[col];
+
+            // Only process if the original value in the data array is a number
+            if (cell && typeof originalValue === 'number') {
+                cell.t = 'n';
+                cell.v = originalValue;
+                cell.z = '0'; // Integer format
+            }
+        }
+    }
+}
+
 async function exportTestFitToExcel() {
     try {
         showAlert('Generating Excel export...', 'primary', true);
@@ -1161,12 +1184,14 @@ async function exportTestFitToExcel() {
         // Add header with test fit name and totals
         programData.push([testFit.name]);
         programData.push([]);
-        programData.push(['Total Area:', `${Math.round(totals.area.net).toLocaleString("en-US")} ${shortNetUnitOfMeasurement}`, `${Math.round(totals.area.usable).toLocaleString("en-US")} ${shortUsableUnitOfMeasurement}`, `${Math.round(totals.area.rentable).toLocaleString("en-US")} ${shortRentableUnitOfMeasurement}`]);
+        programData.push(['Total Area:', shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement]);
+        programData.push(['', Math.round(totals.area.net), Math.round(totals.area.usable), Math.round(totals.area.rentable)]);
         programData.push([]);
 
         // Process Individual Spaces section
         if (individualSpaces && individualSpaces.length > 0) {
             programData.push(['INDIVIDUAL']);
+            programData.push([]);  // Empty row to separate category from data
             programData.push(['Space Name', 'Qty', shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement]);
 
             let individualTotalNet = 0;
@@ -1192,10 +1217,10 @@ async function exportTestFitToExcel() {
 
                                 programData.push([
                                     `    ${workstation.name} - ${workstation.size.toLocaleString()} ${shortNetUnitOfMeasurement}`,
-                                    workstation.finalQty,
-                                    Math.round(workstation.areas.net),
-                                    Math.round(workstation.areas.usable),
-                                    Math.round(workstation.areas.rentable)
+                                    workstation.finalQty, // Number type
+                                    Math.round(workstation.areas.net), // Number type
+                                    Math.round(workstation.areas.usable), // Number type
+                                    Math.round(workstation.areas.rentable) // Number type
                                 ]);
                             }
                         });
@@ -1212,10 +1237,10 @@ async function exportTestFitToExcel() {
 
                                 programData.push([
                                     `    ${office.name} - ${office.size.toLocaleString()} ${shortNetUnitOfMeasurement}`,
-                                    office.finalQty,
-                                    Math.round(office.areas.net),
-                                    Math.round(office.areas.usable),
-                                    Math.round(office.areas.rentable)
+                                    office.finalQty, // Number type
+                                    Math.round(office.areas.net), // Number type
+                                    Math.round(office.areas.usable), // Number type
+                                    Math.round(office.areas.rentable) // Number type
                                 ]);
                             }
                         });
@@ -1257,6 +1282,7 @@ async function exportTestFitToExcel() {
             // Add each category
             Object.values(categoriesMap).forEach(categoryObject => {
                 programData.push([categoryObject.categoryName.toUpperCase()]);
+                programData.push([]);  // Empty row to separate category from data
                 programData.push(['Space Name', 'Qty', shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement]);
 
                 let categoryTotalNet = 0;
@@ -1280,10 +1306,10 @@ async function exportTestFitToExcel() {
 
                         programData.push([
                             displayName,
-                            space.finalQty,
-                            Math.round(space.areas.net),
-                            Math.round(space.areas.usable),
-                            Math.round(space.areas.rentable)
+                            space.finalQty, // Number type
+                            Math.round(space.areas.net), // Number type
+                            Math.round(space.areas.usable), // Number type
+                            Math.round(space.areas.rentable) // Number type
                         ]);
                     });
                 }
@@ -1307,10 +1333,10 @@ async function exportTestFitToExcel() {
 
                             programData.push([
                                 `    ${displayName}`,
-                                space.finalQty,
-                                Math.round(space.areas.net),
-                                Math.round(space.areas.usable),
-                                Math.round(space.areas.rentable)
+                                space.finalQty, // Number type
+                                Math.round(space.areas.net), // Number type
+                                Math.round(space.areas.usable), // Number type
+                                Math.round(space.areas.rentable) // Number type
                             ]);
                         });
                     });
@@ -1324,6 +1350,10 @@ async function exportTestFitToExcel() {
 
         // Create main program worksheet
         const programWs = XLSX.utils.aoa_to_sheet(programData);
+
+        // Apply numeric formatting to the Space Program sheet
+        applyNumericFormatting(programWs, programData);
+
         XLSX.utils.book_append_sheet(wb, programWs, 'Space Program');
 
         // ========== SUMMARY STATS SHEET ==========
@@ -1332,32 +1362,36 @@ async function exportTestFitToExcel() {
         summaryData.push([]);
 
         // Main metrics
-        summaryData.push(['Total Headcount:', totals.headcount.toLocaleString("en-US")]);
-        summaryData.push(['Individual Seats:', (totals.individualSeats.workstations.total + totals.individualSeats.offices.total).toLocaleString("en-US")]);
-        summaryData.push(['Collaboration Seats:', totals.collaboration.seats.total.toLocaleString("en-US")]);
+        summaryData.push(['Total Headcount:', totals.headcount]);
+        summaryData.push(['Individual Seats:', totals.individualSeats.workstations.total + totals.individualSeats.offices.total]);
+        summaryData.push(['Collaboration Seats:', totals.collaboration.seats.total]);
         summaryData.push([]);
 
         // Individual seats breakdown
         summaryData.push(['Individual Seats Breakdown']);
-        summaryData.push(['Workstations - Assigned:', totals.individualSeats.workstations.assigned.toLocaleString("en-US")]);
-        summaryData.push(['Workstations - Shared:', totals.individualSeats.workstations.shared.toLocaleString("en-US")]);
-        summaryData.push(['Workstations - Total:', totals.individualSeats.workstations.total.toLocaleString("en-US")]);
-        summaryData.push(['Offices - Assigned:', totals.individualSeats.offices.assigned.toLocaleString("en-US")]);
-        summaryData.push(['Offices - Shared:', totals.individualSeats.offices.shared.toLocaleString("en-US")]);
-        summaryData.push(['Offices - Total:', totals.individualSeats.offices.total.toLocaleString("en-US")]);
+        summaryData.push(['Workstations - Assigned:', totals.individualSeats.workstations.assigned]);
+        summaryData.push(['Workstations - Shared:', totals.individualSeats.workstations.shared]);
+        summaryData.push(['Workstations - Total:', totals.individualSeats.workstations.total]);
+        summaryData.push(['Offices - Assigned:', totals.individualSeats.offices.assigned]);
+        summaryData.push(['Offices - Shared:', totals.individualSeats.offices.shared]);
+        summaryData.push(['Offices - Total:', totals.individualSeats.offices.total]);
         summaryData.push([]);
 
         // Collaboration breakdown
         summaryData.push(['Collaboration Breakdown']);
-        summaryData.push(['Seats - Enclosed:', totals.collaboration.seats.enclosed.toLocaleString("en-US")]);
-        summaryData.push(['Seats - Open:', totals.collaboration.seats.open.toLocaleString("en-US")]);
-        summaryData.push(['Seats - Total:', totals.collaboration.seats.total.toLocaleString("en-US")]);
-        summaryData.push(['Settings - Enclosed:', totals.collaboration.settings.enclosed.toLocaleString("en-US")]);
-        summaryData.push(['Settings - Open:', totals.collaboration.settings.open.toLocaleString("en-US")]);
-        summaryData.push(['Settings - Total:', totals.collaboration.settings.total.toLocaleString("en-US")]);
+        summaryData.push(['Seats - Enclosed:', totals.collaboration.seats.enclosed]);
+        summaryData.push(['Seats - Open:', totals.collaboration.seats.open]);
+        summaryData.push(['Seats - Total:', totals.collaboration.seats.total]);
+        summaryData.push(['Settings - Enclosed:', totals.collaboration.settings.enclosed]);
+        summaryData.push(['Settings - Open:', totals.collaboration.settings.open]);
+        summaryData.push(['Settings - Total:', totals.collaboration.settings.total]);
 
         // Create summary worksheet
         const summaryWs = XLSX.utils.aoa_to_sheet(summaryData);
+
+        // Apply numeric formatting to the Summary Stats sheet
+        applyNumericFormatting(summaryWs, summaryData);
+
         XLSX.utils.book_append_sheet(wb, summaryWs, 'Summary Stats');
 
         // ========== NOTES SHEET (if notes exist) ==========

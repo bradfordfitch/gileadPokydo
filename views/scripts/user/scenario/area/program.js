@@ -735,20 +735,88 @@ document.addEventListener("DOMContentLoaded", function() {
   function addSheetFromTable(workbook, selector, sheetName) {
       // Collect rows from the table
       let rows = document.querySelector(selector).querySelectorAll('table tr');
-  
+
       // Array to store our data
       let data = [];
-  
-      rows.forEach(row => {
+
+      rows.forEach((row, rowIndex) => {
           let rowData = [];
+          let hasThElements = row.querySelector('th') !== null;
+
           row.querySelectorAll('td, th').forEach(cell => {
-              rowData.push(cell.innerText);
+              let cellText = cell.innerText.trim();
+
+              // For header rows (rows with th elements), always use text
+              if (cell.tagName === 'TH' || hasThElements) {
+                  rowData.push(cellText);
+              } else {
+                  // For data rows, try to parse as number
+                  // Remove common number formatting (commas, currency symbols)
+                  let cleanText = cellText.replace(/[$,]/g, '');
+
+                  // Check if it's a percentage (ends with %)
+                  if (cleanText.endsWith('%')) {
+                      let numValue = parseFloat(cleanText.replace('%', ''));
+                      if (!isNaN(numValue)) {
+                          rowData.push(numValue); // Store as number, will format later
+                      } else {
+                          rowData.push(cellText); // Keep as text if not a valid number
+                      }
+                  } else {
+                      // Check if the entire cleaned string is ONLY a number (no letters, no 'x', etc.)
+                      // This regex allows: optional minus, digits, optional decimal point and more digits
+                      const isOnlyNumber = /^-?\d+\.?\d*$/.test(cleanText);
+
+                      if (isOnlyNumber && cleanText !== '') {
+                          // It's a plain number
+                          rowData.push(parseFloat(cleanText));
+                      } else {
+                          // It's text (including strings like "6x8 Standard", "10x12 Medium", etc.)
+                          rowData.push(cellText);
+                      }
+                  }
+              }
           });
           data.push(rowData);
       });
-  
+
       // Add the data to a new sheet in the workbook
       let worksheet = XLSX.utils.aoa_to_sheet(data);
+
+      // Now set proper cell types and formatting for numeric cells
+      const range = XLSX.utils.decode_range(worksheet['!ref']);
+
+      // Process each row
+      for (let row = range.s.r; row <= range.e.r; row++) {
+          // Check if this row in the original table has th elements (is a header row)
+          const tableRow = rows[row];
+          const isHeaderRow = tableRow ? tableRow.querySelector('th') !== null : false;
+
+          // Skip header rows
+          if (isHeaderRow) continue;
+
+          for (let col = range.s.c; col <= range.e.c; col++) {
+              const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+              const cell = worksheet[cellAddress];
+
+              if (cell && typeof cell.v === 'number') {
+                  // Get the original cell text to determine if it was a percentage
+                  const tableCell = tableRow ? tableRow.querySelectorAll('td, th')[col] : null;
+                  const originalText = tableCell ? tableCell.innerText.trim() : '';
+
+                  if (originalText.includes('%')) {
+                      // Format as percentage
+                      cell.t = 'n';
+                      cell.z = '0.00"%"';
+                  } else {
+                      // Format as regular number
+                      cell.t = 'n';
+                      cell.z = '0.00';
+                  }
+              }
+          }
+      }
+
       XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
   }
 

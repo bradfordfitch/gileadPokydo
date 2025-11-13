@@ -255,6 +255,37 @@ module.exports.generateAssumptionsExcel = (scenario) => {
         // Create worksheet from data
         const spaceAssumptionsWorksheet = XLSX.utils.aoa_to_sheet(spaceAssumptionsData);
 
+        // Set numeric data types for Size (column D) and Seats (column E)
+        // Skip header row (row 0)
+        const spaceAssumptionsRange = XLSX.utils.decode_range(spaceAssumptionsWorksheet['!ref']);
+        for (let row = spaceAssumptionsRange.s.r + 1; row <= spaceAssumptionsRange.e.r; row++) {
+            // Column D (index 3) - Size
+            const sizeCell = XLSX.utils.encode_cell({ r: row, c: 3 });
+            if (spaceAssumptionsWorksheet[sizeCell]) {
+                const sizeValue = spaceAssumptionsWorksheet[sizeCell].v;
+                if (typeof sizeValue === 'number' || !isNaN(parseFloat(sizeValue))) {
+                    spaceAssumptionsWorksheet[sizeCell] = {
+                        t: 'n',
+                        v: typeof sizeValue === 'number' ? sizeValue : parseFloat(sizeValue),
+                        z: '0.00' // Number format with 2 decimal places
+                    };
+                }
+            }
+
+            // Column E (index 4) - Seats
+            const seatsCell = XLSX.utils.encode_cell({ r: row, c: 4 });
+            if (spaceAssumptionsWorksheet[seatsCell]) {
+                const seatsValue = spaceAssumptionsWorksheet[seatsCell].v;
+                if (typeof seatsValue === 'number' || (!isNaN(parseFloat(seatsValue)) && seatsValue !== '')) {
+                    spaceAssumptionsWorksheet[seatsCell] = {
+                        t: 'n',
+                        v: typeof seatsValue === 'number' ? seatsValue : parseFloat(seatsValue),
+                        z: '0' // Integer format
+                    };
+                }
+            }
+        }
+
         // Add the worksheet to the workbook
         XLSX.utils.book_append_sheet(workbook, spaceAssumptionsWorksheet, 'Space Assumptions');
 
@@ -262,25 +293,42 @@ module.exports.generateAssumptionsExcel = (scenario) => {
         const designAssumptionsData = [
             ['Design Assumption', 'Value'],
             ['Unit of Measurement', scenario.designAssumptions.unitOfMeasurement || ''],
-            ['Open Circulation', `${scenario.designAssumptions.openCirculation || 0}%`],
-            ['Enclosed Circulation', `${scenario.designAssumptions.enclosedCirculation || 0}%`],
-            ['Loss Factor', `${scenario.designAssumptions.lossFactor || 0}%`],
+            ['Open Circulation', scenario.designAssumptions.openCirculation || 0],
+            ['Enclosed Circulation', scenario.designAssumptions.enclosedCirculation || 0],
+            ['Loss Factor', scenario.designAssumptions.lossFactor || 0],
             ['Collaboration Allocation', scenario.designAssumptions.collaborationAllocation || ''],
             ['Planning Methodology', scenario.designAssumptions.planningMethodology || '']
         ];
-        
+
         // Only show these fields if collaboration allocation is "Target Collaboration Ratio"
         if (scenario.designAssumptions.collaborationAllocation === "Target Collaboration Ratio") {
             designAssumptionsData.push(['Target Collaboration Ratio', scenario.designAssumptions.targetCollaborationRatio || 0]);
-            designAssumptionsData.push(['Percent of Collaboration Seats that are Meeting Rooms', `${scenario.designAssumptions.percentEnclosedCollaboration || 0}%`]);
+            designAssumptionsData.push(['Percent of Collaboration Seats that are Meeting Rooms', scenario.designAssumptions.percentEnclosedCollaboration || 0]);
         }
 
         if (scenario.designAssumptions.planningMethodology === "Advanced") {
-            designAssumptionsData.push(['Planning Show-Up Rate', `${scenario.designAssumptions.planningShowUpRate}%`]);
+            designAssumptionsData.push(['Planning Show-Up Rate', scenario.designAssumptions.planningShowUpRate || 0]);
         }
 
         // Create worksheet from data
         const designAssumptionsWorksheet = XLSX.utils.aoa_to_sheet(designAssumptionsData);
+
+        // Set numeric data types for percentage values (column B, starting from row 2)
+        const designAssumptionsRange = XLSX.utils.decode_range(designAssumptionsWorksheet['!ref']);
+        for (let row = designAssumptionsRange.s.r + 1; row <= designAssumptionsRange.e.r; row++) {
+            const valueCell = XLSX.utils.encode_cell({ r: row, c: 1 });
+            if (designAssumptionsWorksheet[valueCell]) {
+                const cellValue = designAssumptionsWorksheet[valueCell].v;
+                // Check if it's a numeric value (not a string like "Standard" or "Square Feet")
+                if (typeof cellValue === 'number' || (!isNaN(parseFloat(cellValue)) && cellValue !== '')) {
+                    designAssumptionsWorksheet[valueCell] = {
+                        t: 'n',
+                        v: typeof cellValue === 'number' ? cellValue : parseFloat(cellValue),
+                        z: '0.00"%"' // Format as percentage with 2 decimals
+                    };
+                }
+            }
+        }
 
         // Add the worksheet to the workbook
         XLSX.utils.book_append_sheet(workbook, designAssumptionsWorksheet, 'Design Assumptions');
@@ -291,9 +339,9 @@ module.exports.generateAssumptionsExcel = (scenario) => {
         const individualSeatingData = [
             ['Individual Seating Assumption', 'Value']
         ];
-        
+
         // Add common fields with conditional logic
-        individualSeatingData.push(['Percent Assigned', `${scenario.defaultSeating?.percentAssigned || 0}%`]);
+        individualSeatingData.push(['Percent Assigned', scenario.defaultSeating?.percentAssigned || 0]);
 
         // Only add DSR if not 100% assigned
         if ((scenario.defaultSeating?.percentAssigned || 0) < 100) {
@@ -308,12 +356,12 @@ module.exports.generateAssumptionsExcel = (scenario) => {
             
             // Only show Percent Offices - Assigned Population if there are assigned seats
             if (percentAssigned > 0) {
-            individualSeatingData.push(['Percent Offices - Assigned Population', `${assignedPercentEnclosed}%`]);
+            individualSeatingData.push(['Percent Offices - Assigned Population', assignedPercentEnclosed]);
             }
-            
+
             // Only add Sharing Population percentage if we have sharing (percentAssigned < 100%)
             if (percentAssigned < 100) {
-            individualSeatingData.push(['Percent Offices - Sharing Population', `${sharedPercentEnclosed}%`]);
+            individualSeatingData.push(['Percent Offices - Sharing Population', sharedPercentEnclosed]);
             }
         
             // Only show default workstation if we have workstations (either assigned or shared)
@@ -357,8 +405,8 @@ module.exports.generateAssumptionsExcel = (scenario) => {
             // Add each workstation with its applicable composition percentages
             workstationsWithComposition.forEach(workstation => {
                 let row = [workstation.fullName || workstation.name];
-                if (hasAssigned) row.push(`${workstation.individualComposition?.assignedComposition || 0}%`);
-                if (hasShared) row.push(`${workstation.individualComposition?.sharedComposition || 0}%`);
+                if (hasAssigned) row.push(workstation.individualComposition?.assignedComposition || 0);
+                if (hasShared) row.push(workstation.individualComposition?.sharedComposition || 0);
                 individualSeatingData.push(row);
             });
             
@@ -383,14 +431,50 @@ module.exports.generateAssumptionsExcel = (scenario) => {
             // Add each office with its applicable composition percentages
             officesWithComposition.forEach(office => {
                 let row = [office.fullName || office.name];
-                if (hasAssigned) row.push(`${office.individualComposition?.assignedComposition || 0}%`);
-                if (hasShared) row.push(`${office.individualComposition?.sharedComposition || 0}%`);
+                if (hasAssigned) row.push(office.individualComposition?.assignedComposition || 0);
+                if (hasShared) row.push(office.individualComposition?.sharedComposition || 0);
                 individualSeatingData.push(row);
             });
         }
 
         // Create worksheet from data
         const individualSeatingWorksheet = XLSX.utils.aoa_to_sheet(individualSeatingData);
+
+        // Set numeric data types for numeric values in column B (and potentially C for Advanced)
+        const individualSeatingRange = XLSX.utils.decode_range(individualSeatingWorksheet['!ref']);
+        for (let row = individualSeatingRange.s.r + 1; row <= individualSeatingRange.e.r; row++) {
+            // Process all columns starting from column B
+            for (let col = 1; col <= individualSeatingRange.e.c; col++) {
+                const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+                if (individualSeatingWorksheet[cellAddress]) {
+                    const cellValue = individualSeatingWorksheet[cellAddress].v;
+                    // Check if it's a numeric value
+                    if (typeof cellValue === 'number' || (!isNaN(parseFloat(cellValue)) && cellValue !== '')) {
+                        const numValue = typeof cellValue === 'number' ? cellValue : parseFloat(cellValue);
+                        // Check if the label in column A suggests this is a percentage or ratio
+                        const labelCell = XLSX.utils.encode_cell({ r: row, c: 0 });
+                        const label = individualSeatingWorksheet[labelCell]?.v || '';
+
+                        if (label.toLowerCase().includes('percent') || label.toLowerCase().includes('%') ||
+                            (col > 1 && (label !== 'Sharing Ratio (DSR)' && label !== ''))) {
+                            // Format as percentage
+                            individualSeatingWorksheet[cellAddress] = {
+                                t: 'n',
+                                v: numValue,
+                                z: '0.00"%"'
+                            };
+                        } else {
+                            // Format as regular number
+                            individualSeatingWorksheet[cellAddress] = {
+                                t: 'n',
+                                v: numValue,
+                                z: '0.00'
+                            };
+                        }
+                    }
+                }
+            }
+        }
 
         // Add the worksheet to the workbook
         XLSX.utils.book_append_sheet(workbook, individualSeatingWorksheet, 'Individual Seating');
@@ -471,15 +555,34 @@ module.exports.generateAssumptionsExcel = (scenario) => {
                 advancedPlanningData.push([
                     category.name,
                     category.useCoverage ? 'Yes' : 'No',
-                    category.useCoverage ? `${category.workpointCoverageIndex}%` : '',
-                    category.useCoverage ? `${category.efficiency}%` : '',
-                    category.useCoverage ? `${adjustedWorkpointCoverageIndex}%` : ''
+                    category.useCoverage ? category.workpointCoverageIndex : '',
+                    category.useCoverage ? category.efficiency : '',
+                    category.useCoverage ? adjustedWorkpointCoverageIndex : ''
                 ]);
             });
-            
+
             // Create worksheet from data
             const advancedPlanningWorksheet = XLSX.utils.aoa_to_sheet(advancedPlanningData);
-            
+
+            // Set numeric data types for columns C, D, E (percentages)
+            const advancedPlanningRange = XLSX.utils.decode_range(advancedPlanningWorksheet['!ref']);
+            for (let row = advancedPlanningRange.s.r + 1; row <= advancedPlanningRange.e.r; row++) {
+                // Columns C, D, E (indices 2, 3, 4) contain percentage values
+                for (let col = 2; col <= 4; col++) {
+                    const cellAddress = XLSX.utils.encode_cell({ r: row, c: col });
+                    if (advancedPlanningWorksheet[cellAddress]) {
+                        const cellValue = advancedPlanningWorksheet[cellAddress].v;
+                        if (typeof cellValue === 'number' || (!isNaN(parseFloat(cellValue)) && cellValue !== '')) {
+                            advancedPlanningWorksheet[cellAddress] = {
+                                t: 'n',
+                                v: typeof cellValue === 'number' ? cellValue : parseFloat(cellValue),
+                                z: '0.00"%"'
+                            };
+                        }
+                    }
+                }
+            }
+
             // Add the worksheet to the workbook
             XLSX.utils.book_append_sheet(workbook, advancedPlanningWorksheet, 'Workpoint Coverage Planning');
 
