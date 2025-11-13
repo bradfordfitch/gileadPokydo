@@ -4753,6 +4753,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount", isLoggedIn,
 }));
 
 app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  console.log("Hit customize department")
   const { scenarioId, departmentId } = req.params;
   console.log(req.body)
   const {
@@ -18712,6 +18713,46 @@ app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.ch
     await chat.save();
 
     res.json({ shortQuestionText: questionJustAnswered.shortQuestionText, shortWhyWeAsk: questionJustAnswered.shortWhyWeAsk, summary: summary, implications: implications, observations: observationsSummary });
+}));
+
+///////////////////////////
+// Test Generate Program
+app.get("/testGenerateProgram/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  console.log("Hit test generate program route");
+  const { chatId } = req.params;
+
+  // Run generateProgram
+  const program = await interview.generateProgram(chatId);
+
+  // Retrieve the chat to access spaceLibrary
+  const chat = await Interview.findById(chatId);
+
+  if (!chat) {
+    return res.status(404).send("Interview not found");
+  }
+
+  // Separate spaces by onByDefault status
+  const spacesOn = chat.spaceLibrary.filter(space => space.onByDefault === true);
+  const spacesOff = chat.spaceLibrary.filter(space => space.onByDefault === false);
+
+  // Build response
+  const response = {
+    totalSpaces: chat.spaceLibrary.length,
+    spacesOn: spacesOn.length,
+    spacesOff: spacesOff.length,
+    spacesOnList: spacesOn.map(s => ({
+      name: s.name || s.fullName,
+      category: s.category,
+      id: s._id
+    })),
+    spacesOffList: spacesOff.map(s => ({
+      name: s.name || s.fullName,
+      category: s.category,
+      id: s._id
+    }))
+  };
+
+  res.json(response);
 }));
 
 ///////////////////////////

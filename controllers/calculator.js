@@ -701,8 +701,6 @@ const calculateWorkpoints = async (scenario) => {
 
   // Replace scenario.workpoints with the new Map
   scenario.workpoints = newWorkpoints;
-
-  await scenario.save();
 };
 
 // const calculateWorkpoints = async (scenario) => {

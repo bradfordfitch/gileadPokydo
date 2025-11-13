@@ -4029,6 +4029,86 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
     }
 }
 
+function filterSpaces(chat, flowType, flowValue) {
+    console.log("\n=== FILTERING SPACES (Setting onByDefault) ===");
+
+    // Get data points for filtering
+    const desireOpenCollab = chat.dataPoints.find(dp => dp.name === 'desireOpenCollab')?.value ?? true;
+    const desireClientSpace = chat.dataPoints.find(dp => dp.name === 'desireClientSpace')?.value ?? false;
+    const desireProjectSpace = chat.dataPoints.find(dp => dp.name === 'desireProjectSpace')?.value ?? false;
+    const soloCallsCommon = chat.dataPoints.find(dp => dp.name === 'soloCallsCommon')?.value ?? false;
+    const focusSpaceAllocation = chat.dataPoints.find(dp => dp.name === 'focusSpaceAllocation')?.value || 'low';
+
+    // Space IDs for specific filtering
+    const phoneBoothId = '68b9ec5ad357c4eab8aaf2a5';
+    const clientConferenceRoomId = '68cc55e0e88c80efba27a5af';
+    const projectRoomId = '68cc55dfe88c80efba27a59a';
+
+    chat.spaceLibrary.forEach(space => {
+        let shouldBeOn = true;
+        const reasons = [];
+
+        // Get space ID as string for comparison
+        const spaceId = space._id ? space._id.toString() : null;
+
+        // 1. If Desire Open Collaboration is false, filter out open collaboration spaces
+        if (desireOpenCollab === false && space.category === 'Collaboration' && space.openEnclosed === 'Open') {
+            shouldBeOn = false;
+            reasons.push('Open collaboration not desired');
+        }
+
+        // 2. If desireClientSpace is false, filter out client conference rooms
+        if (desireClientSpace === false && spaceId === clientConferenceRoomId) {
+            shouldBeOn = false;
+            reasons.push('Client spaces not desired');
+        }
+
+        // 3. If desireProjectSpace is false, filter out project/team rooms
+        if (desireProjectSpace === false && spaceId === projectRoomId) {
+            shouldBeOn = false;
+            reasons.push('Project spaces not desired');
+        }
+
+        // 4. If focusSpaceAllocation is 'none', filter out all focus spaces
+        if (focusSpaceAllocation === 'none' && space.category === 'Focus') {
+            shouldBeOn = false;
+            reasons.push('No focus space allocation');
+        }
+
+        // 5. Phone booth logic: turn on if soloCallsCommon is true, turn off if false
+        if (spaceId === phoneBoothId) {
+            if (soloCallsCommon === true) {
+                shouldBeOn = true;
+                reasons.push('Solo calls are common');
+            } else if (soloCallsCommon === false) {
+                shouldBeOn = false;
+                reasons.push('Solo calls not common');
+            }
+        }
+
+        // 6. Size filtering: check if space meets size requirements
+        if (shouldBeOn && space.sizeRequirements) {
+            const meetsSizeReqs = meetsSizeRequirements(space.sizeRequirements, flowType, flowValue);
+            if (!meetsSizeReqs) {
+                shouldBeOn = false;
+                reasons.push('Does not meet size requirements');
+            }
+        }
+
+        // Set the onByDefault value
+        space.onByDefault = shouldBeOn;
+
+        // Log the decision
+        const status = shouldBeOn ? '✅ ON' : '❌ OFF';
+        const reasonStr = reasons.length > 0 ? ` (${reasons.join(', ')})` : '';
+        console.log(`  ${status}: ${space.name || space.fullName}${reasonStr}`);
+    });
+
+    console.log(`\nTotal spaces in library: ${chat.spaceLibrary.length}`);
+    console.log(`Spaces with onByDefault=true: ${chat.spaceLibrary.filter(s => s.onByDefault).length}`);
+    console.log(`Spaces with onByDefault=false: ${chat.spaceLibrary.filter(s => !s.onByDefault).length}`);
+}
+
 async function generateProgram(chatId) {
     console.log("=== GENERATING PROGRAM ===");
 
@@ -4036,7 +4116,6 @@ async function generateProgram(chatId) {
         const chat = await Interview.findById(chatId)
             .populate('industry.forSureSpaces.referenceSpace')
             .populate('workStyle.spacesToAdd.referenceSpace')
-            .populate('workStyle.openCollabSpaces.referenceSpace');
 
         if (!chat) {
             throw new Error('Chat not found');
@@ -4053,12 +4132,13 @@ async function generateProgram(chatId) {
         let isOpenToSharing = chat.dataPoints.find(dp => dp.name === 'isOpenToSharing')?.value || true;
         // let isPartiallyAssigned = chat.dataPoints.find(dp => dp.name === 'isPartiallyAssigned')?.value || false;
         let percentAssigned = chat.dataPoints.find(dp => dp.name === 'percentAssigned')?.value || 0;
-       
-        let sharedPercentEnclosed = 0; // Determined by the work style archetype?
-
         let assignedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'assignedPercentEnclosed')?.value || 10;
-
+        let sharedPercentEnclosed = 0;
+        let levelOfInternalMobility = chat.dataPoints.find(dp => dp.name === 'levelOfInternalMobility')?.value || 'medium';
+        let soloCallsCommon = chat.dataPoints.find(dp => dp.name === 'soloCallsCommon')?.value || 'medium';
+        let teamDistribution = chat.dataPoints.find(dp => dp.name === 'teamDistribution')?.value || 'low';
         let flowType = chat.dataPoints.find(dp => dp.name === 'flowType')?.value || 'headcount';
+        let focusSpaceAllocation = chat.dataPoints.find(dp => dp.name === 'focusSpaceAllocation')?.value || 'low';
 
         // Flow Type Headcount
         let totalHeadcount;
@@ -4094,115 +4174,73 @@ async function generateProgram(chatId) {
         console.log(`\n=== SIZE REQUIREMENTS FILTERING (generateProgram) ===`);
         console.log(`  flowType: ${flowType}`);
         console.log(`  flowValue: ${flowValue}`);      
-
-        // Data Points With Some Ambiguity
-        let focusSpaceAllocation = chat.dataPoints.find(dp => dp.name === 'focusSpaceAllocation')?.value || 'low';
-
-
-
-        // let percentIndividual = chat.dataPoints.find(dp => dp.name === 'percentIndividual')?.value || 50;
-        // Is this substantively going to move the needle
         
-        // let isNewSpace = chat.dataPoints.find(dp => dp.name === 'isNewSpace')?.value || true;
-        // let levelOfDisruption = chat.dataPoints.find(dp => dp.name === 'levelOfDisruption')?.value || 'low';
+        // if (percentAssigned > 0) {
+        //     assignedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'assignedPercentEnclosed')?.value;
 
-        
-
-        // let sizeBucket = chat.dataPoints.find(dp => dp.name === 'sizeBucket')?.value || 'medium';
-        // Size Bucket not really needed for program... it was more for question flow control
-        let levelOfInternalMobility = chat.dataPoints.find(dp => dp.name === 'levelOfInternalMobility')?.value || 'medium';
-        let soloCallsCommon = chat.dataPoints.find(dp => dp.name === 'soloCallsCommon')?.value || 'medium';
-        let teamDistribution = chat.dataPoints.find(dp => dp.name === 'teamDistribution')?.value || 'low';
-
-        // Data Points I'm NOT SURE how to use yet OR are NOT NEEDED
-        // let overallDsrTarget = chat.dataPoints.find(dp => dp.name === 'overallDsrTarget')?.value || 1.1;
-        // let whatIsNotWorkingInOffice = chat.dataPoints.find(dp => dp.name === 'whatIsNotWorkingInOffice')?.value || '';
-        // targetAreaLossFactor = chat.dataPoints.find(dp => dp.name === 'targetAreaLossFactor')?.value || 15;
-
-        if (percentAssigned > 0) {
-            assignedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'assignedPercentEnclosed')?.value;
-
-            if (percentAssigned < 100) {
-                sharedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'sharedPercentEnclosed')?.value || 0;
-            }
-        } else {
-            sharedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'sharedPercentEnclosed')?.value || 0;
-        }
-
-        
+        //     if (percentAssigned < 100) {
+        //         sharedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'sharedPercentEnclosed')?.value || 0;
+        //     }
+        // } else {
+        //     sharedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'sharedPercentEnclosed')?.value || 0;
+        // }
 
         const industry = chat.industry;
-        let forSureSpaces = [];
-        let workstations = [];
-        let offices = [];
-        let defaultWorkstation = null;
-        let defaultOffice = null;
 
         if (!industry) {
             throw new Error('Industry not set on chat');
-        } else {
-            console.log(`\n--- FILTERING INDUSTRY SPACES ---`);
-            console.log(`  Total forSureSpaces (before filter): ${industry.forSureSpaces?.length || 0}`);
-
-            // Filter forSureSpaces by size requirements, then extract the actual Space documents
-            const filteredForSureInterviewSpaces = (industry.forSureSpaces || []).filter(interviewSpace => {
-                const meetsRequirements = meetsSizeRequirements(interviewSpace.sizeRequirements, flowType, flowValue);
-                // Interview Space needs to be updated ^
-                console.log(`    - ${interviewSpace.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
-                return meetsRequirements;
-            });
-
-            console.log(`  Total forSureSpaces (after filter): ${filteredForSureInterviewSpaces.length}`);
-
-            // Extract the actual Space documents from filtered forSureSpaces
-            forSureSpaces = filteredForSureInterviewSpaces.map(interviewSpace => interviewSpace.referenceSpace);
-
-            // Fix the property names to match your schema
-            workstations = industry.workstationOptions || [];
-            offices = industry.officeOptions || [];
-
-            // Push all spaces to the library
-            chat.spaceLibrary.push(...forSureSpaces, ...workstations, ...offices);
-
-            defaultWorkstation = workstations[0];
-            defaultOffice = offices[0];
         }
 
+        console.log(`\n--- ADDING INDUSTRY SPACES ---`);
+        console.log(`  Total forSureSpaces: ${industry.forSureSpaces?.length || 0}`);
+
+        // Extract ALL forSureSpaces (no filtering yet - just add to library)
+        const forSureSpaces = (industry.forSureSpaces || []).map(interviewSpace => interviewSpace.referenceSpace);
+
+        // Get workstation and office options
+        const workstations = industry.workstationOptions || [];
+        const offices = industry.officeOptions || [];
+
+        console.log(`  Workstation options: ${workstations.length}`);
+        console.log(`  Office options: ${offices.length}`);
+
+        // Push ALL industry spaces to the library (filtering happens later)
+        chat.spaceLibrary.push(...forSureSpaces, ...workstations, ...offices);
+
+        const defaultWorkstation = workstations[0];
+        const defaultOffice = offices[0];
+
+        console.log(`\n--- ADDING WORKSTYLE SPACES ---`);
         const workStyle = chat.workStyle;
-        let spacesToAdd;
-        let openCollabSpaces;
 
         if (!workStyle) {
             throw new Error('Work style not set on chat');
-        } else {
-            console.log(`\n--- FILTERING WORKSTYLE SPACES ---`);
-            console.log(`  Total spacesToAdd (before filter): ${workStyle.spacesToAdd?.length || 0}`);
-
-            // Filter spacesToAdd by size requirements
-            spacesToAdd = (workStyle.spacesToAdd || []).filter(interviewSpace => {
-                const meetsRequirements = meetsSizeRequirements(interviewSpace.sizeRequirements, flowType, flowValue);
-                console.log(`    - ${interviewSpace.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
-                return meetsRequirements;
-            });
-
-            console.log(`  Total spacesToAdd (after filter): ${spacesToAdd.length}`);
-
-            console.log(`\n  Total openCollabSpaces (before filter): ${workStyle.openCollabSpaces?.length || 0}`);
-
-            // Filter openCollabSpaces by size requirements
-            // openCollabSpaces = (workStyle.openCollabSpaces || []).filter(interviewSpace => {
-            //     const meetsRequirements = meetsSizeRequirements(interviewSpace.sizeRequirements, flowType, flowValue);
-            //     console.log(`    - ${interviewSpace.name}: ${meetsRequirements ? '✅ passes' : '❌ filtered out'}`);
-            //     return meetsRequirements;
-            // });
-
-            sharedPercentEnclosed = workStyle.individualSeatsEnclosed.shared;
-
-            console.log(`  Total openCollabSpaces (after filter): ${openCollabSpaces.length}`);
         }
 
+        console.log(`  Total spacesToAdd: ${workStyle.spacesToAdd?.length || 0}`);
+
+        // Extract ALL spacesToAdd from workStyle (no filtering yet)
+        const spacesToAdd = (workStyle.spacesToAdd || []).map(interviewSpace => interviewSpace.referenceSpace);
+
+        // Push ALL workStyle spaces to the library (filtering happens later)
+        chat.spaceLibrary.push(...spacesToAdd);
+
+        sharedPercentEnclosed = workStyle.sharedPercentEnclosed || 0;
+
+        console.log(`\n--- ADDING FOCUS MIX SPACES ---`);
         const focusMix = await FocusMix.findOne({ name: workStyle.focusMix });
-        chat.spaceLibrary.push(...focusMix.spaces);
+        if (focusMix) {
+            console.log(`  Focus mix: ${focusMix.name}`);
+            console.log(`  Total focus mix spaces: ${focusMix.spaces?.length || 0}`);
+            chat.spaceLibrary.push(...focusMix.spaces);
+        }
+
+        console.log(`\n--- TOTAL SPACES ADDED TO LIBRARY ---`);
+        console.log(`  Total spaces in library (before filtering): ${chat.spaceLibrary.length}`);
+        console.log(`  Conditional spaces already in library: ${chat.conditionalSpaces?.length || 0}`);
+
+        // NOW apply filtering (set onByDefault flags based on data points and size requirements)
+        filterSpaces(chat, flowType, flowValue);
 
         // Update interview status to completed
         chat.interviewStatus = 'completed';
@@ -4210,19 +4248,29 @@ async function generateProgram(chatId) {
 
         // PLACEHOLDER: Minimal placeholder data structure
         // You will build out the actual program generation logic here
-        const program = {
-            chatId: chat._id,
-            summary: `Interview completed successfully. Collected ${chat.dataPoints.filter(dp => dp.isAnswered).length} data points across ${chat.questionsAsked.length} questions.`,
-            spaces: [],
-            assumptions: {},
-            industry: chat.industry?.name || null,
-            workStyle: chat.workStyle?.name || null,
-            placeholder: true
-        };
+        // const program = {
+        //     chatId: chat._id,
+        //     summary: `Interview completed successfully. Collected ${chat.dataPoints.filter(dp => dp.isAnswered).length} data points across ${chat.questionsAsked.length} questions.`,
+        //     spaces: [],
+        //     assumptions: {},
+        //     industry: chat.industry?.name || null,
+        //     workStyle: chat.workStyle?.name || null,
+        //     placeholder: true
+        // };
 
         console.log("Program generation placeholder executed");
 
-        return program;
+        // let sizeBucket = chat.dataPoints.find(dp => dp.name === 'sizeBucket')?.value || 'medium';
+        // Size Bucket not really needed for program... it was more for question flow control
+        
+
+        // Data Points I'm NOT SURE how to use yet OR are NOT NEEDED
+        // let overallDsrTarget = chat.dataPoints.find(dp => dp.name === 'overallDsrTarget')?.value || 1.1;
+        // let whatIsNotWorkingInOffice = chat.dataPoints.find(dp => dp.name === 'whatIsNotWorkingInOffice')?.value || '';
+        // targetAreaLossFactor = chat.dataPoints.find(dp => dp.name === 'targetAreaLossFactor')?.value || 15;
+
+
+        return chat.spaceLibrary;
 
     } catch (error) {
         console.error("Error in generateProgram:", error);

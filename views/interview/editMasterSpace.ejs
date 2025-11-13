@@ -182,7 +182,7 @@
                             id="alternativeX"
                             name="alternativeAllocation[x]"
                             min="1"
-                            value="<%= space.alternativeAllocation.x %>"
+                            value="<%= space.alternativeAllocation ? space.alternativeAllocation.x : 0 %>"
                             />
                         <label for="alternativeX" class="form-label">
                             X
@@ -195,17 +195,17 @@
                             id="alternativeY"
                             name="alternativeAllocation[y]"
                             min="1"
-                            value="<%= space.alternativeAllocation.y %>"
+                            value="<%= space.alternativeAllocation ? space.alternativeAllocation.y : 0 %>"
                             />
                         <label for="alternativeY" class="form-label">Y</label>
                         </div>
                         <div class="col-md-6">
                         <select name="alternativeAllocation[allocationUnit]" id="alternativeUnit" class="form-select" aria-label="Default select example">
-                            <option value="individual seats" <%= space.alternativeAllocation.allocationUnit === 'individual seats' ? 'selected' : '' %>>individual seats</option>
-                            <option value="headcount" <%= space.alternativeAllocation.allocationUnit === 'headcount' ? 'selected' : '' %>>headcount</option>
-                            <option value="sharing population" <%= space.alternativeAllocation.allocationUnit === 'sharing population' ? 'selected' : '' %>>sharing population</option>
-                            <option value="building" <%= space.alternativeAllocation.allocationUnit === 'building' ? 'selected' : '' %>>building</option>
-                            <option value="floors" <%= space.alternativeAllocation.allocationUnit === 'floors' ? 'selected' : '' %>>floors</option>
+                            <option value="individual seats" <%= space.alternativeAllocation && space.alternativeAllocation.allocationUnit === 'individual seats' ? 'selected' : '' %>>individual seats</option>
+                            <option value="headcount" <%= space.alternativeAllocation && space.alternativeAllocation.allocationUnit === 'headcount' ? 'selected' : '' %>>headcount</option>
+                            <option value="sharing population" <%= space.alternativeAllocation && space.alternativeAllocation.allocationUnit === 'sharing population' ? 'selected' : '' %>>sharing population</option>
+                            <option value="building" <%= space.alternativeAllocation && space.alternativeAllocation.allocationUnit === 'building' ? 'selected' : '' %>>building</option>
+                            <option value="floors" <%= space.alternativeAllocation && space.alternativeAllocation.allocationUnit === 'floors' ? 'selected' : '' %>>floors</option>
                         </select>
                         <label for="alternativeUnit" class="form-label">Unit</label>
                         </div>
@@ -217,13 +217,13 @@
                         </p>
                         <div class="collapse mt-2" id="specifyRoundingAlternative">
                             <div class="btn-group" role="group" aria-label="Specify how to round quantity">
-                            <input type="radio" value="Down" class="btn-check" name="alternativeAllocation[round]" id="alternativeRoundingDown" autocomplete="off" <%= space.alternativeAllocation.round === "Down" ? 'checked' : '' %>>
+                            <input type="radio" value="Down" class="btn-check" name="alternativeAllocation[round]" id="alternativeRoundingDown" autocomplete="off" <%= space.alternativeAllocation && space.alternativeAllocation.round === "Down" ? 'checked' : '' %>>
                             <label class="btn btn-outline-secondary" for="alternativeRoundingDown">Down</label>
-                            
-                            <input type="radio" value="Nearest" class="btn-check" name="alternativeAllocation[round]" id="alternativeRoundingNearest" autocomplete="off" <%= space.alternativeAllocation.round === "Nearest" ? 'checked' : '' %>>
+
+                            <input type="radio" value="Nearest" class="btn-check" name="alternativeAllocation[round]" id="alternativeRoundingNearest" autocomplete="off" <%= space.alternativeAllocation && space.alternativeAllocation.round === "Nearest" ? 'checked' : '' %>>
                             <label class="btn btn-outline-secondary" for="alternativeRoundingNearest">Nearest Whole</label>
-                            
-                            <input type="radio" value="Up" class="btn-check" name="alternativeAllocation[round]" id="alternativeRoundingUp" autocomplete="off" <%= space.alternativeAllocation.round === "Up" ? 'checked' : '' %>>
+
+                            <input type="radio" value="Up" class="btn-check" name="alternativeAllocation[round]" id="alternativeRoundingUp" autocomplete="off" <%= space.alternativeAllocation && space.alternativeAllocation.round === "Up" ? 'checked' : '' %>>
                             <label class="btn btn-outline-secondary" for="alternativeRoundingUp">Up</label>
                             </div>
                         </div>
