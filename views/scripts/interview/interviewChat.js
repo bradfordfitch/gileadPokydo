@@ -1156,20 +1156,23 @@ async function generateAndDisplayProgram(textElement, cursorElement) {
     }
 }
 
-// Display program results with typewriter effect
+// Display program results instantly (no typewriter effect for HTML artifacts)
 async function displayProgram(textElement, cursorElement, programData) {
-    // Convert pulsing cursor back to typing cursor
-    cursorElement.innerHTML = '<img src="/visualAssets/pokydoLogo.svg" alt="typing" class="typing-icon" style="width: 18px; height: 18px;">';
-    cursorElement.style.display = 'inline';
-    cursorElement.style.opacity = '1';
-
     // Format program data for display
     const programDisplay = formatProgramForDisplay(programData);
 
-    // Use typewriter effect for nice UX
-    const typewriter = new StreamingTypewriter(textElement, cursorElement, 15);
-    typewriter.addContent(programDisplay);
-    typewriter.complete();
+    // Display instantly without typewriter effect
+    textElement.innerHTML = ' ' + programDisplay;
+
+    // Hide the cursor
+    cursorElement.style.transition = 'opacity 0.3s ease';
+    cursorElement.style.opacity = '0';
+    setTimeout(() => {
+        cursorElement.style.display = 'none';
+    }, 300);
+
+    // Scroll to ensure everything is visible
+    scrollToBottom(true);
 }
 
 // Format program data as HTML for display
