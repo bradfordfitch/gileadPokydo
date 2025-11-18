@@ -668,6 +668,11 @@ const generateHeadcountProgram = (scenario) => {
           <div class="collapse show mt-1 halfP" id="individualSection">
     `;
     
+    // Add Individual subtotal accumulators
+    let individualTotalNsf = 0;
+    let individualTotalUsf = 0;
+    let individualTotalRsf = 0;
+
     // Add workstations for headcount flow
     if (workstationEntries.length > 0) {
       content += `
@@ -680,7 +685,12 @@ const generateHeadcountProgram = (scenario) => {
           const nsf = Math.round(workstation.size * workstation.qty);
           const usf = Math.round(nsf / (1 - (scenario.openCirculation || 0) / 100));
           const rsf = Math.round(usf * (1 + (scenario.lossFactor || 0) / 100));
-          
+
+          // Accumulate totals
+          individualTotalNsf += nsf;
+          individualTotalUsf += usf;
+          individualTotalRsf += rsf;
+
           content += `
             <div class="row">
               <div class="col-6"><small class="more-info-text">${workstation.name} - ${workstation.size.toLocaleString()} ${net}</small></div>
@@ -693,7 +703,7 @@ const generateHeadcountProgram = (scenario) => {
         }
       });
     }
-    
+
     // Add offices for headcount flow
     if (officeEntries.length > 0) {
       content += `
@@ -706,7 +716,12 @@ const generateHeadcountProgram = (scenario) => {
           const nsf = Math.round(office.size * office.qty);
           const usf = Math.round(nsf / (1 - (scenario.enclosedCirculation || 0) / 100));
           const rsf = Math.round(usf * (1 + (scenario.lossFactor || 0) / 100));
-          
+
+          // Accumulate totals
+          individualTotalNsf += nsf;
+          individualTotalUsf += usf;
+          individualTotalRsf += rsf;
+
           content += `
             <div class="row">
               <div class="col-6"><small class="more-info-text">${office.name} - ${office.size.toLocaleString()} ${net}</small></div>
@@ -719,35 +734,6 @@ const generateHeadcountProgram = (scenario) => {
         }
       });
     }
-    
-    // Add Individual subtotal at bottom
-    let individualTotalNsf = 0;
-    let individualTotalUsf = 0;
-    let individualTotalRsf = 0;
-    
-    // Calculate totals from workstations
-    workstationEntries.forEach(workstation => {
-      if (workstation.qty > 0) {
-        const nsf = Math.round(workstation.size * workstation.qty);
-        const usf = Math.round(nsf / (1 - (scenario.openCirculation || 0) / 100));
-        const rsf = Math.round(usf * (1 + (scenario.lossFactor || 0) / 100));
-        individualTotalNsf += nsf;
-        individualTotalUsf += usf;
-        individualTotalRsf += rsf;
-      }
-    });
-    
-    // Calculate totals from offices
-    officeEntries.forEach(office => {
-      if (office.qty > 0) {
-        const nsf = Math.round(office.size * office.qty);
-        const usf = Math.round(nsf / (1 - (scenario.enclosedCirculation || 0) / 100));
-        const rsf = Math.round(usf * (1 + (scenario.lossFactor || 0) / 100));
-        individualTotalNsf += nsf;
-        individualTotalUsf += usf;
-        individualTotalRsf += rsf;
-      }
-    });
     
     content += `
         <hr class="my-2" style="border-color: #dee2e6;">

@@ -1300,7 +1300,7 @@ async function viewProgramModal(projectId, scenarioId) {
 
 // Generate HTML for program display in modal - matching newDetails.js format
 function generateProgramHTML(data, projectId) {
-    const { programHelper, totalArea, shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement, scenarioId, flow } = data;
+    const { programHelper, totalArea, shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement, scenarioId, flow, workstations, offices, combinedWorkstations, combinedOffices, openCirculation, enclosedCirculation, lossFactor } = data;
 
     const netUnit = shortNetUnitOfMeasurement || 'SF';
     const usableUnit = shortUsableUnitOfMeasurement || 'SF';
@@ -1316,6 +1316,134 @@ function generateProgramHTML(data, projectId) {
             <a class="btn btn-sm btn-primary" href="/user/projects/${projectId}/scenarios/${scenarioId}/${flowPath}/program">View Full Program</a>
         </div>
     `;
+
+    // Add Individual section FIRST (if workstations or offices exist)
+    // Handle both Headcount and Area flows with their different data structures
+    const isHeadcountFlow = flow === "Headcount";
+    const workstationEntries = isHeadcountFlow ? (workstations ? Object.values(workstations) : []) : (combinedWorkstations || []);
+    const officeEntries = isHeadcountFlow ? (offices ? Object.values(offices) : []) : (combinedOffices || []);
+
+    if (workstationEntries.length > 0 || officeEntries.length > 0) {
+        html += `
+            <div class="card mb-1" style="border: 1px solid #dee2e6;">
+                <div class="p-2">
+                    <div class="row align-items-center toggles twoThirdP" data-bs-toggle="collapse" href="#individualSection" role="button" aria-expanded="true" aria-controls="individualSection" style="cursor: pointer;">
+                        <div class="col-6 fw-bold more-info-text">
+                            <i class="bi bi-caret-right rotated-90"></i> Individual
+                        </div>
+                        <div class="col text-center"><small class="more-info-text">Qty</small></div>
+                        <div class="col text-center"><small class="more-info-text">${netUnit}</small></div>
+                        <div class="col text-center"><small class="more-info-text">${usableUnit}</small></div>
+                        <div class="col text-center"><small class="more-info-text">${rentableUnit}</small></div>
+                    </div>
+                    <div class="collapse show mt-1 halfP" id="individualSection">
+        `;
+
+        let individualTotalNet = 0;
+        let individualTotalUsable = 0;
+        let individualTotalRentable = 0;
+
+        // Add workstations
+        if (workstationEntries.length > 0) {
+            html += `
+                <div class="row mt-2 mb-1">
+                    <div class="col-12"><small class="fw-bold text-muted">Workstations</small></div>
+                </div>
+            `;
+            workstationEntries.forEach(workstation => {
+                // Handle different data structures for Headcount vs Area flow
+                let qty, size, name;
+                if (isHeadcountFlow) {
+                    qty = workstation.qty;
+                    size = workstation.size;
+                    name = workstation.name;
+                } else {
+                    qty = workstation.totalQty;
+                    size = workstation.object.size.size;
+                    name = workstation.object.fullName;
+                }
+
+                if (qty > 0) {
+                    const nsf = Math.round(size * qty);
+                    const usf = Math.round(nsf / (1 - (openCirculation || 0) / 100));
+                    const rsf = Math.round(usf * (1 + (lossFactor || 0) / 100));
+
+                    // Accumulate totals
+                    individualTotalNet += nsf;
+                    individualTotalUsable += usf;
+                    individualTotalRentable += rsf;
+
+                    html += `
+                        <div class="row">
+                            <div class="col-6"><small class="more-info-text">${name} - ${size.toLocaleString()} ${netUnit}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${qty.toLocaleString()}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${nsf.toLocaleString()}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${usf.toLocaleString()}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${rsf.toLocaleString()}</small></div>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        // Add offices
+        if (officeEntries.length > 0) {
+            html += `
+                <div class="row mt-2 mb-1">
+                    <div class="col-12"><small class="fw-bold text-muted">Offices</small></div>
+                </div>
+            `;
+            officeEntries.forEach(office => {
+                // Handle different data structures for Headcount vs Area flow
+                let qty, size, name;
+                if (isHeadcountFlow) {
+                    qty = office.qty;
+                    size = office.size;
+                    name = office.name;
+                } else {
+                    qty = office.totalQty;
+                    size = office.object.size.size;
+                    name = office.object.fullName;
+                }
+
+                if (qty > 0) {
+                    const nsf = Math.round(size * qty);
+                    const usf = Math.round(nsf / (1 - (enclosedCirculation || 0) / 100));
+                    const rsf = Math.round(usf * (1 + (lossFactor || 0) / 100));
+
+                    // Accumulate totals
+                    individualTotalNet += nsf;
+                    individualTotalUsable += usf;
+                    individualTotalRentable += rsf;
+
+                    html += `
+                        <div class="row">
+                            <div class="col-6"><small class="more-info-text">${name} - ${size.toLocaleString()} ${netUnit}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${qty.toLocaleString()}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${nsf.toLocaleString()}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${usf.toLocaleString()}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${rsf.toLocaleString()}</small></div>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        // Add Individual subtotal
+        html += `
+                <hr class="my-2" style="border-color: #dee2e6;">
+                <div class="row">
+                    <div class="col-6"><small class="fw-bold more-info-text">Individual Subtotal</small></div>
+                    <div class="col text-center"><small class="fw-bold more-info-text"></small></div>
+                    <div class="col text-center"><small class="fw-bold more-info-text">${individualTotalNet.toLocaleString()}</small></div>
+                    <div class="col text-center"><small class="fw-bold more-info-text">${individualTotalUsable.toLocaleString()}</small></div>
+                    <div class="col text-center"><small class="fw-bold more-info-text">${individualTotalRentable.toLocaleString()}</small></div>
+                </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
 
     // Generate category sections from programHelper
     if (programHelper && programHelper.length > 0) {

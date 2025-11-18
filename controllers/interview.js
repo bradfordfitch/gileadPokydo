@@ -4459,7 +4459,9 @@ async function createScenarioForInterview(chat, project, scenarioData) {
     console.log("\n=== CREATING SCENARIO FOR INTERVIEW ===");
 
     const flowType = chat.dataPoints.find(dp => dp.name === 'flowType')?.value || 'headcount';
-    const headcountLumpSum = chat.dataPoints.find(dp => dp.name === 'headcountLumpSum')?.value || true;
+    // console.log("HCL:", chat.dataPoints.find(dp => dp.name === 'headcountLumpSum')?.value )
+    const headcountLumpSum = chat.dataPoints.find(dp => dp.name === 'headcountLumpSum')?.value ?? true;
+    // console.log("Headcount Lump Sum:", headcountLumpSum);
 
     // Determine scenario name based on how many scenarios already exist
     const scenarioCount = project.scenarios.length + 1;
@@ -4468,7 +4470,7 @@ async function createScenarioForInterview(chat, project, scenarioData) {
     // Validate spaces - ensure composition-based spaces have valid seats values
     chat.spaceLibrary.forEach(space => {
         // Check if space uses composition and needs seats
-        if (space.composition > 0 && (!space.seats || space.seats <= 0 || isNaN(space.seats))) {
+        if (space.allocationType === "Advanced" && space.composition > 0 && (!space.seats || space.seats <= 0 || isNaN(space.seats))) {
             console.log(`⚠️  Warning: Space "${space.name}" uses composition but has invalid seats (${space.seats}), setting to 1`);
             space.seats = 1;
         }
@@ -4507,7 +4509,8 @@ async function createScenarioForInterview(chat, project, scenarioData) {
         const defaultSeating = scenario.defaultSeating;
         const createdDepartments = [];
 
-        if (headcountLumpSum) {
+        if (headcountLumpSum === true) {
+            console.log("  Creating single Planning Population department for lump sum headcount");
             // For lump sum headcount, create a single "Planning Population" department
             const totalHeadcount = chat.dataPoints.find(dp => dp.name === 'totalHeadcount')?.value || 0;
             const currentHeadcount = chat.dataPoints.find(dp => dp.name === 'currentHeadcount')?.value || 0;
@@ -4670,7 +4673,7 @@ async function generateProgram(chatId) {
         let flowValue;
         if (flowType === 'headcount') {
             totalHeadcount = chat.dataPoints.find(dp => dp.name === 'totalHeadcount')?.value || 0
-            const headcountLumpSum = chat.dataPoints.find(dp => dp.name === 'headcountLumpSum')?.value || true;
+            const headcountLumpSum = chat.dataPoints.find(dp => dp.name === 'headcountLumpSum')?.value ?? true;
 
             if (!headcountLumpSum) {
                 departments = chat.dataPoints.find(dp => dp.name === 'departments')?.value || [];

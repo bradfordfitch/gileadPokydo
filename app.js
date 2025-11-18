@@ -18961,6 +18961,13 @@ app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.chec
     offices = scenario.offices || [];
 
     programHelper = programFunctions.organizeSpaces(spacesWithQty);
+
+    // Get design assumptions for headcount flow calculations
+    designAssumptions = {
+      openCirculation: scenario.designAssumptions?.openCirculation || 0,
+      enclosedCirculation: scenario.designAssumptions?.enclosedCirculation || 0,
+      lossFactor: scenario.designAssumptions?.lossFactor || 0
+    };
   } else {
     const turnedOnSpaces = scenario.spaces.filter(space => space.onByDefault === true);
     programHelper = area.organizeSpaces(turnedOnSpaces);
@@ -18969,7 +18976,6 @@ app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.chec
     ({ combinedWorkstations, combinedOffices } = area.combineWorkstationsAndOffices(workstations, offices));
 
     // Get design assumptions for area calculations
-    // Adjust these property names based on your actual scenario schema
     designAssumptions = {
       openCirculation: scenario.designAssumptions?.openCirculation || 0,
       enclosedCirculation: scenario.designAssumptions?.enclosedCirculation || 0,
