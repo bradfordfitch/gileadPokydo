@@ -4754,6 +4754,66 @@ async function generateProgram(chatId) {
             chat.spaceLibrary.push(...focusMix.spaces);
         }
 
+        console.log(`\n--- ADDING SPECIALTY SPACES ---`);
+        const specialtySpacesDP = chat.dataPoints.find(dp => dp.name === 'specialtySpaces');
+        if (specialtySpacesDP && specialtySpacesDP.value && specialtySpacesDP.value.length > 0) {
+            console.log(`  Total specialty spaces: ${specialtySpacesDP.value.length}`);
+
+            const specialtySpaces = specialtySpacesDP.value.map(space => {
+                // Determine allocation based on whether space has qty or allocation field
+                let primaryAllocation;
+                if (space.allocation) {
+                    // Use provided allocation
+                    primaryAllocation = {
+                        x: space.allocation.x || 1,
+                        y: space.allocation.y,
+                        allocationUnit: space.allocation.allocationUnit,
+                        round: space.allocation.round || "Nearest"
+                    };
+
+                    // Add specificDepartments if present
+                    if (space.allocation.specificDepartments) {
+                        primaryAllocation.specificDepartments = space.allocation.specificDepartments;
+                    }
+                } else {
+                    // Use qty to create building-based allocation
+                    primaryAllocation = {
+                        x: space.qty || 1,
+                        y: 1,
+                        allocationUnit: "building",
+                        round: "Nearest"
+                    };
+                }
+
+                return {
+                    name: space.name,
+                    category: "User Generated",
+                    openEnclosed: "Enclosed",
+                    description: `User-defined specialty space`,
+                    size: {
+                        size: space.size,
+                        fixed: true,
+                        unitOfMeasurement: "Square Feet"
+                    },
+                    onByDefault: true,
+                    qty: {
+                        initialQty: 0,
+                        escalations: 0
+                    },
+                    primaryAllocation: primaryAllocation,
+                    usePrimary: true,
+                    netArea: 0,
+                    usableArea: 0,
+                    rentableArea: 0
+                };
+            });
+
+            chat.spaceLibrary.push(...specialtySpaces);
+            console.log(`  Added ${specialtySpaces.length} specialty spaces to library`);
+        } else {
+            console.log(`  No specialty spaces to add`);
+        }
+
         console.log(`\n--- TOTAL SPACES ADDED TO LIBRARY ---`);
         console.log(`  Total spaces in library (before filtering): ${chat.spaceLibrary.length}`);
         console.log(`  Conditional spaces already in library: ${chat.conditionalSpaces?.length || 0}`);

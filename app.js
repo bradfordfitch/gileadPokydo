@@ -18700,8 +18700,10 @@ app.post("/poky/chats/:chatId/generateProgram", isLoggedIn, deviceUtils.checkDev
     scenario: {
       _id: result.scenario._id,
       name: result.scenario.name,
+      flow: result.scenario.flow,
       totalArea: result.scenario.totalArea,
-      planningPopulation: result.scenario.planningPopulation
+      planningPopulation: result.scenario.planningPopulation,
+      dynamicHeadcount: result.scenario.dynamicHeadcount
     }
   });
 }));
