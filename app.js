@@ -18074,7 +18074,7 @@ app.post('/admin/interview/dataPoints', isLoggedIn, deviceUtils.checkDevice, isA
   res.redirect(`/admin/interview/dataPoints?highlight=${newDataPoint._id}`);
 }));
 
-app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   const userId = req.user._id;
   const page = parseInt(req.query.page) || 1;
   const limit = 24; // 24 chats per page (works well with col-6 and col-4)
@@ -18124,7 +18124,7 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(
 }))
 
 // New Chat Post || New Interview
-app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
 
   // Grab questions
   let questions = (await Question.find({}).sort({ displayOrder: 1 }).populate('parentQuestion'))
