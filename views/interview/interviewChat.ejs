@@ -72,11 +72,26 @@
 </div>
 <% } %>
 
-<div 
-  id="data" 
-  style="display: none;" 
-  initials="<%= initials %>" 
-  isNewChat="<%= isNewChat %>" 
+<!-- Program Modal -->
+<div class="modal fade" id="programModal" tabindex="-1" aria-labelledby="programModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color: #2aa3cf; color: white;">
+        <h5 class="modal-title" id="programModalTitle">Space Program</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="programModalBody">
+        <!-- Program content will be loaded here -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<div
+  id="data"
+  style="display: none;"
+  initials="<%= initials %>"
+  isNewChat="<%= isNewChat %>"
   currentQuestion="<%= currentQuestion.questionText %>"
   chatId="<%= chatId %>"
   chatHistory="<%= JSON.stringify(chatHistory).replace(/"/g, '&quot;') %>"

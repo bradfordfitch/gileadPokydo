@@ -268,8 +268,14 @@ const questionSchema = new Schema({
 
 // Interview Schema
 const interviewSchema = new Schema({
-    // User
-    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    // User Management
+    creator: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    users: [
+          {
+            type: Schema.Types.ObjectId,
+            ref: "User"
+          }
+        ],
 
     // Date Created
     dateCreated: { type: Date, default: Date.now },
@@ -303,7 +309,10 @@ const interviewSchema = new Schema({
         }
     ],
 
-    interviewStatus: { type: String, enum: ['in_progress', 'completed', 'abandoned'], default: 'in_progress' }
+    interviewStatus: { type: String, enum: ['in_progress', 'completed', 'abandoned'], default: 'in_progress' },
+
+    // Project reference - links to the project created from this interview
+    project: { type: Schema.Types.ObjectId, ref: 'Project' }
 })
 
 const workpointCoverageSet = new Schema({

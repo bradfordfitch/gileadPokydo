@@ -74,7 +74,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
       <div class="col-sm-8 col-12">
         <h1 class="mb-3"><a class="me-3" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seats"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Design Assumptions </h1>
       </div>
-      <div class="col-sm-4 col-12 d-flex align-items-center justify-content-end ">
+      <div class="col-sm-4 col-12 d-flex align-items-center justify-content-end <%= originalAssumptions ? '' : 'd-none' %>">
         <form 
           method="POST"
           action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/resetToOriginal?_method=PUT">

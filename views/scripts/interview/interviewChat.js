@@ -178,6 +178,33 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatContainer = document.getElementById('chatMessagesContainer');
 
     populateFirstQuestion();
+
+    // Event delegation for view program button
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.view-program-btn')) {
+            const btn = e.target.closest('.view-program-btn');
+            const projectId = btn.dataset.projectId;
+            const scenarioId = btn.dataset.scenarioId;
+            viewProgramModal(projectId, scenarioId);
+        }
+    });
+
+    // Hover effects for view program button
+    document.addEventListener('mouseover', function(e) {
+        if (e.target.closest('.view-program-btn')) {
+            const btn = e.target.closest('.view-program-btn');
+            btn.style.transform = 'translateY(-2px)';
+            btn.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)';
+        }
+    });
+
+    document.addEventListener('mouseout', function(e) {
+        if (e.target.closest('.view-program-btn')) {
+            const btn = e.target.closest('.view-program-btn');
+            btn.style.transform = 'translateY(0)';
+            btn.style.boxShadow = 'none';
+        }
+    });
     
     let wasNearBottom = true;
     
@@ -669,7 +696,7 @@ async function processSpecialInput(specialInputData) {
 // UPDATE: Modify acknowledgement to use showPulsingAfter parameter
 async function acknowledgement(message) {
   console.time('acknowledgement');
-  const response = await fetch(`/poky/chats/acknowledge`, {
+  const response = await fetch(`/poky/chats/${chatId}/acknowledge`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1152,25 +1179,215 @@ function formatProgramForDisplay(programData) {
         return `<br><br>${programData.message}`;
     }
 
-    // PLACEHOLDER: Format the program data
-    // This will be expanded when you build the actual program generation logic
-    let html = `<br><br><strong>Your Space Program</strong><br><br>`;
+    const { project, scenario } = programData;
+    const { totalArea, planningPopulation, _id: scenarioId } = scenario;
+    const projectId = project._id;
 
-    if (programData.summary) {
-        html += `${programData.summary}<br><br>`;
+    // Format area numbers
+    const netArea = totalArea?.net ? Math.round(totalArea.net).toLocaleString("en-US") : 'N/A';
+    const usableArea = totalArea?.usable ? Math.round(totalArea.usable).toLocaleString("en-US") : 'N/A';
+    const rentableArea = totalArea?.rentable ? Math.round(totalArea.rentable).toLocaleString("en-US") : 'N/A';
+    const headcount = scenario.flow === "Headcount"
+        ? (planningPopulation ? Math.round(planningPopulation).toLocaleString("en-US") : 'N/A')
+        : (scenario.dynamicHeadcount ? Math.round(scenario.dynamicHeadcount).toLocaleString("en-US") : 'N/A');
+
+    // Create artifact card HTML using Pokydo colors
+    let html = `
+        <br><br>
+        <div class="program-artifact" style="
+            background: linear-gradient(135deg, #2aa3cf 0%, #84d9f8 100%);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            color: white;
+        ">
+            <h4 style="margin: 0 0 15px 0; font-weight: 600;">
+                <i class="bi bi-check-circle-fill" style="margin-right: 8px;"></i>
+                Your Space Program is Ready!
+            </h4>
+
+            <div style="
+                background: rgba(255,252,244,0.2);
+                border-radius: 8px;
+                padding: 15px;
+                margin: 15px 0;
+                backdrop-filter: blur(10px);
+            ">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
+                    <div>
+                        <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Planning Headcount</div>
+                        <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">${headcount}</div>
+                    </div>
+                    <div>
+                        <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Rentable Area</div>
+                        <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">${rentableArea} SF</div>
+                    </div>
+                </div>
+
+                <div style="font-size: 13px; opacity: 0.85; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.3);">
+                    <strong>Net:</strong> ${netArea} SF &nbsp;|&nbsp; <strong>Usable:</strong> ${usableArea} SF
+                </div>
+            </div>
+
+            <button
+                class="view-program-btn"
+                data-project-id="${projectId}"
+                data-scenario-id="${scenarioId}"
+                style="
+                    background: #fffcf4;
+                    color: #2aa3cf;
+                    border: none;
+                    border-radius: 6px;
+                    padding: 12px 24px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    width: 100%;
+                    font-size: 15px;
+                    transition: transform 0.2s, box-shadow 0.2s;
+                "
+            >
+                <i class="bi bi-eye" style="margin-right: 8px;"></i>View Full Program
+            </button>
+        </div>
+    `;
+
+    return html;
+}
+
+// Function to fetch and display program in modal
+async function viewProgramModal(projectId, scenarioId) {
+    try {
+        // Show modal with loading state
+        const modal = new bootstrap.Modal(document.getElementById('programModal'));
+        const modalBody = document.getElementById('programModalBody');
+        const modalTitle = document.getElementById('programModalTitle');
+
+        modalTitle.textContent = 'Loading Program...';
+        modalBody.innerHTML = `
+            <div class="d-flex justify-content-center align-items-center" style="height: 200px;">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
+        `;
+        modal.show();
+
+        // Fetch scenario data
+        const response = await fetch(`/api/retrieveScenarioProgram/${scenarioId}`);
+        if (!response.ok) throw new Error("Failed to fetch scenario");
+
+        const scenarioData = await response.json();
+        console.log("Fetched scenario for modal:", scenarioData);
+
+        // Update modal with program data
+        modalTitle.textContent = scenarioData.name || 'Space Program';
+        modalBody.innerHTML = generateProgramHTML(scenarioData, projectId);
+
+    } catch (error) {
+        console.error('Error loading program:', error);
+        const modalBody = document.getElementById('programModalBody');
+        modalBody.innerHTML = `
+            <div class="alert alert-danger" role="alert">
+                <i class="bi bi-exclamation-triangle"></i> Failed to load program data. Please try again.
+            </div>
+        `;
     }
+}
 
-    if (programData.spaces && programData.spaces.length > 0) {
-        html += `<strong>Spaces (${programData.spaces.length}):</strong><br>`;
-        html += `<em>Space details will be displayed here...</em><br><br>`;
+// Generate HTML for program display in modal - matching newDetails.js format
+function generateProgramHTML(data, projectId) {
+    const { programHelper, totalArea, shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement, scenarioId, flow } = data;
+
+    const netUnit = shortNetUnitOfMeasurement || 'SF';
+    const usableUnit = shortUsableUnitOfMeasurement || 'SF';
+    const rentableUnit = shortRentableUnitOfMeasurement || 'SF';
+
+    // Determine the correct URL path based on flow
+    const flowPath = flow === "Headcount" ? "headcount" : "area";
+
+    // Header with total area
+    let html = `
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span>${totalArea?.net ? Math.round(totalArea.net).toLocaleString() : 'N/A'} ${netUnit} | ${totalArea?.usable ? Math.round(totalArea.usable).toLocaleString() : 'N/A'} ${usableUnit} | ${totalArea?.rentable ? Math.round(totalArea.rentable).toLocaleString() : 'N/A'} ${rentableUnit}</span>
+            <a class="btn btn-sm btn-primary" href="/user/projects/${projectId}/scenarios/${scenarioId}/${flowPath}/program">View Full Program</a>
+        </div>
+    `;
+
+    // Generate category sections from programHelper
+    if (programHelper && programHelper.length > 0) {
+        programHelper.forEach(categoryData => {
+            // Flatten the category structure (noSubcategory + all subcategories)
+            const allSpaces = [...(categoryData.noSubcategory || [])];
+            if (categoryData.subcategories) {
+                Object.values(categoryData.subcategories).forEach(subcategorySpaces => {
+                    allSpaces.push(...subcategorySpaces);
+                });
+            }
+
+            // Skip if no spaces in this category
+            if (allSpaces.length === 0) return;
+
+            const categoryId = categoryData.categoryName.replace(/\s+/g, '').toLowerCase();
+
+            html += `
+                <div class="card mb-1" style="border: 1px solid #dee2e6;">
+                    <div class="p-2">
+                        <div class="row align-items-center toggles twoThirdP" data-bs-toggle="collapse" href="#${categoryId}Section" role="button" aria-expanded="true" aria-controls="${categoryId}Section" style="cursor: pointer;">
+                            <div class="col-6 fw-bold more-info-text">
+                                <i class="bi bi-caret-right rotated-90"></i> ${categoryData.categoryName}
+                            </div>
+                            <div class="col text-center"><small class="more-info-text">Qty</small></div>
+                            <div class="col text-center"><small class="more-info-text">${netUnit}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${usableUnit}</small></div>
+                            <div class="col text-center"><small class="more-info-text">${rentableUnit}</small></div>
+                        </div>
+                        <div class="collapse show mt-1 halfP" id="${categoryId}Section">
+            `;
+
+            // Add each space in the category
+            let categoryNetTotal = 0;
+            let categoryUsableTotal = 0;
+            let categoryRentableTotal = 0;
+
+            allSpaces.forEach(space => {
+                categoryNetTotal += space.netArea || 0;
+                categoryUsableTotal += space.usableArea || 0;
+                categoryRentableTotal += space.rentableArea || 0;
+
+                html += `
+                    <div class="row">
+                        <div class="col-6"><small class="more-info-text">${space.fullName || space.name}</small></div>
+                        <div class="col text-center"><small class="more-info-text">${(space.finalQty || space.qty?.initialQty || 0).toLocaleString()}</small></div>
+                        <div class="col text-center"><small class="more-info-text">${Math.round(space.netArea || 0).toLocaleString()}</small></div>
+                        <div class="col text-center"><small class="more-info-text">${Math.round(space.usableArea || 0).toLocaleString()}</small></div>
+                        <div class="col text-center"><small class="more-info-text">${Math.round(space.rentableArea || 0).toLocaleString()}</small></div>
+                    </div>
+                `;
+            });
+
+            // Category subtotal
+            html += `
+                    <hr class="my-2" style="border-color: #dee2e6;">
+                    <div class="row">
+                        <div class="col-6"><small class="fw-bold more-info-text">${categoryData.categoryName} Subtotal</small></div>
+                        <div class="col text-center"><small class="fw-bold more-info-text"></small></div>
+                        <div class="col text-center"><small class="fw-bold more-info-text">${Math.round(categoryNetTotal).toLocaleString()}</small></div>
+                        <div class="col text-center"><small class="fw-bold more-info-text">${Math.round(categoryUsableTotal).toLocaleString()}</small></div>
+                        <div class="col text-center"><small class="fw-bold more-info-text">${Math.round(categoryRentableTotal).toLocaleString()}</small></div>
+                    </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+    } else {
+        html += `
+            <div class="alert alert-info" role="alert">
+                No spaces found in this program.
+            </div>
+        `;
     }
-
-    if (programData.assumptions) {
-        html += `<strong>Key Assumptions:</strong><br>`;
-        html += `<em>Assumptions will be displayed here...</em><br><br>`;
-    }
-
-    html += `<em>Full program generation coming soon...</em>`;
 
     return html;
 }
@@ -1909,3 +2126,18 @@ function updateSidebar(shortQuestionText, whyWeAsk, summary, implications, obser
         });
     }, 200);
 }
+
+// Event delegation for toggle clicks (icon rotation)
+  document.addEventListener("click", (e) => {
+    if (e.target.closest(".toggles")) {
+      const toggle = e.target.closest(".toggles");
+      rotateIcon(toggle);
+    }
+  });
+
+  function rotateIcon(element) {
+    const icon = element.querySelector("i");
+    if (icon) {
+      icon.classList.toggle('rotated-90');
+    }
+  }

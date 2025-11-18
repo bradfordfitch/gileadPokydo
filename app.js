@@ -103,7 +103,7 @@ const {
 } = require('./models/interview.js');
 
 const { 
-  isLoggedIn, 
+  isLoggedIn,
   storeReturnTo,
   scenarioCheckout,
   validateObjectIds,
@@ -113,7 +113,8 @@ const {
   isActive,
   isOwner,
   checkProjectCap,
-  blockIPMiddleware
+  blockIPMiddleware,
+  verifyChat
 } = require('./middleware.js');
 
 const MongoStore = require("connect-mongo");
@@ -4901,8 +4902,8 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/spaces/:spaceId/special
 
 // ASSUMPTIONS via Headcount Route
 app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, scenarioCheckout, catchAsync(async (req, res) => {
-    // console.log("HIT THE GET ROUTE FOR ASSUMPTIONS")
-    // console.log("**********************")
+    console.log("HIT THE GET ROUTE FOR ASSUMPTIONS")
+    console.log("**********************")
     const { projectId, scenarioId } = req.params;
     
     const scenario = await Scenario.findById(scenarioId).populate("departments");
@@ -4926,7 +4927,12 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/assumptions",
 
     const targetCollaborationRatio = scenario.designAssumptions.targetCollaborationRatio;
     const percentEnclosedCollaboration = scenario.designAssumptions.percentEnclosedCollaboration;
-    const originalAssumptions = await Scenario.findById(scenario.originalAssumptions); // Used for resetting assumptions
+    
+    let originalAssumptions = null;
+    if (scenario.originalAssumptions) {
+      originalAssumptions = await Scenario.findById(scenario.originalAssumptions); // Used for resetting assumptions
+    }
+    
     const { spaces } = scenario;
 
     const spacesWithQty = spaces.filter((space) => {
@@ -18069,8 +18075,52 @@ app.post('/admin/interview/dataPoints', isLoggedIn, deviceUtils.checkDevice, isA
 }));
 
 app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const userId = req.user._id;
+  const page = parseInt(req.query.page) || 1;
+  const limit = 24; // 24 chats per page (works well with col-6 and col-4)
+  const skip = (page - 1) * limit;
+  const filter = req.query.filter || 'dateCreated'; // Default filter
 
-  res.render("interview/chats");
+  let query = {};
+
+  // Apply filters based on query parameter
+  if (filter === 'myChats') {
+    // Only chats created by the user
+    query = { creator: userId };
+  } else if (filter === 'sharedChats') {
+    // Only chats shared with the user (they didn't create)
+    query = { users: userId, creator: { $ne: userId } };
+  } else {
+    // Default: all chats user has access to
+    query = { users: userId };
+  }
+
+  // Get total count for pagination
+  const totalChats = await Interview.countDocuments(query);
+  const totalPages = Math.ceil(totalChats / limit);
+
+  // Find interviews with pagination
+  const interviews = await Interview.find(query)
+    .sort({ dateCreated: -1 }) // Sort by most recently created
+    .skip(skip)
+    .limit(limit);
+
+  // Check if user has created any chats
+  const createdChatsCount = await Interview.countDocuments({ creator: userId });
+
+  // Check if user has shared chats
+  const sharedChatsCount = await Interview.countDocuments({ users: userId, creator: { $ne: userId } });
+
+  res.render("interview/chats", {
+    interviews,
+    currentUserId: userId,
+    currentPage: page,
+    totalPages,
+    totalChats,
+    filter,
+    hasCreatedChats: createdChatsCount > 0,
+    hasSharedChats: sharedChatsCount > 0
+  });
 }))
 
 // New Chat Post || New Interview
@@ -18086,8 +18136,14 @@ app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync
   // Grab datapoints
   const dataPoints = await DataPoint.find({}).sort({ name: 1 });
 
+  // Find User and Account
+  const userId = req.user._id;
+  const user = await User.findById(userId).populate("account");
+  const account = await Company.findById(user.account._id);
+
   const newInterview = new Interview({
-    user: req.user._id,
+    creator: req.user._id,
+    users: [req.user._id],
     questionsAsked: [],
     currentQuestion: firstQuestion,
     potentialQuestions: questions,
@@ -18099,22 +18155,49 @@ app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync
 
   await newInterview.save();
 
+  // Increment interviewsCreated for the account
+  account.interviewsCreated = (account.interviewsCreated || 0) + 1;
+  await account.save();
+
+  // Log Interview Creation
+  const userLog = new UserLog({
+    user: userId,
+    action: 'interview_creation',
+    details: newInterview._id
+  });
+
+  await userLog.save();
+
   res.redirect(`/poky/chats/${newInterview._id}`);
 }))
 
-app.delete("/poky/chats/:interviewId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(interview.deleteInterview));
+app.delete("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+  const { chatId } = req.params;
+  const userId = req.user._id;
+
+  // Find the interview
+  const chat = await Interview.findById(chatId);
+
+  // Check if the user is the creator
+  if (!chat.creator.equals(userId)) {
+    req.flash('error', 'Only the creator of a chat can delete it');
+    return res.redirect('/poky/chats');
+  }
+
+  // Delete the interview
+  await Interview.findByIdAndDelete(chatId);
+
+  req.flash('success', 'Chat successfully deleted');
+  res.redirect('/poky/chats');
+}));
 
 // WARNING: DELETE ALL CHATS - Comment out this route after use!
 // This route deletes ALL interviews/chats from the database for admin cleanup purposes.
 // app.get("/poky/chats/deleteAll", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(interview.deleteAllInterviews));
 
 // Open a specific chat
-app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
   const chat = await Interview.findById(req.params.chatId);
-
-  if (!chat) {
-    return res.status(404).send('Chat not found');
-  }
 
   let isNewChat = false;
 
@@ -18404,17 +18487,17 @@ app.get("/admin/poky/chats/:chatId/data", isLoggedIn, deviceUtils.checkDevice, i
 //////////////////////////////////////////////
 
 // LAYER 1
-app.post("/poky/chats/acknowledge", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/acknowledge", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
   console.log("Hit acknowledge")
 
   const userMessage = req.body.message;
   const acknowledgement = await interview.acknowledge(userMessage);
-  
+
   res.json({ text: acknowledgement }); // Wrap in object
 }));
 
 // LAYER 2
-app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
   console.log("Hit decipher")
 
   const chat = await Interview.findById(req.params.chatId);
@@ -18451,7 +18534,7 @@ app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, is
 //   res.json({ text: extracted });
 // }));
 
-app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
     console.log("Hit extraction");
 
     const chat = await Interview.findById(req.params.chatId);
@@ -18476,7 +18559,7 @@ app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, isA
 }));
 
 // RETRY DATA EXTRACTION - Attempt to fix malformed data points
-app.post("/poky/chats/:chatId/retryExtraction", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/retryExtraction", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
     console.log("Hit retry extraction route");
     
     const chat = await Interview.findById(req.params.chatId);
@@ -18515,7 +18598,7 @@ app.post("/poky/chats/:chatId/retryExtraction", isLoggedIn, deviceUtils.checkDev
 
 // LAYER 3
 /// Process Extraction: Take the extracted info, validate it, and update datapoints, then determine next question
-app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
   console.log("Hit process extraction route")
   const { extraction } = req.body;
   const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp } = await interview.processExtraction(extraction, req.params.chatId);
@@ -18526,15 +18609,104 @@ app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkD
 }));
 
 // Generate program when interview is complete
-app.post("/poky/chats/:chatId/generateProgram", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/generateProgram", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
   console.log("Hit generate program route");
 
-  const program = await interview.generateProgram(req.params.chatId);
+  const result = await interview.generateProgram(req.params.chatId);
 
-  res.json(program);
+  // Build the artifact HTML to save to chat history
+  const { totalArea, planningPopulation } = result.scenario;
+  const netArea = totalArea?.net ? Math.round(totalArea.net).toLocaleString("en-US") : 'N/A';
+  const usableArea = totalArea?.usable ? Math.round(totalArea.usable).toLocaleString("en-US") : 'N/A';
+  const rentableArea = totalArea?.rentable ? Math.round(totalArea.rentable).toLocaleString("en-US") : 'N/A';
+  const headcount = result.scenario.flow === "Headcount" 
+    ? (planningPopulation ? Math.round(planningPopulation).toLocaleString("en-US") : 'N/A')
+    : (result.scenario.dynamicHeadcount ? result.scenario.dynamicHeadcount.toLocaleString("en-US") : 'N/A');
+
+  console.log("Flow: ", result.scenario.flow);
+  console.log("Headcount: ", headcount);
+
+  const artifactHTML = `<div class="program-artifact" style="
+      background: linear-gradient(135deg, #2aa3cf 0%, #84d9f8 100%);
+      border-radius: 12px;
+      padding: 20px;
+      margin: 20px 0;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      color: white;
+  ">
+      <h4 style="margin: 0 0 15px 0; font-weight: 600;">
+          <i class="bi bi-check-circle-fill" style="margin-right: 8px;"></i>
+          Your Space Program is Ready!
+      </h4>
+      <div style="
+          background: rgba(255,252,244,0.2);
+          border-radius: 8px;
+          padding: 15px;
+          margin: 15px 0;
+          backdrop-filter: blur(10px);
+      ">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
+              <div>
+                  <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Planning Headcount</div>
+                  <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">${headcount}</div>
+              </div>
+              <div>
+                  <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Rentable Area</div>
+                  <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">${rentableArea} SF</div>
+              </div>
+          </div>
+          <div style="font-size: 13px; opacity: 0.85; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.3);">
+              <strong>Net:</strong> ${netArea} SF &nbsp;|&nbsp; <strong>Usable:</strong> ${usableArea} SF
+          </div>
+      </div>
+      <button
+          class="view-program-btn"
+          data-project-id="${result.project._id}"
+          data-scenario-id="${result.scenario._id}"
+          style="
+              background: #fffcf4;
+              color: #2aa3cf;
+              border: none;
+              border-radius: 6px;
+              padding: 12px 24px;
+              font-weight: 600;
+              cursor: pointer;
+              width: 100%;
+              font-size: 15px;
+              transition: transform 0.2s, box-shadow 0.2s;
+          "
+      >
+          <i class="bi bi-eye" style="margin-right: 8px;"></i>View Full Program
+      </button>
+  </div>`;
+
+  // Save the artifact HTML to chat history
+  const chat = await Interview.findById(req.params.chatId);
+  if (chat) {
+    chat.chatHistory.push({
+      messageType: 'ai',
+      message: artifactHTML
+    });
+    await chat.save();
+  }
+
+  // Return the scenario data with area information
+  res.json({
+    success: true,
+    project: {
+      _id: result.project._id,
+      name: result.project.name
+    },
+    scenario: {
+      _id: result.scenario._id,
+      name: result.scenario.name,
+      totalArea: result.scenario.totalArea,
+      planningPopulation: result.scenario.planningPopulation
+    }
+  });
 }));
 
-app.post("/poky/chats/:chatId/generateFollowUp", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/generateFollowUp", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
     console.log("Hit generate follow-up question");
     
     const chat = await Interview.findById(req.params.chatId);
@@ -18555,7 +18727,7 @@ app.post("/poky/chats/:chatId/generateFollowUp", isLoggedIn, deviceUtils.checkDe
 }));
 
 
-app.post("/poky/chats/:chatId/processSpecialInput", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/processSpecialInput", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
     console.log("Hit process special input");
     
     const chat = await Interview.findById(req.params.chatId);
@@ -18579,7 +18751,7 @@ app.post("/poky/chats/:chatId/processSpecialInput", isLoggedIn, deviceUtils.chec
     }
 }));
 
-app.post("/poky/chats/:chatId/determineNextQuestion", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/determineNextQuestion", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
   console.log("Hit determine next question route")
 
   const chat = await Interview.findById(req.params.chatId);
@@ -18595,7 +18767,7 @@ app.post("/poky/chats/:chatId/determineNextQuestion", isLoggedIn, deviceUtils.ch
 }));
 
 // LAYER 4 - ASSEMBLE RESPONSE
-app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
     const chat = await Interview.findById(req.params.chatId);
     if (!chat) {
         return res.status(404).send('Chat not found');
@@ -18686,7 +18858,7 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, is
 }));
 
 // Summarize Question
-app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
     console.log("Hit summarize question");
     
     const chat = await Interview.findById(req.params.chatId);
@@ -18717,43 +18889,43 @@ app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.ch
 
 ///////////////////////////
 // Test Generate Program
-app.get("/testGenerateProgram/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-  console.log("Hit test generate program route");
-  const { chatId } = req.params;
+// app.get("/testGenerateProgram/:chatId", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+//   console.log("Hit test generate program route");
+//   const { chatId } = req.params;
 
-  // Run generateProgram
-  const program = await interview.generateProgram(chatId);
+//   // Run generateProgram
+//   const program = await interview.generateProgram(chatId);
 
-  // Retrieve the chat to access spaceLibrary
-  const chat = await Interview.findById(chatId);
+//   // Retrieve the chat to access spaceLibrary
+//   const chat = await Interview.findById(chatId);
 
-  if (!chat) {
-    return res.status(404).send("Interview not found");
-  }
+//   if (!chat) {
+//     return res.status(404).send("Interview not found");
+//   }
 
-  // Separate spaces by onByDefault status
-  const spacesOn = chat.spaceLibrary.filter(space => space.onByDefault === true);
-  const spacesOff = chat.spaceLibrary.filter(space => space.onByDefault === false);
+//   // Separate spaces by onByDefault status
+//   const spacesOn = chat.spaceLibrary.filter(space => space.onByDefault === true);
+//   const spacesOff = chat.spaceLibrary.filter(space => space.onByDefault === false);
 
-  // Build response
-  const response = {
-    totalSpaces: chat.spaceLibrary.length,
-    spacesOn: spacesOn.length,
-    spacesOff: spacesOff.length,
-    spacesOnList: spacesOn.map(s => ({
-      name: s.name || s.fullName,
-      category: s.category,
-      id: s._id
-    })),
-    spacesOffList: spacesOff.map(s => ({
-      name: s.name || s.fullName,
-      category: s.category,
-      id: s._id
-    }))
-  };
+//   // Build response
+//   const response = {
+//     totalSpaces: chat.spaceLibrary.length,
+//     spacesOn: spacesOn.length,
+//     spacesOff: spacesOff.length,
+//     spacesOnList: spacesOn.map(s => ({
+//       name: s.name || s.fullName,
+//       category: s.category,
+//       id: s._id
+//     })),
+//     spacesOffList: spacesOff.map(s => ({
+//       name: s.name || s.fullName,
+//       category: s.category,
+//       id: s._id
+//     }))
+//   };
 
-  res.json(response);
-}));
+//   res.json(response);
+// }));
 
 ///////////////////////////
 // New Project Details Routes

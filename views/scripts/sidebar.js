@@ -95,7 +95,8 @@ document.addEventListener('DOMContentLoaded', function () {
         '/about': '/about',
         '/contact': '/contact',
         '/user/assumptions': '/user/assumptions/presets',
-        '/user/projects': '/user/projects'
+        '/user/projects': '/user/projects',
+        '/poky': '/poky/chats',
     };
 
     // Get the current path

@@ -134,6 +134,7 @@ const spaceSchema = new Schema(
     alternativeAllocation: allocationSchema,
     allocationMethod: {type: String, enum: ['Standard', 'Advanced'], default: 'Standard'},
     composition: { type: Number, default: 0 },
+    // adjustedComposition: { type: Number, default: 0 },
     usePrimary: { type: Boolean, default: true, required: true },
     netArea: { type: Number, default: 0, required: true },
     usableArea: { type: Number, default: 0, required: true },
@@ -749,7 +750,7 @@ const scenarioSchema = new Schema({
         default: "Standard"
       },
       targetCollaborationRatio: { type: Number, default: 0.8 },
-      percentEnclosedCollaboration: { type: Number, default: 0.6 },
+      percentEnclosedCollaboration: { type: Number, default: 60 },
       planningMethodology: {
         type: String,
         enum: ["Standard", "Advanced"],
@@ -1002,7 +1003,7 @@ const projectSchema = new Schema(
     currentLeaseExpiration: { type: Date },
     currentRentable: { type: Number },
     currentNumFloors: { type: Number },
-    currency: { type: String },
+    currency: { type: String, default: '$' },
     leaseTerm: { type: Number },
     phase: {
       type: String,

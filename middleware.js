@@ -13,6 +13,9 @@ const {
 const {
   BlockedIPAddress
 } = require('./models/bugLog.js');
+const {
+  Interview
+} = require('./models/interview.js');
 
 module.exports.isLoggedIn = (req, res, next) => {
     if (!req.isAuthenticated()) {
@@ -255,3 +258,28 @@ module.exports.blockIPMiddleware = catchAsync(async (req, res, next) => {
     res.status(500).send('Server error');
   }
 })
+
+// Verify user has access to a chat
+module.exports.verifyChat = catchAsync(async (req, res, next) => {
+  const { chatId } = req.params;
+  const userId = req.user._id;
+
+  // Find the chat/interview
+  const chat = await Interview.findById(chatId);
+
+  if (!chat) {
+    req.flash('error', 'Chat not found.');
+    return res.redirect('/poky/chats');
+  }
+
+  // Check if the user is in the users array
+  const hasAccess = chat.users.some(user => user.equals(userId));
+
+  if (!hasAccess) {
+    req.flash('error', 'You do not have access to this chat.');
+    return res.redirect('/poky/chats');
+  }
+
+  // User has access, proceed
+  next();
+});

@@ -1,8 +1,12 @@
-const { Question, DataPoint, Interview, Industry, WorkStyle, FocusMix, StarterSpaces } = require('../models/interview');
-const { Space } = require('../models/project');
+const { Question, DataPoint, Interview, Industry, WorkStyle, FocusMix, StarterSpaces, WorkpointCoverageSet } = require('../models/interview');
+const { Space, Project, Scenario, Department } = require('../models/project');
+const { User, Company, UserLog } = require('../models/user');
 const openAIController = require("./chatGPT")
 const occupancyPlanner = require("./occupancyPlanner")
 const { calcGrowth } = require("./projects")
+const departments = require("./departments")
+const calculator = require("./calculator")
+const area = require("./area")
 
 const prompts = require('../utils/prompts');
 
@@ -3982,6 +3986,8 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
                         }
                     }
 
+                    dept["planningHeadcount"] = futureHC; // Store calculated future headcount back to department
+
                     calculatedTotalHeadcount += futureHC;
                     console.log(`  ${dept.name}: current=${currentHC}, future=${futureHC}`);
                 });
@@ -4033,7 +4039,7 @@ function filterSpaces(chat, flowType, flowValue) {
     console.log("\n=== FILTERING SPACES (Setting onByDefault) ===");
 
     // Get data points for filtering
-    const desireOpenCollab = chat.dataPoints.find(dp => dp.name === 'desireOpenCollab')?.value ?? true;
+    const desireOpenCollab = chat.dataPoints.find(dp => dp.name === 'desireOpenCollab')?.value ?? false;
     const desireClientSpace = chat.dataPoints.find(dp => dp.name === 'desireClientSpace')?.value ?? false;
     const desireProjectSpace = chat.dataPoints.find(dp => dp.name === 'desireProjectSpace')?.value ?? false;
     const soloCallsCommon = chat.dataPoints.find(dp => dp.name === 'soloCallsCommon')?.value ?? false;
@@ -4109,6 +4115,511 @@ function filterSpaces(chat, flowType, flowValue) {
     console.log(`Spaces with onByDefault=false: ${chat.spaceLibrary.filter(s => !s.onByDefault).length}`);
 }
 
+function adjustCompositions(chat) {
+    console.log("\n=== ADJUSTING COMPOSITIONS ===");
+
+    // Helper function to adjust compositions for a specific group of spaces
+    function adjustGroupCompositions(spaces, groupName) {
+        // Filter to only spaces that are turned on and have a composition value
+        const spacesOn = spaces.filter(s => s.onByDefault && s.composition > 0);
+
+        if (spacesOn.length === 0) {
+            console.log(`  ${groupName}: No spaces with composition turned on`);
+            return;
+        }
+
+        // Store original compositions for logging
+        const originalCompositions = spacesOn.map(s => ({ space: s, original: s.composition }));
+
+        // Sum up the original compositions
+        const totalComposition = spacesOn.reduce((sum, space) => sum + space.composition, 0);
+
+        console.log(`  ${groupName}:`);
+        console.log(`    Spaces with composition turned on: ${spacesOn.length}`);
+        console.log(`    Total original composition: ${totalComposition}`);
+
+        // Calculate exact percentages and track remainders for proper rounding
+        const calculations = spacesOn.map(space => {
+            const exactPercentage = (space.composition / totalComposition) * 100;
+            const flooredValue = Math.floor(exactPercentage);
+            const remainder = exactPercentage - flooredValue;
+            return { space, exactPercentage, flooredValue, remainder };
+        });
+
+        // Start with floored values
+        calculations.forEach(calc => {
+            calc.space.composition = calc.flooredValue;
+        });
+
+        // Calculate how many percentage points we need to distribute
+        const currentTotal = calculations.reduce((sum, calc) => sum + calc.flooredValue, 0);
+        const pointsToDistribute = 100 - currentTotal;
+
+        // Sort by remainder (descending) and add 1 to the top N spaces
+        calculations.sort((a, b) => b.remainder - a.remainder);
+        for (let i = 0; i < pointsToDistribute; i++) {
+            calculations[i].space.composition += 1;
+        }
+
+        // Log the adjustments
+        originalCompositions.forEach(({ space, original }) => {
+            console.log(`    - ${space.name}: ${original}% → ${space.composition}%`);
+        });
+
+        // Verify total is 100
+        const finalTotal = spacesOn.reduce((sum, space) => sum + space.composition, 0);
+        console.log(`    Final total: ${finalTotal}%`);
+    }
+
+    // 1. Meeting Rooms: category "Collaboration" and openEnclosed "Enclosed"
+    const meetingRooms = chat.spaceLibrary.filter(
+        s => s.category === 'Collaboration' && s.openEnclosed === 'Enclosed'
+    );
+    adjustGroupCompositions(meetingRooms, 'Meeting Rooms (Enclosed Collaboration)');
+
+    // 2. Open Collaboration: category "Collaboration" and openEnclosed "Open"
+    const openCollab = chat.spaceLibrary.filter(
+        s => s.category === 'Collaboration' && s.openEnclosed === 'Open'
+    );
+    adjustGroupCompositions(openCollab, 'Open Collaboration');
+
+    // 3. Focus Spaces: category "Focus"
+    const focusSpaces = chat.spaceLibrary.filter(s => s.category === 'Focus');
+    adjustGroupCompositions(focusSpaces, 'Focus Spaces');
+
+    console.log("\n=== COMPOSITION ADJUSTMENT COMPLETE ===");
+}
+
+function adjustWorkpointCoverages(workpointCoverage, focusSpaceAllocation, soloCallsCommon) {
+    console.log("\n=== ADJUSTING WORKPOINT COVERAGES ===");
+    console.log("Initial focus coverage: " + workpointCoverage.focus + "%");
+
+    if (focusSpaceAllocation === 'none') {
+        console.log("Focus space allocation is 'none', set focus coverage to 0%");
+        workpointCoverage.focus = 0;
+    } else if (focusSpaceAllocation === 'high') {
+        console.log("Focus space allocation is 'high', increasing focus coverage by 5%");
+        workpointCoverage.focus = Math.min(100, workpointCoverage.focus + 5);
+    } else if (focusSpaceAllocation === 'low') {
+        console.log("Focus space allocation is 'low', decreasing focus coverage by 5%");    
+        workpointCoverage.focus = Math.max(0, workpointCoverage.focus - 5);
+    } else {
+        console.log("Focus space allocation is 'medium', no adjustment to focus coverage");
+    }
+
+    if (soloCallsCommon === true) {
+        console.log("Solo calls are common, increasing focus coverage by 5%");
+        workpointCoverage.focus = Math.min(100, workpointCoverage.focus + 5);
+    } else {
+        console.log("Solo calls are not common, no adjustment needed");
+    }
+
+    console.log("Adjusted focus coverage: " + workpointCoverage.focus + "%");
+}
+
+function setDesignAssumptions(chat, workpointCoverages, percentAssigned, planningShowUpRate, openCollabPercentage, assignedPercentEnclosed, sharedPercentEnclosed, defaultWorkstation, defaultOffice, flowType, targetArea, totalHeadcount) {
+    console.log("\n=== SETTING DESIGN ASSUMPTIONS ===");
+
+    const categoryColors = [
+        {
+            "category": "Individual",
+            "color": "#2AA3CF"
+        },
+        {
+            "category": "Collaboration",
+            "color": "#4E6E58"
+        },
+        {
+            "category": "Focus",
+            "color": "#88D8F5"
+        },
+        {
+            "category": "Support",
+            "color": "#AA9FE0"
+        },
+        {
+            "category": "Amenity",
+            "color": "#FFC759"
+        },
+        {
+            "category": "Specialty",
+            "color": "#FF5555"
+        }
+    ];
+
+    const categoryOrder = [
+        {
+            "category": "Individual",
+            "order": 0
+        },
+        {
+            "category": "Collaboration",
+            "order": 1
+        },
+        {
+            "category": "Focus",
+            "order": 2
+        },
+        {
+            "category": "Support",
+            "order": 3
+        },
+        {
+            "category": "Amenity",
+            "order": 4
+        },
+        {
+            "category": "Specialty",
+            "order": 5
+        }
+    ];
+
+    // Convert planningShowUpRate from percentage (0-100) to decimal (0-1)
+    const planningShowUpRateDecimal = planningShowUpRate / 100;
+
+    // DSR = 1 / show-up rate (e.g., if 60% show up, DSR = 1/0.6 = 1.67)
+    const sharingRatioSharingPop = parseFloat((1 / (workpointCoverages.individual / 100 * planningShowUpRateDecimal)).toFixed(2));
+    // const sharingRatioSharingPop = parseFloat((1 / planningShowUpRateDecimal).toFixed(2));
+
+    console.log("Workpoint Coverages:", workpointCoverages);
+    console.log("Percent Assigned:", percentAssigned);
+    console.log("Planning Show Up Rate:", planningShowUpRate);
+    console.log("Planning Show Up Rate Decimal:", planningShowUpRateDecimal);
+    console.log("Sharing Ratio (DSR):", sharingRatioSharingPop);
+
+    const collaborationRatio = parseFloat(((workpointCoverages.collab / 100 / .7 * planningShowUpRateDecimal) / (percentAssigned / 100 + workpointCoverages.individual / 100 / .9 * (1 - percentAssigned / 100) * planningShowUpRateDecimal)).toFixed(2));
+
+    let floors = 1;
+    let threshold;
+    // Headcount per floor thresholds
+    if (flowType === 'headcount') {
+        threshold = 150;
+        floors = Math.ceil(totalHeadcount / threshold);
+    }
+
+    // Area per floor thresholds
+    if (flowType === 'area') {
+        threshold = 25000;
+        floors = Math.ceil(targetArea / threshold);
+    }
+    
+    
+
+    const designAssumptions = {
+        unitOfMeasurement: "Square Feet",
+        openCirculation: 35,
+        enclosedCirculation: 25,
+        lossFactor: 15,
+        numFloors: floors,
+        collaborationAllocation: "Target Collaboration Ratio",
+        individualAllocation: "Standard",
+        targetCollaborationRatio: collaborationRatio,
+        percentEnclosedCollaboration: 100 - openCollabPercentage,
+        planningMethodology: "Advanced",
+        planningShowUpRate: planningShowUpRate
+    };
+
+    const defaultSeating = {
+        dsr: sharingRatioSharingPop,
+        percentAssigned: percentAssigned,
+        assignedPercentEnclosed: assignedPercentEnclosed,
+        sharedPercentEnclosed: sharedPercentEnclosed,
+        defaultWorkstation: defaultWorkstation,
+        defaultOffice: defaultOffice,
+    };
+
+    console.log("\nDefault Seating Configuration:");
+    console.log(`  DSR: ${defaultSeating.dsr}`);
+    console.log(`  Percent Assigned: ${defaultSeating.percentAssigned}%`);
+    console.log(`  Assigned Percent Enclosed: ${defaultSeating.assignedPercentEnclosed}%`);
+    console.log(`  Shared Percent Enclosed: ${defaultSeating.sharedPercentEnclosed}%`);
+    console.log(`  Default Workstation: ${defaultSeating.defaultWorkstation ? defaultSeating.defaultWorkstation.name || defaultSeating.defaultWorkstation.fullName || 'object' : 'UNDEFINED!'}`);
+    console.log(`  Default Office: ${defaultSeating.defaultOffice ? defaultSeating.defaultOffice.name || defaultSeating.defaultOffice.fullName || 'object' : 'UNDEFINED!'}`);
+
+    // Check if we have any focus spaces turned on
+    const hasFocusSpaces = chat.spaceLibrary.some(s => s.category === 'Focus' && s.onByDefault);
+    const hasSpecialtySpaces = chat.spaceLibrary.some(s => s.category === 'Specialty' && s.onByDefault);
+
+    // Setup workpoints map
+    const workpoints = new Map();
+
+    workpoints.set("Individual", {
+        totalSeats: 0,
+        efficiency: 90,
+        useCoverage: true,
+        workpointCoverageIndex: workpointCoverages.individual
+    });
+
+    workpoints.set("Collaboration", {
+        totalSeats: 0,
+        efficiency: 70,
+        useCoverage: true,
+        workpointCoverageIndex: workpointCoverages.collab
+    });
+
+    if (hasFocusSpaces) {
+        workpoints.set("Focus", {
+            totalSeats: 0,
+            efficiency: 100,
+            useCoverage: true,
+            workpointCoverageIndex: workpointCoverages.focus
+        });
+    }
+
+    workpoints.set("Support", {
+        totalSeats: 0,
+        efficiency: 100,
+        useCoverage: false
+    });
+
+    workpoints.set("Amenity", {
+        totalSeats: 0,
+        efficiency: 100,
+        useCoverage: false
+    });
+
+    if (hasSpecialtySpaces) {
+        workpoints.set("Specialty", {
+            totalSeats: 0,
+            efficiency: 100,
+            useCoverage: false
+        });
+    }
+
+    console.log("  Design assumptions configured:");
+    console.log(`    Target Collaboration Ratio: ${collaborationRatio}`);
+    console.log(`    Planning Show Up Rate: ${planningShowUpRate}`);
+    console.log(`    Percent Assigned: ${percentAssigned}%`);
+    console.log(`    DSR (Sharing Pop): ${sharingRatioSharingPop}`);
+    console.log(`    Workpoint categories: ${Array.from(workpoints.keys()).join(', ')}`);
+
+    return {
+        designAssumptions,
+        defaultSeating,
+        categoryColors,
+        categoryOrder,
+        workpoints
+    };
+}
+
+async function createProjectForInterview(chat, user) {
+    console.log("\n=== CREATING PROJECT FOR INTERVIEW ===");
+
+    // Get planning date from interview data points
+    const datePlanning = chat.dataPoints.find(dp => dp.name === 'datePlanning')?.value;
+
+    // If no date provided or date is in the past, set to one year from today
+    const today = new Date();
+    const oneYearFromToday = new Date();
+    oneYearFromToday.setFullYear(today.getFullYear() + 1);
+
+    let planningDate = oneYearFromToday;
+    if (datePlanning) {
+        const parsedDate = new Date(datePlanning);
+        if (parsedDate >= today) {
+            planningDate = parsedDate;
+        }
+    }
+
+    // Create project with required fields
+    const project = new Project({
+        name: `AI Generated Project - ${new Date().toLocaleDateString()}`,
+        datePlanning: planningDate,
+        unitOfMeasurement: "Square Feet",
+        users: [user._id]
+    });
+
+    await project.save();
+    console.log(`  Created project: ${project.name} (${project._id})`);
+
+    // Add project to user
+    user.projects.push(project._id);
+    await user.save();
+
+    // Add project to user's account
+    const account = await Company.findById(user.account);
+    if (account) {
+        account.projects.push(project._id);
+        await account.save();
+    }
+
+    // Log project creation
+    const userLog = new UserLog({
+        user: user._id,
+        action: 'project_creation',
+        details: project._id
+    });
+    await userLog.save();
+
+    console.log("  Project created successfully");
+    return project;
+}
+
+async function createScenarioForInterview(chat, project, scenarioData) {
+    console.log("\n=== CREATING SCENARIO FOR INTERVIEW ===");
+
+    const flowType = chat.dataPoints.find(dp => dp.name === 'flowType')?.value || 'headcount';
+    const headcountLumpSum = chat.dataPoints.find(dp => dp.name === 'headcountLumpSum')?.value || true;
+
+    // Determine scenario name based on how many scenarios already exist
+    const scenarioCount = project.scenarios.length + 1;
+    const scenarioName = `Scenario ${scenarioCount}`;
+
+    // Validate spaces - ensure composition-based spaces have valid seats values
+    chat.spaceLibrary.forEach(space => {
+        // Check if space uses composition and needs seats
+        if (space.composition > 0 && (!space.seats || space.seats <= 0 || isNaN(space.seats))) {
+            console.log(`⚠️  Warning: Space "${space.name}" uses composition but has invalid seats (${space.seats}), setting to 1`);
+            space.seats = 1;
+        }
+    });
+
+    // Create new scenario
+    const scenario = new Scenario({
+        name: scenarioName,
+        flow: flowType === 'headcount' ? 'Headcount' : 'Area',
+        description: `Generated from AI interview on ${new Date().toLocaleDateString()}`,
+        originalAssumptions: '', // No source assumptions for AI-generated
+        spaces: chat.spaceLibrary, // Entire space library (onByDefault indicates on/off)
+        designAssumptions: scenarioData.designAssumptions,
+        defaultSeating: scenarioData.defaultSeating,
+        categoryColors: scenarioData.categoryColors,
+        categoryOrder: scenarioData.categoryOrder,
+        workpoints: scenarioData.workpoints,
+        totalWorkpoints: 0
+    });
+
+    // Set flow-specific data
+    if (flowType === 'area') {
+        const targetArea = chat.dataPoints.find(dp => dp.name === 'targetArea')?.value || 0;
+
+        scenario.targetArea = {
+            area: targetArea,
+            unit: project.unitOfMeasurement
+        };
+    }
+
+    await scenario.save();
+    console.log(`  Created scenario: ${scenario.name} (${scenario._id})`);
+
+    // Calculate the scenario based on flow type
+    if (flowType === 'headcount') {
+        const defaultSeating = scenario.defaultSeating;
+        const createdDepartments = [];
+
+        if (headcountLumpSum) {
+            // For lump sum headcount, create a single "Planning Population" department
+            const totalHeadcount = chat.dataPoints.find(dp => dp.name === 'totalHeadcount')?.value || 0;
+            const currentHeadcount = chat.dataPoints.find(dp => dp.name === 'currentHeadcount')?.value || 0;
+
+            const department = new Department({
+                name: "Planning Population",
+                currentHeadcount: currentHeadcount,
+                planningHeadcount: totalHeadcount,
+                plusMinus: totalHeadcount - currentHeadcount,
+                growth: {
+                    typeOfGrowth: "No Growth",
+                    growthRate: 0
+                },
+                individualWorkSeating: {
+                    useDefault: true,
+                    dsr: defaultSeating.dsr,
+                    percentAssigned: defaultSeating.percentAssigned,
+                    assignedPercentEnclosed: defaultSeating.assignedPercentEnclosed,
+                    sharedPercentEnclosed: defaultSeating.sharedPercentEnclosed,
+                    defaultWorkstation: defaultSeating.defaultWorkstation,
+                    defaultOffice: defaultSeating.defaultOffice,
+                },
+                seats: {
+                    workstations: {
+                        assigned: 0,
+                        shared: 0,
+                        total: 0
+                    },
+                    offices: {
+                        assigned: 0,
+                        shared: 0,
+                        total: 0
+                    }
+                }
+            });
+
+            await department.save();
+            console.log(`  Created Planning Population department with ${totalHeadcount} headcount`);
+            createdDepartments.push(department);
+            scenario.departments.push(department._id);
+        } else {
+            // For multiple departments, create a department for each one in the departments array
+            const departmentsData = chat.dataPoints.find(dp => dp.name === 'departments')?.value || [];
+
+            console.log(`  Creating ${departmentsData.length} departments from interview data`);
+
+            for (const deptData of departmentsData) {
+                const department = new Department({
+                    name: deptData.name,
+                    currentHeadcount: deptData.currentHeadcount,
+                    planningHeadcount: deptData.planningHeadcount,
+                    plusMinus: deptData.planningHeadcount - deptData.currentHeadcount,
+                    growth: {
+                        typeOfGrowth: deptData.growth?.typeOfGrowth || "No Growth",
+                        growthRate: deptData.growth?.growthRate || 0
+                    },
+                    individualWorkSeating: {
+                        useDefault: deptData.useDefault !== undefined ? deptData.useDefault : true,
+                        dsr: defaultSeating.dsr,
+                        percentAssigned: defaultSeating.percentAssigned,
+                        assignedPercentEnclosed: defaultSeating.assignedPercentEnclosed,
+                        sharedPercentEnclosed: defaultSeating.sharedPercentEnclosed,
+                        defaultWorkstation: defaultSeating.defaultWorkstation,
+                        defaultOffice: defaultSeating.defaultOffice,
+                    },
+                    seats: {
+                        workstations: {
+                            assigned: 0,
+                            shared: 0,
+                            total: 0
+                        },
+                        offices: {
+                            assigned: 0,
+                            shared: 0,
+                            total: 0
+                        }
+                    }
+                });
+
+                await department.save();
+                console.log(`  Created department: ${deptData.name} with ${deptData.planningHeadcount} headcount`);
+                createdDepartments.push(department);
+                scenario.departments.push(department._id);
+            }
+        }
+
+        await scenario.save();
+
+        // Reload scenario to get populated departments
+        const populatedScenario = await Scenario.findById(scenario._id).populate('departments');
+
+        // Setup department seats and calculate program for all created departments
+        await departments.setupDepartmentSeats(createdDepartments, populatedScenario);
+        await populatedScenario.save();
+        await calculator.calcProgramFromSeats(scenario._id);
+
+        console.log("  Calculated headcount-based program");
+
+    } else if (flowType === 'area') {
+        // For area flow, calculate program from target area
+        await area.calculateProgram(scenario._id);
+        console.log("  Calculated area-based program");
+    }
+
+    // Add scenario to project
+    project.scenarios.push(scenario._id);
+    await project.save();
+
+    console.log("  Scenario added to project successfully");
+    return scenario;
+}
+
 async function generateProgram(chatId) {
     console.log("=== GENERATING PROGRAM ===");
 
@@ -4121,24 +4632,31 @@ async function generateProgram(chatId) {
             throw new Error('Chat not found');
         }
         
+        // const firstSpace = chat.spaceLibrary[0]
+        // const secondSpace = chat.spaceLibrary[1]
+
+        // chat.spaceLibrary = [];
+        // chat.spaceLibrary.push(firstSpace, secondSpace);
+
         // Conditional Spaces Already In Space Library
         const starterSpaces = await StarterSpaces.findOne({ unitOfMeasurement: "Square Feet" });
         chat.spaceLibrary.push(...starterSpaces.spaces);
         
         // Data Points With Clear Logic Ramifications
-        let desireOpenCollab = chat.dataPoints.find(dp => dp.name === 'desireOpenCollab')?.value || true;
-        let desireClientSpace = chat.dataPoints.find(dp => dp.name === 'desireClientSpace')?.value || false;
-        let desireProjectSpace = chat.dataPoints.find(dp => dp.name === 'desireProjectSpace')?.value || false;
-        let isOpenToSharing = chat.dataPoints.find(dp => dp.name === 'isOpenToSharing')?.value || true;
+        // let desireOpenCollab = chat.dataPoints.find(dp => dp.name === 'desireOpenCollab')?.value || false;
+        // let desireClientSpace = chat.dataPoints.find(dp => dp.name === 'desireClientSpace')?.value || false;
+        // let desireProjectSpace = chat.dataPoints.find(dp => dp.name === 'desireProjectSpace')?.value || false;
+        // let isOpenToSharing = chat.dataPoints.find(dp => dp.name === 'isOpenToSharing')?.value || true;
         // let isPartiallyAssigned = chat.dataPoints.find(dp => dp.name === 'isPartiallyAssigned')?.value || false;
         let percentAssigned = chat.dataPoints.find(dp => dp.name === 'percentAssigned')?.value || 0;
         let assignedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'assignedPercentEnclosed')?.value || 10;
         let sharedPercentEnclosed = 0;
-        let levelOfInternalMobility = chat.dataPoints.find(dp => dp.name === 'levelOfInternalMobility')?.value || 'medium';
-        let soloCallsCommon = chat.dataPoints.find(dp => dp.name === 'soloCallsCommon')?.value || 'medium';
-        let teamDistribution = chat.dataPoints.find(dp => dp.name === 'teamDistribution')?.value || 'low';
-        let flowType = chat.dataPoints.find(dp => dp.name === 'flowType')?.value || 'headcount';
-        let focusSpaceAllocation = chat.dataPoints.find(dp => dp.name === 'focusSpaceAllocation')?.value || 'low';
+        const levelOfInternalMobility = chat.dataPoints.find(dp => dp.name === 'levelOfInternalMobility')?.value || 'medium';
+        const soloCallsCommon = chat.dataPoints.find(dp => dp.name === 'soloCallsCommon')?.value || 'medium';
+        // const teamDistribution = chat.dataPoints.find(dp => dp.name === 'teamDistribution')?.value || 'low';
+        const flowType = chat.dataPoints.find(dp => dp.name === 'flowType')?.value || 'headcount';
+        const focusSpaceAllocation = chat.dataPoints.find(dp => dp.name === 'focusSpaceAllocation')?.value || 'low';
+        const inOfficePolicyBucket = chat.dataPoints.find(dp => dp.name === 'inOfficePolicyBucket')?.value;
 
         // Flow Type Headcount
         let totalHeadcount;
@@ -4163,10 +4681,10 @@ async function generateProgram(chatId) {
             targetAreaType = chat.dataPoints.find(dp => dp.name === 'targetAreaType')?.value || 'rentable';
             targetArea = chat.dataPoints.find(dp => dp.name === 'targetArea')?.value || 0;
 
-            // if (targetAreaType === 'rentable') {
-            //     targetAreaLossFactor = chat.dataPoints.find(dp => dp.name === 'targetAreaLossFactor')?.value || 15;
-            //     targetArea = targetArea * (1 - targetAreaLossFactor / 100);
-            // }
+            if (targetAreaType === 'usable') {
+                targetAreaLossFactor = chat.dataPoints.find(dp => dp.name === 'targetAreaLossFactor')?.value || 16;
+                targetArea = targetArea / (1 - targetAreaLossFactor / 100);
+            }
 
             flowValue = targetArea;
         }
@@ -4175,6 +4693,7 @@ async function generateProgram(chatId) {
         console.log(`  flowType: ${flowType}`);
         console.log(`  flowValue: ${flowValue}`);      
         
+        // COMMENTED OUT BECAUSE IT'S NOW A CALCULATION ON DATA POINTS
         // if (percentAssigned > 0) {
         //     assignedPercentEnclosed = chat.dataPoints.find(dp => dp.name === 'assignedPercentEnclosed')?.value;
 
@@ -4242,35 +4761,85 @@ async function generateProgram(chatId) {
         // NOW apply filtering (set onByDefault flags based on data points and size requirements)
         filterSpaces(chat, flowType, flowValue);
 
+        // Adjust compositions for spaces that use composition-based allocation
+        adjustCompositions(chat);
+
+        console.log("In Office Policy Bucket: " + inOfficePolicyBucket);
+        console.log("Level of Internal Mobility: " + levelOfInternalMobility);
+
+        // Grab Workpoint Coverages
+        const workpointCoverageSet = await WorkpointCoverageSet.findOne({inOfficePolicy: inOfficePolicyBucket, internalMobility: levelOfInternalMobility});
+        let workpointCoverage = workpointCoverageSet.coverage
+
+        console.log(`\n--- WORKPOINT COVERAGES ---`);
+        console.log(workpointCoverage)
+        
+        // Adjust Coverages As Needed
+        adjustWorkpointCoverages(workpointCoverage, focusSpaceAllocation, soloCallsCommon);
+
+        // Get planning show up rate
+        const planningShowUpRate = chat.dataPoints.find(dp => dp.name === 'planningShowUpRate')?.value || 60;
+
+        // Get open collaboration percentage
+        const openCollabPercentage = workStyle.openCollabPercentage || 25;
+
+        // Set design assumptions (returns all scenario configuration data)
+        const scenarioData = setDesignAssumptions(
+            chat,
+            workpointCoverage,
+            percentAssigned,
+            planningShowUpRate,
+            openCollabPercentage,
+            assignedPercentEnclosed,
+            sharedPercentEnclosed,
+            defaultWorkstation,
+            defaultOffice,
+            flowType,
+            targetArea,
+            totalHeadcount
+        );
+
+        // Get user who created this interview
+        const user = await User.findById(chat.creator).populate('account');
+        if (!user) {
+            throw new Error('User not found for interview');
+        }
+
+        // Check if project already exists for this interview
+        let project;
+        if (chat.project) {
+            // Project already exists, retrieve it
+            project = await Project.findById(chat.project).populate('scenarios');
+            console.log(`\n  Using existing project: ${project.name} (${project._id})`);
+        } else {
+            // Create new project for this interview
+            project = await createProjectForInterview(chat, user);
+            chat.project = project._id;
+        }
+
+        // Create scenario for this interview
+        const scenario = await createScenarioForInterview(chat, project, scenarioData);
+
+        // Reload scenario to get updated values after calculations
+        const updatedScenario = await Scenario.findById(scenario._id);
+
         // Update interview status to completed
         chat.interviewStatus = 'completed';
         await chat.save();
 
-        // PLACEHOLDER: Minimal placeholder data structure
-        // You will build out the actual program generation logic here
-        // const program = {
-        //     chatId: chat._id,
-        //     summary: `Interview completed successfully. Collected ${chat.dataPoints.filter(dp => dp.isAnswered).length} data points across ${chat.questionsAsked.length} questions.`,
-        //     spaces: [],
-        //     assumptions: {},
-        //     industry: chat.industry?.name || null,
-        //     workStyle: chat.workStyle?.name || null,
-        //     placeholder: true
-        // };
+        console.log("\n=== PROGRAM GENERATION COMPLETE ===");
+        console.log(`  Project: ${project.name} (${project._id})`);
+        console.log(`  Scenario: ${updatedScenario.name} (${updatedScenario._id})`);
+        console.log(`  Planning Population: ${updatedScenario.planningPopulation}`);
+        console.log(`  Total Area - Net: ${updatedScenario.totalArea?.net}, Usable: ${updatedScenario.totalArea?.usable}, Rentable: ${updatedScenario.totalArea?.rentable}`);
+        console.log(`  Spaces in library: ${chat.spaceLibrary.length}`);
+        console.log(`  Spaces turned on: ${chat.spaceLibrary.filter(s => s.onByDefault).length}`);
 
-        console.log("Program generation placeholder executed");
-
-        // let sizeBucket = chat.dataPoints.find(dp => dp.name === 'sizeBucket')?.value || 'medium';
-        // Size Bucket not really needed for program... it was more for question flow control
-        
-
-        // Data Points I'm NOT SURE how to use yet OR are NOT NEEDED
-        // let overallDsrTarget = chat.dataPoints.find(dp => dp.name === 'overallDsrTarget')?.value || 1.1;
-        // let whatIsNotWorkingInOffice = chat.dataPoints.find(dp => dp.name === 'whatIsNotWorkingInOffice')?.value || '';
-        // targetAreaLossFactor = chat.dataPoints.find(dp => dp.name === 'targetAreaLossFactor')?.value || 15;
-
-
-        return chat.spaceLibrary;
+        return {
+            project,
+            scenario: updatedScenario,
+            spaceLibrary: chat.spaceLibrary
+        };
 
     } catch (error) {
         console.error("Error in generateProgram:", error);

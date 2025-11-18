@@ -22,7 +22,7 @@
         },
         action: {
             type: String,
-            enum: ['login', 'logout', 'password_change', 'project_creation', 'project_deletion', 'status_change', 'profile_update', 'device_swap'],
+            enum: ['login', 'logout', 'password_change', 'project_creation', 'project_deletion', 'status_change', 'profile_update', 'device_swap', 'interview_creation', 'interview_deletion'],
             required: true
         },
         details: {
@@ -61,6 +61,16 @@
                 ref: "Project"
             }
         ],
+        interviewsCreated: {
+            type: Number,
+            default: 0
+        },
+        // chats: [
+        //     {
+        //         type: Schema.Types.ObjectId,
+        //         ref: "Interview"
+        //     }
+        // ],
         maxAllowedUsers: {
             type: Number,
             default: 10,
