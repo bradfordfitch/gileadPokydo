@@ -25,8 +25,9 @@
             style="background-color: transparent;" />
         </div>
 
-        <div class="col-xxl-2 offset-xxl-6 col-md-2 offset-md-4 col-12 mt-2 mt-md-0">
+        <div class="col-xxl-3 offset-xxl-5 col-md-3 offset-md-3 col-12 mt-2 mt-md-0">
             <select id="filterSelect" class="form-select form-select-md" aria-label="Filter chats" style="background-color: transparent;">
+                <option value="lastActivity" <%= filter === 'lastActivity' ? 'selected' : '' %>>Last Activity</option>
                 <option value="dateCreated" <%= filter === 'dateCreated' ? 'selected' : '' %>>Date Created</option>
                 <% if (hasCreatedChats) { %>
                     <option value="myChats" <%= filter === 'myChats' ? 'selected' : '' %>>Chats I Created</option>
@@ -45,7 +46,7 @@
     <div class="row">
         <% if (interviews && interviews.length > 0) { %>
             <% for (let interview of interviews) { %>
-                <div class="col-12 col-xxl-4 col-md-6">
+                <div class="col-12 col-xl-6">
                     <div class="card mb-3 chatcard" style="position: relative;">
                         <a href="/poky/chats/<%= interview._id %>" class="text-decoration-none text-dark card-link-overlay">
                             <div class="card-body">
@@ -53,19 +54,18 @@
                                     <span class="card-title h5">
                                         Workplace Interview (<%= new Date(interview.dateCreated).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' }) %>)
                                     </span>
-                                    <% if (interview.interviewStatus === 'in_progress') { %>
-                                        <span class="badge rounded-pill text-bg-dark">In Progress</span>
-                                    <% } else if (interview.interviewStatus === 'completed') { %>
-                                        <span class="badge text-bg-light rounded-pill">Completed</span>
-                                    <% } else if (interview.interviewStatus === 'abandoned') { %>
-                                        <span class="badge text-bg-secondary rounded-pill">Abandoned</span>
-                                    <% } %>
+                                    <i class="bi bi-info-circle text-muted chat-info-icon"
+                                       data-bs-toggle="tooltip"
+                                       data-bs-placement="left"
+                                       data-bs-html="true"
+                                       title="<div class='text-start'><strong>Status:</strong> <%= interview.interviewStatus === 'in_progress' ? 'In Progress' : interview.interviewStatus === 'completed' ? 'Completed' : 'Abandoned' %><br><strong>Created:</strong> <%= new Date(interview.dateCreated).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %><br><strong>Last Activity:</strong> <%= new Date(interview.lastActivity).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %><br><strong>Created by:</strong> <%= interview.creator ? (interview.creator.firstName + ' ' + interview.creator.lastName) : 'Unknown' %></div>"
+                                       onclick="event.stopPropagation();"></i>
                                 </div>
                                 <p class="card-text text-muted small mt-2">Chat summary coming soon...</p>
                             </div>
                         </a>
 
-                        <% if (interview.creator.toString() === currentUserId.toString()) { %>
+                        <% if (interview.creator && interview.creator._id && interview.creator._id.toString() === currentUserId.toString()) { %>
                             <div class="dropdown chat-menu-dropdown">
                                 <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" onclick="event.stopPropagation();">
                                     <i class="bi bi-three-dots-vertical"></i>
@@ -266,6 +266,17 @@
 
     .pagination .page-item.disabled .page-link {
         background-color: transparent;
+    }
+
+    /* Info icon styling */
+    .chat-info-icon {
+        cursor: help;
+        font-size: 1rem;
+        transition: color 0.2s;
+    }
+
+    .chat-info-icon:hover {
+        color: #212529 !important;
     }
 </style>
 

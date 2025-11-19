@@ -18079,9 +18079,10 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (re
   const page = parseInt(req.query.page) || 1;
   const limit = 24; // 24 chats per page (works well with col-6 and col-4)
   const skip = (page - 1) * limit;
-  const filter = req.query.filter || 'dateCreated'; // Default filter
+  const filter = req.query.filter || 'lastActivity'; // Default filter
 
   let query = {};
+  let sortField = { lastActivity: -1 }; // Default sort by most recent activity
 
   // Apply filters based on query parameter
   if (filter === 'myChats') {
@@ -18090,8 +18091,12 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (re
   } else if (filter === 'sharedChats') {
     // Only chats shared with the user (they didn't create)
     query = { users: userId, creator: { $ne: userId } };
+  } else if (filter === 'dateCreated') {
+    // Sort by date created instead of last activity
+    query = { users: userId };
+    sortField = { dateCreated: -1 };
   } else {
-    // Default: all chats user has access to
+    // Default: all chats user has access to, sorted by lastActivity
     query = { users: userId };
   }
 
@@ -18101,7 +18106,8 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (re
 
   // Find interviews with pagination
   const interviews = await Interview.find(query)
-    .sort({ dateCreated: -1 }) // Sort by most recently created
+    .populate('creator', 'firstName lastName')
+    .sort(sortField)
     .skip(skip)
     .limit(limit);
 
@@ -18849,6 +18855,7 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
         // Save to database after streaming is complete
         const completeResponse = layer1Response + ' ' + fullResponse;
         chat.chatHistory.push({ messageType: 'ai', message: completeResponse });
+        chat.lastActivity = new Date();
         interview.addAIResponseToLastQuestion(chat, completeResponse);
         await chat.save();
 

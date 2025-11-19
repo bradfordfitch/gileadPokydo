@@ -280,6 +280,9 @@ const interviewSchema = new Schema({
     // Date Created
     dateCreated: { type: Date, default: Date.now },
 
+    // Last Activity
+    lastActivity: { type: Date, default: Date.now },
+
     // Questions Asked
     questionsAsked: [questionSchema],
 
