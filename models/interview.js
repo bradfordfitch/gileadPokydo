@@ -345,6 +345,30 @@ const starterSpaces = new Schema({
     spaces: [spaceSchema]
 })
 
+// Chat History Snapshot Schema
+const chatHistorySnapshotSchema = new Schema({
+    chatHistory: [
+        {
+            messageType: { type: String, enum: ['user', 'ai'], required: true },
+            message: { type: String, required: true }
+        }
+    ],
+    snapshotDate: { type: Date, default: Date.now }
+})
+
+// Feedback Schema
+const feedbackSchema = new Schema({
+    interview: { type: Schema.Types.ObjectId, ref: 'Interview', required: true },
+    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    feedbackType: { type: String, enum: ['positive', 'negative'], required: true },
+    aiMessage: { type: String, required: true },
+    feedbackText: { type: String, default: '' },
+    allowFullChatAccess: { type: Boolean, default: false },
+    chatHistorySnapshot: { type: Schema.Types.ObjectId, ref: 'ChatHistorySnapshot' },
+    reviewed: { type: Boolean, default: false },
+    dateCreated: { type: Date, default: Date.now }
+})
+
 module.exports = {
     Interview: mongoose.model("Interview", interviewSchema),
     Question: mongoose.model("Question", questionSchema),
@@ -354,7 +378,9 @@ module.exports = {
     WorkStyle: mongoose.model("WorkStyle", workStyleSchema),
     WorkpointCoverageSet: mongoose.model("WorkpointCoverageSet", workpointCoverageSet),
     FocusMix: mongoose.model("FocusMix", focusMix),
-    StarterSpaces: mongoose.model("StarterSpaces", starterSpaces)
+    StarterSpaces: mongoose.model("StarterSpaces", starterSpaces),
+    ChatHistorySnapshot: mongoose.model("ChatHistorySnapshot", chatHistorySnapshotSchema),
+    Feedback: mongoose.model("Feedback", feedbackSchema)
 };
 
 // if (mongoose.models.Question) {

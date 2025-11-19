@@ -18074,6 +18074,153 @@ app.post('/admin/interview/dataPoints', isLoggedIn, deviceUtils.checkDevice, isA
   res.redirect(`/admin/interview/dataPoints?highlight=${newDataPoint._id}`);
 }));
 
+// Admin Feedback Routes
+app.get('/admin/interview/feedback', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { Feedback } = require('./models/interview');
+
+  const page = parseInt(req.query.page) || 1;
+  const limit = 24; // 24 feedback items per page
+  const skip = (page - 1) * limit;
+  const filter = req.query.filter || 'unreviewed'; // Default filter
+
+  let query = {};
+
+  // Apply filters
+  if (filter === 'reviewed') {
+    query = { reviewed: true };
+  } else if (filter === 'unreviewed') {
+    query = { reviewed: false };
+  }
+  // 'all' filter uses empty query
+
+  // Get total count for pagination
+  const totalFeedback = await Feedback.countDocuments(query);
+  const totalPages = Math.ceil(totalFeedback / limit);
+
+  // Find feedback with pagination and populate references
+  const feedbackList = await Feedback.find(query)
+    .populate('user', 'firstName lastName')
+    .populate('interview', '_id')
+    .sort({ reviewed: 1, dateCreated: -1 }) // Unreviewed first, then by date
+    .skip(skip)
+    .limit(limit);
+
+  // Get counts for filter display
+  const reviewedCount = await Feedback.countDocuments({ reviewed: true });
+  const unreviewedCount = await Feedback.countDocuments({ reviewed: false });
+
+  res.render('interview/feedback', {
+    feedbackList,
+    currentPage: page,
+    totalPages,
+    totalFeedback,
+    filter,
+    reviewedCount,
+    unreviewedCount
+  });
+}));
+
+// Toggle reviewed status
+app.post('/admin/interview/feedback/:feedbackId/toggle', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { Feedback } = require('./models/interview');
+  const feedback = await Feedback.findById(req.params.feedbackId);
+
+  if (!feedback) {
+    return res.status(404).json({ error: 'Feedback not found' });
+  }
+
+  feedback.reviewed = !feedback.reviewed;
+  await feedback.save();
+
+  res.json({ success: true, reviewed: feedback.reviewed });
+}));
+
+// Delete single feedback
+app.delete('/admin/interview/feedback/:feedbackId', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { Feedback, ChatHistorySnapshot } = require('./models/interview');
+  const feedback = await Feedback.findById(req.params.feedbackId);
+
+  if (!feedback) {
+    req.flash('error', 'Feedback not found');
+    return res.redirect('/admin/interview/feedback');
+  }
+
+  const snapshotId = feedback.chatHistorySnapshot;
+
+  // Delete the feedback
+  await Feedback.findByIdAndDelete(req.params.feedbackId);
+
+  // Only delete snapshot if no other feedback references it
+  if (snapshotId) {
+    const otherFeedbackWithSnapshot = await Feedback.findOne({
+      chatHistorySnapshot: snapshotId,
+      _id: { $ne: req.params.feedbackId }
+    });
+
+    if (!otherFeedbackWithSnapshot) {
+      await ChatHistorySnapshot.findByIdAndDelete(snapshotId);
+    }
+  }
+
+  req.flash('success', 'Feedback deleted successfully');
+  res.redirect('/admin/interview/feedback');
+}));
+
+// Delete all reviewed feedback
+app.delete('/admin/interview/feedback/bulk/reviewed', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { Feedback, ChatHistorySnapshot } = require('./models/interview');
+
+  // Find all reviewed feedback
+  const reviewedFeedback = await Feedback.find({ reviewed: true });
+
+  // Collect snapshot IDs from reviewed feedback
+  const reviewedSnapshotIds = reviewedFeedback
+    .filter(f => f.chatHistorySnapshot)
+    .map(f => f.chatHistorySnapshot.toString());
+
+  // Delete all reviewed feedback
+  const result = await Feedback.deleteMany({ reviewed: true });
+
+  // Only delete snapshots that are no longer referenced by any feedback
+  if (reviewedSnapshotIds.length > 0) {
+    // Find remaining feedback that references these snapshots
+    const remainingFeedback = await Feedback.find({
+      chatHistorySnapshot: { $in: reviewedSnapshotIds }
+    });
+
+    const stillReferencedIds = remainingFeedback.map(f => f.chatHistorySnapshot.toString());
+    const snapshotsToDelete = reviewedSnapshotIds.filter(id => !stillReferencedIds.includes(id));
+
+    if (snapshotsToDelete.length > 0) {
+      await ChatHistorySnapshot.deleteMany({ _id: { $in: snapshotsToDelete } });
+    }
+  }
+
+  req.flash('success', `Successfully deleted ${result.deletedCount} reviewed feedback item(s)`);
+  res.redirect('/admin/interview/feedback');
+}));
+
+// Get chat history for feedback (for modal)
+app.get('/admin/interview/feedback/:feedbackId/chatHistory', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { Feedback, ChatHistorySnapshot } = require('./models/interview');
+
+  const feedback = await Feedback.findById(req.params.feedbackId)
+    .populate('chatHistorySnapshot');
+
+  if (!feedback) {
+    return res.status(404).json({ error: 'Feedback not found' });
+  }
+
+  if (!feedback.allowFullChatAccess || !feedback.chatHistorySnapshot) {
+    return res.status(403).json({ error: 'Chat history not available' });
+  }
+
+  res.json({
+    chatHistory: feedback.chatHistorySnapshot.chatHistory,
+    snapshotDate: feedback.chatHistorySnapshot.snapshotDate
+  });
+}));
+
 app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
   const userId = req.user._id;
   const page = parseInt(req.query.page) || 1;
@@ -18116,6 +18263,8 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (re
 
   // Check if user has shared chats
   const sharedChatsCount = await Interview.countDocuments({ users: userId, creator: { $ne: userId } });
+
+  res.locals.error = 'Warning: Poky AI Chats are currently in beta and may make mistakes.';
 
   res.render("interview/chats", {
     interviews,
@@ -18894,6 +19043,74 @@ app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.ch
     await chat.save();
 
     res.json({ shortQuestionText: questionJustAnswered.shortQuestionText, shortWhyWeAsk: questionJustAnswered.shortWhyWeAsk, summary: summary, implications: implications, observations: observationsSummary });
+}));
+
+// Submit Feedback
+app.post("/poky/chats/:chatId/feedback", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+    const { feedbackType, aiMessage, feedbackText, allowFullChatAccess } = req.body;
+    const chatId = req.params.chatId;
+    const userId = req.user._id;
+
+    // Validate required fields
+    if (!feedbackType || !aiMessage) {
+        return res.status(400).json({ error: "Feedback type and AI message are required" });
+    }
+
+    if (!['positive', 'negative'].includes(feedbackType)) {
+        return res.status(400).json({ error: "Invalid feedback type" });
+    }
+
+    let chatHistorySnapshotId = null;
+
+    // If user allows full chat access, save or update chat history snapshot
+    if (allowFullChatAccess) {
+        const chat = await Interview.findById(chatId);
+        if (!chat) {
+            return res.status(404).json({ error: "Chat not found" });
+        }
+
+        const { Feedback, ChatHistorySnapshot } = require('./models/interview');
+
+        // Check if a snapshot already exists for this interview
+        const existingFeedback = await Feedback.findOne({
+            interview: chatId,
+            allowFullChatAccess: true,
+            chatHistorySnapshot: { $exists: true, $ne: null }
+        }).populate('chatHistorySnapshot');
+
+        if (existingFeedback && existingFeedback.chatHistorySnapshot) {
+            // Update existing snapshot with current chat history
+            existingFeedback.chatHistorySnapshot.chatHistory = chat.chatHistory;
+            existingFeedback.chatHistorySnapshot.snapshotDate = new Date();
+            await existingFeedback.chatHistorySnapshot.save();
+            chatHistorySnapshotId = existingFeedback.chatHistorySnapshot._id;
+            console.log(`Updated existing chat history snapshot for interview ${chatId}`);
+        } else {
+            // Create new snapshot
+            const snapshot = new ChatHistorySnapshot({
+                chatHistory: chat.chatHistory
+            });
+            await snapshot.save();
+            chatHistorySnapshotId = snapshot._id;
+            console.log(`Created new chat history snapshot for interview ${chatId}`);
+        }
+    }
+
+    // Create feedback
+    const { Feedback } = require('./models/interview');
+    const feedback = new Feedback({
+        interview: chatId,
+        user: userId,
+        feedbackType,
+        aiMessage,
+        feedbackText: feedbackText || '',
+        allowFullChatAccess: allowFullChatAccess || false,
+        chatHistorySnapshot: chatHistorySnapshotId
+    });
+
+    await feedback.save();
+
+    res.json({ success: true, message: "Thank you for your feedback!" });
 }));
 
 ///////////////////////////

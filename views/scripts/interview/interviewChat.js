@@ -50,17 +50,31 @@ try {
 function addAIMessageInstant(text) {
     const chatContainer = document.getElementById('chatMessagesContainer');
     const chatSpacer = document.getElementById('chatSpacer');
-    
+
+    // Remove latest-ai-message class from previous AI messages
+    const previousLatest = chatContainer.querySelector('.aiMessage.latest-ai-message');
+    if (previousLatest) {
+        previousLatest.classList.remove('latest-ai-message');
+    }
+
     const messageDiv = document.createElement('div');
-    messageDiv.className = 'aiMessage';
+    messageDiv.className = 'aiMessage latest-ai-message';
     messageDiv.innerHTML = `
         <div class="ai-content">
             <p>${text}</p>
+            <div class="feedback-buttons">
+                <i class="bi bi-hand-thumbs-up feedback-icon" data-feedback-type="positive" title="Good response"></i>
+                <i class="bi bi-hand-thumbs-down feedback-icon" data-feedback-type="negative" title="Bad response"></i>
+            </div>
         </div>
     `;
-    
+
     // Insert before the spacer
     chatContainer.insertBefore(messageDiv, chatSpacer);
+
+    // Add feedback button listeners
+    attachFeedbackListeners(messageDiv, text);
+
     scrollToBottom(false); // Instant scroll for history
 }
 
@@ -1551,6 +1565,9 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
             throw new Error(`HTTP error! status: ${response.status}`);
         }
 
+        // Clear acknowledgement text immediately
+        textElement.textContent = '';
+
         // Convert pulsing cursor back to typing cursor for streaming
         cursorElement.innerHTML = '<img src="/visualAssets/pokydoLogo.svg" alt="typing" class="typing-icon" style="width: 18px; height: 18px;">';
         cursorElement.style.display = 'inline';
@@ -1562,9 +1579,6 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
         // Get the response as a readable stream
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
-        
-        // Add initial space
-        typewriter.addContent(' ');
 
         // Process the stream in real-time
         while (true) {
@@ -1656,9 +1670,15 @@ function addUserMessage(text, userInitials = initials) {
 function addAIMessage(text, typingSpeed = 30, showPulsingAfter = false) {
     const chatContainer = document.getElementById('chatMessagesContainer');
     const chatSpacer = document.getElementById('chatSpacer');
-    
+
+    // Remove latest-ai-message class from previous AI messages
+    const previousLatest = chatContainer.querySelector('.aiMessage.latest-ai-message');
+    if (previousLatest) {
+        previousLatest.classList.remove('latest-ai-message');
+    }
+
     const messageDiv = document.createElement('div');
-    messageDiv.className = 'aiMessage';
+    messageDiv.className = 'aiMessage latest-ai-message';
     messageDiv.innerHTML = `
         <div class="ai-content">
             <p><span class="typewriter-text"></span><span class="typewriter-cursor">
@@ -1666,7 +1686,7 @@ function addAIMessage(text, typingSpeed = 30, showPulsingAfter = false) {
             </span></p>
         </div>
     `;
-    
+
     // Insert before the spacer
     chatContainer.insertBefore(messageDiv, chatSpacer);
     
@@ -1745,6 +1765,21 @@ function addAIMessage(text, typingSpeed = 30, showPulsingAfter = false) {
                 setTimeout(typeNextItem, typingSpeed);
             }
         } else {
+            // Typing complete - add feedback buttons
+            const aiContent = messageDiv.querySelector('.ai-content');
+            if (aiContent && !aiContent.querySelector('.feedback-buttons')) {
+                const feedbackDiv = document.createElement('div');
+                feedbackDiv.className = 'feedback-buttons';
+                feedbackDiv.innerHTML = `
+                    <i class="bi bi-hand-thumbs-up feedback-icon" data-feedback-type="positive" title="Good response"></i>
+                    <i class="bi bi-hand-thumbs-down feedback-icon" data-feedback-type="negative" title="Bad response"></i>
+                `;
+                aiContent.appendChild(feedbackDiv);
+
+                // Add feedback button listeners
+                attachFeedbackListeners(messageDiv, text);
+            }
+
             // UPDATED: Handle cursor based on showPulsingAfter parameter
             if (showPulsingAfter) {
                 // Replace typing cursor with pulsing cursor
@@ -2272,3 +2307,72 @@ function updateSidebar(shortQuestionText, whyWeAsk, summary, implications, obser
       icon.classList.toggle('rotated-90');
     }
   }
+
+// Feedback functionality
+function attachFeedbackListeners(messageDiv, messageText) {
+    const feedbackIcons = messageDiv.querySelectorAll('.feedback-icon');
+
+    feedbackIcons.forEach(icon => {
+        icon.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const feedbackType = this.getAttribute('data-feedback-type');
+
+            // Store feedback data in modal
+            document.getElementById('feedbackType').value = feedbackType;
+            document.getElementById('feedbackMessage').value = messageText;
+
+            // Reset form
+            document.getElementById('feedbackText').value = '';
+            document.getElementById('allowFullChatAccess').checked = false;
+
+            // Show modal
+            const feedbackModal = new bootstrap.Modal(document.getElementById('feedbackModal'));
+            feedbackModal.show();
+        });
+    });
+}
+
+// Submit feedback handler
+document.getElementById('submitFeedback').addEventListener('click', async function() {
+    const submitButton = this;
+
+    // Disable button to prevent double-clicks
+    submitButton.disabled = true;
+    const originalText = submitButton.textContent;
+    submitButton.textContent = 'Submitting...';
+
+    const feedbackType = document.getElementById('feedbackType').value;
+    const aiMessage = document.getElementById('feedbackMessage').value;
+    const feedbackText = document.getElementById('feedbackText').value;
+    const allowFullChatAccess = document.getElementById('allowFullChatAccess').checked;
+
+    // Close modal immediately
+    const feedbackModal = bootstrap.Modal.getInstance(document.getElementById('feedbackModal'));
+    feedbackModal.hide();
+
+    try {
+        const response = await axios.post(`/poky/chats/${chatId}/feedback`, {
+            feedbackType,
+            aiMessage,
+            feedbackText,
+            allowFullChatAccess
+        });
+
+        if (response.data.success) {
+            // Show success message using showAlert
+            if (typeof showAlert === 'function') {
+                showAlert(response.data.message || 'Thank you for your feedback!', 'success');
+            }
+        }
+    } catch (error) {
+        console.error('Error submitting feedback:', error);
+        // Show error message using showAlert
+        if (typeof showAlert === 'function') {
+            showAlert('Failed to submit feedback. Please try again.', 'danger');
+        }
+    } finally {
+        // Re-enable button and restore text
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+    }
+});

@@ -426,6 +426,43 @@ main.sidebar-hidden {
     margin-bottom: 0;
 }
 
+/* Feedback buttons */
+.feedback-buttons {
+    display: none;
+    margin-top: 8px;
+    gap: 12px;
+}
+
+.aiMessage:hover .feedback-buttons {
+    display: flex;
+}
+
+/* Show feedback buttons on the last AI message */
+.aiMessage.latest-ai-message .feedback-buttons {
+    display: flex !important;
+}
+
+.feedback-icon {
+    cursor: pointer;
+    font-size: 16px;
+    color: #888;
+    transition: all 0.2s ease;
+    padding: 4px;
+}
+
+.feedback-icon:hover {
+    color: #333;
+    transform: scale(1.1);
+}
+
+.feedback-icon[data-feedback-type="positive"]:hover {
+    color: #28a745;
+}
+
+.feedback-icon[data-feedback-type="negative"]:hover {
+    color: #dc3545;
+}
+
 .userMessage {
     display: flex;
     margin: 16px 0;

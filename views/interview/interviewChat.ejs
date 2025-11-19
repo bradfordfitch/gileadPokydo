@@ -87,6 +87,41 @@
   </div>
 </div>
 
+<!-- Feedback Modal -->
+<div class="modal fade" id="feedbackModal" tabindex="-1" aria-labelledby="feedbackModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="feedbackModalLabel">Provide Feedback</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="feedbackForm">
+          <input type="hidden" id="feedbackType" name="feedbackType">
+          <input type="hidden" id="feedbackMessage" name="aiMessage">
+
+          <div class="mb-3">
+            <label for="feedbackText" class="form-label">Tell us more (optional)</label>
+            <textarea class="form-control" id="feedbackText" name="feedbackText" rows="3" placeholder="What did you like or dislike about this response?"></textarea>
+          </div>
+
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="allowFullChatAccess" name="allowFullChatAccess">
+            <label class="form-check-label" for="allowFullChatAccess">
+              Allow Pokydo to view full chat history for context
+            </label>
+            <div class="form-text">This helps us better understand and improve the experience</div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="submitFeedback">Submit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div
   id="data"
   style="display: none;"
@@ -101,3 +136,4 @@
 <link rel="stylesheet" href="/css/interview.css" />
 
 <script src="/scripts/interview/interviewChat.js"></script>
+<script src="/js/showAlert.js"></script>
