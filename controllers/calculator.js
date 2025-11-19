@@ -396,19 +396,29 @@ const getAllocationUnitValue = (allocation, allocationUnitValues, scenario) => {
 
 const calcCollabSpace = (space, individualSeats, targetCollaborationRatio, percentEnclosedCollaboration, collaborationAllocation, scenario, allocationUnitValues) => {
     if (collaborationAllocation === "Target Collaboration Ratio") {
-        const composition  = space.composition > 0 ? space.composition : 0;
+        // Defensive: composition should be at least 1 if the space is onByDefault
+        const composition = space.composition > 0 ? space.composition : 1;
+
+        // Defensive: ensure space.seats is a valid number
+        const seats = space.seats && space.seats > 0 ? space.seats : 1;
+
         const percentOpenCollaboration = (1 - percentEnclosedCollaboration / 100);
+
+        let calculatedQty;
         if (space.openEnclosed === "Enclosed") {
-            return Math.max(1,Math.round(individualSeats * targetCollaborationRatio * (percentEnclosedCollaboration/100) * (composition / 100) / space.seats))
+            calculatedQty = Math.round(individualSeats * targetCollaborationRatio * (percentEnclosedCollaboration/100) * (composition / 100) / seats);
         } else {
-            return Math.max(1,Math.round(individualSeats * targetCollaborationRatio * percentOpenCollaboration * (composition / 100) / space.seats))
+            calculatedQty = Math.round(individualSeats * targetCollaborationRatio * percentOpenCollaboration * (composition / 100) / seats);
         }
+
+        // Ensure we never return NaN or 0 for spaces that are onByDefault
+        return isNaN(calculatedQty) || calculatedQty < 1 ? 1 : calculatedQty;
     } else {
         const allocation = currentAllocation(space); // Determine which allocation to use
-        const allocationUnitValue = getAllocationUnitValue(allocation, allocationUnitValues, scenario); 
+        const allocationUnitValue = getAllocationUnitValue(allocation, allocationUnitValues, scenario);
         space.qty.initialQty = calcRounding(allocation.multiplier * allocationUnitValue, allocation.round);
         let initialQty = calcRounding(allocation.multiplier * allocationUnitValue, allocation.round);
-        if (initialQty === 0) {
+        if (initialQty === 0 || isNaN(initialQty)) {
             initialQty = 1;
         }
         return initialQty;
