@@ -544,17 +544,20 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
         // Use targetDataPoints if provided, otherwise get all question data points
         let requiredDataPoints, optionalDataPoints;
         if (targetDataPoints) {
-            // For layered extraction - determine if this is Layer 1 or Layer 2+
-            // We can pass this info or check if we have previous layer results
-            if (layerContext && layerContext.includes('CONTEXT FROM PREVIOUS EXTRACTION LAYERS')) {
-                // This is Layer 2+ - treat as optional
-                requiredDataPoints = [];
-                optionalDataPoints = targetDataPoints;
-            } else {
-                // This is Layer 1 - treat as required
-                requiredDataPoints = targetDataPoints;
-                optionalDataPoints = [];
-            }
+            // For layered extraction - need to check which are required
+            // Get the isRequired status from the question's dataPoints
+            const questionDataPointMap = new Map();
+            currentQuestion.dataPoints.forEach(dp => {
+                questionDataPointMap.set(dp.dataPointName, dp.isRequired);
+            });
+
+            // Split based on isRequired status
+            requiredDataPoints = targetDataPoints.filter(dp =>
+                questionDataPointMap.get(dp.name) === true
+            );
+            optionalDataPoints = targetDataPoints.filter(dp =>
+                questionDataPointMap.get(dp.name) !== true
+            );
         } else {
             // Standard extraction - use normal required/optional split
             const result = retrieveQuestionDataPoints(currentQuestion, chat);
@@ -817,10 +820,24 @@ Focus on extracting the data points for this specific branch: ${branch.descripti
         }
 
         console.log("Layered extraction complete");
+
+        // Collect all data point names that were targeted across executed branches
+        const targetedDataPointNames = [];
+        for (let layerNum = 1; layerNum <= maxLayerNumber; layerNum++) {
+            const layerBranches = layerGroups[layerNum] || [];
+            for (const branch of layerBranches) {
+                if (shouldExecuteBranch(branch, allResults.layerResults)) {
+                    const branchDataPointNames = branch.dataPoints.map(dp => dp.dataPointName);
+                    targetedDataPointNames.push(...branchDataPointNames);
+                }
+            }
+        }
+
         return {
             dataPoints: allResults.dataPoints,
             observations: allResults.observations,
-            isLayered: true
+            isLayered: true,
+            targetedDataPointNames: [...new Set(targetedDataPointNames)] // Remove duplicates
         };
 
     } catch (error) {
@@ -2153,14 +2170,52 @@ function compareValues(value, conditionValue, dataType, operation) {
 
 async function processExtraction(extraction, chatId) {
     const chat = await Interview.findById(chatId);
-    
+
     if (!chat) {
         return res.status(404).send('Chat not found');
     }
 
     const currentQuestion = chat.currentQuestion;
-    const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
-    const questionDataPoints = [...requiredDataPoints, ...optionalDataPoints];
+    let questionDataPoints;
+    let requiredDataPoints, optionalDataPoints;
+
+    // For layered extraction, only validate against targeted data points
+    if (extraction.isLayered && extraction.targetedDataPointNames) {
+        console.log("Layered extraction detected - filtering to targeted data points:", extraction.targetedDataPointNames);
+
+        // Get all data points from the interview
+        const allInterviewDataPoints = chat.dataPoints || [];
+
+        // Filter to only the data points that were targeted in executed branches
+        const targetedDataPoints = allInterviewDataPoints.filter(dp =>
+            extraction.targetedDataPointNames.includes(dp.name)
+        );
+
+        // Get the question's data point metadata to determine which are required
+        const questionDataPointMap = new Map();
+        currentQuestion.dataPoints.forEach(dp => {
+            questionDataPointMap.set(dp.dataPointName, dp.isRequired);
+        });
+
+        // Split targeted data points into required/optional based on question metadata
+        requiredDataPoints = targetedDataPoints.filter(dp =>
+            questionDataPointMap.get(dp.name) === true
+        );
+        optionalDataPoints = targetedDataPoints.filter(dp =>
+            questionDataPointMap.get(dp.name) !== true
+        );
+
+        questionDataPoints = [...requiredDataPoints, ...optionalDataPoints];
+
+        console.log(`Validating against ${questionDataPoints.length} targeted data points (${requiredDataPoints.length} required, ${optionalDataPoints.length} optional)`);
+    } else {
+        // Standard extraction - use all question data points
+        const result = retrieveQuestionDataPoints(currentQuestion, chat);
+        requiredDataPoints = result.requiredDataPoints;
+        optionalDataPoints = result.optionalDataPoints;
+        questionDataPoints = [...requiredDataPoints, ...optionalDataPoints];
+    }
+
     const { dataPoints, observations } = extraction;
 
     // Process Data Points

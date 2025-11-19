@@ -41,7 +41,7 @@ ${specialtyPrompt}
 
 RECENT OBSERVATIONS MADE IN CONVERSATION (If helpful):
 ${observations}
-
+${layerGuidance}
 ## CRITICAL FORMATTING RULES:
 
 **OBJECT DATA TYPES:** When a data point has dataType "object" (like industryArchetypeConfidence), the value MUST be a properly formatted JSON object with key-value pairs, NOT an array, NOT strings, NOT alternating values.
@@ -153,42 +153,19 @@ Return ONLY a JSON object with this exact structure:
 }
 ```
 
+## ⚠️ IMPORTANT REMINDER BEFORE REVIEWING EXAMPLES
+
+The examples below illustrate FORMATTING RULES for different data types. The data point names in the examples (like "industryArchetypeConfidence", "departments", "flowType", etc.) are for demonstration purposes only.
+
+**YOU MUST ONLY EXTRACT data points that are listed in the "REQUIRED DATA POINTS" and "OPTIONAL DATA POINTS" sections at the top of this prompt.**
+
+Do not extract a data point just because it appears in an example below. Always refer back to the data points listed at the start of this prompt.
+
 ## EXAMPLES:
 
-### Example 1: Object Data Type (Industry Archetype)
-User: "We're a software company that builds project management tools for enterprises..."
-
-**CORRECT Response:**
-```json
-{
-  "dataPoints": [
-    {
-      "key": "industryArchetypeConfidence",
-      "value": {
-        "Technology & Software": 1.0,
-        "Legal": 0.0,
-        "Management Consulting": 0.2,
-        "Financial Services": 0.0,
-        "Accounting & Tax Services": 0.0,
-        "Healthcare & Life Sciences": 0.0,
-        "Creative & Media": 0.2,
-        "Manufacturing & Engineering": 0.0,
-        "Consumer Products": 0.0,
-        "Government / Public Sector": 0.0,
-        "Energy / Utilities": 0.0,
-        "General Corporate": 0.1
-      },
-      "confidence": 1.0
-    }
-  ],
-  "observations": [
-    "Software company in project management space",
-    "B2B focus with enterprise clients"
-  ]
-}
 ```
 
-### Example 2: Text Data Type with JSON String (Departments)
+### Example 1: Text Data Type with JSON String (Departments)
 User: "We have 35 software engineers and 25 sales people. Engineering is growing 20% this year."
 
 **CORRECT Response:**
@@ -213,7 +190,7 @@ User: "We have 35 software engineers and 25 sales people. Engineering is growing
 }
 ```
 
-### Example 3: Clear Headcount Response
+### Example 2: Clear Headcount Response
 User: "We have about 150 people that we're planning for. It's hard to say though because things are kinda crazy with AI right now being a tech company."
 
 ```json
@@ -257,7 +234,7 @@ User: "We have about 150 people that we're planning for. It's hard to say though
 }
 ```
 
-### Example 4: Date Data Type (Explicit Date)
+### Example 3: Date Data Type (Explicit Date)
 User: "We're planning to move in around March 2025, probably mid-March."
 
 ```json
@@ -275,7 +252,7 @@ User: "We're planning to move in around March 2025, probably mid-March."
 }
 ```
 
-### Example 5: Date Data Type (Relative Date - requires TODAY'S DATE context)
+### Example 4: Date Data Type (Relative Date - requires TODAY'S DATE context)
 User: "We're looking at January next year for the move."
 (Assume TODAY'S DATE is 2025-11-12)
 

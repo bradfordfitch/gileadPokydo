@@ -62,6 +62,14 @@ Based on the data type "${dataType}", you must format the value correctly:
 - Also accepted: "MM/DD/YYYY", "Month DD, YYYY"
 - NOT relative dates like "next month" or "in 6 months"
 
+## ⚠️ IMPORTANT REMINDER BEFORE REVIEWING EXAMPLES
+
+The examples below illustrate FORMATTING RULES for different data types. The data point names in the examples (like "industryArchetypeConfidence", "departments", "flowType", etc.) are for demonstration purposes only.
+
+**YOU MUST ONLY RETRY THE SPECIFIC DATA POINT mentioned above: "${dataPointName}"**
+
+Do not extract a different data point just because it appears in an example below. Focus exclusively on correctly formatting the single data point: "${dataPointName}"
+
 ## EXAMPLES OF CORRECT RETRY RESPONSES:
 
 **Object Data Type Retry:**
