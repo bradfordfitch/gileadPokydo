@@ -9,7 +9,6 @@ Question Asked: "${questionText}"
 ${pastResponses}
 
 User's Current Response: "${userResponse}"
-${relatedQuestionsContext}
 
 REQUIRED DATA POINTS (NOT YET ANSWERED):
 ${requiredDataPoints_Unanswered}

@@ -182,7 +182,6 @@ const questionSchema = new Schema({
         ref: 'Question',
         default: null
     },
-    relatedQuestions: [{ type: String }],
     phase: { type: Number, default: 1 },
     dataPoints: [
         {

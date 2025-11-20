@@ -17673,6 +17673,8 @@ app.get('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
   });
 }));
 
+
+
 // POST route for creating new question
 app.post('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   let displayOrder = parseInt(req.body.displayOrder) || 0;
@@ -17796,7 +17798,6 @@ app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
       whyWeAsk: req.body.whyWeAsk || '',
       shortWhyWeAsk: req.body.shortWhyWeAsk || '',
       helpIfUserIsStuck: req.body.helpIfUserIsStuck || '',
-      relatedQuestions: req.body.relatedQuestions || [],
       hasRag: req.body.hasRag === 'true',
       hasSpecialInput: req.body.hasSpecialInput === 'true',
       hasPostCalculation: req.body.hasPostCalculation === 'true',

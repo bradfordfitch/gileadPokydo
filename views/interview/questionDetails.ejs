@@ -62,24 +62,6 @@
             </div>
         </div>
 
-        <!-- Related Questions -->
-        <div class="row">
-            <div class="col-12 mb-3">
-                <label for="relatedQuestions" class="form-label">Related Questions</label>
-                <select class="form-select" id="relatedQuestions" name="relatedQuestions" multiple>
-                    <% allQuestions.forEach(function(q) { %>
-                        <% if (q._id.toString() !== question._id.toString()) { %>
-                            <option value="<%= q._id %>" 
-                                <%= question.relatedQuestions && question.relatedQuestions.includes(q._id.toString()) ? 'selected' : '' %>>
-                                <%= q.shortQuestionText ? q.shortQuestionText.substring(0, 100) : q.questionText.substring(0, 100) %><%= (q.shortQuestionText && q.shortQuestionText.length > 100) || (!q.shortQuestionText && q.questionText.length > 100) ? '...' : '' %>
-                            </option>
-                        <% } %>
-                    <% }); %>
-                </select>
-                <small class="text-muted">Hold Ctrl (Windows) or Command (Mac) to select multiple related questions.</small>
-            </div>
-        </div>
-
         <!-- Specialty Prompt -->
         <div class="row">
             <div class="col-12 mb-3">
