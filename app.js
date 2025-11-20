@@ -18503,162 +18503,99 @@ app.put("/poky/chats/:chatId/jumpToQuestion", isLoggedIn, deviceUtils.checkDevic
     return res.status(404).send('Question not found');
   }
 
-  const oldCurrentQuestion = chat.currentQuestion;
-  const newCurrentQuestionDisplayOrder = question.displayOrder;
-  
-  console.log(`Jumping from question displayOrder ${oldCurrentQuestion?.displayOrder || 'none'} to ${newCurrentQuestionDisplayOrder}`);
+  const targetDisplayOrder = question.displayOrder;
 
-  if (oldCurrentQuestion) {
-    const oldCurrentQuestionDisplayOrder = oldCurrentQuestion.displayOrder;
+  console.log(`Jumping to question displayOrder ${targetDisplayOrder}: "${question.questionText}"`);
 
-    if (newCurrentQuestionDisplayOrder < oldCurrentQuestionDisplayOrder) {
-      // JUMPING BACKWARDS - Undo progress and restore chat history
-      console.log("Jumping backwards - undoing progress");
-      
-      const messagesToRemove = [];
-      const questionsToMoveBack = [];
+  // Get all questions from the database to rebuild state
+  const allQuestions = await Question.find({}).sort({ displayOrder: 1 });
 
-      // Find all questions to undo (those with display order >= new target)
-      for (let i = chat.questionsAsked.length - 1; i >= 0; i--) {
-        const q = chat.questionsAsked[i];
-        if (q.displayOrder >= newCurrentQuestionDisplayOrder) {
-          // Collect messages to remove from chat history
-          q.responses.forEach(response => {
-            messagesToRemove.push(response.message);
-          });
+  // Reset interview state completely
+  // 1. Clear all question arrays
+  chat.questionsAsked = [];
+  chat.potentialQuestions = [];
+  chat.currentQuestion = null;
 
-          // Reset question state
-          q.responses = [];
-          q.lastUserResponse = undefined;
-          q.hasMultipleUserResponses = false;
-          q.status = 'inQueue';
+  // 2. Clear all data points (we'll only keep ones before the target question)
+  const dataPointsToKeep = [];
 
-          // Clear associated data points
-          const requiredDataPoints = q.dataPoints.filter(dp => dp.isRequired).map(dp => dp.dataPointName);
-          chat.dataPoints.forEach(dp => {
-            if (requiredDataPoints.includes(dp.name)) {
-              dp.value = undefined;
-              dp.confidence = 0;
-              dp.isAnswered = false;
-            }
-          });
+  // 3. Rebuild questionsAsked with all questions BEFORE the target
+  for (const q of allQuestions) {
+    if (q.displayOrder < targetDisplayOrder) {
+      // Mark as answered (skipped) since we're jumping past them
+      q.status = 'answered';
+      q.responses = [];
+      q.lastUserResponse = undefined;
+      q.hasMultipleUserResponses = false;
+      chat.questionsAsked.push(q);
 
-          questionsToMoveBack.push(q);
-          chat.questionsAsked.splice(i, 1);
+      // Keep data points that were marked as required for skipped questions
+      // (This maintains some context, but you can remove this if you want clean slate)
+      const requiredDataPoints = q.dataPoints.filter(dp => dp.isRequired).map(dp => dp.dataPointName);
+      requiredDataPoints.forEach(dpName => {
+        const existingDp = chat.dataPoints.find(dp => dp.name === dpName);
+        if (existingDp && existingDp.isAnswered) {
+          dataPointsToKeep.push(dpName);
         }
-      }
+      });
+    } else if (q.displayOrder > targetDisplayOrder) {
+      // Questions after the target go to potentialQuestions
+      // But ONLY if they satisfy display logic based on current data points
+      q.status = 'inQueue';
+      q.responses = [];
+      q.lastUserResponse = undefined;
+      q.hasMultipleUserResponses = false;
 
-      // Move questions back to potentialQuestions
-      if (questionsToMoveBack.length > 0) {
-        // Sort by displayOrder to maintain proper order
-        questionsToMoveBack.sort((a, b) => a.displayOrder - b.displayOrder);
-        chat.potentialQuestions = questionsToMoveBack.concat(chat.potentialQuestions);
-      }
-
-      // Clean up chat history by removing messages
-      if (messagesToRemove.length > 0) {
-        chat.chatHistory = chat.chatHistory.filter(msg => {
-          return !messagesToRemove.includes(msg.message);
-        });
-      }
-
-      // Also need to handle the old current question
-      if (oldCurrentQuestionDisplayOrder >= newCurrentQuestionDisplayOrder) {
-        // Remove current question from chat history and add back to potentialQuestions
-        chat.chatHistory = chat.chatHistory.filter(msg => {
-          return msg.message !== oldCurrentQuestion.questionText;
-        });
-        
-        // Reset current question and add to potentialQuestions if not already there
-        const currentQuestionExists = chat.potentialQuestions.some(q => q.displayOrder === oldCurrentQuestionDisplayOrder);
-        if (!currentQuestionExists) {
-          oldCurrentQuestion.responses = [];
-          oldCurrentQuestion.lastUserResponse = undefined;
-          oldCurrentQuestion.hasMultipleUserResponses = false;
-          oldCurrentQuestion.status = 'inQueue';
-          chat.potentialQuestions.push(oldCurrentQuestion);
-        }
-      }
-
-    } else if (newCurrentQuestionDisplayOrder > oldCurrentQuestionDisplayOrder) {
-      // JUMPING FORWARD - Skip questions but don't add them to chat history
-      console.log("Jumping forward - skipping questions");
-      
-      // Add current question to questionsAsked (mark as answered but no chat history)
-      const currentQuestionInAsked = chat.questionsAsked.some(q => q.displayOrder === oldCurrentQuestionDisplayOrder);
-      if (!currentQuestionInAsked) {
-        oldCurrentQuestion.status = 'answered';
-        chat.questionsAsked.push(oldCurrentQuestion);
-      }
-      
-      const questionsToSkip = [];
-      
-      // Find questions between old and new position and mark as skipped
-      for (let i = chat.potentialQuestions.length - 1; i >= 0; i--) {
-        const q = chat.potentialQuestions[i];
-        if (q.displayOrder > oldCurrentQuestionDisplayOrder && q.displayOrder < newCurrentQuestionDisplayOrder) {
-          q.status = 'answered'; // Mark as answered/skipped
-          questionsToSkip.push(q);
-          chat.potentialQuestions.splice(i, 1);
-        }
-      }
-      
-      // Add skipped questions to questionsAsked (but they won't have chat history)
-      if (questionsToSkip.length > 0) {
-        chat.questionsAsked.push(...questionsToSkip);
-      }
+      // We'll evaluate display logic after setting the current question
+      chat.potentialQuestions.push(q);
     }
-  } else {
-    // No previous current question - this is a fresh start
-    console.log("No previous current question - fresh start");
-    
-    if (newCurrentQuestionDisplayOrder > 1) {
-      // We're jumping forward from the beginning - mark earlier questions as skipped
-      const questionsToSkip = [];
-      
-      for (let i = chat.potentialQuestions.length - 1; i >= 0; i--) {
-        const q = chat.potentialQuestions[i];
-        if (q.displayOrder < newCurrentQuestionDisplayOrder) {
-          q.status = 'answered'; // Mark as skipped
-          questionsToSkip.push(q);
-          chat.potentialQuestions.splice(i, 1);
-        }
-      }
-      
-      if (questionsToSkip.length > 0) {
-        chat.questionsAsked.push(...questionsToSkip);
-      }
-      
-      // Clear any existing chat history since we're jumping past the intro
-      chat.chatHistory = [];
-    }
+    // Skip q.displayOrder === targetDisplayOrder (will be set as currentQuestion)
   }
 
-  // Remove the target question from potentialQuestions if it exists there
-  chat.potentialQuestions = chat.potentialQuestions.filter(q => 
-    q.displayOrder !== newCurrentQuestionDisplayOrder
-  );
+  // 4. Clean data points - only keep ones we determined should stay
+  chat.dataPoints.forEach(dp => {
+    if (!dataPointsToKeep.includes(dp.name)) {
+      dp.value = undefined;
+      dp.confidence = 0;
+      dp.isAnswered = false;
+    }
+  });
 
-  // Remove the target question from questionsAsked if it exists there
-  chat.questionsAsked = chat.questionsAsked.filter(q => 
-    q.displayOrder !== newCurrentQuestionDisplayOrder
-  );
-
-  // Sort arrays to maintain proper order
-  chat.questionsAsked.sort((a, b) => a.displayOrder - b.displayOrder);
-  chat.potentialQuestions.sort((a, b) => a.displayOrder - b.displayOrder);
-
-  // Set the new current question
+  // 5. Set the target question as current
   chat.currentQuestion = question;
 
-  // Add ONLY the new current question to chat history
+  // 6. Filter potentialQuestions based on display logic
+  // Remove questions that don't satisfy display logic given current data points
+  const { evaluateDisplayLogic } = require('./controllers/interview');
+  chat.potentialQuestions = chat.potentialQuestions.filter(q => {
+    const isEligible = evaluateDisplayLogic(q.displayLogic, chat.dataPoints);
+    console.log(`Question ${q.displayOrder} "${q.questionText.substring(0, 50)}..." is ${isEligible ? 'eligible' : 'not eligible'}`);
+    return isEligible;
+  });
+
+  // 7. Rebuild chat history from scratch
+  chat.chatHistory = [];
+
+  // Add all questionsAsked to chat history (as skipped - no responses)
+  // We'll just show the AI question, not user responses since they were skipped
+  chat.questionsAsked.forEach(q => {
+    chat.chatHistory.push({
+      messageType: 'ai',
+      message: `[Skipped] ${q.questionText}`
+    });
+  });
+
+  // Add the current question to chat history
   chat.chatHistory.push({
     messageType: 'ai',
     message: question.questionText
   });
 
-  console.log(`Jump complete. questionsAsked: ${chat.questionsAsked.length}, potentialQuestions: ${chat.potentialQuestions.length}`);
-  console.log(`Chat history has ${chat.chatHistory.length} messages`);
+  console.log(`Jump complete:`);
+  console.log(`  - questionsAsked: ${chat.questionsAsked.length} (skipped questions before target)`);
+  console.log(`  - currentQuestion: displayOrder ${chat.currentQuestion.displayOrder}`);
+  console.log(`  - potentialQuestions: ${chat.potentialQuestions.length} (eligible questions after target)`);
+  console.log(`  - chatHistory: ${chat.chatHistory.length} messages`);
 
   await chat.save();
 

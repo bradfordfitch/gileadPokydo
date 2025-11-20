@@ -5100,5 +5100,7 @@ module.exports = {
     deleteAllInterviews,
     determineNextQuestion,
     extractLayered,
-    generateProgram
+    generateProgram,
+    evaluateDisplayLogic,
+    evaluateDisplayLogicGroup
 };

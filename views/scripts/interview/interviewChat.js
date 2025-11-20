@@ -183,6 +183,35 @@ function hideSpecialInputContainer() {
     }, 10);
 
     isSpecialInputActive = false;
+
+    // Show regular submit button and upload icon again
+    document.getElementById('submitButton').style.display = 'block';
+    document.getElementById('uploadFileButton').style.display = 'block';
+}
+
+// Update the floating special input submit button text based on selections
+function updateSpecialInputSubmitButton() {
+    const submitBtn = document.getElementById('specialInputSubmitButton');
+    if (!submitBtn) return;
+
+    const specialInputData = collectSpecialInputData();
+    const count = specialInputData?.selectedSpaces.length || 0;
+
+    const textSpan = submitBtn.querySelector('#submitButtonText');
+
+    if (count === 0) {
+        textSpan.textContent = 'Continue without adding spaces';
+        submitBtn.classList.remove('btn-success');
+        submitBtn.classList.add('btn-primary');
+    } else if (count === 1) {
+        textSpan.textContent = 'Add 1 Space';
+        submitBtn.classList.remove('btn-primary');
+        submitBtn.classList.add('btn-success');
+    } else {
+        textSpan.textContent = `Add ${count} Spaces`;
+        submitBtn.classList.remove('btn-primary');
+        submitBtn.classList.add('btn-success');
+    }
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -592,6 +621,9 @@ function populateSpecialInput(specialInputType, specialInputData) {
                         if (addAllButton) {
                             updateAddAllButton(addAllButton);
                         }
+
+                        // Update the floating submit button text
+                        updateSpecialInputSubmitButton();
                     });
                 });
 
@@ -636,6 +668,9 @@ function populateSpecialInput(specialInputType, specialInputData) {
 
                     // Update the button after the action
                     updateAddAllButton(this);
+
+                    // Update the floating submit button text
+                    updateSpecialInputSubmitButton();
                 });
 
                 addAllContainer.appendChild(addAllButton);
@@ -650,8 +685,32 @@ function populateSpecialInput(specialInputType, specialInputData) {
                 // Initial update of the button state
                 updateAddAllButton(addAllButton);
             }
+
+            // Add floating submit button at the bottom of special input
+            const submitContainer = document.createElement('div');
+            submitContainer.id = 'specialInputSubmitContainer';
+            submitContainer.className = 'col-12';
+            submitContainer.style.cssText = 'position: sticky; bottom: 0; background: linear-gradient(to top, white 90%, transparent); padding: 8px 0 4px 0; z-index: 10;';
+
+            const floatingSubmitButton = document.createElement('button');
+            floatingSubmitButton.id = 'specialInputSubmitButton';
+            floatingSubmitButton.className = 'btn btn-primary w-100';
+            floatingSubmitButton.style.cssText = 'box-shadow: 0 2px 8px rgba(0,0,0,0.15); font-weight: 500; padding: 8px 12px; font-size: 14px;';
+            floatingSubmitButton.innerHTML = '<span id="submitButtonText">Continue without adding spaces</span>';
+            floatingSubmitButton.addEventListener('click', () => {
+                // Trigger the regular submit button click
+                document.getElementById('submitButton').click();
+            });
+
+            submitContainer.appendChild(floatingSubmitButton);
+            specialInputContainer.appendChild(submitContainer);
+
+            // Hide regular submit button and upload icon to avoid confusion
+            document.getElementById('submitButton').style.display = 'none';
+            document.getElementById('uploadFileButton').style.display = 'none';
+
             break;
-        default: 
+        default:
             console.log("Unknown special input type: ", specialInputType);
             break;
     }
