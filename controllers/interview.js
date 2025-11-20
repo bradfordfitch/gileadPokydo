@@ -2664,7 +2664,9 @@ async function summarizeLastQuestion(currentQuestion, chat, observations) {
             actualDataPoints.push({
                 key: found.name,
                 value: found.value,
-                description: found.description || ''
+                description: found.description || '',
+                confidence: found.confidence,
+                mustBeTrueToContinue: found.mustBeTrueToContinue
             });
         }
     })
@@ -2686,12 +2688,12 @@ async function summarizeLastQuestion(currentQuestion, chat, observations) {
                         description: "15-25 word factual summary of what the user said across all responses"
                     },
                     implications: {
-                        type: "string", 
-                        description: "15-25 word summary of how responses impact the space program"
+                        type: "string",
+                        description: "30-50 word summary of how responses impact the space program, considering confidence levels and critical flags"
                     },
                     observations: {
-                        type: "string", 
-                        description: "15-25 word summary of user observations for this question"
+                        type: "string",
+                        description: "30-50 word summary of user observations for this question"
                     }
                 },
                 required: ["summary", "implications", "observations"],
@@ -2703,7 +2705,14 @@ async function summarizeLastQuestion(currentQuestion, chat, observations) {
     let dataPointsSection = "No data extracted";
     if (actualDataPoints && actualDataPoints.length > 0) {
         dataPointsSection = actualDataPoints
-            .map(dp => `- ${dp.key}: ${dp.value}, description: ${dp.description || ''}`)
+            .map(dp => {
+                let flags = [];
+                if (dp.confidence) flags.push(`confidence: ${Math.round(dp.confidence * 100)}%`);
+                if (dp.mustBeTrueToContinue) flags.push('critical');
+
+                const flagsStr = flags.length > 0 ? ` [${flags.join(', ')}]` : '';
+                return `- ${dp.key}: ${dp.value}${flagsStr}\n  Description: ${dp.description || ''}`;
+            })
             .join('\n');
     }
 
@@ -3632,8 +3641,90 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             }
 
             chat.industry = industryObject;
-            
+
             return industryObject;
+
+        case 'generateChatTitleDescription':
+            console.log("Generating chat title and description from conversation context...");
+
+            try {
+                // Extract only the industry archetype data point (the only real one we have)
+                const industryArchetypeDP = chat.dataPoints.find(dp => dp.name === 'industryArchetype');
+                const industryContext = industryArchetypeDP?.value
+                    ? `INDUSTRY IDENTIFIED: ${industryArchetypeDP.value}`
+                    : '';
+
+                // Get user messages from chat history - this is where all the real info is
+                const userMessages = chat.chatHistory
+                    .filter(msg => msg.messageType === 'user')
+                    .map(msg => msg.message)
+                    .join('\n\n');
+
+                // Build prompt - AI extracts everything from the actual conversation
+                const prompt = prompts['interview-generateChatTitle']
+                    .replace('${industryContext}', industryContext)
+                    .replace('${chatHistory}', userMessages);
+
+                // Define response schema
+                const responseFormat = {
+                    type: "json_schema",
+                    json_schema: {
+                        name: "chat_title_generation",
+                        strict: true,
+                        schema: {
+                            type: "object",
+                            properties: {
+                                title: {
+                                    type: "string",
+                                    description: "Concise, memorable title for the chat (2-4 words, max 60 characters)"
+                                },
+                                description: {
+                                    type: "string",
+                                    description: "Brief summary of what this chat is about (1-2 sentences, max 150 characters)"
+                                }
+                            },
+                            required: ["title", "description"],
+                            additionalProperties: false
+                        }
+                    }
+                };
+
+                // Make AI call using nano model for simple summarization
+                const response = await openAIController.makeCompletion(
+                    [{role: "user", content: prompt}],
+                    responseFormat,
+                    "gpt-5-nano-2025-08-07"
+                );
+
+                const result = JSON.parse(response);
+
+                // Update interview with generated title and description
+                chat.name = result.title;
+                chat.description = result.description;
+                chat.markModified('name');
+                chat.markModified('description');
+
+                console.log(`Generated title: "${result.title}"`);
+                console.log(`Generated description: "${result.description}"`);
+
+                return result;
+
+            } catch (error) {
+                console.error("Error generating chat title:", error);
+                // Fallback to default values
+                const date = new Date(chat.dateCreated);
+                chat.name = `Workplace Interview (${date.toLocaleDateString('en-US', {
+                    month: '2-digit',
+                    day: '2-digit',
+                    year: '2-digit'
+                })})`;
+                chat.description = "Workplace planning conversation";
+                chat.markModified('name');
+                chat.markModified('description');
+
+                return { title: chat.name, description: chat.description };
+            }
+
         case 'topWorkStyleCandidate':
             console.log("Calculating top work style candidate...");
             const workStyleDP = chat.dataPoints.find(dp => dp.name === 'workStyleArchetypeConfidence');
@@ -4876,6 +4967,23 @@ async function generateProgram(chatId) {
         console.log(`  Total spaces in library (before filtering): ${chat.spaceLibrary.length}`);
         console.log(`  Conditional spaces already in library: ${chat.conditionalSpaces?.length || 0}`);
 
+        // Remove duplicate spaces (by _id) before filtering
+        console.log(`\n=== REMOVING DUPLICATE SPACES ===`);
+        console.log(`  Space library count before deduplication: ${chat.spaceLibrary.length}`);
+
+        const seenIds = new Set();
+        chat.spaceLibrary = chat.spaceLibrary.filter(space => {
+            const spaceId = space._id.toString();
+            if (seenIds.has(spaceId)) {
+                console.log(`  Removing duplicate: ${space.name} (${spaceId})`);
+                return false;
+            }
+            seenIds.add(spaceId);
+            return true;
+        });
+
+        console.log(`  Space library count after deduplication: ${chat.spaceLibrary.length}`);
+
         // NOW apply filtering (set onByDefault flags based on data points and size requirements)
         filterSpaces(chat, flowType, flowValue);
 
@@ -4943,6 +5051,12 @@ async function generateProgram(chatId) {
 
         // Update interview status to completed
         chat.interviewStatus = 'completed';
+
+        // Set dateCompleted only on first program generation
+        if (!chat.dateCompleted) {
+            chat.dateCompleted = new Date();
+        }
+
         await chat.save();
 
         console.log("\n=== PROGRAM GENERATION COMPLETE ===");

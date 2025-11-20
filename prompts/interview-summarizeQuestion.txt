@@ -21,9 +21,9 @@ Generate three concise summaries:
 
 1. SUMMARY: A factual 15-25 word summary of what the user said across all their responses to this question.
 
-2. IMPLICATIONS: A 15-25 word summary of how their responses impact the space program based on the "why we ask" context and extracted data points.
+2. IMPLICATIONS: A 30-50 word summary of how their responses impact the space program based on the "why we ask" context and extracted data points. Consider confidence levels and critical flags when provided.
 
-3. OBSERVATIONS: A 15-25 word summary of contextual observations that may inform future interview decisions or program adjustments.
+3. OBSERVATIONS: A 30-50 word summary of contextual observations that may inform future interview decisions or program adjustments.
 
 EXAMPLES:
 
@@ -51,4 +51,4 @@ Observations: "Open office preference and team emphasis reinforce collaborative 
 
 ---
 
-Return ONLY a JSON object with "summary", "implications", and "observations" fields. Each field must be 15-25 words.
+Return ONLY a JSON object with "summary", "implications", and "observations" fields. Summary must be 15-25 words. Implications and observations must be 30-50 words each.

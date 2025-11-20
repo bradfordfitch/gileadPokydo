@@ -268,6 +268,20 @@ const questionSchema = new Schema({
 
 // Interview Schema
 const interviewSchema = new Schema({
+    name: {
+        type: String,
+        required: true,
+        default: function() {
+            const date = new Date();
+            return `Workplace Interview (${date.toLocaleDateString('en-US', {
+                month: '2-digit',
+                day: '2-digit',
+                year: '2-digit'
+            })})`;
+        }
+    },
+    description: { type: String, default: "" },
+
     // User Management
     creator: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     users: [
@@ -282,6 +296,9 @@ const interviewSchema = new Schema({
 
     // Last Activity
     lastActivity: { type: Date, default: Date.now },
+
+    // Date when first program was generated (completion timestamp)
+    dateCompleted: { type: Date },
 
     // Questions Asked
     questionsAsked: [questionSchema],

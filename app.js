@@ -16675,6 +16675,63 @@ app.get("/admin/testCalculation/:chatId", isLoggedIn, deviceUtils.checkDevice, i
   res.send(result);
 }));
 
+// Admin Interview Hub
+app.get("/admin/interview", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  const { Interview } = require('./models/interview');
+  const { Company } = require('./models/user');
+
+  // Get total chat count
+  const totalChats = await Interview.countDocuments();
+
+  // Get chat counts per company with users who have chats
+  const chatsByCompany = await Interview.aggregate([
+    {
+      $lookup: {
+        from: 'users',
+        localField: 'users',
+        foreignField: '_id',
+        as: 'userDetails'
+      }
+    },
+    {
+      $unwind: '$userDetails'
+    },
+    {
+      $group: {
+        _id: '$userDetails.account',
+        chatCount: { $sum: 1 },
+        lastActivity: { $max: '$lastActivity' }
+      }
+    },
+    {
+      $lookup: {
+        from: 'companies',
+        localField: '_id',
+        foreignField: '_id',
+        as: 'companyDetails'
+      }
+    },
+    {
+      $unwind: '$companyDetails'
+    },
+    {
+      $project: {
+        companyName: '$companyDetails.name',
+        chatCount: 1,
+        lastActivity: 1
+      }
+    },
+    {
+      $sort: { chatCount: -1 }
+    }
+  ]);
+
+  res.render('interview/adminHub', {
+    totalChats,
+    chatsByCompany
+  });
+}));
+
 app.get("/admin/interview/masterObject", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
 
   const spaces = await Space.find({})
@@ -18264,7 +18321,7 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (re
   // Check if user has shared chats
   const sharedChatsCount = await Interview.countDocuments({ users: userId, creator: { $ne: userId } });
 
-  res.locals.error = 'Warning: Poky AI Chats are currently in beta and may make mistakes.';
+  res.locals.error = 'Reminder: Poky, the AI Workplace Strategist, is currently in beta.';
 
   res.render("interview/chats", {
     interviews,
@@ -18276,6 +18333,63 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (re
     hasCreatedChats: createdChatsCount > 0,
     hasSharedChats: sharedChatsCount > 0
   });
+}))
+
+// API endpoint for live search
+app.get("/poky/chats/search", isLoggedIn, catchAsync(async (req, res) => {
+  console.log("=== CHAT SEARCH REQUEST ===");
+  const userId = req.user._id;
+  const searchQuery = req.query.q || '';
+  console.log("Search query:", searchQuery);
+  console.log("User ID:", userId);
+
+  if (searchQuery.trim() === '') {
+    console.log("Empty search query, returning empty results");
+    return res.json({ results: [] });
+  }
+
+  // Search in chats the user has access to
+  const results = await Interview.find({
+    users: userId,
+    $or: [
+      { name: { $regex: searchQuery, $options: 'i' } },
+      { description: { $regex: searchQuery, $options: 'i' } }
+    ]
+  })
+  .select('_id name description lastActivity')
+  .sort({ lastActivity: -1 })
+  .limit(10); // Limit to 10 results
+
+  console.log("Found results:", results.length);
+  console.log("Results:", results.map(r => ({ name: r.name, description: r.description })));
+
+  res.json({ results });
+}))
+
+// Rename chat
+app.put("/poky/chats/:chatId/rename", isLoggedIn, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+  const { chatId } = req.params;
+  const { name } = req.body;
+
+  console.log("=== RENAME CHAT REQUEST ===");
+  console.log("Chat ID:", chatId);
+  console.log("New name:", name);
+
+  if (!name || name.trim() === '') {
+    return res.status(400).json({ success: false, error: 'Name cannot be empty' });
+  }
+
+  const chat = await Interview.findById(chatId);
+
+  if (!chat) {
+    return res.status(404).json({ success: false, error: 'Chat not found' });
+  }
+
+  chat.name = name.trim();
+  await chat.save();
+
+  console.log("Chat renamed successfully to:", chat.name);
+  res.json({ success: true, name: chat.name });
 }))
 
 // New Chat Post || New Interview

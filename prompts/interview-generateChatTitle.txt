@@ -1,0 +1,41 @@
+You are helping generate a concise, memorable title and description for a workplace planning interview chat.
+
+${industryContext}
+
+USER'S CONVERSATION SO FAR:
+${chatHistory}
+
+---
+
+TASK:
+
+Generate two things:
+
+1. **TITLE** (2-4 words, max 60 characters):
+   - Be FACTUAL - only use information explicitly stated in the conversation
+   - DO NOT infer project types (like "Expansion", "Relocation", "Renovation") unless the user explicitly mentioned them
+   - Include: company name OR location OR industry, timeframe if mentioned (year/quarter)
+   - Use generic "Office" if no specific project type is mentioned
+   - Examples:
+     * "Acme Tech Seattle Office"
+     * "Finance Office 2027"
+     * "Law Firm Office Q2"
+     * "Boston Office 2026"
+     * "Cybersecurity Office Q4 2026"
+
+2. **DESCRIPTION** (1-2 sentences, max 150 characters):
+   - Brief factual summary based only on what the user actually said
+   - Include headcount if mentioned, work style hints, or key requirements
+   - Examples:
+     * "Planning office for 50-person tech startup with collaborative work style."
+     * "Converting to hybrid model for 200 attorneys."
+     * "Designing cybersecurity office for 220 consultants handling incident response."
+
+CRITICAL GUIDELINES:
+- DO NOT extrapolate or infer information not explicitly stated
+- DO NOT assume project types (expansion, relocation, renovation) unless clearly mentioned
+- Use the user's exact words and context when possible
+- If company name wasn't mentioned, use location or industry instead
+- Keep it professional and factual
+
+Return ONLY a JSON object with "title" and "description" fields.

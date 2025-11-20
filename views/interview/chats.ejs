@@ -16,13 +16,19 @@
 
     <h2>Past Chats</h2>
     <div class="row mb-4">
-        <div class="col-xxl-4 col-md-6 col-12">
+        <div class="col-xxl-4 col-md-6 col-12 position-relative">
             <input
             type="text"
             class="form-control"
             id="searchForChat"
             placeholder="Search Chats"
+            autocomplete="off"
             style="background-color: transparent;" />
+
+            <!-- Search results dropdown -->
+            <div id="chatSearchResults" class="position-absolute w-100 bg-white border rounded shadow-sm" style="display: none; max-height: 400px; overflow-y: auto; z-index: 1000; top: 100%; margin-top: 4px;">
+                <!-- Results will be populated here -->
+            </div>
         </div>
 
         <div class="col-xxl-3 offset-xxl-5 col-md-3 offset-md-3 col-12 mt-2 mt-md-0">
@@ -46,13 +52,13 @@
     <div class="row">
         <% if (interviews && interviews.length > 0) { %>
             <% for (let interview of interviews) { %>
-                <div class="col-12 col-xl-6">
-                    <div class="card mb-3 chatcard" style="position: relative;">
+                <div class="col-12 col-xl-6 d-flex">
+                    <div class="card mb-3 chatcard w-100" style="position: relative;">
                         <a href="/poky/chats/<%= interview._id %>" class="text-decoration-none text-dark card-link-overlay">
                             <div class="card-body">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <span class="card-title h5">
-                                        Workplace Interview (<%= new Date(interview.dateCreated).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' }) %>)
+                                        <%= interview.name %>
                                     </span>
                                     <i class="bi bi-info-circle text-muted chat-info-icon"
                                        data-bs-toggle="tooltip"
@@ -61,7 +67,7 @@
                                        title="<div class='text-start'><strong>Status:</strong> <%= interview.interviewStatus === 'in_progress' ? 'In Progress' : interview.interviewStatus === 'completed' ? 'Completed' : 'Abandoned' %><br><strong>Created:</strong> <%= new Date(interview.dateCreated).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %><br><strong>Last Activity:</strong> <%= new Date(interview.lastActivity).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %><br><strong>Created by:</strong> <%= interview.creator ? (interview.creator.firstName + ' ' + interview.creator.lastName) : 'Unknown' %></div>"
                                        onclick="event.stopPropagation();"></i>
                                 </div>
-                                <p class="card-text text-muted small mt-2">Chat summary coming soon...</p>
+                                <p class="card-text text-muted small mt-2"><%= interview.description || 'No description available' %></p>
                             </div>
                         </a>
 
@@ -72,6 +78,12 @@
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li>
+                                        <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#renameModal<%= interview._id %>" onclick="event.preventDefault(); event.stopPropagation();">
+                                            <i class="bi bi-pencil me-2"></i>Rename Chat
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
                                         <a class="dropdown-item text-danger" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal<%= interview._id %>" onclick="event.preventDefault(); event.stopPropagation();">
                                             <i class="bi bi-trash me-2"></i>Delete Chat
                                         </a>
@@ -79,6 +91,32 @@
                                 </ul>
                             </div>
                         <% } %>
+                    </div>
+                </div>
+            <% } %>
+
+            <!-- Rename Modals -->
+            <% for (let interview of interviews) { %>
+                <div class="modal fade" id="renameModal<%= interview._id %>" tabindex="-1" aria-labelledby="renameModalLabel<%= interview._id %>" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="renameModalLabel<%= interview._id %>">Rename Chat</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <form id="renameForm<%= interview._id %>">
+                                    <div class="mb-3">
+                                        <label for="chatName<%= interview._id %>" class="form-label">Chat Name</label>
+                                        <input type="text" class="form-control rename-input" id="chatName<%= interview._id %>" value="<%= interview.name %>" data-chat-id="<%= interview._id %>" required>
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="button" class="btn btn-primary rename-submit-btn" data-chat-id="<%= interview._id %>">Rename</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             <% } %>
@@ -189,6 +227,18 @@
 </div>
 
 <style>
+    .search-result-item {
+        transition: background-color 0.2s ease;
+    }
+
+    .search-result-item:hover {
+        background-color: #f8f9fa;
+    }
+
+    .search-result-item:last-child {
+        border-bottom: none !important;
+    }
+
     body {
         background-color: #fffcf4;
     }
@@ -200,7 +250,7 @@
     .chatcard:hover {
         background-color: #fcfbfa;
         cursor: pointer;
-        scale: 1.01;
+        /* scale: 1.01; */
     }
 
     .btn-dark:hover {

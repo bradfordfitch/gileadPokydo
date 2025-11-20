@@ -459,10 +459,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (summarizeQuestion) {
                 console.log("Question was fully answered, time to summarize...")
-                const questionSummaryData = await summarizeLastQuestion();
+                const questionSummaryData = await summarizeLastQuestion(observations);
                 console.log("Question Summary Data: ", questionSummaryData);
-                const { shortQuestionText, shortWhyWeAsk, summary, implications, observations } = questionSummaryData;
-                updateSidebar(shortQuestionText, shortWhyWeAsk, summary, implications, observations);
+                const { shortQuestionText, shortWhyWeAsk, summary, implications, observations: observationsSummary } = questionSummaryData;
+                updateSidebar(shortQuestionText, shortWhyWeAsk, summary, implications, observationsSummary);
             }
 
             // Handle next question and special input state
@@ -2177,13 +2177,16 @@ function continueAIMessage(textElement, cursorElement, additionalText, typingSpe
     });
 }
 
-async function summarizeLastQuestion() {
+async function summarizeLastQuestion(observations) {
     console.time('Summarizing Question');
     const response = await fetch(`/poky/chats/${chatId}/summarizeLastQuestion`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-        }
+        },
+        body: JSON.stringify({
+            observations: observations || []
+        })
     });
 
     console.timeEnd('Summarizing Question');
