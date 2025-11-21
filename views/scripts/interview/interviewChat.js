@@ -323,11 +323,14 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiSpinner = document.getElementById('aiSpinner');
     
     async function handleSubmit() {
+        console.time('handleSubmit');
+
         const message = messageInput.value.trim();
         const specialInputData = collectSpecialInputData();
-        
+
         // Require either text message or special input selection
         if (!message && !specialInputData) {
+            console.timeEnd('handleSubmit');
             return; // Only prevent submission if no message AND no special input container is active
         }
         
@@ -491,6 +494,8 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (error) {
             console.error('Error in handleSubmit:', error);
         } finally {
+            console.timeEnd('handleSubmit');
+
             // Reset button state
             submitButton.disabled = false;
             submitButton.querySelector('i').classList.remove('d-none');
@@ -1023,16 +1028,16 @@ class StreamingTypewriter {
 
         // Handle structural tags that should add spacing in plain text
         if (tag === '<ul>' || tag === '<ol>') {
-            return { type: 'break' }; // Add line break before list
+            return { type: 'ignore' }; // <li> will handle the line break
         }
         if (tag === '</ul>' || tag === '</ol>') {
-            return { type: 'break' }; // Add line break after list
+            return { type: 'ignore' }; // Next content will handle spacing
         }
         if (tag === '<li>') {
-            return { type: 'listitem' }; // Special handling for list items
+            return { type: 'listitem' }; // Adds line break + bullet
         }
         if (tag === '</li>') {
-            return { type: 'break' }; // Line break after each list item
+            return { type: 'ignore' }; // Next <li> will handle spacing
         }
 
         // All other HTML tags - ignore during streaming

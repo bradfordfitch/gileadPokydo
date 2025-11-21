@@ -18323,8 +18323,10 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (re
   // Check if user has shared chats
   const sharedChatsCount = await Interview.countDocuments({ users: userId, creator: { $ne: userId } });
 
-  res.locals.error = 'Reminder: Poky, the AI Workplace Strategist, is currently in beta.';
-
+  if (!req.user.admin) {
+    res.locals.error = 'Reminder: Poky, the AI Workplace Strategist, is currently in beta.';
+  }
+  
   res.render("interview/chats", {
     interviews,
     currentUserId: userId,
