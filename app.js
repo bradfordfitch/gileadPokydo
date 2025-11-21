@@ -19152,7 +19152,7 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
 
         // Fire-and-forget: Clean up observations in background while user reads/types
         if (chat.observations && chat.observations.length > 25) {
-            interview.cleanupObservations(chat).catch(err => console.error('Observation cleanup error:', err));
+            interview.cleanupObservations(chat._id).catch(err => console.error('Observation cleanup error:', err));
         }
 
     } catch (error) {

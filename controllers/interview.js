@@ -496,7 +496,7 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
         const response = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             responseFormat,
-            "gpt-4.1-2025-04-14"
+            "gpt-4.1-mini-2025-04-14"
         );
 
         return JSON.parse(response);
@@ -2407,8 +2407,15 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
 // OBSERVATION CLEANUP (Background task)
 ///////////////////////////////////////////
 
-async function cleanupObservations(chat) {
+async function cleanupObservations(chatId) {
     try {
+        // Refetch chat to avoid version conflicts with other concurrent saves
+        const chat = await Interview.findById(chatId);
+        if (!chat) {
+            console.log('Cleanup: Chat not found');
+            return;
+        }
+
         // Only run cleanup if we have enough observations to warrant it
         if (!chat.observations || chat.observations.length <= 25) {
             console.log(`Skipping observation cleanup - only ${chat.observations?.length || 0} observations`);
