@@ -19148,6 +19148,11 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
         interview.addAIResponseToLastQuestion(chat, completeResponse);
         await chat.save();
 
+        // Fire-and-forget: Clean up observations in background while user reads/types
+        if (chat.observations && chat.observations.length > 25) {
+            interview.cleanupObservations(chat).catch(err => console.error('Observation cleanup error:', err));
+        }
+
     } catch (error) {
         console.error('Streaming error:', error);
         res.write('Sorry, there was an error generating the response.');

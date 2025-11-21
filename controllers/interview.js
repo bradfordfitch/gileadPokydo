@@ -2325,15 +2325,24 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
             return observations || [];
         }
 
+        // Cap at last 40 observations to bound AI processing time
+        const observationsToConsider = observations.length > 40
+            ? observations.slice(-40)
+            : observations;
+
+        if (observations.length > 40) {
+            console.log(`Capped observations from ${observations.length} to last 40 for relevance filtering`);
+        }
+
         // Create indexed observations for the prompt
-        const indexedObservations = observations.map((obs, index) => `${index}: ${obs}`).join('\n');
+        const indexedObservations = observationsToConsider.map((obs, index) => `${index}: ${obs}`).join('\n');
 
         // Prepare the prompt
         let prompt = prompts['interview-retrieveRelevantObservations']
             .replace('${currentQuestion}', currentQuestionText || 'No current question')
             .replace('${nextQuestion}', nextQuestionText || 'No next question available')
             .replace('${indexedObservations}', indexedObservations)
-            .replace('${totalObservations}', observations.length.toString());
+            .replace('${totalObservations}', observationsToConsider.length.toString());
 
         // Define response format
         const responseFormat = {
@@ -2350,7 +2359,7 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
                             items: {
                                 type: "integer",
                                 minimum: 0,
-                                maximum: observations.length - 1
+                                maximum: observationsToConsider.length - 1
                             }
                         },
                         reasoning: {
@@ -2375,13 +2384,13 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
         console.timeEnd('Relevant Observations Selection');
 
         const parsed = JSON.parse(result);
-        
-        // Extract relevant observations using the selected indices
-        const relevantObservations = parsed.relevantIndices
-            .filter(index => index >= 0 && index < observations.length) // Validate indices
-            .map(index => observations[index]);
 
-        console.log(`Selected ${relevantObservations.length} relevant observations out of ${observations.length} total`);
+        // Extract relevant observations using the selected indices (from the capped list)
+        const relevantObservations = parsed.relevantIndices
+            .filter(index => index >= 0 && index < observationsToConsider.length) // Validate indices
+            .map(index => observationsToConsider[index]);
+
+        console.log(`Selected ${relevantObservations.length} relevant observations out of ${observationsToConsider.length} considered (${observations.length} total)`);
         console.log(`Selection reasoning: ${parsed.reasoning}`);
 
         return relevantObservations;
@@ -2390,6 +2399,82 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
         console.error("Error in retrieveRelevantObservations:", error);
         // Fallback to most recent observations on error
         return observations.slice(-15);
+    }
+}
+
+///////////////////////////////////////////
+// OBSERVATION CLEANUP (Background task)
+///////////////////////////////////////////
+
+async function cleanupObservations(chat) {
+    try {
+        // Only run cleanup if we have enough observations to warrant it
+        if (!chat.observations || chat.observations.length <= 25) {
+            console.log(`Skipping observation cleanup - only ${chat.observations?.length || 0} observations`);
+            return;
+        }
+
+        console.log(`Starting observation cleanup for ${chat.observations.length} observations`);
+        console.time('Observation Cleanup');
+
+        // Format observations for the prompt
+        const observationsList = chat.observations
+            .map((obs, index) => `${index}: ${obs}`)
+            .join('\n');
+
+        // Prepare the prompt
+        let prompt = prompts['interview-cleanupObservations']
+            .replace('${observations}', observationsList);
+
+        // Define response format
+        const responseFormat = {
+            type: "json_schema",
+            json_schema: {
+                name: "observation_cleanup",
+                strict: true,
+                schema: {
+                    type: "object",
+                    properties: {
+                        needsUpdate: {
+                            type: "boolean",
+                            description: "Whether the observations need to be updated"
+                        },
+                        observations: {
+                            type: "array",
+                            description: "Consolidated observations array (only if needsUpdate is true)",
+                            items: {
+                                type: "string"
+                            }
+                        }
+                    },
+                    required: ["needsUpdate", "observations"],
+                    additionalProperties: false
+                }
+            }
+        };
+
+        const result = await openAIController.makeCompletion(
+            [{ role: "system", content: prompt }],
+            responseFormat,
+            "gpt-4o-mini-2024-07-18"
+        );
+
+        console.timeEnd('Observation Cleanup');
+
+        const parsed = JSON.parse(result);
+
+        if (parsed.needsUpdate && parsed.observations && parsed.observations.length > 0) {
+            const previousCount = chat.observations.length;
+            chat.observations = parsed.observations;
+            await chat.save();
+            console.log(`Observation cleanup complete: ${previousCount} -> ${parsed.observations.length} observations`);
+        } else {
+            console.log('Observation cleanup: No changes needed');
+        }
+
+    } catch (error) {
+        console.error("Error in cleanupObservations:", error);
+        // Silent failure - this is a background optimization, don't disrupt the interview
     }
 }
 
@@ -4912,6 +4997,7 @@ module.exports = {
     generateFollowUpQuestion,
     retryDataExtraction,
     retrieveRelevantObservations,
+    cleanupObservations,
     calculateShowUpRate,
     identifyConditionalSpacesFromSignals,
     questionCalculation,
