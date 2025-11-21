@@ -163,7 +163,7 @@ async function classifyResponse(userResponse, currentQuestion) {
         const result = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             responseFormat,
-            "gpt-4o-mini-2024-07-18"
+            "gpt-4.1-nano-2025-04-14"
         );
 
         return JSON.parse(result);
@@ -2375,11 +2375,11 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
         };
 
         console.time('Relevant Observations Selection');
-        
+
         const result = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             responseFormat,
-            "gpt-4o-mini-2024-07-18"
+            "gpt-4.1-nano-2025-04-14"
         );
 
         console.timeEnd('Relevant Observations Selection');
