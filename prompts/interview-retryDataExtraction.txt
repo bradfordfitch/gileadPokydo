@@ -6,6 +6,8 @@ You are retrying data point extraction for data points that failed validation du
 
 **User's Response:** "${userResponse}"
 
+${excelData}
+
 **Failed Data Point:** "${dataPointName}"
 
 **What We Initially Extracted:** 

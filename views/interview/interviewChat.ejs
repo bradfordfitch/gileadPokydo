@@ -17,8 +17,28 @@
         </div>
     </div>
 
+    <!-- Excel Drop Overlay -->
+    <div id="excelDropOverlay" class="d-none">
+        <div class="drop-message">
+            <i class="bi bi-file-earmark-excel"></i>
+            <p>Drop Excel file here to add to chat</p>
+        </div>
+    </div>
+
     <!-- Chat Input -->
     <div id="chatInput">
+        <!-- Excel File Badge (shown when file is uploaded) -->
+        <div id="excelFileBadge" class="d-none mb-2">
+            <div class="excel-badge">
+                <i class="bi bi-file-earmark-excel-fill"></i>
+                <span id="excelFileName"></span>
+                <i class="bi bi-x-circle remove-excel"></i>
+            </div>
+        </div>
+
+        <!-- Hidden file input -->
+        <input type="file" id="excelFileInput" accept=".xlsx" style="display: none;">
+
         <div class="d-flex align-items-end">
             <i id="uploadFileButton" class="bi bi-plus-circle me-2 mb-1"></i>
             <div class="flex-grow-1" id="messageInputContainer">

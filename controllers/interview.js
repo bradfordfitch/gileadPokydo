@@ -318,7 +318,7 @@ function retrieveLastTenObservations(chat) {
     return latestObservations;
 }
 
-async function extract(userResponse, chat, targetDataPoints = null, layerContext = '') {
+async function extract(userResponse, chat, targetDataPoints = null, layerContext = '', excelData = '') {
     try {
         const { currentQuestion } = chat;
 
@@ -430,6 +430,7 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
         .replace('${questionText}', currentQuestion.questionText || '')
         .replace('${pastResponses}', pastResponses)
         .replace('${userResponse}', userResponse || '')
+        .replace('${excelData}', excelData || '')
         .replace('${requiredDataPoints_Unanswered}', requiredDPs_Unanswered || 'None')
         .replace('${requiredDataPoints_Answered}', requiredDPs_Answered || 'None')
         .replace('${optionalDataPoints_Unanswered}', optionalDPs_Unanswered || 'None')
@@ -505,10 +506,10 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
     }
 }
 
-async function extractLayered(userResponse, chat) {
+async function extractLayered(userResponse, chat, excelData = '') {
     try {
         const { currentQuestion } = chat;
-        
+
         console.log("Starting layered extraction...");
         
         // Get and sort extraction layers
@@ -578,10 +579,11 @@ Focus on extracting the data points for this specific branch: ${branch.descripti
                     
                     // Extract data points for this branch
                     const branchResult = await extract(
-                        userResponse, 
-                        chat, 
-                        branchDataPoints, 
-                        layerContext
+                        userResponse,
+                        chat,
+                        branchDataPoints,
+                        layerContext,
+                        excelData
                     );
 
                     // Filter out any data points that we already have (additional safety)
@@ -676,13 +678,13 @@ function shouldExecuteBranch(branch, previousResults) {
     return result;
 }
 
-async function retryDataExtraction(userResponse, failedDataPoints, currentQuestion, chat) {
+async function retryDataExtraction(userResponse, failedDataPoints, currentQuestion, chat, excelData = '') {
     try {
         console.log(`Retrying extraction for ${failedDataPoints.length} failed data points`);
-        
+
         const retriedDataPoints = [];
         const observations = [];
-        
+
         // Get question data points for context
         const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
         const questionDataPoints = [...requiredDataPoints, ...optionalDataPoints];
@@ -710,6 +712,7 @@ async function retryDataExtraction(userResponse, failedDataPoints, currentQuesti
             let prompt = prompts['interview-retryDataExtraction']
                 .replace('${questionText}', currentQuestion.questionText || '')
                 .replace('${userResponse}', userResponse || '')
+                .replace('${excelData}', excelData || '')
                 .replace('${dataPointName}', failedDP.key)
                 .replace('${initialExtraction}', JSON.stringify({
                     key: failedDP.key,
@@ -897,7 +900,17 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
             // Use the transformed value if validation returned one
             finalValue = dataTypeValidation.transformedValue;
         }
-        
+
+        // Auto-convert decimal percentages to 0-100 integers (common Excel formatting issue)
+        if (dataTypeValidation.isValid &&
+            ['percent', 'integer'].includes(dataPointDef.dataType) &&
+            typeof finalValue === 'number' &&
+            finalValue < 1 &&
+            finalValue > 0) {
+            console.log(`[processDataPoints] Auto-converting decimal percentage ${finalValue} to ${finalValue * 100} for ${rawDP.key}`);
+            finalValue = Math.round(finalValue * 100);
+        }
+
         // 2. Validate min/max for numeric types (only if data type is valid)
         if (dataTypeValidation.isValid && ['number', 'integer', 'percent'].includes(dataPointDef.dataType)) {
             const rangeValidation = validateRange(rawDP.value, dataPointDef.min, dataPointDef.max);
@@ -1017,8 +1030,16 @@ function validateDepartments(parsedArray) {
                 return { isValid: false, error: `Department "${dept.name}": invalid "growth.typeOfGrowth" (must be one of: ${validGrowthTypes.join(', ')})` };
             }
             
-            if (typeof dept.growth.growthRate !== 'number' && dept.growth.growthRate !== undefined) {
-                return { isValid: false, error: `Department "${dept.name}": invalid "growth.growthRate" (must be number)` };
+            if (dept.growth.growthRate !== undefined) {
+                if (typeof dept.growth.growthRate !== 'number') {
+                    return { isValid: false, error: `Department "${dept.name}": invalid "growth.growthRate" (must be number)` };
+                }
+
+                // Auto-convert decimal percentages to 0-100 integers (common Excel formatting issue)
+                if (dept.growth.growthRate < 1 && dept.growth.growthRate > 0) {
+                    console.log(`[validateDepartments] Auto-converting decimal percentage ${dept.growth.growthRate} to ${dept.growth.growthRate * 100} for department "${dept.name}" growthRate`);
+                    dept.growth.growthRate = Math.round(dept.growth.growthRate * 100);
+                }
             }
         }
         
@@ -1026,7 +1047,18 @@ function validateDepartments(parsedArray) {
         const percentageFields = ['percentAssigned', 'assignedPercentEnclosed', 'sharedPercentEnclosed'];
         for (const field of percentageFields) {
             if (dept[field] !== undefined) {
-                if (typeof dept[field] !== 'number' || dept[field] < 0 || dept[field] > 100) {
+                if (typeof dept[field] !== 'number') {
+                    return { isValid: false, error: `Department "${dept.name}": invalid "${field}" field (must be number)` };
+                }
+
+                // Auto-convert decimal percentages to 0-100 integers (common Excel formatting issue)
+                if (dept[field] < 1 && dept[field] > 0) {
+                    console.log(`[validateDepartments] Auto-converting decimal percentage ${dept[field]} to ${dept[field] * 100} for department "${dept.name}" ${field}`);
+                    dept[field] = Math.round(dept[field] * 100);
+                }
+
+                // Validate range after conversion
+                if (dept[field] < 0 || dept[field] > 100) {
                     return { isValid: false, error: `Department "${dept.name}": invalid "${field}" field (must be number between 0-100)` };
                 }
             }

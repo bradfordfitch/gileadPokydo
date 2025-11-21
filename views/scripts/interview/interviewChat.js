@@ -344,12 +344,22 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         addUserMessage(displayMessage);
-        
+
         // Clear input and reset height
         messageInput.value = '';
         hideSpecialInputContainer();
         autoResize();
-        
+
+        // Clear Excel badge if present
+        const excelFileBadge = document.getElementById('excelFileBadge');
+        const uploadFileButton = document.getElementById('uploadFileButton');
+        const excelFileInput = document.getElementById('excelFileInput');
+        if (excelFileBadge && !excelFileBadge.classList.contains('d-none')) {
+            excelFileBadge.classList.add('d-none');
+            if (uploadFileButton) uploadFileButton.style.display = 'block';
+            if (excelFileInput) excelFileInput.value = '';
+        }
+
         // Show loading state
         submitButton.disabled = true;
         submitButton.querySelector('i').classList.add('d-none');
@@ -2436,5 +2446,135 @@ document.getElementById('submitFeedback').addEventListener('click', async functi
         // Re-enable button and restore text
         submitButton.disabled = false;
         submitButton.textContent = originalText;
+    }
+});
+
+// ==================== EXCEL FILE UPLOAD FUNCTIONALITY ====================
+
+// Get elements
+const uploadFileButton = document.getElementById('uploadFileButton');
+const excelFileInput = document.getElementById('excelFileInput');
+const excelDropOverlay = document.getElementById('excelDropOverlay');
+const excelFileBadge = document.getElementById('excelFileBadge');
+const excelFileName = document.getElementById('excelFileName');
+const removeExcelButton = document.querySelector('.remove-excel');
+
+let dragCounter = 0; // Track drag enter/leave events to prevent flicker
+
+// Upload file button click handler
+uploadFileButton.addEventListener('click', () => {
+    excelFileInput.click();
+});
+
+// File input change handler (when user selects file via browse)
+excelFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (file) {
+        await uploadExcelFile(file);
+    }
+});
+
+// Drag and drop handlers
+document.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    dragCounter++;
+
+    // Check if dragging an Excel file
+    if (e.dataTransfer.types.includes('Files')) {
+        excelDropOverlay.classList.remove('d-none');
+    }
+});
+
+document.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    dragCounter--;
+
+    if (dragCounter === 0) {
+        excelDropOverlay.classList.add('d-none');
+    }
+});
+
+document.addEventListener('dragover', (e) => {
+    e.preventDefault();
+});
+
+document.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    dragCounter = 0;
+    excelDropOverlay.classList.add('d-none');
+
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        // Take only the first file
+        const file = files[0];
+        await uploadExcelFile(file);
+    }
+});
+
+// Upload Excel file function
+async function uploadExcelFile(file) {
+    // Validate file extension
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+        if (typeof showAlert === 'function') {
+            showAlert('Only .xlsx files are allowed', 'danger');
+        }
+        excelFileInput.value = ''; // Clear input
+        return;
+    }
+
+    // Create FormData
+    const formData = new FormData();
+    formData.append('excelFile', file);
+
+    try {
+        const response = await axios.post(
+            `/poky/chats/${chatId}/upload-excel`,
+            formData,
+            {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            }
+        );
+
+        if (response.data.success) {
+            // Show badge with filename
+            excelFileName.textContent = response.data.filename;
+            excelFileBadge.classList.remove('d-none');
+
+            // Hide upload button
+            uploadFileButton.style.display = 'none';
+
+            // Show warnings if any
+            if (response.data.warnings && response.data.warnings.length > 0) {
+                if (typeof showAlert === 'function') {
+                    showAlert(response.data.warnings.join(' '), 'warning');
+                }
+            }
+        }
+    } catch (error) {
+        console.error('Excel upload error:', error);
+        if (typeof showAlert === 'function') {
+            const errorMsg = error.response?.data?.error || 'Failed to upload file. It may be corrupted or password-protected.';
+            showAlert(errorMsg, 'danger');
+        }
+        excelFileInput.value = ''; // Clear input
+    }
+}
+
+// Remove Excel file handler
+removeExcelButton.addEventListener('click', async () => {
+    try {
+        // Clear session on server
+        await axios.post(`/poky/chats/${chatId}/clear-excel`);
+
+        // Hide badge, show upload button
+        excelFileBadge.classList.add('d-none');
+        uploadFileButton.style.display = 'block';
+
+        // Clear file input
+        excelFileInput.value = '';
+    } catch (error) {
+        console.error('Error clearing Excel file:', error);
     }
 });

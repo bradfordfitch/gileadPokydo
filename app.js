@@ -31,6 +31,7 @@ const uploadAssumptions = require("./controllers/uploadAssumptions.js")
 const userAccount = require("./controllers/userAccount.js");
 const openAIController = require("./controllers/chatGPT.js");
 const interview = require("./controllers/interview.js");
+const excelController = require("./controllers/excel.js");
 const testFitController = require("./controllers/testFit.js");
 const occupancyPlanner = require("./controllers/occupancyPlanner.js");
 // const survey = require("./controllers/survey")
@@ -18741,6 +18742,72 @@ app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, va
 //   res.json({ text: extracted });
 // }));
 
+// Excel file upload for interview chat
+app.post("/poky/chats/:chatId/upload-excel", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, fileStorage.single('excelFile'), catchAsync(async (req, res) => {
+    const chatId = req.params.chatId;
+
+    if (!req.file) {
+        return res.status(400).json({ success: false, error: 'No file uploaded' });
+    }
+
+    // Validate file type
+    const allowedMimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if (req.file.mimetype !== allowedMimeType) {
+        // Clean up invalid file
+        const fs = require('fs').promises;
+        await fs.unlink(req.file.path);
+        return res.status(400).json({ success: false, error: 'Only .xlsx files are allowed' });
+    }
+
+    try {
+        // Process the Excel file
+        const result = excelController.processInterviewExcel(req.file, 500);
+
+        // Store in session
+        if (!req.session.excelData) {
+            req.session.excelData = {};
+        }
+        req.session.excelData[chatId] = result;
+
+        // Clean up temp file
+        const fs = require('fs').promises;
+        await fs.unlink(req.file.path);
+
+        res.json({
+            success: true,
+            filename: req.file.originalname,
+            warnings: result.warnings,
+            stats: result.stats
+        });
+
+    } catch (error) {
+        // Clean up temp file on error
+        try {
+            const fs = require('fs').promises;
+            await fs.unlink(req.file.path);
+        } catch (unlinkError) {
+            console.error('Failed to delete temp file:', unlinkError);
+        }
+
+        console.error('Excel processing error:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to process Excel file. It may be corrupted or password-protected.'
+        });
+    }
+}));
+
+// Clear Excel file from session
+app.post("/poky/chats/:chatId/clear-excel", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+    const chatId = req.params.chatId;
+
+    if (req.session.excelData && req.session.excelData[chatId]) {
+        delete req.session.excelData[chatId];
+    }
+
+    res.json({ success: true });
+}));
+
 app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
     console.log("Hit extraction");
 
@@ -18750,15 +18817,29 @@ app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, val
     }
 
     const userResponse = req.body.message;
+    const chatId = req.params.chatId;
+
+    // Check for Excel data in session
+    const excelData = (req.session.excelData && req.session.excelData[chatId])
+        ? req.session.excelData[chatId].data
+        : '';
+
+    console.log("Excel data in session:", excelData ? `Yes (${excelData.length} chars)` : 'No');
+
     let extracted;
 
     // Check if current question uses layered extraction
     if (chat.currentQuestion && chat.currentQuestion.hasLayeredExtraction) {
         console.log("Using layered extraction");
-        extracted = await interview.extractLayered(userResponse, chat);
+        extracted = await interview.extractLayered(userResponse, chat, excelData);
     } else {
         console.log("Using standard extraction");
-        extracted = await interview.extract(userResponse, chat);
+        extracted = await interview.extract(userResponse, chat, null, '', excelData);
+    }
+
+    // Clear Excel data after successful extraction
+    if (req.session.excelData && req.session.excelData[chatId]) {
+        delete req.session.excelData[chatId];
     }
 
     console.log("Extraction result:", extracted);
@@ -18768,28 +18849,35 @@ app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, val
 // RETRY DATA EXTRACTION - Attempt to fix malformed data points
 app.post("/poky/chats/:chatId/retryExtraction", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
     console.log("Hit retry extraction route");
-    
+
     const chat = await Interview.findById(req.params.chatId);
     if (!chat) {
         return res.status(404).send('Chat not found');
     }
 
-    const { 
-        userResponse, 
-        failedDataPoints, 
-        currentQuestion 
+    const {
+        userResponse,
+        failedDataPoints,
+        currentQuestion
     } = req.body;
 
     if (!failedDataPoints || failedDataPoints.length === 0) {
         return res.status(400).json({ error: 'No failed data points provided for retry' });
     }
 
+    // Check for Excel data in session (might still be there from original extraction)
+    const chatId = req.params.chatId;
+    const excelData = (req.session.excelData && req.session.excelData[chatId])
+        ? req.session.excelData[chatId].data
+        : '';
+
     try {
         const retryResults = await interview.retryDataExtraction(
             userResponse,
             failedDataPoints,
             currentQuestion,
-            chat
+            chat,
+            excelData
         );
 
         res.json({ 

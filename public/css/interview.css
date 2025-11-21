@@ -647,3 +647,70 @@ main.sidebar-hidden .sidebar-toggle {
 #aispinner {
     animation-duration: 2.5s !important;
 }
+
+/* Excel Drop Overlay */
+#excelDropOverlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0, 0, 0, 0.6);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: all;
+}
+
+.drop-message {
+    text-align: center;
+}
+
+.drop-message i {
+    font-size: 64px;
+    color: white;
+    margin-bottom: 16px;
+    display: block;
+}
+
+.drop-message p {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+    color: white;
+}
+
+/* Excel File Badge */
+.excel-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background-color: #e6f7e6;
+    border: 1px solid #28a745;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #333;
+}
+
+.excel-badge i.bi-file-earmark-excel-fill {
+    color: #28a745;
+    font-size: 18px;
+}
+
+.excel-badge i.bi-x-circle {
+    cursor: pointer;
+    color: #666;
+    font-size: 16px;
+    transition: color 0.2s ease;
+}
+
+.excel-badge i.bi-x-circle:hover {
+    color: #dc3545;
+}
+
+#excelFileBadge {
+    padding-left: 0;
+}

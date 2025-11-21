@@ -10,6 +10,8 @@ ${pastResponses}
 
 User's Current Response: "${userResponse}"
 
+${excelData}
+
 REQUIRED DATA POINTS (NOT YET ANSWERED):
 ${requiredDataPoints_Unanswered}
 
