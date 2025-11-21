@@ -323,14 +323,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiSpinner = document.getElementById('aiSpinner');
     
     async function handleSubmit() {
-        console.time('handleSubmit');
+        const submitStartTime = performance.now();
 
         const message = messageInput.value.trim();
         const specialInputData = collectSpecialInputData();
 
         // Require either text message or special input selection
         if (!message && !specialInputData) {
-            console.timeEnd('handleSubmit');
             return; // Only prevent submission if no message AND no special input container is active
         }
         
@@ -488,14 +487,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 isFollowUpValue,
                 specialInputSummary,
                 specialInputDetails,
-                message || "Message was empty due to a special input"
+                message || "Message was empty due to a special input",
+                submitStartTime
             );
             
         } catch (error) {
             console.error('Error in handleSubmit:', error);
         } finally {
-            console.timeEnd('handleSubmit');
-
             // Reset button state
             submitButton.disabled = false;
             submitButton.querySelector('i').classList.remove('d-none');
@@ -1612,7 +1610,7 @@ function generateProgramHTML(data, projectId) {
 }
 
 // UPDATED: True streaming assembly function
-async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestion, componentAnswers, textElement, cursorElement, isFollowUp, specialInputSummary = "", specialInputDetails = null, lastUserResponse = "") {
+async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestion, componentAnswers, textElement, cursorElement, isFollowUp, specialInputSummary = "", specialInputDetails = null, lastUserResponse = "", submitStartTime = null) {
     try {
         console.log("isFollowUp: ", isFollowUp);
         console.log("specialInputSummary: ", specialInputSummary);
@@ -1655,14 +1653,22 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
         const decoder = new TextDecoder();
 
         // Process the stream in real-time
+        let firstChunkReceived = false;
         while (true) {
             const { done, value } = await reader.read();
-            
+
             if (done) {
                 typewriter.complete();
                 break;
             }
-            
+
+            // Log time to first chunk
+            if (!firstChunkReceived && submitStartTime) {
+                const timeToFirstChunk = ((performance.now() - submitStartTime) / 1000).toFixed(1);
+                console.log(`%c ⏱️ Time to first chunk: ${timeToFirstChunk}s `, 'background: #222; color: #0f0; font-size: 14px; padding: 4px 8px; border-radius: 4px;');
+                firstChunkReceived = true;
+            }
+
             // Decode and add chunk to typewriter
             const chunk = decoder.decode(value, { stream: true });
             typewriter.addContent(chunk);
