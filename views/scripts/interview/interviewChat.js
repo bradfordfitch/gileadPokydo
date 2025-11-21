@@ -7,6 +7,18 @@ const chatId = document.getElementById("data").getAttribute("chatId");
 
 const isAdmin = document.getElementById("data").getAttribute("isAdmin") === 'true';
 
+// Track if current question has layered extraction (for "taking longer" messages)
+let currentQuestionHasLayeredExtraction = document.getElementById("data").getAttribute("hasLayeredExtraction") === 'true';
+
+// Messages to show when extraction will take longer
+const complexExtractionMessages = [
+    " This one has a lot to unpack - give me a moment.",
+    " Let me take a sec to think through this one.",
+    " There's a lot here to consider - bear with me.",
+    " Processing... this question covers a lot of ground.",
+    " Taking a moment to work through all of this."
+];
+
 if (isAdmin) {
     console.log("Admin mode enabled");
     const jumpToQuestionModal = document.getElementById("jumpToQuestionModal");
@@ -392,6 +404,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
             ({ textElement, cursorElement } = messageElements);
 
+            // If current question has layered extraction, append a "taking longer" message
+            if (currentQuestionHasLayeredExtraction) {
+                const randomMessage = complexExtractionMessages[Math.floor(Math.random() * complexExtractionMessages.length)];
+                // Append to the acknowledgment text
+                const additionalText = document.createTextNode(randomMessage);
+                textElement.appendChild(additionalText);
+            }
+
             // Start timer after acknowledgment begins - this measures processing time while user sees the ack
             const postAckStartTime = performance.now();
 
@@ -459,7 +479,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     // Replace acknowledgment with hard-coded completion message
                     textElement.textContent = '';
-                    const completionTypewriter = new StreamingTypewriter(textElement, cursorElement, 30);
+                    const completionTypewriter = new StreamingTypewriter(textElement, cursorElement, 22);
                     completionTypewriter.addContent(nextQuestion.questionText);
                     completionTypewriter.complete();
 
@@ -520,6 +540,10 @@ document.addEventListener('DOMContentLoaded', function() {
             // Handle next question and special input state
             if (nextQuestion) {
                 console.log("Next question:", nextQuestion);
+
+                // Update layered extraction flag for next question
+                currentQuestionHasLayeredExtraction = nextQuestion.extractionLayers && nextQuestion.extractionLayers.length > 1;
+
                 // Check if next question has special input
                 if (nextQuestion.hasSpecialInput) {
                     console.log("Next question has special input");
@@ -898,7 +922,7 @@ async function processExtraction(extraction) {
 // Enhanced StreamingTypewriter class with better HTML handling
 // Robust StreamingTypewriter that properly handles HTML tags and prevents text displacement
 class StreamingTypewriter {
-    constructor(textElement, cursorElement, typingSpeed = 25) {
+    constructor(textElement, cursorElement, typingSpeed = 19) {
         this.textElement = textElement;
         this.cursorElement = cursorElement;
         this.typingSpeed = typingSpeed;
@@ -1656,7 +1680,7 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
         cursorElement.style.opacity = '1';
 
         // Create streaming typewriter instance
-        const typewriter = new StreamingTypewriter(textElement, cursorElement, 25);
+        const typewriter = new StreamingTypewriter(textElement, cursorElement, 19);
 
         // Get the response as a readable stream
         const reader = response.body.getReader();
@@ -1757,7 +1781,7 @@ function addUserMessage(text, userInitials = initials) {
 ///////////////////////////
 
 // UPDATE: Modify the existing addAIMessage function to handle cursor transition
-function addAIMessage(text, typingSpeed = 30, showPulsingAfter = false) {
+function addAIMessage(text, typingSpeed = 22, showPulsingAfter = false) {
     const chatContainer = document.getElementById('chatMessagesContainer');
     const chatSpacer = document.getElementById('chatSpacer');
 
@@ -2185,7 +2209,7 @@ function stopPulsingCursor(cursorElement) {
 }   
 
 // NEW: Function to continue typing in an existing AI message
-function continueAIMessage(textElement, cursorElement, additionalText, typingSpeed = 30) {
+function continueAIMessage(textElement, cursorElement, additionalText, typingSpeed = 22) {
     // First, hide the pulsing cursor
     stopPulsingCursor(cursorElement);
     

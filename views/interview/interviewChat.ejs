@@ -148,6 +148,7 @@
   initials="<%= initials %>"
   isNewChat="<%= isNewChat %>"
   currentQuestion="<%= currentQuestion.questionText %>"
+  hasLayeredExtraction="<%= currentQuestion.extractionLayers && currentQuestion.extractionLayers.length > 1 %>"
   chatId="<%= chatId %>"
   chatHistory="<%= JSON.stringify(chatHistory).replace(/"/g, '&quot;') %>"
   isAdmin="<%= isAdmin %>"

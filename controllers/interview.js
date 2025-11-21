@@ -2379,7 +2379,7 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
         const result = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             responseFormat,
-            "gpt-4.1-nano-2025-04-14"
+            "gpt-4o-mini-2024-07-18"
         );
 
         console.timeEnd('Relevant Observations Selection');
