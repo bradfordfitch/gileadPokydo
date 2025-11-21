@@ -323,8 +323,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiSpinner = document.getElementById('aiSpinner');
     
     async function handleSubmit() {
-        const submitStartTime = performance.now();
-
         const message = messageInput.value.trim();
         const specialInputData = collectSpecialInputData();
 
@@ -372,6 +370,7 @@ document.addEventListener('DOMContentLoaded', function() {
         let nextQuestion = undefined;
         let specialInputSummary = "";
         let specialInputDetails = null;
+        let answeredQuestionId = null;
 
         try {
             // LAYER 1: Acknowledgment
@@ -392,6 +391,9 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             ({ textElement, cursorElement } = messageElements);
+
+            // Start timer after acknowledgment begins - this measures processing time while user sees the ack
+            const postAckStartTime = performance.now();
 
             // LAYER 2: Determine processing approach
             const hasTextToProcess = message && message.length > 0;
@@ -449,6 +451,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 passedDataPoints = extractionResult.passedDataPoints || [];
                 summarizeQuestion = extractionResult.shouldWeSummarizeQuestion || false;
                 isFollowUpValue = extractionResult.isFollowUp || false;
+                answeredQuestionId = extractionResult.answeredQuestionId || null;
 
                 // CHECK IF INTERVIEW IS COMPLETE
                 if (nextQuestion && nextQuestion.isInterviewComplete) {
@@ -488,7 +491,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 specialInputSummary,
                 specialInputDetails,
                 message || "Message was empty due to a special input",
-                submitStartTime
+                postAckStartTime
             );
             
         } catch (error) {
@@ -505,6 +508,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.log("Question Summary Data: ", questionSummaryData);
                 const { shortQuestionText, shortWhyWeAsk, summary, implications, observations: observationsSummary } = questionSummaryData;
                 updateSidebar(shortQuestionText, shortWhyWeAsk, summary, implications, observationsSummary);
+            }
+
+            // Fire-and-forget: Generate chat title/description after work style question
+            if (answeredQuestionId === '6892340661c187f269804f4f') {
+                console.log("Triggering background title/description generation...");
+                fetch(`/poky/chats/${chatId}/generateTitleDescription`, { method: 'POST' })
+                    .catch(err => console.error('Title generation error:', err));
             }
 
             // Handle next question and special input state
@@ -858,7 +868,7 @@ async function processExtraction(extraction) {
     const data = await response.json();
     console.log("Processed extraction response:", data);
 
-    return { nextQuestion: data.nextQuestion, passedDataPoints: data.passedDataPoints, shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion, isFollowUp: data.isFollowUp  };
+    return { nextQuestion: data.nextQuestion, passedDataPoints: data.passedDataPoints, shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion, isFollowUp: data.isFollowUp, answeredQuestionId: data.answeredQuestionId };
 }
 
 // async function assembleResponse(layer1Response, passedDataPoints = [], observations = [], nextQuestion, componentAnswers = []) {
@@ -1613,7 +1623,7 @@ function generateProgramHTML(data, projectId) {
 async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestion, componentAnswers, textElement, cursorElement, isFollowUp, specialInputSummary = "", specialInputDetails = null, lastUserResponse = "", submitStartTime = null) {
     try {
         console.log("isFollowUp: ", isFollowUp);
-        console.log("specialInputSummary: ", specialInputSummary);
+        // console.log("specialInputSummary: ", specialInputSummary);
 
         const response = await fetch(`/poky/chats/${chatId}/assemble`, {
             method: 'POST',
@@ -1662,10 +1672,10 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
                 break;
             }
 
-            // Log time to first chunk
+            // Log time from acknowledgment to first assembly chunk
             if (!firstChunkReceived && submitStartTime) {
                 const timeToFirstChunk = ((performance.now() - submitStartTime) / 1000).toFixed(1);
-                console.log(`%c ⏱️ Time to first chunk: ${timeToFirstChunk}s `, 'background: #222; color: #0f0; font-size: 14px; padding: 4px 8px; border-radius: 4px;');
+                console.log(`%c ⏱️ Ack to first chunk: ${timeToFirstChunk}s `, 'background: #222; color: #0f0; font-size: 14px; padding: 4px 8px; border-radius: 4px;');
                 firstChunkReceived = true;
             }
 

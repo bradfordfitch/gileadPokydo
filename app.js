@@ -18898,11 +18898,11 @@ app.post("/poky/chats/:chatId/retryExtraction", isLoggedIn, deviceUtils.checkDev
 app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
   console.log("Hit process extraction route")
   const { extraction } = req.body;
-  const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp } = await interview.processExtraction(extraction, req.params.chatId);
+  const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp, answeredQuestionId } = await interview.processExtraction(extraction, req.params.chatId);
 
   // console.log("Processed extraction result: ", nextQuestion);
 
-  res.json({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp });
+  res.json({ nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp, answeredQuestionId });
 }));
 
 // Generate program when interview is complete
@@ -19190,6 +19190,22 @@ app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.ch
     await chat.save();
 
     res.json({ shortQuestionText: questionJustAnswered.shortQuestionText, shortWhyWeAsk: questionJustAnswered.shortWhyWeAsk, summary: summary, implications: implications, observations: observationsSummary });
+}));
+
+// Generate Chat Title/Description (background task)
+app.post("/poky/chats/:chatId/generateTitleDescription", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+    const chat = await Interview.findById(req.params.chatId);
+    if (!chat) {
+        return res.status(404).json({ error: 'Chat not found' });
+    }
+
+    // Fire-and-forget - respond immediately, let generation happen in background
+    res.json({ success: true, message: 'Title generation started' });
+
+    // Run generation after response sent
+    interview.generateChatTitleDescription(chat).catch(err => {
+        console.error('Background title generation error:', err);
+    });
 }));
 
 // Submit Feedback

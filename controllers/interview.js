@@ -1996,6 +1996,7 @@ async function processExtraction(extraction, chatId) {
     }
 
     const currentQuestion = chat.currentQuestion;
+    const answeredQuestionId = currentQuestion?.questionId || currentQuestion?._id || null;
     let questionDataPoints;
     let requiredDataPoints, optionalDataPoints;
 
@@ -2142,7 +2143,7 @@ async function processExtraction(extraction, chatId) {
             chat.markModified('workStyle');
             await chat.save();
 
-            return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, isFollowUp: false };
+            return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, isFollowUp: false, answeredQuestionId };
         }
 
         if (nextQuestion.hasPreCalculation) {
@@ -2198,7 +2199,7 @@ async function processExtraction(extraction, chatId) {
         chat.markModified('dataPoints');
         await chat.save();
 
-        return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, isFollowUp };
+        return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, isFollowUp, answeredQuestionId };
     }
 
     // Add observations and save
@@ -2209,7 +2210,7 @@ async function processExtraction(extraction, chatId) {
     
     await chat.save();
 
-    return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion };
+    return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, answeredQuestionId };
 }
 
 function addAIResponseToLastQuestion(interview, fullResponse) {
@@ -2475,6 +2476,94 @@ async function cleanupObservations(chat) {
     } catch (error) {
         console.error("Error in cleanupObservations:", error);
         // Silent failure - this is a background optimization, don't disrupt the interview
+    }
+}
+
+///////////////////////////////////////////
+// CHAT TITLE/DESCRIPTION GENERATION (Background task)
+///////////////////////////////////////////
+
+async function generateChatTitleDescription(chat) {
+    try {
+        console.log("Generating chat title and description from conversation context...");
+
+        // Extract only the industry archetype data point (the only real one we have)
+        const industryArchetypeDP = chat.dataPoints.find(dp => dp.name === 'industryArchetype');
+        const industryContext = industryArchetypeDP?.value
+            ? `INDUSTRY IDENTIFIED: ${industryArchetypeDP.value}`
+            : '';
+
+        // Get user messages from chat history - this is where all the real info is
+        const userMessages = chat.chatHistory
+            .filter(msg => msg.messageType === 'user')
+            .map(msg => msg.message)
+            .join('\n\n');
+
+        // Build prompt - AI extracts everything from the actual conversation
+        const prompt = prompts['interview-generateChatTitle']
+            .replace('${industryContext}', industryContext)
+            .replace('${chatHistory}', userMessages);
+
+        // Define response schema
+        const responseFormat = {
+            type: "json_schema",
+            json_schema: {
+                name: "chat_title_generation",
+                strict: true,
+                schema: {
+                    type: "object",
+                    properties: {
+                        title: {
+                            type: "string",
+                            description: "Concise, memorable title for the chat (2-4 words, max 60 characters)"
+                        },
+                        description: {
+                            type: "string",
+                            description: "Brief summary of what this chat is about (1-2 sentences, max 150 characters)"
+                        }
+                    },
+                    required: ["title", "description"],
+                    additionalProperties: false
+                }
+            }
+        };
+
+        // Make AI call using nano model for simple summarization
+        const response = await openAIController.makeCompletion(
+            [{ role: "user", content: prompt }],
+            responseFormat,
+            "gpt-5-nano-2025-08-07"
+        );
+
+        const result = JSON.parse(response);
+
+        // Update interview with generated title and description
+        chat.name = result.title;
+        chat.description = result.description;
+        chat.markModified('name');
+        chat.markModified('description');
+        await chat.save();
+
+        console.log(`Generated title: "${result.title}"`);
+        console.log(`Generated description: "${result.description}"`);
+
+        return result;
+
+    } catch (error) {
+        console.error("Error generating chat title:", error);
+        // Fallback to default values
+        const date = new Date(chat.dateCreated);
+        chat.name = `Workplace Interview (${date.toLocaleDateString('en-US', {
+            month: '2-digit',
+            day: '2-digit',
+            year: '2-digit'
+        })})`;
+        chat.description = "Workplace planning conversation";
+        chat.markModified('name');
+        chat.markModified('description');
+        await chat.save();
+
+        return { title: chat.name, description: chat.description };
     }
 }
 
@@ -3548,87 +3637,6 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             chat.industry = industryObject;
 
             return industryObject;
-
-        case 'generateChatTitleDescription':
-            console.log("Generating chat title and description from conversation context...");
-
-            try {
-                // Extract only the industry archetype data point (the only real one we have)
-                const industryArchetypeDP = chat.dataPoints.find(dp => dp.name === 'industryArchetype');
-                const industryContext = industryArchetypeDP?.value
-                    ? `INDUSTRY IDENTIFIED: ${industryArchetypeDP.value}`
-                    : '';
-
-                // Get user messages from chat history - this is where all the real info is
-                const userMessages = chat.chatHistory
-                    .filter(msg => msg.messageType === 'user')
-                    .map(msg => msg.message)
-                    .join('\n\n');
-
-                // Build prompt - AI extracts everything from the actual conversation
-                const prompt = prompts['interview-generateChatTitle']
-                    .replace('${industryContext}', industryContext)
-                    .replace('${chatHistory}', userMessages);
-
-                // Define response schema
-                const responseFormat = {
-                    type: "json_schema",
-                    json_schema: {
-                        name: "chat_title_generation",
-                        strict: true,
-                        schema: {
-                            type: "object",
-                            properties: {
-                                title: {
-                                    type: "string",
-                                    description: "Concise, memorable title for the chat (2-4 words, max 60 characters)"
-                                },
-                                description: {
-                                    type: "string",
-                                    description: "Brief summary of what this chat is about (1-2 sentences, max 150 characters)"
-                                }
-                            },
-                            required: ["title", "description"],
-                            additionalProperties: false
-                        }
-                    }
-                };
-
-                // Make AI call using nano model for simple summarization
-                const response = await openAIController.makeCompletion(
-                    [{role: "user", content: prompt}],
-                    responseFormat,
-                    "gpt-5-nano-2025-08-07"
-                );
-
-                const result = JSON.parse(response);
-
-                // Update interview with generated title and description
-                chat.name = result.title;
-                chat.description = result.description;
-                chat.markModified('name');
-                chat.markModified('description');
-
-                console.log(`Generated title: "${result.title}"`);
-                console.log(`Generated description: "${result.description}"`);
-
-                return result;
-
-            } catch (error) {
-                console.error("Error generating chat title:", error);
-                // Fallback to default values
-                const date = new Date(chat.dateCreated);
-                chat.name = `Workplace Interview (${date.toLocaleDateString('en-US', {
-                    month: '2-digit',
-                    day: '2-digit',
-                    year: '2-digit'
-                })})`;
-                chat.description = "Workplace planning conversation";
-                chat.markModified('name');
-                chat.markModified('description');
-
-                return { title: chat.name, description: chat.description };
-            }
 
         case 'topWorkStyleCandidate':
             console.log("Calculating top work style candidate...");
@@ -4998,6 +5006,7 @@ module.exports = {
     retryDataExtraction,
     retrieveRelevantObservations,
     cleanupObservations,
+    generateChatTitleDescription,
     calculateShowUpRate,
     identifyConditionalSpacesFromSignals,
     questionCalculation,
