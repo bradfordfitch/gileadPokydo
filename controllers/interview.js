@@ -163,7 +163,7 @@ async function classifyResponse(userResponse, currentQuestion) {
         const result = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             responseFormat,
-            "gpt-4.1-nano-2025-04-14"
+            "gpt-4.1-mini-2025-04-14"
         );
 
         return JSON.parse(result);
@@ -239,11 +239,11 @@ async function detectComponents(userResponse) {
         const result = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             responseFormat,
-            "gpt-4o-mini-2024-07-18"
+            "gpt-4.1-mini-2025-04-14"
         );
 
         // gpt-5-mini-2025-08-07
-        // gpt-4o-mini-2024-07-18
+        // gpt-4.1-mini-2025-04-14
         return JSON.parse(result);
     } catch (error) {
         console.error("Error detecting components:", error);
@@ -438,14 +438,14 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
         .replace('${specialtyPrompt}', specialtyPrompt)
         .replace('${observations}', observations);
 
-        console.log("===============================================");
-        console.log("===============================================");
-        console.log("===============================================");
-        console.log("=== EXTRACTION PROMPT ===");
-        console.log(prompt);
-        console.log("===============================================");
-        console.log("===============================================");
-        console.log("===============================================");
+        // console.log("===============================================");
+        // console.log("===============================================");
+        // console.log("===============================================");
+        // console.log("=== EXTRACTION PROMPT ===");
+        // console.log(prompt);
+        // console.log("===============================================");
+        // console.log("===============================================");
+        // console.log("===============================================");
 
         // Response format unchanged
         const responseFormat = {
@@ -497,6 +497,8 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
             [{role: "system", content: prompt}],
             responseFormat,
             "gpt-4.1-mini-2025-04-14"
+            // "gpt-4.1-mini-2025-04-14"
+            // gpt-4.1-2025-04-14
         );
 
         return JSON.parse(response);
@@ -783,7 +785,7 @@ async function retryDataExtraction(userResponse, failedDataPoints, currentQuesti
             const response = await openAIController.makeCompletion(
                 [{role: "system", content: prompt}],
                 responseFormat,
-                "gpt-4.1-2025-04-14"
+                "gpt-4.1-mini-2025-04-14"
             );
 
             console.timeEnd(`Retry extraction for ${failedDP.key}`);
@@ -1746,7 +1748,7 @@ async function generateFollowUpQuestion(currentQuestion, userResponse, requiredD
         const followUpQuestion = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             null,
-            "gpt-4o-mini-2024-07-18"
+            "gpt-4.1-mini-2025-04-14"
         );
 
         console.timeEnd('Follow-up Question Generation');
@@ -1989,7 +1991,9 @@ function compareValues(value, conditionValue, dataType, operation) {
 }
 
 async function processExtraction(extraction, chatId) {
+    console.time('⏱️ DB: Find chat');
     const chat = await Interview.findById(chatId);
+    console.timeEnd('⏱️ DB: Find chat');
 
     if (!chat) {
         return res.status(404).send('Chat not found');
@@ -2003,6 +2007,7 @@ async function processExtraction(extraction, chatId) {
     // For layered extraction, only validate against targeted data points
     if (extraction.isLayered && extraction.targetedDataPointNames) {
         console.log("Layered extraction detected - filtering to targeted data points:", extraction.targetedDataPointNames);
+        console.time('⏱️ Filter targeted data points');
 
         // Get all data points from the interview
         const allInterviewDataPoints = chat.dataPoints || [];
@@ -2011,6 +2016,7 @@ async function processExtraction(extraction, chatId) {
         const targetedDataPoints = allInterviewDataPoints.filter(dp =>
             extraction.targetedDataPointNames.includes(dp.name)
         );
+        console.timeEnd('⏱️ Filter targeted data points');
 
         // Get the question's data point metadata to determine which are required
         const questionDataPointMap = new Map();
@@ -2040,7 +2046,9 @@ async function processExtraction(extraction, chatId) {
     const { dataPoints, observations } = extraction;
 
     // Process Data Points
+    console.time('⏱️ Process data points');
     const results = await processDataPoints(dataPoints, questionDataPoints);
+    console.timeEnd('⏱️ Process data points');
 
     // CHECK FOR FAILED DATA POINTS AND RETRY
     if (results.failed && results.failed.length > 0) {
@@ -2053,12 +2061,14 @@ async function processExtraction(extraction, chatId) {
         
         try {
             // Attempt to retry failed data points
+            console.time('⏱️ Retry data extraction');
             const retryResults = await retryDataExtraction(
                 userResponse,
                 results.failed,
                 currentQuestion,
                 chat
             );
+            console.timeEnd('⏱️ Retry data extraction');
             
             if (retryResults.dataPoints && retryResults.dataPoints.length > 0) {
                 console.log(`Retry successful for ${retryResults.dataPoints.length} data points`);
@@ -2098,9 +2108,11 @@ async function processExtraction(extraction, chatId) {
             console.log("There are datapoints with postcalculations to process:");
             console.log(postCalculationDataPoints.map(dp => `- ${dp.key} (PostCalcID: ${dp.postCalculationId})`).join('\n'));
             // Process post-calculations for each relevant data point
+            console.time('⏱️ Post-calculation data points');
             for (let dp of postCalculationDataPoints) {
                 await questionCalculation(dp.postCalculationId, chat);
             }
+            console.timeEnd('⏱️ Post-calculation data points');
 
             // Check if RAG value changed after calculations
             if (currentQuestion.hasRag && currentQuestion.ragValue !== ragValueBeforeCalculations) {
@@ -2122,14 +2134,18 @@ async function processExtraction(extraction, chatId) {
             console.log("*****************")
             console.log("Current question has post-calculation. Performing calculations...");
             const postCalculationId = currentQuestion.postCalculationId;
+            console.time('⏱️ Question post-calculation');
             await questionCalculation(postCalculationId, chat);
+            console.timeEnd('⏱️ Question post-calculation');
             console.log("*****************")
         }
 
         chat.questionsAsked.push(currentQuestion);
         console.log("All required data points answered. Determining Next Question...");
 
+        console.time('⏱️ Determine next question');
         nextQuestion = determineNextQuestion(chat);
+        console.timeEnd('⏱️ Determine next question');
 
         // Check if interview is complete
         if (nextQuestion && nextQuestion.isInterviewComplete) {
@@ -2137,11 +2153,28 @@ async function processExtraction(extraction, chatId) {
             shouldWeSummarizeQuestion = true;
 
             // Save observations and return early
-            chat.observations.push(...observations);
-            chat.markModified('dataPoints');
-            chat.markModified('industry');
-            chat.markModified('workStyle');
-            await chat.save();
+            console.time('⏱️ DB: Save chat (interview complete)');
+            const updateFields = {};
+
+            if (observations.length > 0) {
+                updateFields.$push = { observations: { $each: observations } };
+            }
+
+            if (chat.isModified('dataPoints')) {
+                updateFields.$set = updateFields.$set || {};
+                updateFields.$set.dataPoints = chat.dataPoints;
+            }
+            if (chat.isModified('industry')) {
+                updateFields.$set = updateFields.$set || {};
+                updateFields.$set.industry = chat.industry;
+            }
+            if (chat.isModified('workStyle')) {
+                updateFields.$set = updateFields.$set || {};
+                updateFields.$set.workStyle = chat.workStyle;
+            }
+
+            await Interview.updateOne({ _id: chatId }, updateFields);
+            console.timeEnd('⏱️ DB: Save chat (interview complete)');
 
             return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, isFollowUp: false, answeredQuestionId };
         }
@@ -2149,7 +2182,9 @@ async function processExtraction(extraction, chatId) {
         if (nextQuestion.hasPreCalculation) {
             console.log("Next question has pre-calculation. Performing calculations...");
             const preCalculationId = nextQuestion.preCalculationId;
+            console.time('⏱️ Question pre-calculation');
             const calculation = await questionCalculation(preCalculationId, chat, nextQuestion);
+            console.timeEnd('⏱️ Question pre-calculation');
 
             console.log("Pre-calculation result:", calculation);
 
@@ -2179,6 +2214,7 @@ async function processExtraction(extraction, chatId) {
         // Combine required and optional data points for context
         const allDataPoints = [...requiredDataPoints, ...optionalDataPoints];
 
+        console.time('⏱️ Generate follow-up question');
         const followUpQuestionText = await generateFollowUpQuestion(
             currentQuestion,
             userResponse,
@@ -2189,26 +2225,66 @@ async function processExtraction(extraction, chatId) {
             ragChangedDuringCalculations,
             currentQuestion.ragValue
         );
-        
+        console.timeEnd('⏱️ Generate follow-up question');
+
         nextQuestion = {
             questionText: followUpQuestionText
         };
 
         // Add observations and save
-        chat.observations.push(...observations);
-        chat.markModified('dataPoints');
-        await chat.save();
+        console.time('⏱️ DB: Save chat (follow-up)');
+        const updateFields = {};
+
+        if (observations.length > 0) {
+            updateFields.$push = { observations: { $each: observations } };
+        }
+
+        if (chat.isModified('dataPoints')) {
+            updateFields.$set = updateFields.$set || {};
+            updateFields.$set.dataPoints = chat.dataPoints;
+        }
+
+        await Interview.updateOne({ _id: chatId }, updateFields);
+        console.timeEnd('⏱️ DB: Save chat (follow-up)');
 
         return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, isFollowUp, answeredQuestionId };
     }
 
     // Add observations and save
-    chat.observations.push(...observations);
-    chat.markModified('dataPoints');
-    chat.markModified('industry');
-    chat.markModified('workStyle');
-    
-    await chat.save();
+    console.time('⏱️ DB: Save chat (main)');
+    const updateFields = {};
+
+    if (observations.length > 0) {
+        updateFields.$push = { observations: { $each: observations } };
+    }
+
+    if (chat.isModified('dataPoints')) {
+        updateFields.$set = updateFields.$set || {};
+        updateFields.$set.dataPoints = chat.dataPoints;
+    }
+    if (chat.isModified('industry')) {
+        updateFields.$set = updateFields.$set || {};
+        updateFields.$set.industry = chat.industry;
+    }
+    if (chat.isModified('workStyle')) {
+        updateFields.$set = updateFields.$set || {};
+        updateFields.$set.workStyle = chat.workStyle;
+    }
+    if (chat.isModified('currentQuestion')) {
+        updateFields.$set = updateFields.$set || {};
+        updateFields.$set.currentQuestion = chat.currentQuestion;
+    }
+    if (chat.isModified('potentialQuestions')) {
+        updateFields.$set = updateFields.$set || {};
+        updateFields.$set.potentialQuestions = chat.potentialQuestions;
+    }
+    if (chat.isModified('questionsAsked')) {
+        updateFields.$set = updateFields.$set || {};
+        updateFields.$set.questionsAsked = chat.questionsAsked;
+    }
+
+    await Interview.updateOne({ _id: chatId }, updateFields);
+    console.timeEnd('⏱️ DB: Save chat (main)');
 
     return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, answeredQuestionId };
 }
@@ -2326,13 +2402,13 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
             return observations || [];
         }
 
-        // Cap at last 40 observations to bound AI processing time
-        const observationsToConsider = observations.length > 40
-            ? observations.slice(-40)
+        // Cap at last 25 observations to bound AI processing time
+        const observationsToConsider = observations.length > 25
+            ? observations.slice(-25)
             : observations;
 
-        if (observations.length > 40) {
-            console.log(`Capped observations from ${observations.length} to last 40 for relevance filtering`);
+        if (observations.length > 25) {
+            console.log(`Capped observations from ${observations.length} to last 25 for relevance filtering`);
         }
 
         // Create indexed observations for the prompt
@@ -2379,7 +2455,7 @@ async function retrieveRelevantObservations(observations, currentQuestionText, n
         const result = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             responseFormat,
-            "gpt-4o-mini-2024-07-18"
+            "gpt-4.1-nano-2025-04-14"
         );
 
         console.timeEnd('Relevant Observations Selection');
@@ -2464,7 +2540,7 @@ async function cleanupObservations(chatId) {
         const result = await openAIController.makeCompletion(
             [{ role: "system", content: prompt }],
             responseFormat,
-            "gpt-4o-mini-2024-07-18"
+            "gpt-4.1-mini-2025-04-14"
         );
 
         console.timeEnd('Observation Cleanup');
@@ -2733,7 +2809,7 @@ async function summarizeLastQuestion(currentQuestion, chat, observations) {
     const summaries = await openAIController.makeCompletion(
       [{ role: "system", content: prompt }],
       responseFormat,
-      "gpt-4o-mini-2024-07-18",
+      "gpt-4.1-mini-2025-04-14",
       false
     );
 
@@ -3633,11 +3709,13 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             const industryArchetypeValue = chat.dataPoints.find(dp => dp.name === 'industryArchetype');
 
             // console.log("Industry Archetype Data Point:", industryArchetypeValue);
-            
+
             let industryObject;
-            
+
             if (industryArchetypeValue) {
+                console.time('⏱️ DB: Find industry');
                 industryObject = await Industry.findOne({ name: industryArchetypeValue.value });
+                console.timeEnd('⏱️ DB: Find industry');
                 // console.log("Found Industry Object:", industryObject);
             }
 
@@ -3702,7 +3780,9 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             let workStyleObject;
 
             if (workStyleArchetypeValue) {
+                console.time('⏱️ DB: Find work style');
                 workStyleObject = await WorkStyle.findOne({ name: workStyleArchetypeValue.value });
+                console.timeEnd('⏱️ DB: Find work style');
                 console.log("Found Work Style Object:");
             }
 
