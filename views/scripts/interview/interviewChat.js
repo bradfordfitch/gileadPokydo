@@ -338,9 +338,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const message = messageInput.value.trim();
         const specialInputData = collectSpecialInputData();
 
-        // Require either text message or special input selection
-        if (!message && !specialInputData) {
-            return; // Only prevent submission if no message AND no special input container is active
+        // Require either text message, special input selection, or excel file attached
+        if (!message && !specialInputData && !hasExcelAttached) {
+            return; // Only prevent submission if no message AND no special input AND no excel attached
         }
         
         // Add user message to chat (combine text and special input summary if both exist)
@@ -353,6 +353,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 spacesText = `Chose not to add any of the ${specialInputData.totalAvailable} suggested spaces`;
             }
             displayMessage = message ? `${message}\n\n${spacesText}` : spacesText;
+        } else if (hasExcelAttached && !message) {
+            // Excel-only submission - show indicator
+            displayMessage = '[Submitted Excel file]';
         }
 
         addUserMessage(displayMessage);
@@ -362,14 +365,16 @@ document.addEventListener('DOMContentLoaded', function() {
         hideSpecialInputContainer();
         autoResize();
 
-        // Clear Excel badge if present
+        // Clear Excel badge if present and reset tracker
         const excelFileBadge = document.getElementById('excelFileBadge');
         const uploadFileButton = document.getElementById('uploadFileButton');
         const excelFileInput = document.getElementById('excelFileInput');
+        const wasExcelAttached = hasExcelAttached; // Store before resetting for excelOnly flag
         if (excelFileBadge && !excelFileBadge.classList.contains('d-none')) {
             excelFileBadge.classList.add('d-none');
             if (uploadFileButton) uploadFileButton.style.display = 'block';
             if (excelFileInput) excelFileInput.value = '';
+            hasExcelAttached = false; // Reset tracker after submission
         }
 
         // Show loading state
@@ -391,10 +396,14 @@ document.addEventListener('DOMContentLoaded', function() {
             let acknowledgementResultText
 
             if (specialInputData && message.length === 0) {
-                acknowledgementResultText = specialInputData.selectedSpaces.length > 0 
-                    ? "Processing your space selections..." 
+                acknowledgementResultText = specialInputData.selectedSpaces.length > 0
+                    ? "Processing your space selections..."
                     : "Okay, I won't add any of these spaces.";
                 // UPDATED: Pass showPulsingAfter=true to show pulsing cursor after typing
+                messageElements = await addAIMessage(acknowledgementResultText, 30, true);
+            } else if (wasExcelAttached && message.length === 0) {
+                // Excel-only submission - no text message
+                acknowledgementResultText = "Processing your Excel data...";
                 messageElements = await addAIMessage(acknowledgementResultText, 30, true);
             } else {
                 // Start decipher immediately in parallel with acknowledgement display
@@ -466,14 +475,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 };
             }
 
-            // LAYER 3: Extraction (only if we have text AND it's attempting to answer)
+            // LAYER 3: Extraction (only if we have text AND it's attempting to answer, OR excel-only submission)
             let passedDataPoints = [];
             let isFollowUpValue = false;
 
-            // LAYER 3: Extraction (only if attempting to answer)
-            if (hasTextToProcess && deciphering && deciphering.classification.attemptingToAnswer === true) {
-                console.log("Extracting...");
-                const extraction = await extract(message);
+            // Determine if this is an excel-only submission (no text, but excel was attached)
+            const isExcelOnlySubmission = wasExcelAttached && !hasTextToProcess;
+
+            // LAYER 3: Extraction (if attempting to answer OR excel-only submission)
+            if ((hasTextToProcess && deciphering && deciphering.classification.attemptingToAnswer === true) || isExcelOnlySubmission) {
+                console.log("Extracting...", isExcelOnlySubmission ? "(excel-only)" : "");
+                const extraction = await extract(message, isExcelOnlySubmission);
                 observations = extraction.observations || [];
                 const extractionResult = await processExtraction(extraction);
 
@@ -934,14 +946,14 @@ async function decipher(message) {
     return data.text
 }
 
-async function extract(message) {
+async function extract(message, excelOnly = false) {
     console.time('extract');
     const response = await fetch(`/poky/chats/${chatId}/extract`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ message: message })
+        body: JSON.stringify({ message: message, excelOnly: excelOnly })
     });
 
     console.timeEnd('extract');
@@ -2598,6 +2610,7 @@ const excelFileName = document.getElementById('excelFileName');
 const removeExcelButton = document.querySelector('.remove-excel');
 
 let dragCounter = 0; // Track drag enter/leave events to prevent flicker
+let hasExcelAttached = false; // Tracks if user has excel file ready to submit
 
 // Upload file button click handler
 uploadFileButton.addEventListener('click', () => {
@@ -2676,6 +2689,9 @@ async function uploadExcelFile(file) {
         );
 
         if (response.data.success) {
+            // Track that excel is attached
+            hasExcelAttached = true;
+
             // Show badge with filename
             excelFileName.textContent = response.data.filename;
             excelFileBadge.classList.remove('d-none');
@@ -2710,8 +2726,9 @@ removeExcelButton.addEventListener('click', async () => {
         excelFileBadge.classList.add('d-none');
         uploadFileButton.style.display = 'block';
 
-        // Clear file input
+        // Clear file input and reset tracker
         excelFileInput.value = '';
+        hasExcelAttached = false;
     } catch (error) {
         console.error('Error clearing Excel file:', error);
     }

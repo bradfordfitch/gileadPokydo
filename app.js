@@ -17623,57 +17623,6 @@ app.post('/admin/spaces', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsy
 }));
 
 // QUESTIONS
-// Add this route to your app.js or routes file
-// ONE-TIME ADMIN ROUTE: Remove <br> tags from question text
-// app.get('/admin/interview/questions/cleanup-br-tags', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
-//     try {
-//         const questions = await Question.find({});
-//         let updatedCount = 0;
-//         const updates = [];
-
-//         for (const question of questions) {
-//             let originalText = question.questionText;
-//             let updatedText = originalText;
-
-//             // Remove standalone <br> lines (with any amount of whitespace)
-//             // This handles cases like "\n<br>\n", "\n<br><br>\n", etc.
-//             updatedText = updatedText.replace(/\n\s*<br>\s*\n/gi, '\n');
-//             updatedText = updatedText.replace(/\n\s*<br>\s*/gi, '\n');
-//             updatedText = updatedText.replace(/\s*<br>\s*\n/gi, '\n');
-
-//             // Remove any remaining <br> or <br/> tags
-//             updatedText = updatedText.replace(/<br\s*\/?>/gi, '');
-
-//             // Clean up multiple consecutive newlines (more than 2)
-//             updatedText = updatedText.replace(/\n{3,}/g, '\n\n');
-
-//             // Only update if something changed
-//             if (originalText !== updatedText) {
-//                 question.questionText = updatedText;
-//                 await question.save();
-//                 updatedCount++;
-//                 updates.push({
-//                     questionId: question._id,
-//                     shortQuestionText: question.shortQuestionText,
-//                     before: originalText.substring(0, 200),
-//                     after: updatedText.substring(0, 200)
-//                 });
-//             }
-//         }
-
-//         res.json({
-//             success: true,
-//             message: `Updated ${updatedCount} out of ${questions.length} questions`,
-//             updatedCount,
-//             totalQuestions: questions.length,
-//             updates: updates.slice(0, 10) // Show first 10 for verification
-//         });
-//     } catch (error) {
-//         console.error('Error cleaning up <br> tags:', error);
-//         res.status(500).json({ success: false, error: error.message });
-//     }
-// }));
-
 app.get('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
     try {
         // Retrieve all questions from the database, sorted by displayOrder
@@ -19001,6 +18950,7 @@ app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, val
     }
 
     const userResponse = req.body.message;
+    const excelOnly = req.body.excelOnly || false;
     const chatId = req.params.chatId;
 
     // Check for Excel data in session
@@ -19009,16 +18959,17 @@ app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, val
         : '';
 
     console.log("Excel data in session:", excelData ? `Yes (${excelData.length} chars)` : 'No');
+    console.log("Excel only submission:", excelOnly);
 
     let extracted;
 
     // Check if current question uses layered extraction
     if (chat.currentQuestion && chat.currentQuestion.hasLayeredExtraction) {
         console.log("Using layered extraction");
-        extracted = await interview.extractLayered(userResponse, chat, excelData);
+        extracted = await interview.extractLayered(userResponse, chat, excelData, excelOnly);
     } else {
         console.log("Using standard extraction");
-        extracted = await interview.extract(userResponse, chat, null, '', excelData);
+        extracted = await interview.extract(userResponse, chat, null, '', excelData, excelOnly);
     }
 
     // Clear Excel data after successful extraction

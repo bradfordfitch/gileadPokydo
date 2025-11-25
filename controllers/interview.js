@@ -369,7 +369,7 @@ function retrieveLastTenObservations(chat) {
     return latestObservations;
 }
 
-async function extract(userResponse, chat, targetDataPoints = null, layerContext = '', excelData = '') {
+async function extract(userResponse, chat, targetDataPoints = null, layerContext = '', excelData = '', excelOnly = false) {
     try {
         const { currentQuestion } = chat;
 
@@ -475,12 +475,17 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
         // Get current date for date extraction context
         const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
 
+        // For excel-only submissions, use a placeholder message to indicate the excel data IS the answer
+        const userResponseText = excelOnly
+            ? '[The user submitted no text message - their response consists ONLY of the Excel data below. The Excel data IS their answer to this question.]'
+            : (userResponse || '');
+
         // Now replace placeholders in the template
         let prompt = prompts['interview-dataPointExtraction']
         .replace('${currentDate}', currentDate)
         .replace('${questionText}', currentQuestion.questionText || '')
         .replace('${pastResponses}', pastResponses)
-        .replace('${userResponse}', userResponse || '')
+        .replace('${userResponse}', userResponseText)
         .replace('${excelData}', excelData || '')
         .replace('${requiredDataPoints_Unanswered}', requiredDPs_Unanswered || 'None')
         .replace('${requiredDataPoints_Answered}', requiredDPs_Answered || 'None')
@@ -548,18 +553,20 @@ async function extract(userResponse, chat, targetDataPoints = null, layerContext
             [{role: "system", content: prompt}],
             responseFormat,
             "gpt-4.1-mini-2025-04-14"
-            // "gpt-4.1-mini-2025-04-14"
             // gpt-4.1-2025-04-14
         );
 
-        return JSON.parse(response);
+        const result = JSON.parse(response);
+        // Include excelOnly flag in result for downstream processing (e.g., retry)
+        result.excelOnly = excelOnly;
+        return result;
     } catch (error) {
         console.error("Error in extract:", error);
         throw error;
     }
 }
 
-async function extractLayered(userResponse, chat, excelData = '') {
+async function extractLayered(userResponse, chat, excelData = '', excelOnly = false) {
     try {
         const { currentQuestion } = chat;
 
@@ -636,7 +643,8 @@ Focus on extracting the data points for this specific branch: ${branch.descripti
                         chat,
                         branchDataPoints,
                         layerContext,
-                        excelData
+                        excelData,
+                        excelOnly
                     );
 
                     // Filter out any data points that we already have (additional safety)
@@ -680,7 +688,8 @@ Focus on extracting the data points for this specific branch: ${branch.descripti
             dataPoints: allResults.dataPoints,
             observations: allResults.observations,
             isLayered: true,
-            targetedDataPointNames: [...new Set(targetedDataPointNames)] // Remove duplicates
+            targetedDataPointNames: [...new Set(targetedDataPointNames)], // Remove duplicates
+            excelOnly: excelOnly
         };
 
     } catch (error) {
@@ -731,7 +740,7 @@ function shouldExecuteBranch(branch, previousResults) {
     return result;
 }
 
-async function retryDataExtraction(userResponse, failedDataPoints, currentQuestion, chat, excelData = '') {
+async function retryDataExtraction(userResponse, failedDataPoints, currentQuestion, chat, excelData = '', excelOnly = false) {
     try {
         console.log(`Retrying extraction for ${failedDataPoints.length} failed data points`);
 
@@ -761,10 +770,15 @@ async function retryDataExtraction(userResponse, failedDataPoints, currentQuesti
             );
             
             // Build the retry prompt
+            // For excel-only submissions, use a placeholder message
+            const userResponseText = excelOnly
+                ? '[The user submitted no text message - their response consists ONLY of the Excel data below. The Excel data IS their answer to this question.]'
+                : (userResponse || '');
+
             // Replace all instances of ${dataType} using a global regex
             let prompt = prompts['interview-retryDataExtraction']
                 .replace('${questionText}', currentQuestion.questionText || '')
-                .replace('${userResponse}', userResponse || '')
+                .replace('${userResponse}', userResponseText)
                 .replace('${excelData}', excelData || '')
                 .replace('${dataPointName}', failedDP.key)
                 .replace('${initialExtraction}', JSON.stringify({
@@ -2094,7 +2108,7 @@ async function processExtraction(extraction, chatId) {
         questionDataPoints = [...requiredDataPoints, ...optionalDataPoints];
     }
 
-    const { dataPoints, observations } = extraction;
+    const { dataPoints, observations, excelOnly } = extraction;
 
     // Process Data Points
     console.time('⏱️ Process data points');
@@ -2104,20 +2118,23 @@ async function processExtraction(extraction, chatId) {
     // CHECK FOR FAILED DATA POINTS AND RETRY
     if (results.failed && results.failed.length > 0) {
         console.log(`Initial extraction had ${results.failed.length} failed data points. Attempting retry...`);
-        
+
         // Get user response from current question for retry context
         const userResponse = currentQuestion.responses && currentQuestion.responses.length > 0
             ? currentQuestion.responses[currentQuestion.responses.length - 1].message
             : '';
-        
+
         try {
             // Attempt to retry failed data points
+            // Note: excelData not available here (cleared from session), but excelOnly flag helps indicate context
             console.time('⏱️ Retry data extraction');
             const retryResults = await retryDataExtraction(
                 userResponse,
                 results.failed,
                 currentQuestion,
-                chat
+                chat,
+                '', // excelData not available
+                excelOnly || false
             );
             console.timeEnd('⏱️ Retry data extraction');
             
@@ -3407,7 +3424,8 @@ async function identifyConditionalSpacesFromSignals(chatHistory, industrySpaces 
     const response = await openAIController.makeCompletion(
         [{role: "user", content: prompt}],
         responseFormat,
-        "gpt-4.1-2025-04-14"
+        "gpt-4.1-mini-2025-04-14"
+        // "gpt-4.1-2025-04-14"
     );
 
     console.log("Spaces from signals:")
@@ -3608,7 +3626,8 @@ async function extractHybridPolicyDataPoints(chat) {
         const response = await openAIController.makeCompletion(
             [{role: "system", content: prompt}],
             responseFormat,
-            "gpt-4.1-2025-04-14"
+            "gpt-4.1-mini-2025-04-14"
+            // "gpt-4.1-2025-04-14"
         );
 
         const result = JSON.parse(response);
