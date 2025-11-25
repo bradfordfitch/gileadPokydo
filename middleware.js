@@ -283,3 +283,94 @@ module.exports.verifyChat = catchAsync(async (req, res, next) => {
   // User has access, proceed
   next();
 });
+
+// Middleware to verify user still has valid checkout (for POST routes - doesn't update checkout)
+module.exports.checkChatCheckout = catchAsync(async (req, res, next) => {
+  const { chatId } = req.params;
+
+  try {
+    const chat = await Interview.findById(chatId);
+
+    if (!chat) {
+      return res.status(404).json({ error: 'Chat not found.' });
+    }
+
+    const now = new Date();
+
+    // Check if the chat is currently checked out by another user or checkout expired
+    if (chat.currentUserId && chat.currentUserId.toString() !== req.user._id.toString() && chat.dueDate > now) {
+      const currentUser = await User.findById(chat.currentUserId);
+      req.flash('error', `This chat was taken over by ${currentUser.fullName}.`);
+      return res.status(403).json({
+        error: 'This chat is currently being accessed by another user.',
+        checkedOutBy: currentUser.fullName,
+        reload: true
+      });
+    }
+
+    // Check if user's own checkout has expired
+    if (!chat.currentUserId || (chat.currentUserId.toString() === req.user._id.toString() && chat.dueDate <= now)) {
+      req.flash('error', 'Your chat session expired after 30 minutes of inactivity.');
+      return res.status(403).json({
+        error: 'Your checkout has expired. Please refresh the page to regain access.',
+        reload: true
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'An error occurred while verifying checkout.' });
+  }
+});
+
+// Middleware ensuring only 1 user is accessing a chat at a time
+module.exports.chatCheckout = catchAsync(async (req, res, next) => {
+  const { chatId } = req.params;
+
+  try {
+    const chat = await Interview.findById(chatId);
+
+    if (!chat) {
+      req.flash('error', 'Chat not found.');
+      return res.redirect('/poky/chats');
+    }
+
+    const now = new Date();
+
+    console.log("Chat current user ID: ", chat.currentUserId);
+    console.log("Request User Id: ", req.user._id.toString());
+
+    // Check if the chat is currently checked out by another user
+    if (chat.currentUserId && chat.currentUserId.toString() !== req.user._id.toString() && chat.dueDate > now) {
+      const currentUser = await User.findById(chat.currentUserId);
+      req.flash('forceChatCheckoutModal', {
+        userId: chat.currentUserId,
+        userName: currentUser.fullName,
+        chatId: chat._id
+      });
+      console.log("User mismatch redirecting...");
+      return res.redirect('/poky/chats');
+    }
+
+    // Update chat with current user and new due date
+    chat.currentUserId = req.user._id.toString();
+    const dueDate = new Date(now.getTime() + 30 * 60 * 1000); // 30 minutes from now
+    chat.dueDate = dueDate;
+
+    console.log("Setting checkout:");
+    console.log("  Current time:", now);
+    console.log("  Due date (30 min from now):", dueDate);
+    console.log("  Milliseconds added:", 30 * 60 * 1000);
+
+    await chat.save();
+
+    console.log("After save - chat.dueDate:", chat.dueDate);
+
+    next();
+  } catch (error) {
+    console.error(error);
+    req.flash('error', 'An error occurred while checking out the chat.');
+    res.redirect('/poky/chats');
+  }
+});

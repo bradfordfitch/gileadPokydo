@@ -1,6 +1,9 @@
 <% layout('/layouts/boilerplate') %>
 
-<div class="container mt-5">
+<div class="container mt-5"
+    showForceChatCheckoutModal="<%= !!showForceChatCheckoutModal %>"
+    forceCheckoutUser="<%= showForceChatCheckoutModal ? showForceChatCheckoutModal.userName : '' %>"
+    forceCheckoutChat="<%= showForceChatCheckoutModal ? showForceChatCheckoutModal.chatId : '' %>">
     <!-- Page Heading -->
     <div class="d-flex justify-content-between align-items-center my-2">
         <span class="h1">Poky AI <span class="d-none d-lg-inline">Workplace Strategist</span></span>
@@ -64,27 +67,36 @@
                                        data-bs-toggle="tooltip"
                                        data-bs-placement="left"
                                        data-bs-html="true"
-                                       title="<div class='text-start'><strong>Status:</strong> <%= interview.interviewStatus === 'in_progress' ? 'In Progress' : interview.interviewStatus === 'completed' ? 'Completed' : 'Abandoned' %><br><strong>Created:</strong> <%= new Date(interview.dateCreated).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %><br><strong>Last Activity:</strong> <%= new Date(interview.lastActivity).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %><br><strong>Created by:</strong> <%= interview.creator ? (interview.creator.firstName + ' ' + interview.creator.lastName) : 'Unknown' %></div>"
-                                       onclick="event.stopPropagation();"></i>
+                                       title="<div class='text-start'><strong>Status:</strong> <%= interview.interviewStatus === 'in_progress' ? 'In Progress' : interview.interviewStatus === 'completed' ? 'Completed' : 'Abandoned' %><br><strong>Created:</strong> <%= new Date(interview.dateCreated).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %><br><strong>Last Activity:</strong> <%= new Date(interview.lastActivity).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %><br><strong>Created by:</strong> <%= interview.creator ? (interview.creator.firstName + ' ' + interview.creator.lastName) : 'Unknown' %></div>"></i>
                                 </div>
-                                <p class="card-text text-muted small mt-2"><%= interview.description || 'No description available' %></p>
+                                <p class="card-text text-muted small mt-2">
+                                    <%= interview.description || 'No description available' %>
+                                    <% if (interview.creator && interview.creator._id && interview.creator._id.toString() !== currentUserId.toString()) { %>
+                                        <span class="badge bg-secondary ms-2" data-bs-toggle="tooltip" data-bs-placement="top" title="This chat was shared with you">Guest</span>
+                                    <% } %>
+                                </p>
                             </div>
                         </a>
 
                         <% if (interview.creator && interview.creator._id && interview.creator._id.toString() === currentUserId.toString()) { %>
                             <div class="dropdown chat-menu-dropdown">
-                                <button class="btn btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" onclick="event.stopPropagation();">
+                                <button class="btn btn-sm chat-menu-button" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     <i class="bi bi-three-dots-vertical"></i>
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li>
-                                        <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#renameModal<%= interview._id %>" onclick="event.preventDefault(); event.stopPropagation();">
+                                        <a class="dropdown-item rename-chat-item" href="#" data-bs-toggle="modal" data-bs-target="#renameModal<%= interview._id %>">
                                             <i class="bi bi-pencil me-2"></i>Rename Chat
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item shareChat" href="#" data-chat-id="<%= interview._id %>">
+                                            <i class="bi bi-share me-2"></i>Share Chat
                                         </a>
                                     </li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
-                                        <a class="dropdown-item text-danger" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal<%= interview._id %>" onclick="event.preventDefault(); event.stopPropagation();">
+                                        <a class="dropdown-item text-danger delete-chat-item" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal<%= interview._id %>">
                                             <i class="bi bi-trash me-2"></i>Delete Chat
                                         </a>
                                     </li>
@@ -143,6 +155,50 @@
                     </div>
                 </div>
             <% } %>
+
+            <!-- Share Chat Modal -->
+            <div class="modal fade" id="shareChatModal" chat-id="">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header" style="background-color: #88d8f5; color: white;">
+                            <h2 class="modal-title">Chat Access</h2>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+
+                        <form id="shareChatForm" method="POST" action="" class="needs-validation">
+                            <div class="modal-body">
+                                <!-- User checkboxes will be populated here -->
+                            </div>
+
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-success">Update Access</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Force Chat Checkout Modal -->
+            <div class="modal fade" id="forceChatCheckoutModal" tabindex="-1" aria-labelledby="forceChatCheckoutModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="forceChatCheckoutModalLabel">Chat In Use</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p id="forceChatCheckoutMessage"></p>
+                        </div>
+                        <div class="modal-footer">
+                            <form id="forceChatCheckoutForm" method="POST">
+                                <button type="submit" class="btn btn-primary">Yes, take over</button>
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
         <% } else { %>
             <div class="col-12">

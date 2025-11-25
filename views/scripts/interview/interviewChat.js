@@ -894,6 +894,22 @@ async function displayAcknowledgement(message) {
   };
 }
 
+// Helper function to check for checkout errors
+function handleCheckoutError(response, data) {
+    if (!response.ok && data && data.reload) {
+        // Show alert using showAlert and reload after a short delay
+        if (typeof showAlert === 'function') {
+            showAlert(data.error || 'This chat is no longer accessible. The page will reload.', 'warning');
+        }
+        // Reload after showing the message
+        setTimeout(() => {
+            window.location.reload();
+        }, 2000);
+        return true;
+    }
+    return false;
+}
+
 async function decipher(message) {
     console.time('decipher');
     const response = await fetch(`/poky/chats/${chatId}/decipher`, {
@@ -907,6 +923,12 @@ async function decipher(message) {
     console.timeEnd('decipher');
 
     const data = await response.json();
+
+    // Check for checkout errors
+    if (handleCheckoutError(response, data)) {
+        throw new Error('Checkout expired or taken over');
+    }
+
     console.log("Deciphered response:", data.text);
 
     return data.text
@@ -925,6 +947,12 @@ async function extract(message) {
     console.timeEnd('extract');
 
     const data = await response.json();
+
+    // Check for checkout errors
+    if (handleCheckoutError(response, data)) {
+        throw new Error('Checkout expired or taken over');
+    }
+
     console.log("Extracted response:", data.text);
 
     return data.text
@@ -943,6 +971,12 @@ async function processExtraction(extraction) {
     console.timeEnd('processExtraction');
 
     const data = await response.json();
+
+    // Check for checkout errors
+    if (handleCheckoutError(response, data)) {
+        throw new Error('Checkout expired or taken over');
+    }
+
     console.log("Processed extraction response:", data);
 
     return { nextQuestion: data.nextQuestion, passedDataPoints: data.passedDataPoints, shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion, isFollowUp: data.isFollowUp, answeredQuestionId: data.answeredQuestionId };
@@ -1283,11 +1317,17 @@ async function determineNextQuestion() {
             }
         });
 
+        const data = await response.json();
+
+        // Check for checkout errors
+        if (handleCheckoutError(response, data)) {
+            throw new Error('Checkout expired or taken over');
+        }
+
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
 
-        const data = await response.json();
         console.log("Determined next question:", data);
         return data.nextQuestion;
     } catch (error) {

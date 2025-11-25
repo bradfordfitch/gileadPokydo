@@ -103,10 +103,12 @@ const {
   StarterSpaces
 } = require('./models/interview.js');
 
-const { 
+const {
   isLoggedIn,
   storeReturnTo,
   scenarioCheckout,
+  chatCheckout,
+  checkChatCheckout,
   validateObjectIds,
   verifyUser,
   isAdmin,
@@ -17622,11 +17624,61 @@ app.post('/admin/spaces', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsy
 
 // QUESTIONS
 // Add this route to your app.js or routes file
+// ONE-TIME ADMIN ROUTE: Remove <br> tags from question text
+// app.get('/admin/interview/questions/cleanup-br-tags', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+//     try {
+//         const questions = await Question.find({});
+//         let updatedCount = 0;
+//         const updates = [];
+
+//         for (const question of questions) {
+//             let originalText = question.questionText;
+//             let updatedText = originalText;
+
+//             // Remove standalone <br> lines (with any amount of whitespace)
+//             // This handles cases like "\n<br>\n", "\n<br><br>\n", etc.
+//             updatedText = updatedText.replace(/\n\s*<br>\s*\n/gi, '\n');
+//             updatedText = updatedText.replace(/\n\s*<br>\s*/gi, '\n');
+//             updatedText = updatedText.replace(/\s*<br>\s*\n/gi, '\n');
+
+//             // Remove any remaining <br> or <br/> tags
+//             updatedText = updatedText.replace(/<br\s*\/?>/gi, '');
+
+//             // Clean up multiple consecutive newlines (more than 2)
+//             updatedText = updatedText.replace(/\n{3,}/g, '\n\n');
+
+//             // Only update if something changed
+//             if (originalText !== updatedText) {
+//                 question.questionText = updatedText;
+//                 await question.save();
+//                 updatedCount++;
+//                 updates.push({
+//                     questionId: question._id,
+//                     shortQuestionText: question.shortQuestionText,
+//                     before: originalText.substring(0, 200),
+//                     after: updatedText.substring(0, 200)
+//                 });
+//             }
+//         }
+
+//         res.json({
+//             success: true,
+//             message: `Updated ${updatedCount} out of ${questions.length} questions`,
+//             updatedCount,
+//             totalQuestions: questions.length,
+//             updates: updates.slice(0, 10) // Show first 10 for verification
+//         });
+//     } catch (error) {
+//         console.error('Error cleaning up <br> tags:', error);
+//         res.status(500).json({ success: false, error: error.message });
+//     }
+// }));
+
 app.get('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
     try {
         // Retrieve all questions from the database, sorted by displayOrder
         const questions = await Question.find({}).sort({ displayOrder: 1 }).populate('parentQuestion');
-        
+
         // Render the questions page
         res.render('interview/questions', { questions });
     } catch (error) {
@@ -18327,6 +18379,10 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (re
     res.locals.error = 'Reminder: Poky, the AI Workplace Strategist, is currently in beta.';
   }
   
+  // Check for force checkout modal flash message
+  const forceChatCheckoutModal = req.flash('forceChatCheckoutModal');
+  const showForceChatCheckoutModal = forceChatCheckoutModal.length > 0 ? forceChatCheckoutModal[0] : null;
+
   res.render("interview/chats", {
     interviews,
     currentUserId: userId,
@@ -18335,7 +18391,8 @@ app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (re
     totalChats,
     filter,
     hasCreatedChats: createdChatsCount > 0,
-    hasSharedChats: sharedChatsCount > 0
+    hasSharedChats: sharedChatsCount > 0,
+    showForceChatCheckoutModal
   });
 }))
 
@@ -18468,12 +18525,132 @@ app.delete("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, validateO
   res.redirect('/poky/chats');
 }));
 
+// Force checkout a chat that's currently checked out by another user
+app.post('/poky/chats/:chatId/force-checkout', isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+  const { chatId } = req.params;
+
+  try {
+    const chat = await Interview.findById(chatId);
+
+    if (!chat) {
+      req.flash('error', 'Chat not found.');
+      return res.redirect('/poky/chats');
+    }
+
+    // Update the current user ID and due date
+    chat.currentUserId = req.user._id.toString();
+    chat.dueDate = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes from now
+    await chat.save();
+
+    req.flash('success', 'You have taken over the chat.');
+    res.redirect(`/poky/chats/${chatId}`);
+  } catch (error) {
+    console.error(error);
+    req.flash('error', 'An error occurred while forcing checkout.');
+    res.redirect('/poky/chats');
+  }
+}));
+
 // WARNING: DELETE ALL CHATS - Comment out this route after use!
 // This route deletes ALL interviews/chats from the database for admin cleanup purposes.
 // app.get("/poky/chats/deleteAll", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(interview.deleteAllInterviews));
 
+// Get user details for chat sharing modal
+app.get("/poky/chats/:chatId/getUserDetails", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+  const { chatId } = req.params;
+
+  try {
+    const chat = await Interview.findById(chatId);
+    if (!chat) {
+      return res.status(404).json({ message: "Chat not found" });
+    }
+
+    // Find current user and get all users in their account/company
+    const userId = res.locals.currentUser._id;
+    const user = await User.findById(userId);
+    const companyUsers = await User.find({ account: user.account });
+
+    let usersAssociatedWithChat = [];
+    let usersNotAssociatedWithChat = [];
+
+    for (let companyUser of companyUsers) {
+      // Check if user is in chat.users array
+      const isInChat = chat.users.some(chatUserId => chatUserId.toString() === companyUser._id.toString());
+
+      if (isInChat) {
+        usersAssociatedWithChat.push(companyUser);
+      } else {
+        usersNotAssociatedWithChat.push(companyUser);
+      }
+    }
+
+    res.json({
+      usersAssociatedWithChat,
+      usersNotAssociatedWithChat,
+      creatorId: chat.creator.toString()
+    });
+  } catch (error) {
+    console.error("Error fetching user details for chat:", error);
+    res.status(500).json({ message: "An error occurred", error });
+  }
+}));
+
+// Update chat access (share chat with users)
+app.put("/poky/chats/:chatId/updateChatAccess", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+  const { chatId } = req.params;
+  const { userIds = [] } = req.body;
+
+  const chat = await Interview.findById(chatId).populate('users').populate('project');
+  if (!chat) {
+    req.flash('error', 'Chat not found.');
+    return res.redirect('/poky/chats');
+  }
+
+  // Ensure creator is always included
+  const creatorId = chat.creator.toString();
+  if (!userIds.includes(creatorId)) {
+    userIds.push(creatorId);
+  }
+
+  // Update chat's users array
+  chat.users = userIds;
+  await chat.save();
+
+  // If chat has associated project, grant project access to new users
+  if (chat.project) {
+    const project = await Project.findById(chat.project._id);
+    if (project) {
+      // Add new chat users to project.users if not already there
+      for (let userId of userIds) {
+        if (!project.users.some(projUserId => projUserId.toString() === userId)) {
+          project.users.push(userId);
+        }
+      }
+      await project.save();
+
+      // Update user.projects arrays
+      const companyUsers = await User.find({ account: req.user.account });
+      for (let companyUser of companyUsers) {
+        const userIdStr = companyUser._id.toString();
+        const projectIdStr = project._id.toString();
+
+        if (userIds.includes(userIdStr)) {
+          // User should have access to project
+          if (!companyUser.projects.some(projId => projId.toString() === projectIdStr)) {
+            companyUser.projects.push(projectIdStr);
+            await companyUser.save();
+          }
+        }
+      }
+    }
+  }
+
+  req.flash('success', 'Successfully updated chat access');
+  res.redirect('/poky/chats');
+}));
+
 // Open a specific chat
-app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, chatCheckout, catchAsync(async (req, res) => {
   const chat = await Interview.findById(req.params.chatId);
 
   let isNewChat = false;
@@ -18712,7 +18889,7 @@ app.get("/admin/poky/chats/:chatId/data", isLoggedIn, deviceUtils.checkDevice, i
 // }));
 
 // LAYER 2
-app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, checkChatCheckout, catchAsync(async (req, res) => {
   console.log("Hit decipher")
 
   const chat = await Interview.findById(req.params.chatId);
@@ -18815,7 +18992,7 @@ app.post("/poky/chats/:chatId/clear-excel", isLoggedIn, deviceUtils.checkDevice,
     res.json({ success: true });
 }));
 
-app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, checkChatCheckout, catchAsync(async (req, res) => {
     console.log("Hit extraction");
 
     const chat = await Interview.findById(req.params.chatId);
@@ -18900,7 +19077,7 @@ app.post("/poky/chats/:chatId/retryExtraction", isLoggedIn, deviceUtils.checkDev
 
 // LAYER 3
 /// Process Extraction: Take the extracted info, validate it, and update datapoints, then determine next question
-app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, checkChatCheckout, catchAsync(async (req, res) => {
   console.log("Hit process extraction route")
   const { extraction } = req.body;
   const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp, answeredQuestionId } = await interview.processExtraction(extraction, req.params.chatId);
@@ -19055,7 +19232,7 @@ app.post("/poky/chats/:chatId/processSpecialInput", isLoggedIn, deviceUtils.chec
     }
 }));
 
-app.post("/poky/chats/:chatId/determineNextQuestion", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+app.post("/poky/chats/:chatId/determineNextQuestion", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, checkChatCheckout, catchAsync(async (req, res) => {
   console.log("Hit determine next question route")
 
   const chat = await Interview.findById(req.params.chatId);

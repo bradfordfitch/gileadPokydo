@@ -112,6 +112,28 @@ document.addEventListener('DOMContentLoaded', function() {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
 
+    // Prevent card navigation when clicking on info icon tooltips
+    document.querySelectorAll('.chat-info-icon').forEach(icon => {
+        icon.addEventListener('click', function(event) {
+            event.stopPropagation();
+        });
+    });
+
+    // Prevent card navigation when clicking dropdown menu button
+    document.querySelectorAll('.chat-menu-button').forEach(button => {
+        button.addEventListener('click', function(event) {
+            event.stopPropagation();
+        });
+    });
+
+    // Prevent card navigation when clicking rename/delete menu items
+    document.querySelectorAll('.rename-chat-item, .delete-chat-item').forEach(item => {
+        item.addEventListener('click', function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+        });
+    });
+
     // Rename chat functionality
     // Auto-focus input when rename modal opens
     document.querySelectorAll('[id^="renameModal"]').forEach(modal => {
@@ -183,6 +205,103 @@ document.addEventListener('DOMContentLoaded', function() {
                 const submitBtn = document.querySelector(`.rename-submit-btn[data-chat-id="${chatId}"]`);
                 if (submitBtn) {
                     submitBtn.click();
+                }
+            }
+        });
+    });
+
+    // Force chat checkout modal
+    const dataContainer = document.querySelector('.container');
+    const showModal = dataContainer.getAttribute('showForceChatCheckoutModal') === 'true';
+    const userName = dataContainer.getAttribute('forceCheckoutUser');
+    const chatId = dataContainer.getAttribute('forceCheckoutChat');
+
+    if (showModal) {
+        const forceChatCheckoutModal = new bootstrap.Modal(document.getElementById('forceChatCheckoutModal'));
+        document.getElementById('forceChatCheckoutMessage').textContent = `${userName} is currently working in this chat. Do you want to take it over?`;
+        document.getElementById('forceChatCheckoutForm').action = `/poky/chats/${chatId}/force-checkout`;
+        forceChatCheckoutModal.show();
+    }
+
+    // Share Chat functionality
+    const shareChatModal = document.getElementById("shareChatModal");
+    const myShareChatModal = new bootstrap.Modal(shareChatModal);
+
+    document.querySelectorAll(".shareChat").forEach(chatShare => {
+        chatShare.addEventListener("click", async (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            // Close the dropdown menu
+            const dropdownButton = chatShare.closest('.dropdown').querySelector('[data-bs-toggle="dropdown"]');
+            if (dropdownButton) {
+                const dropdown = bootstrap.Dropdown.getInstance(dropdownButton);
+                if (dropdown) {
+                    dropdown.hide();
+                }
+            }
+
+            const chatId = chatShare.getAttribute("data-chat-id");
+            shareChatModal.setAttribute("chat-id", chatId);
+
+            // Set form action
+            const form = shareChatModal.querySelector("#shareChatForm");
+            form.setAttribute("action", `/poky/chats/${chatId}/updateChatAccess?_method=PUT`);
+
+            // Show modal immediately with spinner
+            const modalBody = shareChatModal.querySelector(".modal-body");
+            modalBody.innerHTML = `
+                <div class="d-flex justify-content-center align-items-center" style="min-height: 100px;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            `;
+            myShareChatModal.show();
+
+            try {
+                // Fetch user details
+                const response = await fetch(`/poky/chats/${chatId}/getUserDetails`);
+                const data = await response.json();
+
+                // Build checkboxes HTML
+                let checkboxesHtml = '';
+
+                // Create checkboxes for users associated with the chat
+                data.usersAssociatedWithChat.forEach(user => {
+                    // Creator should be disabled (cannot remove themselves)
+                    const isCreator = user._id === data.creatorId;
+                    const disabled = isCreator ? 'disabled' : '';
+                    const checked = 'checked';
+                    checkboxesHtml += `
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="userIds[]" value="${user._id}" id="user-${user._id}" ${checked} ${disabled}>
+                            <label class="form-check-label" for="user-${user._id}">
+                                ${user.firstName} ${user.lastName} (${user.email})${isCreator ? ' - Creator' : ''}
+                            </label>
+                        </div>
+                    `;
+                });
+
+                // Create checkboxes for users not associated with the chat
+                data.usersNotAssociatedWithChat.forEach(user => {
+                    checkboxesHtml += `
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="userIds[]" value="${user._id}" id="user-${user._id}">
+                            <label class="form-check-label" for="user-${user._id}">
+                                ${user.firstName} ${user.lastName} (${user.email})
+                            </label>
+                        </div>
+                    `;
+                });
+
+                // Replace spinner with checkboxes
+                modalBody.innerHTML = checkboxesHtml;
+            } catch (error) {
+                console.error("An error occurred while fetching user details:", error);
+                modalBody.innerHTML = '<div class="alert alert-danger">Failed to load user list. Please try again.</div>';
+                if (typeof showAlert === 'function') {
+                    showAlert('Failed to load user list', 'danger');
                 }
             }
         });

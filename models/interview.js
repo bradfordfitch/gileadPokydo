@@ -271,7 +271,8 @@ const interviewSchema = new Schema({
         type: String,
         required: true,
         default: function() {
-            const date = new Date();
+            // Use dateCreated if available (for existing docs), otherwise use creation time
+            const date = this.dateCreated || new Date();
             return `Workplace Interview (${date.toLocaleDateString('en-US', {
                 month: '2-digit',
                 day: '2-digit',
@@ -284,11 +285,22 @@ const interviewSchema = new Schema({
     // User Management
     creator: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     users: [
-          {
-            type: Schema.Types.ObjectId,
-            ref: "User"
-          }
-        ],
+        {
+        type: Schema.Types.ObjectId,
+        ref: "User"
+        }
+    ],
+
+    currentUserId: {
+        type: Schema.Types.ObjectId,
+        ref: "User",
+        default: null
+    },
+
+    dueDate: {
+          type: Date,
+          default: null
+    },
 
     // Date Created
     dateCreated: { type: Date, default: Date.now },

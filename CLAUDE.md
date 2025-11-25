@@ -60,14 +60,19 @@ Spaces use allocation formulas to determine quantities:
 - `allocationUnit` options: "individual seats", "headcount", "sharing population", "building", "floors", "specific departments"
 - Supports Standard (simple DSR-based) or Advanced (department-specific seating) allocation methods
 
-**Interview System**
+**Interview System (Poky AI)**
 AI-powered conversational workflow to gather workplace requirements:
-- Uses OpenAI GPT models to conduct structured interviews
+- Uses OpenAI GPT models to conduct structured interviews (gpt-4.1-mini for most operations)
 - Tracks `Questions`, `DataPoints`, and `Observations`
 - Questions have display logic (conditional visibility based on previous answers)
 - Determines appropriate `Industry` and `WorkStyle` archetypes
 - Pre-calculation and post-calculation hooks for complex logic
 - Builds space program recommendations based on interview responses
+- Real-time streaming responses with client-side acknowledgements
+- Background title/description generation for chats
+- Chat sharing system (creator can share with other company users)
+- Checkout system prevents concurrent editing (30-minute window)
+- Automatic project access granted when sharing chats with associated projects
 
 ### Data Models (`/models`)
 
@@ -82,6 +87,11 @@ AI-powered conversational workflow to gather workplace requirements:
 
 **interview.js**
 - `Interview`: AI conversation session with user
+  - `creator`: Reference to User who created the chat
+  - `users`: Array of Users with access to the chat
+  - `name`: Default uses `dateCreated` for consistent naming (not current date)
+  - `currentUserId` and `dueDate`: For checkout system
+  - `project`: Optional reference to associated Project
 - `Question`: Individual question with display logic, data points, and responses
 - `DataPoint`: Extracted information from interview (with confidence scores)
 - `Industry`: Industry-specific space templates (12 preset industries)
@@ -128,7 +138,9 @@ All controller files contain route handler functions called from `app.js`:
 Critical middleware functions:
 - `isLoggedIn`: Authentication check
 - `scenarioCheckout`: Ensures only one user edits a scenario at a time (30-minute checkout window)
+- `chatCheckout`: Ensures only one user edits a chat/interview at a time (30-minute checkout window)
 - `verifyUser`: Project access control (user must be associated with project, owner, or admin)
+- `verifyChat`: Chat access control (user must be in chat.users array)
 - `isAdmin`, `isOwner`, `isActive`: Role-based access control
 - `checkProjectCap`: Enforces subscription project limits
 - `validateObjectIds`: Prevents invalid MongoDB ObjectId injection
@@ -187,11 +199,15 @@ Array of 40+ predefined space type definitions with:
 - Password reset flow with SendGrid email
 
 ### Security
-- Helmet.js for HTTP headers
+- Helmet.js for HTTP headers with Content Security Policy (CSP)
+- **NO INLINE SCRIPTING ALLOWED**: CSP policy prevents inline `<script>` tags and inline event handlers (`onclick`, `onload`, etc.)
+  - All JavaScript must be in external files in `/views/scripts/`
+  - Use event listeners in JavaScript files, NOT inline `onclick` attributes
+  - Use data attributes to pass dynamic data from EJS to JavaScript
 - express-mongo-sanitize for NoSQL injection prevention
 - Rate limiting configured
 - Input validation with Joi schemas
-- HTML sanitization on all user inputs
+- HTML sanitization on all user inputs to prevent XSS
 
 ### Multi-Tenancy
 - Company/Account model allows multiple users per organization
@@ -222,6 +238,91 @@ Scenarios include configurable design factors:
 - `numFloors`: Multi-floor planning
 - `collaborationAllocation`: Ratio-based vs. target-based
 - `individualAllocation`: Standard vs. Advanced (department-specific)
+
+## Common Patterns & Best Practices
+
+### Passing Data from EJS to JavaScript
+Since inline scripting is not allowed, use data attributes:
+```html
+<!-- EJS Template -->
+<div id="container" data-user-id="<%= userId %>" data-config='<%- JSON.stringify(config) %>'>
+```
+```javascript
+// External JavaScript file
+const userId = document.getElementById('container').getAttribute('data-user-id');
+const config = JSON.parse(document.getElementById('container').getAttribute('data-config'));
+```
+
+### Event Handling Pattern
+Always use external JavaScript event listeners:
+```javascript
+// Good ✓
+document.querySelectorAll('.share-button').forEach(btn => {
+  btn.addEventListener('click', handleClick);
+});
+
+// Bad ✗ - NO inline handlers
+<button onclick="handleClick()">Share</button>
+```
+
+### Modal Flash Messages
+Use flash messages to trigger modals on page load:
+```javascript
+// Controller
+req.flash('modalType', { data: 'value' });
+
+// EJS
+<div data-modal-data='<%- showModalType ? JSON.stringify(showModalType) : "" %>'></div>
+
+// JavaScript
+const modalData = document.body.getAttribute('data-modal-data');
+if (modalData) {
+  const data = JSON.parse(modalData);
+  showModal(data);
+}
+```
+
+### Selective MongoDB Updates
+For performance, update only modified fields instead of saving entire documents:
+```javascript
+// Good ✓
+await Interview.updateOne(
+  { _id: chatId },
+  {
+    $push: { observations: { $each: newObservations } },
+    $set: { dataPoints: chat.dataPoints }
+  }
+);
+
+// Avoid for large documents ✗
+chat.observations.push(...newObservations);
+await chat.save(); // Saves entire document
+```
+
+### Checkout Pattern for Concurrent Access Control
+```javascript
+// Check if resource is checked out by another user
+if (resource.currentUserId &&
+    resource.currentUserId.toString() !== req.user._id.toString() &&
+    resource.dueDate > new Date()) {
+  // Show force checkout modal
+  req.flash('forceCheckoutModal', { userName, resourceId });
+  return res.redirect('/list');
+}
+
+// Check out resource for 30 minutes
+resource.currentUserId = req.user._id;
+resource.dueDate = new Date(Date.now() + 30 * 60 * 1000);
+await resource.save();
+```
+
+### Sharing Resources Between Users
+Pattern used for both projects and chats:
+1. Creator/owner can share via modal with checkboxes
+2. GET endpoint fetches company users, segregates by access
+3. PUT endpoint updates resource.users array
+4. For chats: auto-grant associated project access
+5. Display "Guest" badge for non-creators/non-owners
 
 ## Common Workflows
 
