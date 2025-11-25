@@ -111,22 +111,73 @@ async function getNextDisplayOrder() {
     }
 }
 
-async function acknowledge(message) {
+// COMMENTED OUT - Now using hardcoded acknowledgements for speed
+// async function acknowledge(message) {
+//     let prompt = prompts['interview-acknowledgment'].replace('${userResponse}', message);
 
-    let prompt = prompts['interview-acknowledgment'].replace('${userResponse}', message);
+//     console.time('acknowledgement');
 
-    console.time('acknowledgement');
-    
-    // Set streaming to false for simple implementation
-    const acknowledgment = await openAIController.makeCompletion(
-        [{role: "system", content: prompt}], 
-        null, 
-        "gpt-4o-mini-2024-07-18"
+//     // Set streaming to false for simple implementation
+//     const acknowledgment = await openAIController.makeCompletion(
+//         [{role: "system", content: prompt}],
+//         null,
+//         "gpt-4o-mini-2024-07-18"
+//     );
+
+//     console.timeEnd('acknowledgement');
+//     // console.log(acknowledgment)
+//     return acknowledgment; // This is now a string, not a stream
+// }
+
+// Track recent acknowledgements to avoid repetition
+const recentAcknowledgements = [];
+
+// Hardcoded acknowledgements for instant response
+function acknowledge(message) {
+    const acknowledgements = [
+        "Got it, let me think about that...",
+        "Thanks for sharing that detail...",
+        "Interesting, let me process that...",
+        "That's helpful context...",
+        "Okay, give me a moment...",
+        "Thanks, let me work with that information...",
+        "I see what you're saying...",
+        "That makes sense, one moment...",
+        "Good to know, let me consider that...",
+        "Appreciate the clarification...",
+        "Let me think through that...",
+        "Thanks for the details...",
+        "I hear you, processing that now...",
+        "Understood, give me just a second...",
+        "That's useful information...",
+        "Alright, let me work with that...",
+        "I see, let me consider this...",
+        "Got it, one moment please...",
+        "Thanks, let me digest that...",
+        "Noted, let me think about this..."
+    ];
+
+    // Filter out recently used acknowledgements
+    const availableAcknowledgements = acknowledgements.filter(
+        ack => !recentAcknowledgements.includes(ack)
     );
 
-    console.timeEnd('acknowledgement');
-    // console.log(acknowledgment)
-    return acknowledgment; // This is now a string, not a stream
+    // If we've exhausted all options, reset the recent list
+    const options = availableAcknowledgements.length > 0 ? availableAcknowledgements : acknowledgements;
+
+    // Pick a random acknowledgement from available options
+    const randomIndex = Math.floor(Math.random() * options.length);
+    const selectedAck = options[randomIndex];
+
+    // Track this acknowledgement
+    recentAcknowledgements.push(selectedAck);
+
+    // Keep only the last 3 acknowledgements
+    if (recentAcknowledgements.length > 3) {
+        recentAcknowledgements.shift();
+    }
+
+    return selectedAck;
 }
 
 async function classifyResponse(userResponse, currentQuestion) {

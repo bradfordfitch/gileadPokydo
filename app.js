@@ -18414,6 +18414,10 @@ app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (r
   const user = await User.findById(userId).populate("account");
   const account = await Company.findById(user.account._id);
 
+  if (user.firstName) {
+    firstQuestion.questionText = firstQuestion.questionText.replace("Hi!", `Hi ${user.firstName}!`);
+  }
+
   const newInterview = new Interview({
     creator: req.user._id,
     users: [req.user._id],
@@ -18697,14 +18701,15 @@ app.get("/admin/poky/chats/:chatId/data", isLoggedIn, deviceUtils.checkDevice, i
 //////////////////////////////////////////////
 
 // LAYER 1
-app.post("/poky/chats/:chatId/acknowledge", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
-  console.log("Hit acknowledge")
+// COMMENTED OUT - Acknowledgements are now 100% client-side (no server call needed)
+// app.post("/poky/chats/:chatId/acknowledge", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
+//   console.log("Hit acknowledge")
 
-  const userMessage = req.body.message;
-  const acknowledgement = await interview.acknowledge(userMessage);
+//   const userMessage = req.body.message;
+//   const acknowledgement = interview.acknowledge(userMessage); // Now synchronous, no await needed
 
-  res.json({ text: acknowledgement }); // Wrap in object
-}));
+//   res.json({ text: acknowledgement }); // Wrap in object
+// }));
 
 // LAYER 2
 app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {

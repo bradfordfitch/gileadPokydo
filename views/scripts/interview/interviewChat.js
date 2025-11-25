@@ -397,9 +397,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 // UPDATED: Pass showPulsingAfter=true to show pulsing cursor after typing
                 messageElements = await addAIMessage(acknowledgementResultText, 30, true);
             } else {
-                const acknowledgementResult = await acknowledgement(message);
+                // Start decipher immediately in parallel with acknowledgement display
+                const hasTextToProcess = message && message.length > 0;
+                const decipherPromise = hasTextToProcess ? decipher(message) : null;
+
+                // Display acknowledgement (now client-side only, no server call)
+                const acknowledgementResult = await displayAcknowledgement(message);
                 messageElements = acknowledgementResult.messageElements;
                 acknowledgementResultText = acknowledgementResult.text;
+
+                // Store the decipher promise to await it later
+                window.pendingDecipherPromise = decipherPromise;
             }
 
             ({ textElement, cursorElement } = messageElements);
@@ -423,16 +431,22 @@ document.addEventListener('DOMContentLoaded', function() {
             let specialInputResult = null;
 
             if (hasTextToProcess && hasSpecialInput) {
-                // Both text and special input - parallel processing
+                // Both text and special input - use pending decipher if available, otherwise start fresh
+                const decipherPromise = window.pendingDecipherPromise || decipher(message);
+                window.pendingDecipherPromise = null; // Clear it
+
                 const [decipherResult, specialResult] = await Promise.all([
-                    decipher(message),
+                    decipherPromise,
                     processSpecialInput(specialInputData)
                 ]);
                 deciphering = decipherResult;
                 specialInputResult = specialResult;
             } else if (hasTextToProcess) {
-                // Text only
-                deciphering = await decipher(message);
+                // Text only - use pending decipher if available
+                deciphering = window.pendingDecipherPromise
+                    ? await window.pendingDecipherPromise
+                    : await decipher(message);
+                window.pendingDecipherPromise = null; // Clear it
             } else if (hasSpecialInput) {
                 // Special input only
                 specialInputResult = await processSpecialInput(specialInputData);
@@ -812,31 +826,70 @@ async function processSpecialInput(specialInputData) {
 //     });
 // });
 
-// UPDATE: Modify acknowledgement to return the AI message elements
-// UPDATE: Modify acknowledgement to use showPulsingAfter parameter
-async function acknowledgement(message) {
+// Client-side acknowledgements for instant response (no server call needed)
+const recentAcknowledgements = [];
+
+function acknowledgement(message) {
   console.time('acknowledgement');
-  const response = await fetch(`/poky/chats/${chatId}/acknowledge`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ message: message })
-  });
+
+  const acknowledgements = [
+    "Got it, let me think about that...",
+    "Thanks for sharing that detail...",
+    "Interesting, let me process that...",
+    "That's helpful context...",
+    "Okay, give me a moment...",
+    "Thanks, let me work with that information...",
+    "I see what you're saying...",
+    "That makes sense, one moment...",
+    "Good to know, let me consider that...",
+    "Appreciate the clarification...",
+    "Let me think through that...",
+    "Thanks for the details...",
+    "I hear you, processing that now...",
+    "Understood, give me just a second...",
+    "That's useful information...",
+    "Alright, let me work with that...",
+    "I see, let me consider this...",
+    "Got it, one moment please...",
+    "Thanks, let me digest that...",
+    "Noted, let me think about this..."
+  ];
+
+  // Filter out recently used acknowledgements
+  const availableAcknowledgements = acknowledgements.filter(
+    ack => !recentAcknowledgements.includes(ack)
+  );
+
+  // If we've exhausted all options, reset the recent list
+  const options = availableAcknowledgements.length > 0 ? availableAcknowledgements : acknowledgements;
+
+  // Pick a random acknowledgement from available options
+  const randomIndex = Math.floor(Math.random() * options.length);
+  const selectedAck = options[randomIndex];
+
+  // Track this acknowledgement
+  recentAcknowledgements.push(selectedAck);
+
+  // Keep only the last 3 acknowledgements
+  if (recentAcknowledgements.length > 3) {
+    recentAcknowledgements.shift();
+  }
 
   console.timeEnd('acknowledgement');
 
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
-  }
-
-  const data = await response.json();
-  
-  // UPDATED: Pass showPulsingAfter=true to show pulsing cursor after typing
-  const messageElements = await addAIMessage(data.text, 30, true);
-  
   return {
-    text: data.text,
+    text: selectedAck,
+    messageElements: null // Will be set after display
+  };
+}
+
+// Async wrapper that adds the message to UI
+async function displayAcknowledgement(message) {
+  const ackResult = acknowledgement(message);
+  const messageElements = await addAIMessage(ackResult.text, 30, true);
+
+  return {
+    text: ackResult.text,
     messageElements
   };
 }
