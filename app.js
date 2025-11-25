@@ -18410,7 +18410,7 @@ app.post("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (r
   let firstQuestion = questions.shift();
   firstQuestion.responses.push({ messageType: "ai", message: firstQuestion.questionText });
 
-  const chatHistory = [{ messageType: 'ai', message: firstQuestion.questionText }];
+  const chatHistory = [{ messageType: 'ai', message: firstQuestion.questionText, questionId: firstQuestion._id }];
 
   // Grab datapoints
   const dataPoints = await DataPoint.find({}).sort({ name: 1 });
@@ -18722,7 +18722,8 @@ app.put("/poky/chats/:chatId/jumpToQuestion", isLoggedIn, deviceUtils.checkDevic
   // Add the current question to chat history
   chat.chatHistory.push({
     messageType: 'ai',
-    message: question.questionText
+    message: question.questionText,
+    questionId: question._id
   });
 
   console.log(`Jump complete:`);
@@ -19210,6 +19211,7 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
         passedDataPoints = [],
         observations = [],
         nextQuestion,
+        nextQuestionId = null,
         componentAnswers = [],
         isFollowUp,
         specialInputSummary = "",
@@ -19278,7 +19280,12 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
 
         // Save to database after streaming is complete
         const completeResponse = layer1Response + ' ' + fullResponse;
-        chat.chatHistory.push({ messageType: 'ai', message: completeResponse });
+        // Tag the AI message with the next question's ID (if present) so sidebar can link to it
+        chat.chatHistory.push({
+            messageType: 'ai',
+            message: completeResponse,
+            questionId: nextQuestionId || null
+        });
         chat.lastActivity = new Date();
         interview.addAIResponseToLastQuestion(chat, completeResponse);
         await chat.save();

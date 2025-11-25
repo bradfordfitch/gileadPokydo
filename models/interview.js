@@ -337,6 +337,7 @@ const interviewSchema = new Schema({
         {
             messageType: { type: String, enum: ['user', 'ai'], required: true },
             message: { type: String, required: true },
+            questionId: { type: Schema.Types.ObjectId } // Optional - for linking AI messages to questions
         }
     ],
 

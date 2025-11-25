@@ -3,6 +3,7 @@ console.log("Interview Chat Loaded");
 const initials = document.getElementById("data").getAttribute("initials");
 const isNewChat = document.getElementById("data").getAttribute("isNewChat") === 'true';
 const currentQuestion = document.getElementById("data").getAttribute("currentQuestion");
+const currentQuestionId = document.getElementById("data").getAttribute("currentQuestionId");
 const chatId = document.getElementById("data").getAttribute("chatId");
 
 const isAdmin = document.getElementById("data").getAttribute("isAdmin") === 'true';
@@ -59,7 +60,7 @@ try {
 }
 
 // Function to add AI message without typewriter effect (for chat history)
-function addAIMessageInstant(text) {
+function addAIMessageInstant(text, questionId = null) {
     const chatContainer = document.getElementById('chatMessagesContainer');
     const chatSpacer = document.getElementById('chatSpacer');
 
@@ -71,6 +72,9 @@ function addAIMessageInstant(text) {
 
     const messageDiv = document.createElement('div');
     messageDiv.className = 'aiMessage latest-ai-message';
+    if (questionId) {
+        messageDiv.setAttribute('data-question-id', questionId);
+    }
     messageDiv.innerHTML = `
         <div class="ai-content">
             <p>${text}</p>
@@ -93,7 +97,7 @@ function addAIMessageInstant(text) {
 const populateFirstQuestion = () => {
     if (isNewChat) {
         // New chat: show first question with typewriter effect
-        addAIMessage(currentQuestion);
+        addAIMessage(currentQuestion, 22, false, currentQuestionId);
     } else {
         // Existing chat: display chat history without typewriter effect
         if (chatHistoryData && chatHistoryData.length > 0) {
@@ -101,7 +105,7 @@ const populateFirstQuestion = () => {
                 if (message.messageType === 'user') {
                     addUserMessage(message.message, initials);
                 } else if (message.messageType === 'ai') {
-                    addAIMessageInstant(message.message);
+                    addAIMessageInstant(message.message, message.questionId || null);
                 }
             });
         }
@@ -233,6 +237,66 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatContainer = document.getElementById('chatMessagesContainer');
 
     populateFirstQuestion();
+
+    // Inject CSS for message highlight animation
+    if (!document.getElementById('message-highlight-styles')) {
+        const style = document.createElement('style');
+        style.id = 'message-highlight-styles';
+        style.textContent = `
+            .aiMessage.highlight-message {
+                animation: message-highlight 2s ease-out;
+                border-radius: 12px;
+            }
+            @keyframes message-highlight {
+                0% {
+                    background-color: rgba(13, 110, 253, 0.12);
+                    box-shadow: 0 0 0 6px rgba(13, 110, 253, 0.08);
+                }
+                70% {
+                    background-color: rgba(13, 110, 253, 0.08);
+                    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.04);
+                }
+                100% {
+                    background-color: transparent;
+                    box-shadow: none;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // Sidebar question click handler - scroll to and highlight AI message
+    const questionHistory = document.getElementById('questionHistory');
+    if (questionHistory) {
+        questionHistory.addEventListener('click', function(e) {
+            const listItem = e.target.closest('.list-group-item[data-question-id]');
+            if (!listItem) return;
+
+            // Don't interfere with collapse button clicks
+            if (e.target.closest('button[data-bs-toggle="collapse"]')) return;
+
+            e.preventDefault();
+
+            const questionId = listItem.getAttribute('data-question-id');
+            const aiMessage = document.querySelector(`.aiMessage[data-question-id="${questionId}"]`);
+
+            if (aiMessage) {
+                // Scroll into view
+                aiMessage.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+
+                // Add highlight effect
+                aiMessage.classList.add('highlight-message');
+
+                // Remove highlight after animation completes
+                setTimeout(() => {
+                    aiMessage.classList.remove('highlight-message');
+                }, 2000);
+            }
+        });
+    }
 
     // Event delegation for view program button
     document.addEventListener('click', function(e) {
@@ -524,12 +588,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.log("Nothing to extract");
             }
 
+            // Set data-question-id on the AI message div for sidebar linking
+            if (nextQuestion?._id && messageElements?.messageDiv) {
+                messageElements.messageDiv.setAttribute('data-question-id', nextQuestion._id);
+            }
+
             // LAYER 4: Response Assembly (NOW WITH STREAMING!)
             await assembleResponseStreaming(
                 acknowledgementResultText,
                 passedDataPoints,
                 observations,
-                nextQuestion.questionText,
+                nextQuestion,
                 [],
                 textElement,
                 cursorElement,
@@ -553,7 +622,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const questionSummaryData = await summarizeLastQuestion(observations);
                 console.log("Question Summary Data: ", questionSummaryData);
                 const { shortQuestionText, shortWhyWeAsk, summary, implications, observations: observationsSummary } = questionSummaryData;
-                updateSidebar(shortQuestionText, shortWhyWeAsk, summary, implications, observationsSummary);
+                updateSidebar(shortQuestionText, shortWhyWeAsk, summary, implications, observationsSummary, answeredQuestionId);
             }
 
             // Fire-and-forget: Generate chat title/description after work style question
@@ -1749,10 +1818,14 @@ function generateProgramHTML(data, projectId) {
 }
 
 // UPDATED: True streaming assembly function
-async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestion, componentAnswers, textElement, cursorElement, isFollowUp, specialInputSummary = "", specialInputDetails = null, lastUserResponse = "", submitStartTime = null) {
+async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestionObj, componentAnswers, textElement, cursorElement, isFollowUp, specialInputSummary = "", specialInputDetails = null, lastUserResponse = "", submitStartTime = null) {
     try {
         console.log("isFollowUp: ", isFollowUp);
         // console.log("specialInputSummary: ", specialInputSummary);
+
+        // Extract questionText and _id from the nextQuestion object
+        const nextQuestion = nextQuestionObj?.questionText || nextQuestionObj;
+        const nextQuestionId = nextQuestionObj?._id || null;
 
         const response = await fetch(`/poky/chats/${chatId}/assemble`, {
             method: 'POST',
@@ -1764,6 +1837,7 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
                 passedDataPoints,
                 observations,
                 nextQuestion,
+                nextQuestionId,
                 componentAnswers,
                 isFollowUp,
                 specialInputSummary,
@@ -1886,7 +1960,7 @@ function addUserMessage(text, userInitials = initials) {
 ///////////////////////////
 
 // UPDATE: Modify the existing addAIMessage function to handle cursor transition
-function addAIMessage(text, typingSpeed = 22, showPulsingAfter = false) {
+function addAIMessage(text, typingSpeed = 22, showPulsingAfter = false, questionId = null) {
     const chatContainer = document.getElementById('chatMessagesContainer');
     const chatSpacer = document.getElementById('chatSpacer');
 
@@ -1898,6 +1972,9 @@ function addAIMessage(text, typingSpeed = 22, showPulsingAfter = false) {
 
     const messageDiv = document.createElement('div');
     messageDiv.className = 'aiMessage latest-ai-message';
+    if (questionId) {
+        messageDiv.setAttribute('data-question-id', questionId);
+    }
     messageDiv.innerHTML = `
         <div class="ai-content">
             <p><span class="typewriter-text"></span><span class="typewriter-cursor">
@@ -2416,7 +2493,7 @@ async function summarizeLastQuestion(observations) {
 }
 
 // Updating Sidebar
-function updateSidebar(shortQuestionText, whyWeAsk, summary, implications, observations) {
+function updateSidebar(shortQuestionText, whyWeAsk, summary, implications, observations, questionId = null) {
     // Remove "No questions answered yet" message if it exists
     if (document.getElementById("noQuestionsAnsweredYet")) {
         document.getElementById("noQuestionsAnsweredYet").remove();
@@ -2437,6 +2514,9 @@ function updateSidebar(shortQuestionText, whyWeAsk, summary, implications, obser
     const item = document.createElement('a');
     item.href = "#";
     item.className = "list-group-item list-group-item-action py-3 lh-sm";
+    if (questionId) {
+        item.setAttribute('data-question-id', questionId);
+    }
     
     // Start with hidden/scaled down state for animation
     item.style.opacity = '0';
