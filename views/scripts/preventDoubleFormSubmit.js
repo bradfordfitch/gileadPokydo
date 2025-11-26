@@ -1,17 +1,18 @@
 document.addEventListener("DOMContentLoaded", () => {
     const forms = document.querySelectorAll('form');
     if (!forms) return;
-    
+
     forms.forEach(form => {
         const submitButton = form.querySelector('button[type="submit"]');
-        let isSubmitting = false;
-    
+        // Store isSubmitting on the form element so it can be reset from pageshow handler
+        form.isSubmitting = false;
+
         form.addEventListener('submit', function (event) {
-            if (isSubmitting) {
+            if (form.isSubmitting) {
                 event.preventDefault();
                 return;
             }
-    
+
             if (!form.checkValidity()) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -19,62 +20,55 @@ document.addEventListener("DOMContentLoaded", () => {
                 form.classList.add('was-validated');
                 return;
             }
-    
+
             console.log("Form is being submitted!");
             disableButtonAndShowSpinner(submitButton);
-            isSubmitting = true;
-    
+            form.isSubmitting = true;
+
             // Let the form submit naturally
             console.log("Form is valid and will be submitted");
         });
-    
+
         submitButton.addEventListener('click', function (event) {
-            if (isSubmitting) {
+            if (form.isSubmitting) {
                 return;
             }
-    
+
             console.log("Submit button clicked!");
         });
     })
-    
+
+    // Reset form state when navigating back via browser back button (bfcache restoration)
+    window.addEventListener('pageshow', function(event) {
+        if (event.persisted) {
+            // Reset isSubmitting flag on all forms
+            document.querySelectorAll('form').forEach(form => {
+                form.isSubmitting = false;
+            });
+
+            // Remove validation classes from all forms
+            document.querySelectorAll('form.was-validated').forEach(form => {
+                form.classList.remove('was-validated');
+            });
+
+            // Re-enable submit buttons
+            document.querySelectorAll('form button[type="submit"]').forEach(button => {
+                button.disabled = false;
+                button.style.opacity = '';
+            });
+
+            // Remove spinner overlay (in case it's showing)
+            const spinnerOverlay = document.getElementById('spinner-overlay');
+            if (spinnerOverlay) {
+                spinnerOverlay.remove();
+            }
+        }
+    });
+
 });
 
 function disableButtonAndShowSpinner(button) {
     button.disabled = true;
     button.style.opacity = '0.5';
-    showSpinner(); // Assuming you have a showSpinner function
-}
-
-function showSpinner() {
-    const spinnerOverlay = document.createElement('div');
-    spinnerOverlay.id = 'spinner-overlay';
-    spinnerOverlay.style.position = 'fixed';
-    spinnerOverlay.style.top = '0';
-    spinnerOverlay.style.left = '0';
-    spinnerOverlay.style.width = '100%';
-    spinnerOverlay.style.height = '100%';
-    spinnerOverlay.style.backgroundColor = 'rgba(255, 255, 255, 0.8)';
-    spinnerOverlay.style.zIndex = '1050';
-    spinnerOverlay.style.display = 'flex';
-    spinnerOverlay.style.justifyContent = 'center';
-    spinnerOverlay.style.alignItems = 'center';
-
-    const spinner = document.createElement('div');
-    spinner.className = 'spinner-border text-primary';
-    spinner.role = 'status';
-
-    const spinnerText = document.createElement('span');
-    spinnerText.className = 'visually-hidden';
-    spinnerText.textContent = 'Loading...';
-
-    spinner.appendChild(spinnerText);
-    spinnerOverlay.appendChild(spinner);
-    document.body.appendChild(spinnerOverlay);
-}
-
-function hideSpinner() {
-    const spinnerOverlay = document.getElementById('spinner-overlay');
-    if (spinnerOverlay) {
-        document.body.removeChild(spinnerOverlay);
-    }
+    showSpinner(); // Uses global showSpinner from preventDoubleClick.js
 }

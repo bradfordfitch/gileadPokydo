@@ -106,12 +106,35 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function disableAndSpin(form) {
         const submitButton = form.querySelector('button[type="submit"]'); // Get the specific submit button for the form
-    
+
         // Disable the specific submit button
         submitButton.disabled = true;
         submitButton.style.opacity = '0.5';
         showSpinner();
     }
+
+    // Hide spinner when navigating back via browser back button (bfcache restoration)
+    window.addEventListener('pageshow', function(event) {
+        if (event.persisted) {
+            // Page was restored from bfcache - hide spinner and re-enable elements
+            const spinnerOverlay = document.getElementById('spinner-overlay');
+            if (spinnerOverlay) {
+                spinnerOverlay.remove();
+            }
+
+            // Re-enable links
+            document.querySelectorAll('a[href]').forEach(link => {
+                link.style.pointerEvents = '';
+                link.style.opacity = '';
+            });
+
+            // Re-enable submit buttons
+            document.querySelectorAll('form button[type="submit"]').forEach(button => {
+                button.disabled = false;
+                button.style.opacity = '';
+            });
+        }
+    });
 });
 
 function disableAndSpin(form) {
