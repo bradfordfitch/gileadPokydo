@@ -3,9 +3,16 @@
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="mb-0">Knowledge Hub</h1>
-        <a href="/admin/knowledge/new" class="btn btn-primary">
-            <i class="bi bi-plus-circle"></i> Add New Knowledge
-        </a>
+        <div class="d-flex gap-2">
+            <form action="/admin/knowledge/regenerate-embeddings" method="POST" class="d-inline">
+                <button type="submit" class="btn btn-outline-secondary" onclick="return confirm('Regenerate embeddings for all knowledge items? This may take a moment.')">
+                    <i class="bi bi-arrow-clockwise"></i> Regenerate Embeddings
+                </button>
+            </form>
+            <a href="/admin/knowledge/new" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Add New Knowledge
+            </a>
+        </div>
     </div>
 
     <% if (knowledgeItems && knowledgeItems.length > 0) { %>
@@ -35,6 +42,8 @@
                     <option value="validation">Validations</option>
                     <option value="process">Processes</option>
                     <option value="philosophy">Philosophy</option>
+                    <option value="industry">Industry</option>
+                    <option value="interview-faq">Interview FAQ</option>
                 </select>
             </div>
             <div class="col-md-3">
@@ -53,11 +62,13 @@
                      data-tags="<%= item.tags.join(',') %>">
                     <div class="card h-100">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <span class="badge rounded-pill 
-                                <%= item.category === 'definition' ? 'bg-primary' : 
-                                   item.category === 'validation' ? 'bg-success' : 
-                                   item.category === 'process' ? 'bg-warning' : 'bg-info' %>">
-                                <%= item.category.charAt(0).toUpperCase() + item.category.slice(1) %>
+                            <span class="badge rounded-pill
+                                <%= item.category === 'definition' ? 'bg-primary' :
+                                   item.category === 'validation' ? 'bg-success' :
+                                   item.category === 'process' ? 'bg-warning' :
+                                   item.category === 'industry' ? 'bg-secondary' :
+                                   item.category === 'interview-faq' ? 'bg-dark' : 'bg-info' %>">
+                                <%= item.category === 'interview-faq' ? 'Interview FAQ' : item.category.charAt(0).toUpperCase() + item.category.slice(1) %>
                             </span>
                             <div class="dropdown">
                                 <button class="btn btn-sm btn-outline-secondary dropdown-toggle" 

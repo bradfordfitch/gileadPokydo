@@ -19,10 +19,10 @@ const KnowledgeItemSchema = new mongoose.Schema({
   chunks: [ContentChunkSchema],
   
   // Categorization
-  category: { 
-    type: String, 
-    enum: ['definition', 'validation', 'process', 'philosophy'], 
-    required: true 
+  category: {
+    type: String,
+    enum: ['definition', 'validation', 'process', 'philosophy', 'industry', 'interview-faq'],
+    required: true
   },
   
   // For definitions

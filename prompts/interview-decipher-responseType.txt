@@ -5,20 +5,30 @@ The user responded: "${userResponse}"
 
 Classify their response by determining:
 
-1. "attemptingToAnswer": true if the user is trying to answer the question (even partially or uncertainly), false if they're only asking questions or chatting
-2. "hasComponents": true if the response contains questions, requests for clarification, or off-topic elements that need addressing
-3. "isOffTopic": true if the response is completely unrelated to workplace strategy or the interview
+1. "attemptingToAnswer": true if the user is trying to answer the question (even partially or uncertainly), false if they're only asking questions, chatting, or making off-topic comments
+2. "hasComponents": true if the response contains anything that needs addressing beyond extracting an answer - questions, greetings, acknowledgments, off-topic comments, etc.
+
+IMPORTANT RULE: If attemptingToAnswer is false, hasComponents MUST be true.
+Any non-answer should have at least one component to process (even if it's just a "misc" greeting or chit-chat).
 
 Examples:
-- "We have about 200 people" → {attemptingToAnswer: true, hasComponents: false, isOffTopic: false}
-- "What does that mean?" → {attemptingToAnswer: false, hasComponents: true, isOffTopic: false}
-- "200 people, but what's DSR?" → {attemptingToAnswer: true, hasComponents: true, isOffTopic: false}
-- "How's the weather?" → {attemptingToAnswer: false, hasComponents: false, isOffTopic: true}
-- "I'm not sure, maybe 150?" → {attemptingToAnswer: true, hasComponents: false, isOffTopic: false}
+- "We have about 200 people" → {attemptingToAnswer: true, hasComponents: false}
+- "What does that mean?" → {attemptingToAnswer: false, hasComponents: true}
+- "200 people, but what's DSR?" → {attemptingToAnswer: true, hasComponents: true}
+- "Hi how are you?" → {attemptingToAnswer: false, hasComponents: true}
+- "How's the weather?" → {attemptingToAnswer: false, hasComponents: true}
+- "Ok thanks" → {attemptingToAnswer: false, hasComponents: true}
+- "I'm not sure, maybe 150?" → {attemptingToAnswer: true, hasComponents: false}
+- "How long will this interview take?" → {attemptingToAnswer: false, hasComponents: true}
+- "What's typical for tech companies?" → {attemptingToAnswer: false, hasComponents: true}
+- "I don't understand why you need this" → {attemptingToAnswer: false, hasComponents: true}
+- "That sounds right. What's your favorite color?" → {attemptingToAnswer: true, hasComponents: true}
+- "Yes I think so. By the way, how's your day?" → {attemptingToAnswer: true, hasComponents: true}
+
+IMPORTANT: If ANY part of the response attempts to answer the question (even a brief confirmation like "yes", "that's right", "makes sense"), set attemptingToAnswer to true. The off-topic parts become components, but don't let them override the answer portion.
 
 Return ONLY a JSON object:
 {
   "attemptingToAnswer": boolean,
-  "hasComponents": boolean,
-  "isOffTopic": boolean
+  "hasComponents": boolean
 }

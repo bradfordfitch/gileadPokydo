@@ -525,9 +525,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 specialInputResult = await processSpecialInput(specialInputData);
             }
 
-            console.log("deciphering", deciphering);
+            // Enhanced decipher logging
+            if (deciphering) {
+                console.log("%c📋 DECIPHER RESULT", "background: #333; color: #0ff; font-size: 12px; padding: 2px 6px;");
+                console.log("  attemptingToAnswer:", deciphering.classification?.attemptingToAnswer);
+                console.log("  hasComponents:", deciphering.hasComponents);
+                if (deciphering.components?.length > 0) {
+                    console.log("  components:", deciphering.components.map(c =>
+                        c.type === 'misc' ? `misc: "${c.detail}"` : `${c.type}: "${c.detail}"`
+                    ).join(", "));
+                } else {
+                    console.log("  components: (none)");
+                }
+            }
             console.log("specialInputResult", specialInputResult);
-            
+
             // Store special input data for assembly
             if (specialInputResult) {
                 specialInputSummary = specialInputResult.summary || "";
@@ -539,19 +551,80 @@ document.addEventListener('DOMContentLoaded', function() {
                 };
             }
 
-            // LAYER 3: Extraction (only if we have text AND it's attempting to answer, OR excel-only submission)
+            // LAYER 3: Extraction AND Component Processing (RUN IN PARALLEL)
             let passedDataPoints = [];
             let isFollowUpValue = false;
+            let componentAnswers = [];
 
             // Determine if this is an excel-only submission (no text, but excel was attached)
             const isExcelOnlySubmission = wasExcelAttached && !hasTextToProcess;
+            const shouldExtract = (hasTextToProcess && deciphering && deciphering.classification.attemptingToAnswer === true) || isExcelOnlySubmission;
+            const shouldProcessComponents = deciphering?.hasComponents && deciphering.components.length > 0;
 
-            // LAYER 3: Extraction (if attempting to answer OR excel-only submission)
-            if ((hasTextToProcess && deciphering && deciphering.classification.attemptingToAnswer === true) || isExcelOnlySubmission) {
-                console.log("Extracting...", isExcelOnlySubmission ? "(excel-only)" : "");
-                const extraction = await extract(message, isExcelOnlySubmission);
+            // Build array of promises to run in parallel
+            const parallelPromises = [];
+
+            // Start extraction if needed
+            let extractionPromise = null;
+            if (shouldExtract) {
+                console.log("Starting extraction...", isExcelOnlySubmission ? "(excel-only)" : "");
+                extractionPromise = (async () => {
+                    const extraction = await extract(message, isExcelOnlySubmission);
+                    const extractionResult = await processExtraction(extraction);
+                    return { extraction, extractionResult };
+                })();
+                parallelPromises.push(extractionPromise);
+            }
+
+            // Start component processing if needed
+            let componentPromise = null;
+            if (shouldProcessComponents) {
+                console.log("Starting component processing for", deciphering.components.length, "components");
+                componentPromise = processComponents(deciphering.components);
+                parallelPromises.push(componentPromise);
+            }
+
+            // Wait for all parallel operations to complete
+            // Use Promise.allSettled so one failure doesn't block the others
+            let extractionFailed = false;
+            let componentsFailed = false;
+
+            if (parallelPromises.length > 0) {
+                const results = await Promise.allSettled(parallelPromises);
+
+                // Check which operations failed
+                results.forEach((result, index) => {
+                    if (result.status === 'rejected') {
+                        console.error(`Parallel operation ${index} failed:`, result.reason);
+                        // Determine which operation failed based on index
+                        if (extractionPromise && parallelPromises[index] === extractionPromise) {
+                            extractionFailed = true;
+                        }
+                        if (componentPromise && parallelPromises[index] === componentPromise) {
+                            componentsFailed = true;
+                        }
+                    }
+                });
+            }
+
+            // Handle extraction failure with friendly message
+            if (extractionFailed) {
+                console.error("Extraction failed - showing error message to user");
+                typewriter.clear();
+                typewriter.addContent("I'm sorry, I ran into an issue processing your response. This can happen when our AI service is slow or overloaded. Could you please try sending your message again?");
+                typewriter.complete();
+
+                // Re-enable input so user can try again
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+                userInput.focus();
+                return;
+            }
+
+            // Gather extraction results
+            if (extractionPromise && !extractionFailed) {
+                const { extraction, extractionResult } = await extractionPromise;
                 observations = extraction.observations || [];
-                const extractionResult = await processExtraction(extraction);
 
                 if (extraction.isLayered) {
                     console.log("Processed layered extraction with", extraction.dataPoints.length, "data points");
@@ -588,18 +661,27 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.log("Nothing to extract");
             }
 
+            // Gather component answers (skip if components failed - not critical)
+            if (componentPromise && !componentsFailed) {
+                componentAnswers = await componentPromise;
+                console.log("Component answers received:", componentAnswers.length);
+            } else if (componentsFailed) {
+                console.warn("Components processing failed - continuing without component answers");
+                componentAnswers = [];
+            }
+
             // Set data-question-id on the AI message div for sidebar linking
             if (nextQuestion?._id && messageElements?.messageDiv) {
                 messageElements.messageDiv.setAttribute('data-question-id', nextQuestion._id);
             }
 
-            // LAYER 4: Response Assembly (NOW WITH STREAMING!)
+            // LAYER 4: Response Assembly (NOW WITH STREAMING AND COMPONENT ANSWERS!)
             await assembleResponseStreaming(
                 acknowledgementResultText,
                 passedDataPoints,
                 observations,
                 nextQuestion,
-                [],
+                componentAnswers,  // NOW POPULATED WITH COMPONENT ANSWERS
                 textElement,
                 cursorElement,
                 isFollowUpValue,
@@ -1013,6 +1095,30 @@ async function decipher(message) {
     console.log("Deciphered response:", data.text);
 
     return data.text
+}
+
+async function processComponents(components) {
+    console.time('processComponents');
+    const response = await fetch(`/poky/chats/${chatId}/processComponents`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ components: components })
+    });
+
+    console.timeEnd('processComponents');
+
+    const data = await response.json();
+
+    // Check for checkout errors
+    if (handleCheckoutError(response, data)) {
+        throw new Error('Checkout expired or taken over');
+    }
+
+    console.log("Processed components:", data.componentAnswers);
+
+    return data.componentAnswers;
 }
 
 async function extract(message, excelOnly = false) {

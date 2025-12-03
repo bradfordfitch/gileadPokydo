@@ -16018,7 +16018,16 @@ app.post('/admin/knowledge', isLoggedIn, deviceUtils.checkDevice, isAdmin, catch
   }
 
   // 3. Create actual embeddings using OpenAI
-  const summaryVector = await openAIController.createEmbedding(summary);
+  // Build composite text for better semantic search (includes title, synonyms, category)
+  const embeddingText = [
+    `Term: ${title}`,
+    req.body.conceptName ? `Also known as: ${req.body.conceptName}` : '',
+    parsedSynonyms?.length ? `Synonyms: ${parsedSynonyms.join(', ')}` : '',
+    `Category: ${category}`,
+    `Summary: ${summary}`
+  ].filter(Boolean).join('\n');
+
+  const summaryVector = await openAIController.createEmbedding(embeddingText);
   const contentVector = await openAIController.createEmbedding(detailedContent);
   
   // 4. Create chunks from the detailed content for more granular search
@@ -16161,8 +16170,25 @@ app.put('/admin/knowledge/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin, ca
     let contentVector = knowledgeItem.contentVector;
     let chunks = knowledgeItem.chunks || [];
 
-    if (summary !== knowledgeItem.summary) {
-        summaryVector = await openAIController.createEmbedding(summary);
+    // Regenerate summary embedding if any searchable field changed
+    const searchableFieldsChanged =
+        summary !== knowledgeItem.summary ||
+        title !== knowledgeItem.title ||
+        req.body.conceptName !== knowledgeItem.conceptName ||
+        JSON.stringify(parsedSynonyms) !== JSON.stringify(knowledgeItem.synonyms || []) ||
+        category !== knowledgeItem.category;
+
+    if (searchableFieldsChanged) {
+        // Build composite text for better semantic search
+        const embeddingText = [
+          `Term: ${title}`,
+          req.body.conceptName ? `Also known as: ${req.body.conceptName}` : '',
+          parsedSynonyms?.length ? `Synonyms: ${parsedSynonyms.join(', ')}` : '',
+          `Category: ${category}`,
+          `Summary: ${summary}`
+        ].filter(Boolean).join('\n');
+
+        summaryVector = await openAIController.createEmbedding(embeddingText);
     }
 
     if (detailedContent !== knowledgeItem.detailedContent) {
@@ -16306,6 +16332,50 @@ app.delete('/admin/knowledge/:id', isLoggedIn, deviceUtils.checkDevice, isAdmin,
   req.flash('success', 'Successfully deleted knowledge item');
   
   // Redirect back to the knowledge list
+  res.redirect('/admin/knowledge');
+}));
+
+// One-time route to regenerate all knowledge embeddings with composite text
+app.post('/admin/knowledge/regenerate-embeddings', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
+  console.log("Starting knowledge embedding regeneration");
+
+  const items = await KnowledgeItem.find({});
+  let successCount = 0;
+  let errorCount = 0;
+
+  for (const item of items) {
+    try {
+      // Build composite text for summary embedding
+      const embeddingText = [
+        `Term: ${item.title}`,
+        item.conceptName ? `Also known as: ${item.conceptName}` : '',
+        item.synonyms?.length ? `Synonyms: ${item.synonyms.join(', ')}` : '',
+        `Category: ${item.category}`,
+        `Summary: ${item.summary}`
+      ].filter(Boolean).join('\n');
+
+      // Generate new embedding
+      const summaryVector = await openAIController.createEmbedding(embeddingText);
+
+      // Update the item
+      await KnowledgeItem.updateOne(
+        { _id: item._id },
+        { $set: { summaryVector } }
+      );
+
+      console.log(`  ✓ Updated: ${item.title}`);
+      successCount++;
+
+      // Small delay to avoid rate limiting
+      await new Promise(resolve => setTimeout(resolve, 200));
+    } catch (error) {
+      console.error(`  ✗ Failed: ${item.title}`, error.message);
+      errorCount++;
+    }
+  }
+
+  console.log(`Regeneration complete: ${successCount} succeeded, ${errorCount} failed`);
+  req.flash('success', `Regenerated embeddings for ${successCount} knowledge items${errorCount > 0 ? ` (${errorCount} failed)` : ''}`);
   res.redirect('/admin/knowledge');
 }));
 
@@ -18854,9 +18924,77 @@ app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, va
 
   const deciphered = await interview.decipher(userResponse, chat.currentQuestion.questionText);
 
+  // Enhanced decipher logging
+  console.log("📋 DECIPHER RESULT:");
+  console.log("   User said:", userResponse.substring(0, 50) + (userResponse.length > 50 ? "..." : ""));
+  console.log("   attemptingToAnswer:", deciphered.classification?.attemptingToAnswer);
+  console.log("   hasComponents:", deciphered.hasComponents);
+  if (deciphered.components?.length > 0) {
+    console.log("   components:", deciphered.components.map(c =>
+      c.type === 'misc' ? `misc: "${c.detail}"` : `${c.type}: "${c.detail}"`
+    ).join(", "));
+  }
+
   await chat.save();
 
   res.json({ text: deciphered });
+}));
+
+// OFF-TOPIC/CHIT-CHAT RESPONSE - Generate friendly redirect
+app.post("/poky/chats/:chatId/offTopicResponse", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, checkChatCheckout, catchAsync(async (req, res) => {
+  console.log("🔄 Hit offTopicResponse");
+
+  const chat = await Interview.findById(req.params.chatId);
+
+  if (!chat) {
+    return res.status(404).send('Chat not found');
+  }
+
+  const { userResponse } = req.body;
+  const currentQuestion = chat.currentQuestion?.questionText || '';
+
+  console.log("   User said:", userResponse);
+  console.log("   Current question:", currentQuestion.substring(0, 60) + "...");
+
+  const response = await interview.generateOffTopicResponse(userResponse, currentQuestion);
+  console.log("   Generated redirect:", response.substring(0, 80) + "...");
+
+  // Save AI response to chat history
+  chat.chatHistory.push({
+    messageType: 'ai',
+    message: response
+  });
+  chat.lastActivity = new Date();
+  await chat.save();
+
+  res.json({ response });
+}));
+
+// PROCESS COMPONENTS - Retrieve info and generate answers for user questions
+app.post("/poky/chats/:chatId/processComponents", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, checkChatCheckout, catchAsync(async (req, res) => {
+  console.log("Hit processComponents");
+
+  const chat = await Interview.findById(req.params.chatId);
+
+  if (!chat) {
+    return res.status(404).send('Chat not found');
+  }
+
+  const { components } = req.body;
+
+  if (!components || components.length === 0) {
+    return res.json({ componentAnswers: [] });
+  }
+
+  // Retrieve info for each component in parallel
+  const retrievedInfo = await Promise.all(
+    components.map(comp => interview.retrieveComponentInfo(comp, chat))
+  );
+
+  // Generate answers for components that have info
+  const componentAnswers = await interview.answerComponents(retrievedInfo);
+
+  res.json({ componentAnswers });
 }));
 
 // app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
@@ -19220,9 +19358,10 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
     } = req.body;
 
     console.log("IS FOLLOW UP: ", isFollowUp);
-    console.log("Special Input Summary: ", specialInputSummary); // NEW: Log special input
+    console.log("Special Input Summary: ", specialInputSummary);
 
-    const currentQuestion = isFollowUp === true ? chat.currentQuestion : chat.questionsAsked[chat.questionsAsked.length - 1];
+    // Always use chat.currentQuestion - this is the question the user is responding to
+    const currentQuestion = chat.currentQuestion;
 
     // SMART OBSERVATION SELECTION
     let relevantObservations = [];
@@ -19251,6 +19390,8 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
         'Connection': 'keep-alive',
     });
 
+    let responseEnded = false;
+
     try {
         // Get the streaming response - NEW: Pass special input summary
         const stream = await interview.assembleResponseStreaming(
@@ -19266,7 +19407,7 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
         );
 
         let fullResponse = '';
-        
+
         // Process the stream
         for await (const chunk of stream) {
             const content = chunk.choices[0]?.delta?.content || '';
@@ -19277,35 +19418,65 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
         }
 
         res.end();
+        responseEnded = true;
 
         // Save to database after streaming is complete
-        const completeResponse = layer1Response + ' ' + fullResponse;
-        // Tag the AI message with the next question's ID (if present) so sidebar can link to it
-        chat.chatHistory.push({
-            messageType: 'ai',
-            message: completeResponse,
-            questionId: nextQuestionId || null
-        });
-        chat.lastActivity = new Date();
-        interview.addAIResponseToLastQuestion(chat, completeResponse);
-        await chat.save();
+        // Wrap in try/catch so DB errors don't crash the server (response already sent to user)
+        try {
+            const completeResponse = layer1Response + ' ' + fullResponse;
+            // Tag the AI message with the next question's ID (if present) so sidebar can link to it
+            chat.chatHistory.push({
+                messageType: 'ai',
+                message: completeResponse,
+                questionId: nextQuestionId || null
+            });
+            chat.lastActivity = new Date();
+            chat.dueDate = new Date(Date.now() + 30 * 60 * 1000); // Extend checkout 30 minutes
 
-        // Fire-and-forget: Clean up observations in background while user reads/types
-        if (chat.observations && chat.observations.length > 25) {
-            interview.cleanupObservations(chat._id).catch(err => console.error('Observation cleanup error:', err));
+            // Add AI response to the appropriate question
+            // If questionsAsked is empty (new chat, user hasn't answered yet), add to currentQuestion
+            // Otherwise add to the last question in questionsAsked
+            if (chat.questionsAsked && chat.questionsAsked.length > 0) {
+                interview.addAIResponseToLastQuestion(chat, completeResponse);
+            } else if (chat.currentQuestion) {
+                // New chat - add response to currentQuestion instead
+                if (!chat.currentQuestion.responses) {
+                    chat.currentQuestion.responses = [];
+                }
+                chat.currentQuestion.responses.push({
+                    messageType: 'ai',
+                    message: completeResponse
+                });
+            }
+            await chat.save();
+
+            // Fire-and-forget: Clean up observations in background while user reads/types
+            if (chat.observations && chat.observations.length > 25) {
+                interview.cleanupObservations(chat._id).catch(err => console.error('Observation cleanup error:', err));
+            }
+        } catch (dbError) {
+            // Log but don't crash - user already received the response
+            console.error('Post-streaming database error (user response was sent successfully):', dbError);
         }
 
     } catch (error) {
         console.error('Streaming error:', error);
-        res.write('Sorry, there was an error generating the response.');
-        res.end();
+        // Only try to write error message if response hasn't been ended yet
+        if (!responseEnded) {
+            try {
+                res.write('Sorry, there was an error generating the response.');
+                res.end();
+            } catch (writeError) {
+                console.error('Failed to send error to client:', writeError);
+            }
+        }
     }
 }));
 
 // Summarize Question
 app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, catchAsync(async (req, res) => {
     console.log("Hit summarize question");
-    
+
     const chat = await Interview.findById(req.params.chatId);
 
     if (!chat) {
@@ -19313,8 +19484,9 @@ app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.ch
     }
 
     const observations = req.body.observations || ["No observations observed."];
-    
+
     const questionJustAnswered = chat.questionsAsked[chat.questionsAsked.length - 1];
+    const questionIndex = chat.questionsAsked.length - 1;
 
     // Generate Summary and Implication Text
     const summaries = await interview.summarizeLastQuestion(questionJustAnswered, chat, observations);
@@ -19322,12 +19494,18 @@ app.post("/poky/chats/:chatId/summarizeLastQuestion", isLoggedIn, deviceUtils.ch
     // console.log("Summaries: ", summaries);
 
     const { summary, implications, observationsSummary } = summaries;
-    
-    questionJustAnswered.questionSummary = summary;
-    questionJustAnswered.implicationsSummary = implications;
-    questionJustAnswered.observationsSummary = observationsSummary;
 
-    await chat.save();
+    // Use atomic update to avoid version conflicts with parallel operations
+    await Interview.updateOne(
+        { _id: req.params.chatId },
+        {
+            $set: {
+                [`questionsAsked.${questionIndex}.questionSummary`]: summary,
+                [`questionsAsked.${questionIndex}.implicationsSummary`]: implications,
+                [`questionsAsked.${questionIndex}.observationsSummary`]: observationsSummary
+            }
+        }
+    );
 
     res.json({ shortQuestionText: questionJustAnswered.shortQuestionText, shortWhyWeAsk: questionJustAnswered.shortWhyWeAsk, summary: summary, implications: implications, observations: observationsSummary });
 }));

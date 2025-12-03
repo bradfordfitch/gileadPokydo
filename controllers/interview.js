@@ -198,13 +198,9 @@ async function classifyResponse(userResponse, currentQuestion) {
                     attemptingToAnswer: {
                         type: "boolean",
                         description: "True if the user is trying to answer the question (even partially or uncertainly)"
-                    },
-                    isOffTopic: {
-                        type: "boolean",
-                        description: "True if the response is completely unrelated to workplace strategy or the interview"
                     }
                 },
-                required: ["attemptingToAnswer", "isOffTopic"],
+                required: ["attemptingToAnswer"],
                 additionalProperties: false
             }
         }
@@ -220,10 +216,9 @@ async function classifyResponse(userResponse, currentQuestion) {
         return JSON.parse(result);
     } catch (error) {
         console.error("Error classifying response:", error);
-        // Return safe defaults on error
+        // Return safe default on error
         return {
-            attemptingToAnswer: false,
-            isOffTopic: false
+            attemptingToAnswer: false
         };
     }
 }
@@ -328,6 +323,411 @@ async function decipher(userResponse, currentQuestion) {
         console.error("Error in decipher:", error);
         throw error;
     }
+}
+
+// Generate a friendly response for off-topic messages
+async function generateOffTopicResponse(userResponse, currentQuestion) {
+    const prompt = prompts['interview-offTopic-response']
+        .replace('${userResponse}', userResponse)
+        .replace('${currentQuestion}', currentQuestion);
+
+    try {
+        const result = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}],
+            null,  // No JSON schema - plain text response
+            "gpt-4.1-mini-2025-04-14"  // Mini model is sufficient
+        );
+
+        return result;
+    } catch (error) {
+        console.error("Error generating off-topic response:", error);
+        // Return a generic fallback response
+        return "Ha, I appreciate the change of pace! But let's get back to the space planning - " + currentQuestion;
+    }
+}
+
+// ============================================
+// COMPONENT RETRIEVAL FUNCTIONS
+// ============================================
+
+/**
+ * Main dispatcher for retrieving information for a detected component
+ */
+async function retrieveComponentInfo(component, chat) {
+    switch (component.type) {
+        case 'definitionRequest':
+            return await retrieveDefinition(component);
+
+        case 'questionAboutQuestion':
+            return await retrieveQuestionHelp(component, chat);
+
+        case 'questionAboutIndustry':
+            return await retrieveIndustryInfo(component);
+
+        case 'processQuestion':
+            return await retrieveProcessInfo(component);
+
+        case 'misc':
+            // No retrieval needed for misc - just pass through for response generation
+            return {
+                type: 'misc',
+                detail: component.detail,
+                currentQuestion: chat.currentQuestion?.questionText,
+                canAnswer: true  // We can always handle misc
+            };
+
+        default:
+            console.warn(`Unknown component type: ${component.type}`);
+            return null;
+    }
+}
+
+/**
+ * Retrieve definition information using knowledge search
+ */
+async function retrieveDefinition(component) {
+    const { searchTerms, semanticQuery, detail } = component;
+
+    const { results, confidence } = await openAIController.searchKnowledge(
+        searchTerms,
+        semanticQuery,
+        { categories: ['definition'], limit: 3 }
+    );
+
+    return {
+        type: 'definitionRequest',
+        question: detail,
+        results,
+        confidence,
+        canAnswer: confidence !== 'none'
+    };
+}
+
+/**
+ * Retrieve help for understanding the current question
+ */
+async function retrieveQuestionHelp(component, chat) {
+    const helpText = chat.currentQuestion?.helpIfUserIsStuck || '';
+    const whyWeAsk = chat.currentQuestion?.whyWeAsk || '';
+
+    return {
+        type: 'questionAboutQuestion',
+        question: component.detail,
+        helpText,
+        whyWeAsk,
+        canAnswer: !!(helpText || whyWeAsk)
+    };
+}
+
+/**
+ * Retrieve industry/workplace strategy information
+ */
+async function retrieveIndustryInfo(component) {
+    const { searchTerms, semanticQuery, detail } = component;
+
+    const { results, confidence } = await openAIController.searchKnowledge(
+        searchTerms,
+        semanticQuery,
+        { categories: ['industry', 'philosophy'], limit: 3 }
+    );
+
+    return {
+        type: 'questionAboutIndustry',
+        question: detail,
+        results,
+        confidence,
+        canAnswer: confidence !== 'none'
+    };
+}
+
+/**
+ * Retrieve interview process FAQ information
+ */
+async function retrieveProcessInfo(component) {
+    const { detail } = component;
+
+    const { results, confidence } = await openAIController.searchKnowledge(
+        [detail],  // Use the detail as search term
+        detail,    // And as semantic query
+        { categories: ['interview-faq', 'process'], limit: 2 }
+    );
+
+    return {
+        type: 'processQuestion',
+        question: detail,
+        results,
+        confidence,
+        canAnswer: confidence !== 'none'
+    };
+}
+
+// ============================================
+// COMPONENT ANSWER GENERATION
+// ============================================
+
+/**
+ * Generate answers for all retrieved component info
+ */
+async function answerComponents(retrievedInfoArray) {
+    const answers = [];
+
+    for (const info of retrievedInfoArray) {
+        if (!info) continue;
+
+        if (!info.canAnswer) {
+            // Can't answer - include suggested results for future clickable feature
+            answers.push({
+                type: info.type,
+                question: info.question || info.detail,  // misc uses detail, others use question
+                canAnswer: false,
+                answer: '',
+                confidence: 'none',
+                reason: 'Could not find sufficient information to answer this question.',
+                suggestedResults: info.results?.slice(0, 2) || []
+            });
+            continue;
+        }
+
+        // Generate answer using AI
+        const answerResult = await generateComponentAnswer(info);
+        answers.push({
+            type: info.type,
+            question: info.question || info.detail,  // misc uses detail, others use question
+            canAnswer: answerResult.canAnswer,
+            answer: answerResult.answer,
+            confidence: answerResult.confidence,
+            reason: answerResult.reason,
+            sourceIds: info.results?.map(r => r._id) || []
+        });
+    }
+
+    return answers;
+}
+
+/**
+ * Generate an answer for a single component using AI
+ */
+async function generateComponentAnswer(info) {
+    console.log(`Generating answer for component type: ${info.type}`);
+    // Special handling for misc - provide simple acknowledgment hints, not full redirects
+    // The assembly AI will incorporate these naturally into the response
+    if (info.type === 'misc') {
+        // Use a small/cheap model to generate an appropriate response for misc chit-chat
+        const miscPrompt = `You are a friendly AI conducting a workplace strategy interview. The user just said something off-topic or casual:
+
+User said: "${info.detail}"
+
+Generate a brief, friendly response (1 sentence max). Guidelines:
+- If it's a greeting, respond warmly
+- If it's a thank you, acknowledge it naturally
+- If it's an off-topic question (like "what's your favorite color?" or "what's your favorite thanksgiving dish?"), play along and give a fun, brief answer! You can be creative and have personality.
+- If it's casual chit-chat, engage naturally
+- Keep it short (1 sentence) - this will be combined with other interview content
+- Have fun with it! Don't be a buzzkill by deflecting or redirecting to the interview.
+
+Respond with ONLY the response text, no quotes or explanation.`;
+
+        try {
+            const response = await openAIController.makeCompletion(
+                [{ role: "user", content: miscPrompt }],
+                null,                    // responseFormat
+                'gpt-4.1-nano-2025-04-14',  // model
+                false                    // streaming
+            );
+
+            return {
+                canAnswer: true,
+                answer: response.trim(),
+                confidence: 'high',
+                reason: ''
+            };
+        } catch (error) {
+            console.error('Error generating misc response:', error);
+            // Fallback to simple response if AI call fails
+            return {
+                canAnswer: true,
+                answer: "Thanks for sharing!",
+                confidence: 'medium',
+                reason: ''
+            };
+        }
+    }
+
+    let prompt = '';
+
+    // Build prompt based on component type
+    switch (info.type) {
+        case 'definitionRequest':
+            prompt = buildDefinitionAnswerPrompt(info);
+            break;
+        case 'questionAboutQuestion':
+            prompt = buildQuestionHelpPrompt(info);
+            break;
+        case 'questionAboutIndustry':
+            prompt = buildIndustryAnswerPrompt(info);
+            break;
+        case 'processQuestion':
+            prompt = buildProcessAnswerPrompt(info);
+            break;
+        default:
+            return {
+                canAnswer: false,
+                answer: '',
+                confidence: 'none',
+                reason: 'Unknown component type'
+            };
+    }
+
+    // JSON schema for structured answer response
+    const responseFormat = {
+        type: "json_schema",
+        json_schema: {
+            name: "component_answer",
+            strict: true,
+            schema: {
+                type: "object",
+                properties: {
+                    canAnswer: {
+                        type: "boolean",
+                        description: "Whether sufficient information exists to answer"
+                    },
+                    answer: {
+                        type: "string",
+                        description: "The answer if canAnswer is true, empty string if false"
+                    },
+                    confidence: {
+                        type: "string",
+                        enum: ["high", "medium", "low"],
+                        description: "Confidence level in the answer"
+                    },
+                    reason: {
+                        type: "string",
+                        description: "If canAnswer is false, brief explanation why. Empty string if canAnswer is true."
+                    }
+                },
+                required: ["canAnswer", "answer", "confidence", "reason"],
+                additionalProperties: false
+            }
+        }
+    };
+
+    try {
+        const result = await openAIController.makeCompletion(
+            [{role: "system", content: prompt}],
+            responseFormat,
+            "gpt-4.1-mini-2025-04-14"
+        );
+
+        return JSON.parse(result);
+    } catch (error) {
+        console.error("Error generating component answer:", error);
+        return {
+            canAnswer: false,
+            answer: '',
+            confidence: 'none',
+            reason: 'Error generating answer'
+        };
+    }
+}
+
+/**
+ * Build prompt for definition answers
+ */
+function buildDefinitionAnswerPrompt(info) {
+    const retrievedContent = info.results && info.results.length > 0
+        ? info.results.map(r => `Title: ${r.title}\nSummary: ${r.summary}\nContent: ${r.detailedContent || ''}`).join('\n\n')
+        : 'No information found.';
+
+    return prompts['interview-answer-definition']
+        ?.replace('${question}', info.question)
+        ?.replace('${retrievedContent}', retrievedContent)
+        || `You are answering a definition question in a workplace strategy interview.
+
+User asked: "${info.question}"
+
+Retrieved information:
+${retrievedContent}
+
+Provide a clear, concise definition (2-3 sentences max).
+If the retrieved information doesn't fully answer the question, set canAnswer to false.
+Tone: Helpful, professional.
+
+Return JSON with: canAnswer (boolean), answer (string), confidence (high/medium/low), reason (string if canAnswer is false, empty string otherwise).`;
+}
+
+/**
+ * Build prompt for question help answers
+ */
+function buildQuestionHelpPrompt(info) {
+    return prompts['interview-answer-questionHelp']
+        ?.replace('${question}', info.question)
+        ?.replace('${whyWeAsk}', info.whyWeAsk || 'Not specified')
+        ?.replace('${helpText}', info.helpText || 'Not specified')
+        || `The user is confused about the current interview question.
+
+User said: "${info.question}"
+
+Why we ask this question:
+${info.whyWeAsk || 'Not specified'}
+
+Help if user is stuck:
+${info.helpText || 'Not specified'}
+
+Explain why this question matters in practical terms and provide guidance on how to answer it.
+Focus on helping the user understand the question's purpose and what kind of answer we're looking for.
+Do NOT mention technical validation constraints, minimum/maximum values, or data type requirements.
+Keep response to 2-4 sentences, friendly and conversational.
+
+Return JSON with: canAnswer (boolean), answer (string), confidence (high/medium/low), reason (string if canAnswer is false, empty string otherwise).`;
+}
+
+/**
+ * Build prompt for industry/workplace answers
+ */
+function buildIndustryAnswerPrompt(info) {
+    const retrievedContent = info.results && info.results.length > 0
+        ? info.results.map(r => `Title: ${r.title}\nSummary: ${r.summary}\nContent: ${r.detailedContent || ''}`).join('\n\n')
+        : 'No information found.';
+
+    return prompts['interview-answer-industry']
+        ?.replace('${question}', info.question)
+        ?.replace('${retrievedContent}', retrievedContent)
+        || `You are answering a workplace/industry question during an interview.
+
+User asked: "${info.question}"
+
+Retrieved information:
+${retrievedContent}
+
+Provide a helpful answer based on the retrieved information.
+If information is limited, provide what you can and note any uncertainty.
+Keep response to 2-4 sentences.
+
+Return JSON with: canAnswer (boolean), answer (string), confidence (high/medium/low), reason (string if canAnswer is false, empty string otherwise).`;
+}
+
+/**
+ * Build prompt for process FAQ answers
+ */
+function buildProcessAnswerPrompt(info) {
+    const retrievedContent = info.results && info.results.length > 0
+        ? info.results.map(r => `Title: ${r.title}\nSummary: ${r.summary}\nContent: ${r.detailedContent || ''}`).join('\n\n')
+        : 'No information found.';
+
+    return prompts['interview-answer-process']
+        ?.replace('${question}', info.question)
+        ?.replace('${retrievedContent}', retrievedContent)
+        || `You are answering a question about the interview process.
+
+User asked: "${info.question}"
+
+Retrieved information:
+${retrievedContent}
+
+Answer their question about the interview process clearly and concisely.
+Keep response to 1-3 sentences.
+
+Return JSON with: canAnswer (boolean), answer (string), confidence (high/medium/low), reason (string if canAnswer is false, empty string otherwise).`;
 }
 
 function retrieveQuestionDataPoints(question, interview) {
@@ -2182,6 +2582,16 @@ async function processExtraction(extraction, chatId) {
             }
             console.timeEnd('⏱️ Post-calculation data points');
 
+            // Sync results.passed with updated chat.dataPoints values
+            // This ensures the assembly prompt gets the calculated values, not the original extracted values
+            for (let dp of results.passed) {
+                const updatedDp = chat.dataPoints.find(cdp => cdp.key === dp.key);
+                if (updatedDp && updatedDp.value !== dp.value) {
+                    console.log(`Syncing ${dp.key}: ${dp.value} → ${updatedDp.value}`);
+                    dp.value = updatedDp.value;
+                }
+            }
+
             // Check if RAG value changed after calculations
             if (currentQuestion.hasRag && currentQuestion.ragValue !== ragValueBeforeCalculations) {
                 ragChangedDuringCalculations = true;
@@ -2726,7 +3136,16 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
             const meaningfulDataPoints = passedDataPoints.filter(dp => dp.confidence >= 0.6);
             if (meaningfulDataPoints.length > 0) {
                 dataPointsSection = meaningfulDataPoints
-                    .map(dp => `- ${dp.key}: ${dp.value} (confidence: ${Math.round(dp.confidence * 100)}%), description: ${dp.description || ''}`)
+                    .map(dp => {
+                        // Stringify arrays and objects for readable display
+                        let displayValue = dp.value;
+                        if (Array.isArray(dp.value)) {
+                            displayValue = JSON.stringify(dp.value, null, 2);
+                        } else if (typeof dp.value === 'object' && dp.value !== null) {
+                            displayValue = JSON.stringify(dp.value, null, 2);
+                        }
+                        return `- ${dp.key}: ${displayValue} (confidence: ${Math.round(dp.confidence * 100)}%), description: ${dp.description || ''}`;
+                    })
                     .join('\n');
             }
         }
@@ -2740,9 +3159,20 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
 
         let componentAnswersSection = "No component answers";
         if (componentAnswers && componentAnswers.length > 0) {
-            componentAnswersSection = componentAnswers
-                .map(comp => `- ${comp.type}: ${comp.answer}`)
-                .join('\n');
+            // Only include components that have answers
+            const answerableComponents = componentAnswers.filter(comp => comp.canAnswer && comp.answer);
+            if (answerableComponents.length > 0) {
+                componentAnswersSection = answerableComponents
+                    .map(comp => {
+                        // Handle misc (greetings/chit-chat) differently from questions
+                        if (comp.type === 'misc') {
+                            return `- User said: "${comp.detail || comp.question}"\n  Respond: ${comp.answer}`;
+                        }
+                        const questionText = comp.question || comp.detail || '(question)';
+                        return `- User asked: "${questionText}"\n  Answer: ${comp.answer}`;
+                    })
+                    .join('\n\n');
+            }
         }
 
         let specialInputSection = "No special input actions";
@@ -2760,7 +3190,6 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
         }
 
         let prompt = prompts['interview-responseAssembly']
-            .replace('${layer1Response}', layer1Response || '')
             .replace('${currentQuestion}', currentQuestion.questionText || '')
             .replace('${lastUserResponse}', lastUserResponse || '')
             .replace('${whyWeAsk}', currentQuestion.whyWeAsk || '')
@@ -2773,8 +3202,8 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
 
         console.time('Layer 4 - Response Assembly (Streaming)');
 
-        // console.log("=== RESPONSE ASSEMBLY PROMPT ===");
-        // console.log(prompt);
+        console.log("=== RESPONSE ASSEMBLY PROMPT ===");
+        console.log(prompt);
         console.log("===============================================");
         console.log("===============================================");
         console.log("===============================================");
@@ -4561,7 +4990,7 @@ function setDesignAssumptions(chat, workpointCoverages, percentAssigned, plannin
 
     workpoints.set("Individual", {
         totalSeats: 0,
-        efficiency: 90,
+        efficiency: 100,
         useCoverage: true,
         workpointCoverageIndex: workpointCoverages.individual
     });
@@ -5154,6 +5583,9 @@ module.exports = {
     getNextDisplayOrder,
     acknowledge,
     decipher,
+    generateOffTopicResponse,
+    retrieveComponentInfo,
+    answerComponents,
     extract,
     processExtraction,
     assembleResponseStreaming,

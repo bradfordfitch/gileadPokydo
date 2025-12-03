@@ -33,34 +33,87 @@ const createEmbedding = async (text) => {
 // Nano: gpt-5-nano-2025-08-07
 // Mini: gpt-5-mini-2025-08-07
 
-const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07", streaming = false) => {
-  try {
-    const params = {
-      messages: messages,
-      model: model,
-      stream: streaming
-    };
-    
-    // Add response_format only if provided
-    if (responseFormat) {
-      params.response_format = responseFormat;
+const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07", streaming = false, options = {}) => {
+  const {
+    timeout = 90000,      // 90 second default timeout
+    maxRetries = 1,       // Retry once by default
+    retryDelay = 3000     // 3 second delay between retries
+  } = options;
+
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      // If this is a retry, wait before trying again
+      if (attempt > 0) {
+        console.log(`Retry attempt ${attempt} after ${retryDelay}ms delay...`);
+        await new Promise(resolve => setTimeout(resolve, retryDelay));
+      }
+
+      const params = {
+        messages: messages,
+        model: model,
+        stream: streaming
+      };
+
+      // Add response_format only if provided
+      if (responseFormat) {
+        params.response_format = responseFormat;
+      }
+
+      // Create AbortController for timeout (non-streaming only)
+      let abortController = null;
+      let timeoutId = null;
+
+      if (!streaming && timeout > 0) {
+        abortController = new AbortController();
+        timeoutId = setTimeout(() => {
+          console.log(`Request timed out after ${timeout}ms`);
+          abortController.abort();
+        }, timeout);
+      }
+
+      try {
+        // Pass signal as request options (second argument), not in params
+        const requestOptions = abortController ? { signal: abortController.signal } : {};
+        const completion = await openai.chat.completions.create(params, requestOptions);
+
+        // Clear timeout if successful
+        if (timeoutId) clearTimeout(timeoutId);
+
+        // Return different things based on streaming
+        if (streaming) {
+          return completion;
+        } else {
+          return completion.choices[0].message.content;
+        }
+      } finally {
+        // Always clear timeout to prevent memory leaks
+        if (timeoutId) clearTimeout(timeoutId);
+      }
+
+    } catch (error) {
+      lastError = error;
+
+      // Check if it's a timeout/abort error
+      const isTimeout = error.name === 'AbortError' || error.message?.includes('aborted');
+      const isRetryable = isTimeout || error.status === 429 || error.status >= 500;
+
+      if (isTimeout) {
+        console.error(`Request timed out (attempt ${attempt + 1}/${maxRetries + 1})`);
+      } else {
+        console.error(`Error with completion (attempt ${attempt + 1}/${maxRetries + 1}):`, error.message || error);
+      }
+
+      // Don't retry if it's not a retryable error or we're out of retries
+      if (!isRetryable || attempt >= maxRetries) {
+        throw error;
+      }
     }
-    
-    const completion = await openai.chat.completions.create(params);
-    
-    // Return different things based on streaming
-    if (streaming) {
-      // Return the stream object itself for the caller to handle
-      return completion;
-    } else {
-      // Return just the content string as before
-      return completion.choices[0].message.content;
-    }
-    
-  } catch (error) {
-    console.error("Error with completion:", error);
-    throw error;
   }
+
+  // Should never get here, but just in case
+  throw lastError || new Error('makeCompletion failed after retries');
 };
 
 const performVectorSearch = async (query, options = {}) => {
@@ -548,6 +601,213 @@ const performDefinitionVectorSearch = async (query, options = {}) => {
 //   }
 // };
 
+/**
+ * Universal search function for knowledge retrieval with tiered approach:
+ * 1. Keyword search first (fast, precise)
+ * 2. Semantic search fallback (if keyword results are weak)
+ * 3. Returns merged results with confidence level
+ */
+const searchKnowledge = async (searchTerms = [], semanticQuery = '', options = {}) => {
+  try {
+    const {
+      categories = null,  // null = all categories, or array like ['definition', 'industry']
+      minConfidence = 0.5,
+      limit = 5
+    } = options;
+
+    const KnowledgeItem = require('../models/knowledge').KnowledgeItem;
+
+    let results = [];
+    let searchMethod = 'none';
+
+    console.log(`searchKnowledge: terms=${JSON.stringify(searchTerms)}, query="${semanticQuery}", categories=${JSON.stringify(categories)}`);
+
+    // TIER 1: Keyword search (if search terms provided)
+    if (searchTerms && searchTerms.length > 0) {
+      // Build query conditions for each search term
+      const termConditions = searchTerms.map(term => ({
+        $or: [
+          { title: { $regex: term, $options: 'i' } },
+          { conceptName: { $regex: term, $options: 'i' } },
+          { summary: { $regex: term, $options: 'i' } },
+          { synonyms: { $in: [new RegExp(term, 'i')] } }
+        ]
+      }));
+
+      // Build the base query
+      const baseQuery = { $or: termConditions };
+
+      // Add category filter if specified
+      if (categories && categories.length > 0) {
+        baseQuery.category = { $in: categories };
+      }
+
+      const keywordItems = await KnowledgeItem.find(baseQuery)
+        .select('_id title summary category conceptName synonyms tags detailedContent')
+        .limit(limit * 2);
+
+      // Score the keyword results
+      const scoredKeywordResults = keywordItems.map(item => {
+        const result = item.toObject();
+        let score = 0;
+
+        // Score based on how many search terms match
+        for (const term of searchTerms) {
+          const termLower = term.toLowerCase();
+
+          // Exact title match
+          if (item.title && item.title.toLowerCase() === termLower) {
+            score += 1.0;
+          } else if (item.title && item.title.toLowerCase().includes(termLower)) {
+            score += 0.6;
+          }
+
+          // Concept name match
+          if (item.conceptName && item.conceptName.toLowerCase() === termLower) {
+            score += 0.9;
+          } else if (item.conceptName && item.conceptName.toLowerCase().includes(termLower)) {
+            score += 0.5;
+          }
+
+          // Synonym match
+          if (item.synonyms && item.synonyms.some(s => s.toLowerCase() === termLower)) {
+            score += 0.85;
+          } else if (item.synonyms && item.synonyms.some(s => s.toLowerCase().includes(termLower))) {
+            score += 0.4;
+          }
+
+          // Summary match (lower priority)
+          if (item.summary && item.summary.toLowerCase().includes(termLower)) {
+            score += 0.3;
+          }
+        }
+
+        // Normalize score to 0-1 range based on number of terms
+        result.score = Math.min(score / searchTerms.length, 1);
+        result.searchSource = 'keyword';
+        return result;
+      });
+
+      // Filter by minimum confidence
+      results = scoredKeywordResults.filter(r => r.score >= minConfidence);
+      results.sort((a, b) => b.score - a.score);
+      searchMethod = 'keyword';
+
+      console.log(`Keyword search found ${results.length} results above ${minConfidence} confidence`);
+
+      // If we have strong keyword results, return early
+      if (results.length > 0 && results[0].score >= 0.8) {
+        console.log(`Strong keyword match found (score: ${results[0].score}), skipping semantic search`);
+        const confidence = results[0].score >= 0.8 ? 'high' :
+                          results[0].score >= 0.6 ? 'medium' : 'low';
+        return { results: results.slice(0, limit), searchMethod, confidence };
+      }
+    }
+
+    // TIER 2: Semantic search (if keyword results are weak or empty)
+    if (semanticQuery && (results.length === 0 || (results.length > 0 && results[0].score < 0.6))) {
+      console.log(`Attempting semantic search for: "${semanticQuery}"`);
+
+      try {
+        // Create embedding for semantic search
+        const embedding = await createEmbedding(semanticQuery);
+        const collection = KnowledgeItem.collection;
+
+        // Vector search pipeline
+        const pipeline = [
+          {
+            $vectorSearch: {
+              index: "vector_index",
+              queryVector: embedding,
+              path: "summaryVector",
+              numCandidates: limit * 5,
+              limit: limit * 2
+            }
+          },
+          {
+            $project: {
+              _id: 1,
+              title: 1,
+              summary: 1,
+              category: 1,
+              conceptName: 1,
+              synonyms: 1,
+              tags: 1,
+              detailedContent: 1,
+              score: { $meta: "vectorSearchScore" }
+            }
+          }
+        ];
+
+        // Add category filter if specified
+        if (categories && categories.length > 0) {
+          pipeline.splice(1, 0, {
+            $match: { category: { $in: categories } }
+          });
+        }
+
+        const semanticResults = await collection.aggregate(pipeline).toArray();
+
+        // Filter by minimum score
+        const filteredSemantic = semanticResults
+          .filter(r => r.score >= minConfidence)
+          .map(r => ({ ...r, searchSource: 'semantic' }));
+
+        console.log(`Semantic search found ${filteredSemantic.length} results above ${minConfidence} confidence`);
+
+        // Merge results, preferring keyword matches
+        if (results.length > 0) {
+          // Hybrid: combine and deduplicate
+          const resultMap = new Map();
+
+          // Add keyword results first
+          results.forEach(r => resultMap.set(r._id.toString(), r));
+
+          // Add semantic results if not already present
+          filteredSemantic.forEach(r => {
+            const id = r._id.toString();
+            if (!resultMap.has(id)) {
+              resultMap.set(id, r);
+            } else {
+              // Keep the higher score
+              const existing = resultMap.get(id);
+              if (r.score > existing.score) {
+                resultMap.set(id, { ...r, searchSource: 'hybrid' });
+              }
+            }
+          });
+
+          results = Array.from(resultMap.values());
+          searchMethod = 'hybrid';
+        } else {
+          results = filteredSemantic;
+          searchMethod = 'semantic';
+        }
+
+        results.sort((a, b) => b.score - a.score);
+      } catch (error) {
+        console.error('Semantic search error:', error.message);
+        // Continue with keyword results if semantic fails
+      }
+    }
+
+    // Determine confidence level
+    const confidence = results.length === 0 ? 'none' :
+                      results[0].score >= 0.8 ? 'high' :
+                      results[0].score >= 0.6 ? 'medium' : 'low';
+
+    console.log(`searchKnowledge final: ${results.length} results, method=${searchMethod}, confidence=${confidence}`);
+
+    return {
+      results: results.slice(0, limit),
+      searchMethod,
+      confidence
+    };
+  } catch (error) {
+    console.error('searchKnowledge error:', error);
+    return { results: [], searchMethod: 'error', confidence: 'none' };
+  }
+};
 
 
 // Export all functions to be used in other files
@@ -556,5 +816,6 @@ module.exports = {
   makeCompletion,
   performVectorSearch,
   performDefinitionVectorSearch,
+  searchKnowledge,
   // Add other exported functions here
 };
