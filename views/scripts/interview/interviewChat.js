@@ -30,6 +30,74 @@ if (isAdmin) {
     });
 }
 
+// Go Back to Question functionality
+let goBackQuestionId = null;
+const goBackModalElement = document.getElementById('goBackModal');
+const goBackModal = goBackModalElement ? new bootstrap.Modal(goBackModalElement) : null;
+
+function initializeGoBackButton(btn) {
+    // Initialize tooltip
+    new bootstrap.Tooltip(btn);
+
+    // Add click handler
+    btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation(); // Prevent triggering the parent <a> click
+
+        goBackQuestionId = this.getAttribute('data-question-id');
+        if (goBackModal) {
+            goBackModal.show();
+        }
+    });
+}
+
+// Initialize go-back buttons on page load for any existing sidebar items
+function initializeExistingGoBackButtons() {
+    document.querySelectorAll('.go-back-btn').forEach(btn => {
+        initializeGoBackButton(btn);
+    });
+}
+
+// Confirm go back action
+if (document.getElementById('confirmGoBackBtn')) {
+    document.getElementById('confirmGoBackBtn').addEventListener('click', async function() {
+        if (!goBackQuestionId) return;
+
+        const btn = this;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Going back...';
+
+        try {
+            const response = await fetch(`/poky/chats/${chatId}/goBackToQuestion`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ questionId: goBackQuestionId })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                // Close modal and reload page to reflect new state
+                if (goBackModal) {
+                    goBackModal.hide();
+                }
+                window.location.reload();
+            } else {
+                showAlert('danger', result.error || 'Failed to go back');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-arrow-counterclockwise me-1"></i>Go Back';
+            }
+        } catch (error) {
+            console.error('Error going back to question:', error);
+            showAlert('danger', 'An error occurred. Please try again.');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-arrow-counterclockwise me-1"></i>Go Back';
+        }
+    });
+}
+
 // Special input state management
 let hasSpecialInput = !!(currentQuestion && typeof currentQuestion === 'object' && 'hasSpecialInput' in currentQuestion) 
     ? currentQuestion.hasSpecialInput === 'true' 
@@ -237,6 +305,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatContainer = document.getElementById('chatMessagesContainer');
 
     populateFirstQuestion();
+
+    // Initialize go-back buttons for any existing sidebar items (from page load)
+    initializeExistingGoBackButtons();
 
     // Inject CSS for message highlight animation
     if (!document.getElementById('message-highlight-styles')) {
@@ -688,7 +759,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 specialInputSummary,
                 specialInputDetails,
                 message || "Message was empty due to a special input",
-                postAckStartTime
+                postAckStartTime,
+                answeredQuestionId  // Pass the answered question ID for correct prompt context
             );
             
         } catch (error) {
@@ -1924,7 +1996,7 @@ function generateProgramHTML(data, projectId) {
 }
 
 // UPDATED: True streaming assembly function
-async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestionObj, componentAnswers, textElement, cursorElement, isFollowUp, specialInputSummary = "", specialInputDetails = null, lastUserResponse = "", submitStartTime = null) {
+async function assembleResponseStreaming(layer1Response, passedDataPoints, observations, nextQuestionObj, componentAnswers, textElement, cursorElement, isFollowUp, specialInputSummary = "", specialInputDetails = null, lastUserResponse = "", submitStartTime = null, answeredQuestionId = null) {
     try {
         console.log("isFollowUp: ", isFollowUp);
         // console.log("specialInputSummary: ", specialInputSummary);
@@ -1948,7 +2020,8 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
                 isFollowUp,
                 specialInputSummary,
                 specialInputDetails,
-                lastUserResponse
+                lastUserResponse,
+                answeredQuestionId
             })
         });
 
@@ -2637,6 +2710,15 @@ function updateSidebar(shortQuestionText, whyWeAsk, summary, implications, obser
         <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#${whyWeAskId}" aria-expanded="false" aria-controls="${whyWeAskId}">Why We Ask</button>
         <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#${implicationsId}" aria-expanded="false" aria-controls="${implicationsId}">Implications</button>
         <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#${observationsId}" aria-expanded="false" aria-controls="${observationsId}">Observations</button>
+        ${questionId ? `
+        <button class="go-back-btn btn btn-link p-0 ms-1"
+                data-question-id="${questionId}"
+                data-bs-toggle="tooltip"
+                data-bs-placement="top"
+                title="Go back to this question">
+            <i class="bi bi-arrow-counterclockwise"></i>
+        </button>
+        ` : ''}
 
         <div class="collapse halfP mt-2" id="${whyWeAskId}">
             <div class="fw-semibold">Why We Ask</div>
@@ -2655,6 +2737,12 @@ function updateSidebar(shortQuestionText, whyWeAsk, summary, implications, obser
 
     // Add to container
     container.appendChild(item);
+
+    // Initialize go-back button for this item if it exists
+    const goBackBtn = item.querySelector('.go-back-btn');
+    if (goBackBtn) {
+        initializeGoBackButton(goBackBtn);
+    }
 
     // Trigger slide-in animation
     requestAnimationFrame(() => {

@@ -260,7 +260,18 @@ const questionSchema = new Schema({
 
     hasSpecialInput: { type: Boolean, default: false },
     specialInputType: { type: String, default: "" },
-    specialInputData: { type: Schema.Types.Mixed }
+    specialInputData: { type: Schema.Types.Mixed },
+
+    // Snapshot of data point changes made when answering this question (for go-back feature)
+    dataPointSnapshot: [{
+        dataPointName: { type: String, required: true },
+        valueBefore: { type: Schema.Types.Mixed },
+        valueAfter: { type: Schema.Types.Mixed },
+        confidenceBefore: { type: Number },
+        confidenceAfter: { type: Number },
+        isAnsweredBefore: { type: Boolean },
+        isAnsweredAfter: { type: Boolean }
+    }]
 });
 
 

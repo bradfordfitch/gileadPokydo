@@ -723,3 +723,19 @@ main.sidebar-hidden .sidebar-toggle {
 #excelFileBadge {
     padding-left: 0;
 }
+
+/* Go Back Button in Sidebar */
+.go-back-btn {
+    transition: transform 0.2s ease, color 0.2s ease;
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+.go-back-btn:hover {
+    color: #f0ad4e !important;
+    transform: rotate(-45deg);
+}
+
+.go-back-btn:focus {
+    box-shadow: none;
+}

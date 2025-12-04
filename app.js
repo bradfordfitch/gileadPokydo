@@ -18807,6 +18807,24 @@ app.put("/poky/chats/:chatId/jumpToQuestion", isLoggedIn, deviceUtils.checkDevic
   res.redirect(`/poky/chats/${chat._id}`);
 }));
 
+// Go back to a previous question (user-facing, unlike jumpToQuestion which is admin-only)
+app.put("/poky/chats/:chatId/goBackToQuestion", isLoggedIn, deviceUtils.checkDevice, verifyChat, chatCheckout, catchAsync(async (req, res) => {
+  const { chatId } = req.params;
+  const { questionId } = req.body;
+
+  if (!questionId) {
+    return res.status(400).json({ success: false, error: 'Question ID is required' });
+  }
+
+  try {
+    const result = await interview.goBackToQuestion(chatId, questionId);
+    res.json(result);
+  } catch (error) {
+    console.error('Error going back to question:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+}));
+
 //////////////// Interview Test Tracking (for Admin Developpment) //////////////////
 
 // Interview Tracker Page
@@ -19354,14 +19372,27 @@ app.post("/poky/chats/:chatId/assemble", isLoggedIn, deviceUtils.checkDevice, va
         isFollowUp,
         specialInputSummary = "",
         specialInputDetails = null,
-        lastUserResponse // NEW: Accept last user response
+        lastUserResponse,
+        answeredQuestionId = null
     } = req.body;
 
     console.log("IS FOLLOW UP: ", isFollowUp);
     console.log("Special Input Summary: ", specialInputSummary);
 
-    // Always use chat.currentQuestion - this is the question the user is responding to
-    const currentQuestion = chat.currentQuestion;
+    // Determine the current question (the one the user just answered)
+    // For follow-ups: use chat.currentQuestion (question hasn't moved yet)
+    // For completed questions: look up from questionsAsked using answeredQuestionId
+    let currentQuestion;
+    if (isFollowUp || !answeredQuestionId) {
+        currentQuestion = chat.currentQuestion;
+    } else {
+        // Find the answered question in questionsAsked
+        currentQuestion = chat.questionsAsked.find(q => q._id.toString() === answeredQuestionId);
+        if (!currentQuestion) {
+            console.warn(`Could not find answered question ${answeredQuestionId} in questionsAsked, falling back to currentQuestion`);
+            currentQuestion = chat.currentQuestion;
+        }
+    }
 
     // SMART OBSERVATION SELECTION
     let relevantObservations = [];

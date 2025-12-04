@@ -1333,7 +1333,8 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
 
     const results = {
         passed: [],
-        failed: []
+        failed: [],
+        snapshots: [] // Track before/after state for go-back feature
     };
     
     // Process each raw data point
@@ -1397,10 +1398,19 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
         // 4. Update or record failure
         if (isValid) {
             console.log(`${rawDP.key} is valid. Saving...`);
+
+            // Capture "before" state for go-back feature (before updating values)
+            const snapshotEntry = {
+                dataPointName: dataPointDef.name,
+                valueBefore: dataPointDef.value,
+                confidenceBefore: dataPointDef.confidence,
+                isAnsweredBefore: dataPointDef.isAnswered
+            };
+
             // Update the questionDataPoint with the final (possibly transformed) value
             dataPointDef.value = finalValue;
             dataPointDef.confidence = rawDP.confidence;
-            
+
             // Set isAnswered if confidence meets threshold AND mustBeTrueToContinue gate (if applicable)
             const minConfidenceThreshold = dataPointDef.minConfidence || 0;
             if (rawDP.confidence >= minConfidenceThreshold) {
@@ -1420,7 +1430,13 @@ async function processDataPoints(rawDataPoints, questionDataPoints) {
                 dataPointDef.isAnswered = false;
                 console.log(`${rawDP.key} didn't hit ${minConfidenceThreshold} threshold`);
             }
-            
+
+            // Complete snapshot with "after" values
+            snapshotEntry.valueAfter = finalValue;
+            snapshotEntry.confidenceAfter = rawDP.confidence;
+            snapshotEntry.isAnsweredAfter = dataPointDef.isAnswered;
+            results.snapshots.push(snapshotEntry);
+
             results.passed.push({
                 key: rawDP.key,
                 value: finalValue, // Use transformed value here too
@@ -2546,7 +2562,12 @@ async function processExtraction(extraction, chatId) {
                 
                 // Merge successful retries back into passed results
                 results.passed.push(...retryProcessResults.passed);
-                
+
+                // Merge retry snapshots into main snapshots
+                if (retryProcessResults.snapshots && retryProcessResults.snapshots.length > 0) {
+                    results.snapshots.push(...retryProcessResults.snapshots);
+                }
+
                 // Keep track of data points that still failed after retry
                 const stillFailed = retryProcessResults.failed;
                 results.failed = stillFailed;
@@ -2562,6 +2583,16 @@ async function processExtraction(extraction, chatId) {
             console.error("Error during data point retry:", retryError);
             // Continue with original results if retry fails
         }
+    }
+
+    // Attach data point snapshots to current question for go-back feature
+    // These accumulate across follow-ups until the question is finally answered
+    if (results.snapshots && results.snapshots.length > 0) {
+        if (!currentQuestion.dataPointSnapshot) {
+            currentQuestion.dataPointSnapshot = [];
+        }
+        currentQuestion.dataPointSnapshot.push(...results.snapshots);
+        console.log(`Attached ${results.snapshots.length} data point snapshots to current question`);
     }
 
     // Track if RAG value changed during calculations (for prescriptive follow-ups)
@@ -2720,6 +2751,12 @@ async function processExtraction(extraction, chatId) {
         if (chat.isModified('dataPoints')) {
             updateFields.$set = updateFields.$set || {};
             updateFields.$set.dataPoints = chat.dataPoints;
+        }
+
+        // Save currentQuestion with updated snapshots for go-back feature
+        if (currentQuestion.dataPointSnapshot && currentQuestion.dataPointSnapshot.length > 0) {
+            updateFields.$set = updateFields.$set || {};
+            updateFields.$set.currentQuestion = currentQuestion;
         }
 
         await Interview.updateOne({ _id: chatId }, updateFields);
@@ -5578,6 +5615,134 @@ async function generateProgram(chatId) {
     }
 }
 
+/**
+ * Go back to a previous question in the interview
+ * Reverts data points to their state before that question was answered,
+ * moves intermediate questions back to potentialQuestions, and resumes normal flow
+ */
+async function goBackToQuestion(chatId, targetQuestionId) {
+    const chat = await Interview.findById(chatId);
+
+    if (!chat) {
+        throw new Error('Chat not found');
+    }
+
+    // 1. Find target question index in questionsAsked
+    const targetIndex = chat.questionsAsked.findIndex(
+        q => q._id.toString() === targetQuestionId
+    );
+
+    if (targetIndex === -1) {
+        throw new Error('Question not found in answered questions');
+    }
+
+    console.log(`\n=== GO BACK TO QUESTION ===`);
+    console.log(`  Target question index: ${targetIndex}`);
+    console.log(`  Questions to revert: ${chat.questionsAsked.length - targetIndex}`);
+    console.log(`  Current question exists: ${!!chat.currentQuestion}`);
+
+    // 2. Get questions to revert (target + all after + currentQuestion)
+    const questionsToRevert = [
+        ...chat.questionsAsked.slice(targetIndex),
+        ...(chat.currentQuestion ? [chat.currentQuestion] : [])
+    ];
+
+    // 3. Revert data points in REVERSE order (newest first)
+    // This ensures overlapping data points get correct final value
+    let revertedDataPointCount = 0;
+    for (let i = questionsToRevert.length - 1; i >= 0; i--) {
+        const question = questionsToRevert[i];
+        if (question.dataPointSnapshot && question.dataPointSnapshot.length > 0) {
+            for (const snapshot of question.dataPointSnapshot) {
+                const dataPoint = chat.dataPoints.find(
+                    dp => dp.name === snapshot.dataPointName
+                );
+                if (dataPoint) {
+                    dataPoint.value = snapshot.valueBefore;
+                    dataPoint.confidence = snapshot.confidenceBefore;
+                    dataPoint.isAnswered = snapshot.isAnsweredBefore;
+                    revertedDataPointCount++;
+                }
+            }
+        }
+    }
+    console.log(`  Reverted ${revertedDataPointCount} data point changes`);
+
+    // 4. Prepare questions to move back to potentialQuestions (excluding target)
+    const questionsForPotential = chat.questionsAsked.slice(targetIndex + 1);
+    if (chat.currentQuestion) {
+        questionsForPotential.push(chat.currentQuestion);
+    }
+
+    // 5. Reset those questions
+    questionsForPotential.forEach(q => {
+        q.responses = [];
+        q.lastUserResponse = undefined;
+        q.hasMultipleUserResponses = false;
+        q.status = 'inQueue';
+        q.questionSummary = undefined;
+        q.implicationsSummary = undefined;
+        q.observationsSummary = undefined;
+        q.dataPointSnapshot = [];
+    });
+
+    // 6. Move to potentialQuestions
+    chat.potentialQuestions.push(...questionsForPotential);
+    console.log(`  Moved ${questionsForPotential.length} questions back to potentialQuestions`);
+
+    // 7. Set target as currentQuestion (also reset it)
+    const targetQuestion = chat.questionsAsked[targetIndex];
+    targetQuestion.responses = [];
+    targetQuestion.lastUserResponse = undefined;
+    targetQuestion.hasMultipleUserResponses = false;
+    targetQuestion.status = 'inQueue';
+    targetQuestion.dataPointSnapshot = [];
+    chat.currentQuestion = targetQuestion;
+
+    // 8. Truncate questionsAsked
+    chat.questionsAsked = chat.questionsAsked.slice(0, targetIndex);
+
+    // 9. Re-filter potentialQuestions by display logic
+    const beforeFilterCount = chat.potentialQuestions.length;
+    chat.potentialQuestions = chat.potentialQuestions.filter(q =>
+        evaluateDisplayLogic(q.displayLogic, chat.dataPoints)
+    );
+    const filteredOut = beforeFilterCount - chat.potentialQuestions.length;
+    if (filteredOut > 0) {
+        console.log(`  Filtered out ${filteredOut} questions that no longer meet display logic`);
+    }
+
+    // 10. Truncate chatHistory - remove all messages from target question onward
+    // Find the FIRST AI message for the target question (there may be follow-ups)
+    const targetMsgIndex = chat.chatHistory.findIndex(
+        msg => msg.questionId && msg.questionId.toString() === targetQuestionId
+    );
+    if (targetMsgIndex !== -1) {
+        const removedMessages = chat.chatHistory.length - targetMsgIndex;
+        chat.chatHistory = chat.chatHistory.slice(0, targetMsgIndex);
+        console.log(`  Removed ${removedMessages} messages from chat history`);
+    }
+
+    // 11. Add target question back as fresh AI message in chatHistory
+    chat.chatHistory.push({
+        messageType: 'ai',
+        message: targetQuestion.questionText,
+        questionId: targetQuestion._id
+    });
+
+    // 12. Save
+    await chat.save();
+
+    console.log(`=== GO BACK COMPLETE ===\n`);
+
+    return {
+        success: true,
+        currentQuestion: chat.currentQuestion,
+        questionsAskedCount: chat.questionsAsked.length,
+        potentialQuestionsCount: chat.potentialQuestions.length
+    };
+}
+
 module.exports = {
     adjustQuestionDisplayOrder,
     getNextDisplayOrder,
@@ -5606,5 +5771,6 @@ module.exports = {
     extractLayered,
     generateProgram,
     evaluateDisplayLogic,
-    evaluateDisplayLogicGroup
+    evaluateDisplayLogicGroup,
+    goBackToQuestion
 };

@@ -36,6 +36,13 @@
                 <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#whyWeAsk_<%= index %>" aria-expanded="false" aria-controls="whyWeAsk_<%= index %>">Why We Ask</button>
                 <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#implications_<%= index %>" aria-expanded="false" aria-controls="implications_<%= index %>">Implications</button>
                 <button class="badge text-bg-light border-0" data-bs-toggle="collapse" data-bs-target="#observations_<%= index %>" aria-expanded="false" aria-controls="observations_<%= index %>">Observations</button>
+                <button class="go-back-btn btn btn-link p-0 ms-1"
+                        data-question-id="<%= question._id %>"
+                        data-bs-toggle="tooltip"
+                        data-bs-placement="top"
+                        title="Go back to this question">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
 
                 <div class="collapse halfP mt-2" id="whyWeAsk_<%= index %>">
                     <div class="fw-semibold">Why We Ask</div>
