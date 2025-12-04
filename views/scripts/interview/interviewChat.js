@@ -7,6 +7,7 @@ const currentQuestionId = document.getElementById("data").getAttribute("currentQ
 const chatId = document.getElementById("data").getAttribute("chatId");
 
 const isAdmin = document.getElementById("data").getAttribute("isAdmin") === 'true';
+const interviewStatus = document.getElementById("data").getAttribute("interviewStatus");
 
 // Track if current question has layered extraction (for "taking longer" messages)
 let currentQuestionHasLayeredExtraction = document.getElementById("data").getAttribute("hasLayeredExtraction") === 'true';
@@ -304,6 +305,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatSpacer = document.getElementById('chatSpacer');
     const chatContainer = document.getElementById('chatMessagesContainer');
 
+    // Hide chat input if interview is complete
+    if (interviewStatus === 'completed') {
+        chatInput.style.display = 'none';
+    }
+
     populateFirstQuestion();
 
     // Initialize go-back buttons for any existing sidebar items (from page load)
@@ -470,6 +476,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const aiSpinner = document.getElementById('aiSpinner');
     
     async function handleSubmit() {
+        // Prevent submission if interview is complete
+        if (interviewStatus === 'completed') {
+            return;
+        }
+
         const message = messageInput.value.trim();
         const specialInputData = collectSpecialInputData();
 
@@ -1642,6 +1653,12 @@ async function displayProgram(textElement, cursorElement, programData) {
     setTimeout(() => {
         cursorElement.style.display = 'none';
     }, 300);
+
+    // Hide chat input since interview is now complete
+    const chatInput = document.getElementById('chatInput');
+    if (chatInput) {
+        chatInput.style.display = 'none';
+    }
 
     // Scroll to ensure everything is visible
     scrollToBottom(true);

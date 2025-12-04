@@ -18690,7 +18690,7 @@ app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, validateObje
 
   console.log("Is new chat: ", isNewChat)
 
-  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id, chatHistory: chat.chatHistory, questionsAsked: chat.questionsAsked, isAdmin, allQuestions });
+  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id, chatHistory: chat.chatHistory, questionsAsked: chat.questionsAsked, isAdmin, allQuestions, interviewStatus: chat.interviewStatus });
 }));
 
 app.put("/poky/chats/:chatId/jumpToQuestion", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
