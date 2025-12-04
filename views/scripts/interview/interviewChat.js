@@ -69,7 +69,7 @@ if (document.getElementById('confirmGoBackBtn')) {
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Going back...';
 
         try {
-            const response = await fetch(`/poky/chats/${chatId}/goBackToQuestion`, {
+            const response = await fetchWithTimeout(`/poky/chats/${chatId}/goBackToQuestion`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
@@ -92,11 +92,37 @@ if (document.getElementById('confirmGoBackBtn')) {
             }
         } catch (error) {
             console.error('Error going back to question:', error);
-            showAlert('danger', 'An error occurred. Please try again.');
+            showAlert('danger', error.message || 'An error occurred. Please try again.');
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-arrow-counterclockwise me-1"></i>Go Back';
         }
     });
+}
+
+// Fetch helper with timeout and error handling
+async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+
+        if (!response.ok) {
+            throw new Error(`Server error: ${response.status}`);
+        }
+
+        return response;
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            throw new Error('Request timed out. Please try again.');
+        }
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
 }
 
 // Special input state management
@@ -304,11 +330,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatInput = document.getElementById('chatInput');
     const chatSpacer = document.getElementById('chatSpacer');
     const chatContainer = document.getElementById('chatMessagesContainer');
-
-    // Hide chat input if interview is complete
-    if (interviewStatus === 'completed') {
-        chatInput.style.display = 'none';
-    }
 
     populateFirstQuestion();
 
@@ -692,14 +713,14 @@ document.addEventListener('DOMContentLoaded', function() {
             // Handle extraction failure with friendly message
             if (extractionFailed) {
                 console.error("Extraction failed - showing error message to user");
-                typewriter.clear();
-                typewriter.addContent("I'm sorry, I ran into an issue processing your response. This can happen when our AI service is slow or overloaded. Could you please try sending your message again?");
-                typewriter.complete();
+                textElement.textContent = "I'm sorry, I ran into an issue processing your response. This can happen when our AI service is slow or overloaded. Could you please try sending your message again?";
+                cursorElement.style.display = 'none';
 
                 // Re-enable input so user can try again
-                userInput.disabled = false;
-                sendBtn.disabled = false;
-                userInput.focus();
+                submitButton.disabled = false;
+                submitButton.querySelector('i').classList.remove('d-none');
+                aiSpinner.classList.add('d-none');
+                messageInput.focus();
                 return;
             }
 
@@ -1026,23 +1047,19 @@ function populateSpecialInput(specialInputType, specialInputData) {
 // NEW: Process Special Input - PLACEHOLDER
 async function processSpecialInput(specialInputData) {
     console.time('processSpecialInput');
-    
+
     try {
-        const response = await fetch(`/poky/chats/${chatId}/processSpecialInput`, {
+        const response = await fetchWithTimeout(`/poky/chats/${chatId}/processSpecialInput`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ 
-                specialInputData: specialInputData 
+            body: JSON.stringify({
+                specialInputData: specialInputData
             })
         });
 
         console.timeEnd('processSpecialInput');
-
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
 
         const data = await response.json();
         console.log("Special input processed:", data);
@@ -1158,7 +1175,7 @@ function handleCheckoutError(response, data) {
 
 async function decipher(message) {
     console.time('decipher');
-    const response = await fetch(`/poky/chats/${chatId}/decipher`, {
+    const response = await fetchWithTimeout(`/poky/chats/${chatId}/decipher`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -1182,7 +1199,7 @@ async function decipher(message) {
 
 async function processComponents(components) {
     console.time('processComponents');
-    const response = await fetch(`/poky/chats/${chatId}/processComponents`, {
+    const response = await fetchWithTimeout(`/poky/chats/${chatId}/processComponents`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -1206,7 +1223,7 @@ async function processComponents(components) {
 
 async function extract(message, excelOnly = false) {
     console.time('extract');
-    const response = await fetch(`/poky/chats/${chatId}/extract`, {
+    const response = await fetchWithTimeout(`/poky/chats/${chatId}/extract`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -1230,7 +1247,7 @@ async function extract(message, excelOnly = false) {
 
 async function processExtraction(extraction) {
     console.time('processExtraction');
-    const response = await fetch(`/poky/chats/${chatId}/processExtraction`, {
+    const response = await fetchWithTimeout(`/poky/chats/${chatId}/processExtraction`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -1580,7 +1597,7 @@ class StreamingTypewriter {
 
 async function determineNextQuestion() {
     try {
-        const response = await fetch(`/poky/chats/${chatId}/determineNextQuestion`, {
+        const response = await fetchWithTimeout(`/poky/chats/${chatId}/determineNextQuestion`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -1592,10 +1609,6 @@ async function determineNextQuestion() {
         // Check for checkout errors
         if (handleCheckoutError(response, data)) {
             throw new Error('Checkout expired or taken over');
-        }
-
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
         }
 
         console.log("Determined next question:", data);
@@ -1612,16 +1625,12 @@ async function generateAndDisplayProgram(textElement, cursorElement) {
         console.log("Calling generateProgram endpoint...");
 
         // Call backend to generate program
-        const response = await fetch(`/poky/chats/${chatId}/generateProgram`, {
+        const response = await fetchWithTimeout(`/poky/chats/${chatId}/generateProgram`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             }
         });
-
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
 
         const programData = await response.json();
         console.log("Program generated:", programData);
@@ -1653,12 +1662,6 @@ async function displayProgram(textElement, cursorElement, programData) {
     setTimeout(() => {
         cursorElement.style.display = 'none';
     }, 300);
-
-    // Hide chat input since interview is now complete
-    const chatInput = document.getElementById('chatInput');
-    if (chatInput) {
-        chatInput.style.display = 'none';
-    }
 
     // Scroll to ensure everything is visible
     scrollToBottom(true);
@@ -2022,7 +2025,7 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
         const nextQuestion = nextQuestionObj?.questionText || nextQuestionObj;
         const nextQuestionId = nextQuestionObj?._id || null;
 
-        const response = await fetch(`/poky/chats/${chatId}/assemble`, {
+        const response = await fetchWithTimeout(`/poky/chats/${chatId}/assemble`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -2041,10 +2044,6 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
                 answeredQuestionId
             })
         });
-
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
 
         // Clear acknowledgement text immediately
         textElement.textContent = '';
@@ -2095,20 +2094,16 @@ async function assembleResponseStreaming(layer1Response, passedDataPoints, obser
 async function processMessage(message) {
     const submitButton = document.getElementById('submitButton');
     const aiSpinner = document.getElementById('aiSpinner');
-    
+
     try {
-        const response = await fetch(`/poky/chats/${chatId}/processMessage`, {
+        const response = await fetchWithTimeout(`/poky/chats/${chatId}/processMessage`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({ message: message })
         });
-        
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        
+
         const data = await response.json();
         
         console.log("Response from API:", data);
@@ -2671,7 +2666,7 @@ function continueAIMessage(textElement, cursorElement, additionalText, typingSpe
 
 async function summarizeLastQuestion(observations) {
     console.time('Summarizing Question');
-    const response = await fetch(`/poky/chats/${chatId}/summarizeLastQuestion`, {
+    const response = await fetchWithTimeout(`/poky/chats/${chatId}/summarizeLastQuestion`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

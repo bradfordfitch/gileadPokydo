@@ -5730,7 +5730,10 @@ async function goBackToQuestion(chatId, targetQuestionId) {
         questionId: targetQuestion._id
     });
 
-    // 12. Save
+    // 12. Reset interview status to in_progress (in case it was completed)
+    chat.interviewStatus = 'in_progress';
+
+    // 13. Save
     await chat.save();
 
     console.log(`=== GO BACK COMPLETE ===\n`);

@@ -33,9 +33,9 @@ const createEmbedding = async (text) => {
 // Nano: gpt-5-nano-2025-08-07
 // Mini: gpt-5-mini-2025-08-07
 
-const makeCompletion = async (messages, responseFormat = null, model = "gpt-5-mini-2025-08-07", streaming = false, options = {}) => {
+const makeCompletion = async (messages, responseFormat = null, model = "gpt-4.1-mini-2025-04-14", streaming = false, options = {}) => {
   const {
-    timeout = 90000,      // 90 second default timeout
+    timeout = 25000,      // 25 second default timeout (stays under Heroku's 30s limit)
     maxRetries = 1,       // Retry once by default
     retryDelay = 3000     // 3 second delay between retries
   } = options;

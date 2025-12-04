@@ -275,7 +275,8 @@ app.use(helmet({
         "https://www.google-analytics.com", // Allow data to be sent to Google Analytics
         "https://cookieyes.com",
         "https://log.cookieyes.com",
-        "cdn-cookieyes.com"
+        "cdn-cookieyes.com",
+        "https://cdn.jsdelivr.net" // Allow source map fetching for debugging
       ],
       styleSrc: [
         "'self'", // Allow styles from the same origin
