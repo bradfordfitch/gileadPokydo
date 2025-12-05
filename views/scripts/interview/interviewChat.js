@@ -228,6 +228,8 @@ const populateFirstQuestion = () => {
                 }
             });
         }
+        // Update all artifacts with current scenario data (in case scenario was modified)
+        updateArtifactsWithCurrentData();
         // Scroll to bottom after loading all history
         scrollToBottom(false);
     }
@@ -1750,16 +1752,16 @@ function formatProgramForDisplay(programData) {
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
                     <div>
                         <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Planning Headcount</div>
-                        <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">${headcount}</div>
+                        <div data-artifact-headcount style="font-size: 24px; font-weight: 700; margin-top: 4px;">${headcount}</div>
                     </div>
                     <div>
                         <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Rentable Area</div>
-                        <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">${rentableArea} SF</div>
+                        <div data-artifact-rentable style="font-size: 24px; font-weight: 700; margin-top: 4px;">${rentableArea} SF</div>
                     </div>
                 </div>
 
                 <div style="font-size: 13px; opacity: 0.85; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.3);">
-                    <strong>Net:</strong> ${netArea} SF &nbsp;|&nbsp; <strong>Usable:</strong> ${usableArea} SF
+                    <strong>Net:</strong> <span data-artifact-net>${netArea}</span> SF &nbsp;|&nbsp; <strong>Usable:</strong> <span data-artifact-usable>${usableArea}</span> SF
                 </div>
             </div>
 
@@ -1786,6 +1788,51 @@ function formatProgramForDisplay(programData) {
     `;
 
     return html;
+}
+
+// Function to update all artifacts with current scenario data
+// Future-proofs for multiple scenarios per chat
+async function updateArtifactsWithCurrentData() {
+    if (interviewStatus !== 'completed') return;
+
+    // Find ALL artifacts (future-proof for multiple scenarios per chat)
+    const artifacts = document.querySelectorAll('.program-artifact');
+    if (artifacts.length === 0) return;
+
+    // Update each artifact with its scenario's current data
+    for (const artifact of artifacts) {
+        const viewBtn = artifact.querySelector('.view-program-btn');
+        if (!viewBtn) continue;
+
+        const scenarioId = viewBtn.dataset.scenarioId;
+        if (!scenarioId) continue;
+
+        try {
+            const response = await fetch(`/api/retrieveScenarioProgram/${scenarioId}`);
+            if (!response.ok) continue;
+
+            const data = await response.json();
+            const { totalArea, flow, planningPopulation, dynamicHeadcount } = data;
+
+            // Update values for this specific artifact
+            const headcountEl = artifact.querySelector('[data-artifact-headcount]');
+            const rentableEl = artifact.querySelector('[data-artifact-rentable]');
+            const netEl = artifact.querySelector('[data-artifact-net]');
+            const usableEl = artifact.querySelector('[data-artifact-usable]');
+
+            const headcount = flow === "Headcount"
+                ? (planningPopulation ? Math.round(planningPopulation).toLocaleString("en-US") : 'N/A')
+                : (dynamicHeadcount ? Math.round(dynamicHeadcount).toLocaleString("en-US") : 'N/A');
+
+            if (headcountEl) headcountEl.textContent = headcount;
+            if (rentableEl) rentableEl.textContent = `${totalArea?.rentable ? Math.round(totalArea.rentable).toLocaleString("en-US") : 'N/A'} SF`;
+            if (netEl) netEl.textContent = totalArea?.net ? Math.round(totalArea.net).toLocaleString("en-US") : 'N/A';
+            if (usableEl) usableEl.textContent = totalArea?.usable ? Math.round(totalArea.usable).toLocaleString("en-US") : 'N/A';
+
+        } catch (error) {
+            console.error(`Error updating artifact for scenario ${scenarioId}:`, error);
+        }
+    }
 }
 
 // Function to fetch and display program in modal

@@ -19236,15 +19236,15 @@ app.post("/poky/chats/:chatId/generateProgram", isLoggedIn, deviceUtils.checkDev
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
               <div>
                   <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Planning Headcount</div>
-                  <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">${headcount}</div>
+                  <div data-artifact-headcount style="font-size: 24px; font-weight: 700; margin-top: 4px;">${headcount}</div>
               </div>
               <div>
                   <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Rentable Area</div>
-                  <div style="font-size: 24px; font-weight: 700; margin-top: 4px;">${rentableArea} SF</div>
+                  <div data-artifact-rentable style="font-size: 24px; font-weight: 700; margin-top: 4px;">${rentableArea} SF</div>
               </div>
           </div>
           <div style="font-size: 13px; opacity: 0.85; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.3);">
-              <strong>Net:</strong> ${netArea} SF &nbsp;|&nbsp; <strong>Usable:</strong> ${usableArea} SF
+              <strong>Net:</strong> <span data-artifact-net>${netArea}</span> SF &nbsp;|&nbsp; <strong>Usable:</strong> <span data-artifact-usable>${usableArea}</span> SF
           </div>
       </div>
       <button
@@ -19736,8 +19736,10 @@ app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.chec
     combinedOffices,
     ...designAssumptions,
     totalArea: scenario.totalArea,
+    planningPopulation: scenario.planningPopulation,
+    dynamicHeadcount: scenario.dynamicHeadcount,
     scenarioId: scenario._id,
-    projectId: project._id 
+    projectId: project._id
   });
 }));
 
