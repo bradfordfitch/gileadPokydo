@@ -31,6 +31,34 @@ if (isAdmin) {
     });
 }
 
+// Scroll to Bottom Button functionality
+const scrollToBottomBtn = document.getElementById('scrollToBottomBtn');
+const chatMessagesContainer = document.getElementById('chatMessagesContainer');
+
+function isNearBottom(threshold = 100) {
+    const scrollTop = chatMessagesContainer.scrollTop;
+    const scrollHeight = chatMessagesContainer.scrollHeight;
+    const clientHeight = chatMessagesContainer.clientHeight;
+    return scrollHeight - scrollTop - clientHeight < threshold;
+}
+
+function updateScrollButtonVisibility() {
+    if (isNearBottom()) {
+        scrollToBottomBtn.classList.add('d-none');
+    } else {
+        scrollToBottomBtn.classList.remove('d-none');
+    }
+}
+
+chatMessagesContainer.addEventListener('scroll', updateScrollButtonVisibility);
+
+scrollToBottomBtn.addEventListener('click', function() {
+    chatMessagesContainer.scrollTo({
+        top: chatMessagesContainer.scrollHeight,
+        behavior: 'smooth'
+    });
+});
+
 // Go Back to Question functionality
 let goBackQuestionId = null;
 const goBackModalElement = document.getElementById('goBackModal');
