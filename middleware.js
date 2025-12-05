@@ -297,7 +297,7 @@ module.exports.checkChatCheckout = catchAsync(async (req, res, next) => {
 
     const now = new Date();
 
-    // Check if the chat is currently checked out by another user or checkout expired
+    // Check if the chat is currently checked out by a DIFFERENT user with active checkout
     if (chat.currentUserId && chat.currentUserId.toString() !== req.user._id.toString() && chat.dueDate > now) {
       const currentUser = await User.findById(chat.currentUserId);
       req.flash('error', `This chat was taken over by ${currentUser.fullName}.`);
@@ -308,13 +308,12 @@ module.exports.checkChatCheckout = catchAsync(async (req, res, next) => {
       });
     }
 
-    // Check if user's own checkout has expired
-    if (!chat.currentUserId || (chat.currentUserId.toString() === req.user._id.toString() && chat.dueDate <= now)) {
-      req.flash('error', 'Your chat session expired after 30 minutes of inactivity.');
-      return res.status(403).json({
-        error: 'Your checkout has expired. Please refresh the page to regain access.',
-        reload: true
-      });
+    // If no checkout, expired checkout, or same user's expired checkout - auto-renew and proceed
+    // (Only block if a DIFFERENT user has an active checkout - handled above)
+    if (!chat.currentUserId || chat.dueDate <= now || chat.currentUserId.toString() === req.user._id.toString()) {
+      chat.currentUserId = req.user._id;
+      chat.dueDate = new Date(now.getTime() + 30 * 60 * 1000); // 30 minutes from now
+      await chat.save();
     }
 
     next();

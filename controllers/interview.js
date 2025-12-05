@@ -1142,38 +1142,80 @@ function shouldExecuteBranch(branch, previousResults) {
 
 async function retryDataExtraction(userResponse, failedDataPoints, currentQuestion, chat, excelData = '', excelOnly = false) {
     try {
-        console.log(`Retrying extraction for ${failedDataPoints.length} failed data points`);
-
-        const retriedDataPoints = [];
-        const observations = [];
+        console.log(`Retrying extraction for ${failedDataPoints.length} failed data points IN PARALLEL`);
 
         // Get question data points for context
         const { requiredDataPoints, optionalDataPoints } = retrieveQuestionDataPoints(currentQuestion, chat);
         const questionDataPoints = [...requiredDataPoints, ...optionalDataPoints];
-        
-        // Process each failed data point individually
-        for (const failedDP of failedDataPoints) {
-            console.log(`Retrying data point: ${failedDP.key}`);
-            
+
+        // For excel-only submissions, use a placeholder message
+        const userResponseText = excelOnly
+            ? '[The user submitted no text message - their response consists ONLY of the Excel data below. The Excel data IS their answer to this question.]'
+            : (userResponse || '');
+
+        // Define response format for retry (shared across all retries)
+        const responseFormat = {
+            type: "json_schema",
+            json_schema: {
+                name: "retry_data_point_extraction",
+                strict: true,
+                schema: {
+                    type: "object",
+                    properties: {
+                        dataPoints: {
+                            type: "array",
+                            description: "Single retried data point",
+                            items: {
+                                type: "object",
+                                properties: {
+                                    key: {
+                                        type: "string",
+                                        description: "The name of the data point being retried"
+                                    },
+                                    value: {
+                                        type: "string",
+                                        description: "The correctly formatted extracted value"
+                                    },
+                                    confidence: {
+                                        type: "number",
+                                        description: "Confidence score between 0 and 1"
+                                    }
+                                },
+                                required: ["key", "value", "confidence"],
+                                additionalProperties: false
+                            }
+                        },
+                        observations: {
+                            type: "array",
+                            description: "Any new observations from retry (usually empty)",
+                            items: {
+                                type: "string"
+                            }
+                        }
+                    },
+                    required: ["dataPoints", "observations"],
+                    additionalProperties: false
+                }
+            }
+        };
+
+        // Process all failed data points in parallel
+        const retryPromises = failedDataPoints.map(async (failedDP) => {
+            console.log(`Starting parallel retry for data point: ${failedDP.key}`);
+
             // Find the data point definition
             const dataPointDef = questionDataPoints.find(qdp => qdp.name === failedDP.key);
-            
+
             if (!dataPointDef) {
                 console.warn(`No data point definition found for ${failedDP.key}`);
-                continue;
+                return { dataPoint: null, observations: [] };
             }
-            
+
             // Prepare context for retry
             const retryContext = prepareRetryContext(
                 currentQuestion,
                 dataPointDef
             );
-            
-            // Build the retry prompt
-            // For excel-only submissions, use a placeholder message
-            const userResponseText = excelOnly
-                ? '[The user submitted no text message - their response consists ONLY of the Excel data below. The Excel data IS their answer to this question.]'
-                : (userResponse || '');
 
             // Replace all instances of ${dataType} using a global regex
             let prompt = prompts['interview-retryDataExtraction']
@@ -1198,90 +1240,61 @@ async function retryDataExtraction(userResponse, failedDataPoints, currentQuesti
             console.log(prompt);
             console.log("=====================================");
 
-            // Define response format for retry
-            const responseFormat = {
-                type: "json_schema",
-                json_schema: {
-                    name: "retry_data_point_extraction",
-                    strict: true,
-                    schema: {
-                        type: "object",
-                        properties: {
-                            dataPoints: {
-                                type: "array",
-                                description: "Single retried data point",
-                                items: {
-                                    type: "object",
-                                    properties: {
-                                        key: {
-                                            type: "string",
-                                            description: "The name of the data point being retried"
-                                        },
-                                        value: {
-                                            type: "string",
-                                            description: "The correctly formatted extracted value"
-                                        },
-                                        confidence: {
-                                            type: "number",
-                                            description: "Confidence score between 0 and 1"
-                                        }
-                                    },
-                                    required: ["key", "value", "confidence"],
-                                    additionalProperties: false
-                                }
-                            },
-                            observations: {
-                                type: "array",
-                                description: "Any new observations from retry (usually empty)",
-                                items: {
-                                    type: "string"
-                                }
-                            }
-                        },
-                        required: ["dataPoints", "observations"],
-                        additionalProperties: false
+            const startTime = Date.now();
+
+            try {
+                // Make the retry extraction call
+                const response = await openAIController.makeCompletion(
+                    [{role: "system", content: prompt}],
+                    responseFormat,
+                    "gpt-4.1-mini-2025-04-14"
+                );
+
+                const elapsed = Date.now() - startTime;
+                console.log(`Retry extraction for ${failedDP.key}: ${elapsed}ms`);
+
+                const parsedResponse = JSON.parse(response);
+
+                if (parsedResponse.dataPoints && parsedResponse.dataPoints.length > 0) {
+                    const retriedDP = parsedResponse.dataPoints[0];
+
+                    // Validate that we got the right data point back
+                    if (retriedDP.key === failedDP.key) {
+                        console.log(`Successfully retried ${failedDP.key}`);
+                        return {
+                            dataPoint: retriedDP,
+                            observations: parsedResponse.observations || []
+                        };
+                    } else {
+                        console.warn(`Retry returned wrong data point: expected ${failedDP.key}, got ${retriedDP.key}`);
                     }
                 }
-            };
 
-            console.time(`Retry extraction for ${failedDP.key}`);
-            
-            // Make the retry extraction call
-            const response = await openAIController.makeCompletion(
-                [{role: "system", content: prompt}],
-                responseFormat,
-                "gpt-4.1-mini-2025-04-14"
-            );
-
-            console.timeEnd(`Retry extraction for ${failedDP.key}`);
-
-            const parsedResponse = JSON.parse(response);
-            
-            if (parsedResponse.dataPoints && parsedResponse.dataPoints.length > 0) {
-                const retriedDP = parsedResponse.dataPoints[0];
-                
-                // Validate that we got the right data point back
-                if (retriedDP.key === failedDP.key) {
-                    retriedDataPoints.push(retriedDP);
-                    console.log(`Successfully retried ${failedDP.key}`);
-                } else {
-                    console.warn(`Retry returned wrong data point: expected ${failedDP.key}, got ${retriedDP.key}`);
-                }
+                return { dataPoint: null, observations: parsedResponse.observations || [] };
+            } catch (retryError) {
+                console.error(`Failed to retry ${failedDP.key}:`, retryError.message);
+                return { dataPoint: null, observations: [] };
             }
-            
-            // Add any new observations
-            if (parsedResponse.observations && parsedResponse.observations.length > 0) {
-                observations.push(...parsedResponse.observations);
-            }
-        }
-        
+        });
+
+        // Wait for all retries to complete
+        const results = await Promise.all(retryPromises);
+
+        // Collect successful data points and observations
+        const retriedDataPoints = results
+            .filter(r => r.dataPoint !== null)
+            .map(r => r.dataPoint);
+
+        const observations = results
+            .flatMap(r => r.observations);
+
         console.log(`Retry completed: ${retriedDataPoints.length}/${failedDataPoints.length} data points successfully retried`);
-        
+
         return {
             dataPoints: retriedDataPoints,
             observations: observations
         };
-        
+
     } catch (error) {
         console.error("Error in retryDataExtraction:", error);
         return {

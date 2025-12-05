@@ -99,7 +99,7 @@ if (document.getElementById('confirmGoBackBtn')) {
     });
 }
 
-// Fetch helper with timeout and error handling
+// Fetch helper with timeout (does NOT throw on non-OK responses - let callers handle checkout errors etc.)
 async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -109,10 +109,6 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
             ...options,
             signal: controller.signal
         });
-
-        if (!response.ok) {
-            throw new Error(`Server error: ${response.status}`);
-        }
 
         return response;
     } catch (error) {
@@ -710,23 +706,37 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
             }
 
-            // Handle extraction failure with friendly message
+            // Handle extraction failure with auto-retry
+            let retryExtractionResult = null;
             if (extractionFailed) {
-                console.error("Extraction failed - showing error message to user");
-                textElement.textContent = "I'm sorry, I ran into an issue processing your response. This can happen when our AI service is slow or overloaded. Could you please try sending your message again?";
-                cursorElement.style.display = 'none';
+                console.warn("Extraction failed - attempting automatic retry...");
+                textElement.textContent = "Our AI is being a bit slow today. Retrying...";
 
-                // Re-enable input so user can try again
-                submitButton.disabled = false;
-                submitButton.querySelector('i').classList.remove('d-none');
-                aiSpinner.classList.add('d-none');
-                messageInput.focus();
-                return;
+                try {
+                    // Retry extraction
+                    const extraction = await extract(message, isExcelOnlySubmission);
+                    const extractionResult = await processExtraction(extraction);
+                    retryExtractionResult = { extraction, extractionResult };
+                    extractionFailed = false; // Reset flag since retry succeeded
+                    console.log("Extraction retry succeeded!");
+                    textElement.textContent = acknowledgementResultText || "Got it!";
+                } catch (retryError) {
+                    console.error("Extraction retry also failed:", retryError);
+                    textElement.textContent = "I'm sorry, our AI service is experiencing issues right now. Could you please try again in a moment?";
+                    cursorElement.style.display = 'none';
+
+                    // Re-enable input so user can try again
+                    submitButton.disabled = false;
+                    submitButton.querySelector('i').classList.remove('d-none');
+                    aiSpinner.classList.add('d-none');
+                    messageInput.focus();
+                    return;
+                }
             }
 
-            // Gather extraction results
-            if (extractionPromise && !extractionFailed) {
-                const { extraction, extractionResult } = await extractionPromise;
+            // Gather extraction results (from original or retry)
+            if ((extractionPromise || retryExtractionResult) && !extractionFailed) {
+                const { extraction, extractionResult } = retryExtractionResult || await extractionPromise;
                 observations = extraction.observations || [];
 
                 if (extraction.isLayered) {

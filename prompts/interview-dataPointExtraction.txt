@@ -99,6 +99,7 @@ ${layerGuidance}
    - Respect dataType constraints exactly as specified
    - For enum types, value must be one of the specified options
    - For numeric types, respect min/max ranges if specified
+   - **CRITICAL: Numeric values must be RAW NUMBERS only (e.g., 175, 10.5) - NEVER include text like "use 175", code like "fmt.Sprintf(...)", or any wrapper around the number**
    - **For object dataType: Return a proper JSON object with the exact structure shown in the data point description**
    - **For text dataType that expects arrays: Return a properly escaped JSON string containing the array of objects**
    - **For date dataType: Return a string in ISO 8601 format (YYYY-MM-DD) or a parseable date string like "MM/DD/YYYY" or "Month DD, YYYY". CRITICAL: When interpreting relative dates like "next January" or "this summer", always calculate from TODAY'S DATE. Planning dates should always be in the FUTURE, never in the past.**
@@ -300,10 +301,22 @@ User: "We're looking at January next year for the move."
 {"key": "flowType", "value": "people", "confidence": 1}
 ```
 
-**Bad Example 3 - Wrong data type:**
+**Bad Example 3 - Wrong data type (text instead of number):**
 ```json
 {"key": "currentHeadcount", "value": "one hundred", "confidence": 0.8}
 ```
+
+**Bad Example 3b - Numeric value with extra text:**
+```json
+{"key": "currentHeadcount", "value": "use 175", "confidence": 0.8}
+```
+(Should be: `"value": 175` - just the raw number, no text)
+
+**Bad Example 3c - Numeric value wrapped in code:**
+```json
+{"key": "headcountGrowth", "value": "fmt.Sprintf(\"%d\", 10)", "confidence": 1.0}
+```
+(Should be: `"value": 10` - just the raw number, never code or functions)
 
 **Bad Example 4 - Single value for object:**
 ```json

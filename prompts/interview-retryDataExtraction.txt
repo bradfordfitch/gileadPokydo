@@ -54,6 +54,7 @@ Based on the data type "${dataType}", you must format the value correctly:
 - Must be actual numbers, not strings
 - Respect min/max constraints if specified
 - Integers must be whole numbers
+- **CRITICAL: Return ONLY the raw number (e.g., 175, 10.5) - NEVER include text like "use 175", code like "fmt.Sprintf(...)", or any wrapper around the number**
 
 **For dataType "boolean":**
 - Must be true or false (not "true" or "false" strings)
@@ -142,6 +143,26 @@ Do not extract a different data point just because it appears in an example belo
   "observations": []
 }
 ```
+
+## INCORRECT FORMATS - DO NOT DO THIS:
+
+**Wrong - Numeric value with text:**
+```json
+{"key": "currentHeadcount", "value": "use 175", "confidence": 1.0}
+```
+(Should be: `"value": 175`)
+
+**Wrong - Numeric value wrapped in code:**
+```json
+{"key": "headcountGrowth", "value": "fmt.Sprintf(\"%d\", 10)", "confidence": 1.0}
+```
+(Should be: `"value": 10`)
+
+**Wrong - Number as string:**
+```json
+{"key": "currentHeadcount", "value": "175", "confidence": 1.0}
+```
+(Should be: `"value": 175` - no quotes around numbers)
 
 ## INSTRUCTIONS:
 
