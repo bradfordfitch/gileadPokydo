@@ -5715,15 +5715,13 @@ async function goBackToQuestion(chatId, targetQuestionId) {
     // 8. Truncate questionsAsked
     chat.questionsAsked = chat.questionsAsked.slice(0, targetIndex);
 
-    // 9. Re-filter potentialQuestions by display logic
-    const beforeFilterCount = chat.potentialQuestions.length;
-    chat.potentialQuestions = chat.potentialQuestions.filter(q =>
-        evaluateDisplayLogic(q.displayLogic, chat.dataPoints)
-    );
-    const filteredOut = beforeFilterCount - chat.potentialQuestions.length;
-    if (filteredOut > 0) {
-        console.log(`  Filtered out ${filteredOut} questions that no longer meet display logic`);
-    }
+    // 9. DO NOT filter potentialQuestions by display logic here!
+    // Questions should NEVER be dropped - they must always exist in either:
+    // questionsAsked, currentQuestion, or potentialQuestions.
+    // Display logic filtering happens in determineNextQuestion when selecting
+    // the next question to ask. This allows questions to become eligible again
+    // if the user's answers change after going back.
+    console.log(`  potentialQuestions now has ${chat.potentialQuestions.length} questions`);
 
     // 10. Truncate chatHistory - remove all messages from target question onward
     // Find the FIRST AI message for the target question (there may be follow-ups)

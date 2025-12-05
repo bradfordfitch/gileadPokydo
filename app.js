@@ -18689,9 +18689,22 @@ app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, validateObje
     allQuestions = await Question.find({}).sort({ displayOrder: 1 })
   }
 
+  // Compute special input data if current question has it (for go-back scenarios)
+  let specialInputType = null;
+  let specialInputData = null;
+
+  if (chat.currentQuestion.hasSpecialInput && chat.currentQuestion.hasPreCalculation) {
+    specialInputType = chat.currentQuestion.specialInputType || 'conditionalSpaces';
+    specialInputData = await interview.questionCalculation(
+      chat.currentQuestion.preCalculationId,
+      chat,
+      chat.currentQuestion
+    );
+  }
+
   console.log("Is new chat: ", isNewChat)
 
-  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id, chatHistory: chat.chatHistory, questionsAsked: chat.questionsAsked, isAdmin, allQuestions, interviewStatus: chat.interviewStatus });
+  res.render('interview/interviewChat', { hideFooter: true, initials: req.user.initials, isNewChat, currentQuestion: chat.currentQuestion, chatId: chat._id, chatHistory: chat.chatHistory, questionsAsked: chat.questionsAsked, isAdmin, allQuestions, interviewStatus: chat.interviewStatus, specialInputType, specialInputData });
 }));
 
 app.put("/poky/chats/:chatId/jumpToQuestion", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {

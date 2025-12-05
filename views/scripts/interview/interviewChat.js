@@ -178,6 +178,24 @@ try {
     chatHistoryData = [];
 }
 
+// Parse special input data if present (for go-back scenarios)
+const specialInputType = document.getElementById("data").getAttribute("specialInputType");
+let specialInputDataFromTemplate = null;
+try {
+    const rawData = document.getElementById("data").getAttribute("specialInputData");
+    if (rawData) {
+        const decodedData = rawData
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&amp;/g, '&');
+        specialInputDataFromTemplate = JSON.parse(decodedData);
+    }
+} catch (error) {
+    console.error("Error parsing specialInputData:", error);
+}
+
 // Function to add AI message without typewriter effect (for chat history)
 function addAIMessageInstant(text, questionId = null) {
     const chatContainer = document.getElementById('chatMessagesContainer');
@@ -217,6 +235,10 @@ const populateFirstQuestion = () => {
     if (isNewChat) {
         // New chat: show first question with typewriter effect
         addAIMessage(currentQuestion, 22, false, currentQuestionId);
+        // Check if first question has special input
+        if (specialInputType && specialInputDataFromTemplate) {
+            populateSpecialInput(specialInputType, specialInputDataFromTemplate);
+        }
     } else {
         // Existing chat: display chat history without typewriter effect
         if (chatHistoryData && chatHistoryData.length > 0) {
@@ -227,6 +249,10 @@ const populateFirstQuestion = () => {
                     addAIMessageInstant(message.message, message.questionId || null);
                 }
             });
+        }
+        // Check if current question has special input (e.g., after "go back")
+        if (specialInputType && specialInputDataFromTemplate) {
+            populateSpecialInput(specialInputType, specialInputDataFromTemplate);
         }
         // Update all artifacts with current scenario data (in case scenario was modified)
         updateArtifactsWithCurrentData();
@@ -285,7 +311,7 @@ function collectSpecialInputData() {
     };
 }
 
-// NEW: Function to hide special input container
+// Function to hide special input container
 function hideSpecialInputContainer() {
     const specialInputContainer = document.getElementById("specialInputContainer");
     const messageInput = document.getElementById("messageInput");
@@ -293,12 +319,17 @@ function hideSpecialInputContainer() {
 
     if (!specialInputContainer.classList.contains("d-none")) {
         specialInputContainer.classList.add("d-none");
+        specialInputContainer.classList.remove("expanded"); // Remove expanded state
         specialInputContainer.innerHTML = ""; // Clear content
     }
 
-    // Reset placeholder text and textarea size
+    // Restore message input visibility
+    messageInput.style.display = '';
     messageInput.setAttribute("placeholder", "Type here");
     messageInput.style.minHeight = "24px"; // Reset to default
+
+    // Restore upload button visibility
+    document.getElementById('uploadFileButton').style.display = '';
 
     // Force textarea and chatInput to recalculate heights
     messageInput.style.height = 'auto';
@@ -899,10 +930,12 @@ function populateSpecialInput(specialInputType, specialInputData) {
     const messageInput = document.getElementById("messageInput");
     const specialInputContainer = document.getElementById("specialInputContainer");
 
-    // Shorter, clearer placeholder text
-    messageInput.setAttribute("placeholder", "Add any additional comments here (optional)...")
-    // Expand textarea to be more visible
-    messageInput.style.minHeight = "48px";
+    // Clear and hide the message input to prevent accidental submission
+    messageInput.value = '';
+    messageInput.style.display = 'none';
+
+    // Also hide the upload button since it's next to message input
+    document.getElementById('uploadFileButton').style.display = 'none';
 
     specialInputContainer.classList.remove("d-none");
     isSpecialInputActive = true; // Set active state
@@ -912,17 +945,39 @@ function populateSpecialInput(specialInputType, specialInputData) {
             if (specialInputData && specialInputData.length > 0) {
                 specialInputContainer.innerHTML = ""; // Clear previous content
 
-                // Add a header section
+                // Auto-expand if more than 4 spaces
+                const isAutoExpand = specialInputData.length > 4;
+                if (isAutoExpand) {
+                    specialInputContainer.classList.add('expanded');
+                } else {
+                    specialInputContainer.classList.remove('expanded');
+                }
+
+                // Add a header section with expand/collapse toggle
                 const headerDiv = document.createElement("div");
                 headerDiv.className = "col-12 mb-2 mt-2";
                 headerDiv.innerHTML = `
                     <div class="d-flex align-items-center justify-content-between">
                         <h6 class="mb-0 text-muted">Suggested Spaces</h6>
-                        <span class="badge bg-secondary">${specialInputData.length} ${specialInputData.length === 1 ? 'space' : 'spaces'}</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-secondary">${specialInputData.length} ${specialInputData.length === 1 ? 'space' : 'spaces'}</span>
+                            <button class="btn btn-sm btn-link p-0 expand-toggle" type="button" title="Expand/Collapse">
+                                <i class="bi bi-chevron-${isAutoExpand ? 'up' : 'down'}"></i>
+                            </button>
+                        </div>
                     </div>
                     <hr class="my-2" style="border-color: #ddd;">
                 `;
                 specialInputContainer.appendChild(headerDiv);
+
+                // Add toggle event listener
+                const expandToggle = headerDiv.querySelector('.expand-toggle');
+                expandToggle.addEventListener('click', () => {
+                    specialInputContainer.classList.toggle('expanded');
+                    const icon = expandToggle.querySelector('i');
+                    icon.classList.toggle('bi-chevron-down');
+                    icon.classList.toggle('bi-chevron-up');
+                });
 
                 // First, create all the individual space elements
                 specialInputData.forEach(item => {

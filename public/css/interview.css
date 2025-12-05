@@ -204,6 +204,20 @@ main.sidebar-hidden #chatMessagesContainer {
     max-height: 400px;
     overflow-y: auto;
     line-height: 1.5;
+    transition: max-height 0.3s ease;
+}
+
+#specialInputContainer.expanded {
+    max-height: none;
+}
+
+.expand-toggle {
+    color: #6c757d;
+    text-decoration: none !important;
+}
+
+.expand-toggle:hover {
+    color: #495057;
 }
 
 /* Special card styles for conditional spaces */

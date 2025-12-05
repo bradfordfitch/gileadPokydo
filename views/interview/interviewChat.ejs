@@ -183,6 +183,8 @@
   chatHistory="<%= JSON.stringify(chatHistory).replace(/"/g, '&quot;') %>"
   isAdmin="<%= isAdmin %>"
   interviewStatus="<%= interviewStatus %>"
+  specialInputType="<%= specialInputType || '' %>"
+  specialInputData="<%= specialInputData ? JSON.stringify(specialInputData).replace(/\"/g, '&quot;') : '' %>"
 ></div>
 
 <link rel="stylesheet" href="/css/interview.css" />
