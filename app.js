@@ -109,6 +109,7 @@ const {
   scenarioCheckout,
   chatCheckout,
   checkChatCheckout,
+  checkIdempotency,
   validateObjectIds,
   verifyUser,
   isAdmin,
@@ -19199,7 +19200,8 @@ app.post("/poky/chats/:chatId/retryExtraction", isLoggedIn, deviceUtils.checkDev
 
 // LAYER 3
 /// Process Extraction: Take the extracted info, validate it, and update datapoints, then determine next question
-app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, checkChatCheckout, catchAsync(async (req, res) => {
+// checkIdempotency ensures retried requests return cached response instead of re-processing (prevents question skipping on client timeout)
+app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, checkChatCheckout, checkIdempotency, catchAsync(async (req, res) => {
   console.log("Hit process extraction route")
   const { extraction } = req.body;
   const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp, answeredQuestionId } = await interview.processExtraction(extraction, req.params.chatId);

@@ -149,6 +149,22 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
     }
 }
 
+// Generate unique idempotency key for request deduplication
+// Used to prevent duplicate processing when client retries after timeout
+function generateIdempotencyKey() {
+    // Modern browsers: use native crypto.randomUUID()
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+        return crypto.randomUUID();
+    }
+
+    // Fallback: UUID v4-like string for older browsers
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+        const r = Math.random() * 16 | 0;
+        const v = c === 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+    });
+}
+
 // Special input state management
 let hasSpecialInput = !!(currentQuestion && typeof currentQuestion === 'object' && 'hasSpecialInput' in currentQuestion) 
     ? currentQuestion.hasSpecialInput === 'true' 
@@ -668,18 +684,25 @@ document.addEventListener('DOMContentLoaded', function() {
                 const decipherPromise = window.pendingDecipherPromise || decipher(message);
                 window.pendingDecipherPromise = null; // Clear it
 
-                const [decipherResult, specialResult] = await Promise.all([
-                    decipherPromise,
+                // Use Promise.allSettled so special input can succeed even if decipher fails
+                const [decipherSettled, specialResult] = await Promise.all([
+                    Promise.resolve(decipherPromise).catch(err => ({ error: err })),
                     processSpecialInput(specialInputData)
                 ]);
-                deciphering = decipherResult;
+
+                // Handle decipher result (with retry if it timed out)
+                if (decipherSettled.error) {
+                    // Decipher failed - try retry with UI feedback
+                    deciphering = await awaitDecipherWithRetry(null, message, textElement);
+                } else {
+                    deciphering = decipherSettled;
+                }
                 specialInputResult = specialResult;
             } else if (hasTextToProcess) {
-                // Text only - use pending decipher if available
-                deciphering = window.pendingDecipherPromise
-                    ? await window.pendingDecipherPromise
-                    : await decipher(message);
+                // Text only - use pending decipher with retry support
+                const pendingPromise = window.pendingDecipherPromise;
                 window.pendingDecipherPromise = null; // Clear it
+                deciphering = await awaitDecipherWithRetry(pendingPromise, message, textElement);
             } else if (hasSpecialInput) {
                 // Special input only
                 specialInputResult = await processSpecialInput(specialInputData);
@@ -724,13 +747,20 @@ document.addEventListener('DOMContentLoaded', function() {
             // Build array of promises to run in parallel
             const parallelPromises = [];
 
+            // Store extraction data for potential retry (idempotency)
+            // If extraction fails but server processed it, we need to retry with the SAME
+            // extraction data and idempotency key to get the cached response
+            let extractionDataForRetry = { extraction: null, idempotencyKey: null };
+
             // Start extraction if needed
             let extractionPromise = null;
             if (shouldExtract) {
                 console.log("Starting extraction...", isExcelOnlySubmission ? "(excel-only)" : "");
                 extractionPromise = (async () => {
                     const extraction = await extract(message, isExcelOnlySubmission);
+                    extractionDataForRetry.extraction = extraction;  // Store for potential retry
                     const extractionResult = await processExtraction(extraction);
+                    extractionDataForRetry.idempotencyKey = extractionResult.idempotencyKey;  // Store key for retry
                     return { extraction, extractionResult };
                 })();
                 parallelPromises.push(extractionPromise);
@@ -768,16 +798,33 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             // Handle extraction failure with auto-retry
+            // CRITICAL: If we have extraction data and an idempotency key from the failed attempt,
+            // reuse them so the server returns the cached response (if it completed before timeout)
             let retryExtractionResult = null;
             if (extractionFailed) {
                 console.warn("Extraction failed - attempting automatic retry...");
                 textElement.textContent = "Our AI is being a bit slow today. Retrying...";
 
                 try {
-                    // Retry extraction
-                    const extraction = await extract(message, isExcelOnlySubmission);
-                    const extractionResult = await processExtraction(extraction);
-                    retryExtractionResult = { extraction, extractionResult };
+                    if (extractionDataForRetry.extraction && extractionDataForRetry.idempotencyKey) {
+                        // IDEMPOTENT RETRY: Reuse same extraction data and key
+                        // If server completed before timeout, this returns cached response with correct next question
+                        console.log("[Retry] Using stored extraction data and idempotency key for idempotent retry");
+                        const extractionResult = await processExtraction(
+                            extractionDataForRetry.extraction,
+                            extractionDataForRetry.idempotencyKey
+                        );
+                        retryExtractionResult = {
+                            extraction: extractionDataForRetry.extraction,
+                            extractionResult
+                        };
+                    } else {
+                        // FRESH RETRY: No stored data (failed before processExtraction), do full retry
+                        console.log("[Retry] No stored extraction data - performing fresh extraction");
+                        const extraction = await extract(message, isExcelOnlySubmission);
+                        const extractionResult = await processExtraction(extraction);
+                        retryExtractionResult = { extraction, extractionResult };
+                    }
                     extractionFailed = false; // Reset flag since retry succeeded
                     console.log("Extraction retry succeeded!");
                     textElement.textContent = acknowledgementResultText || "Got it!";
@@ -1292,6 +1339,48 @@ async function decipher(message) {
     return data.text
 }
 
+// Wrapper for awaiting decipher with automatic retry on timeout
+// Can await an existing promise OR call decipher fresh
+// textElement is optional - if provided, shows retry message to user
+async function awaitDecipherWithRetry(decipherPromiseOrNull, message, textElement = null) {
+    const originalText = textElement ? textElement.textContent : null;
+
+    try {
+        // If we have a pending promise, await it; otherwise call decipher
+        if (decipherPromiseOrNull) {
+            return await decipherPromiseOrNull;
+        } else {
+            return await decipher(message);
+        }
+    } catch (error) {
+        // Only retry on timeout errors
+        if (error.message && error.message.includes('timed out')) {
+            console.warn("[Decipher] First attempt timed out - retrying...");
+
+            // Show retry message to user if we have textElement
+            if (textElement) {
+                textElement.textContent = "Our AI is being a bit slow today. Retrying...";
+            }
+
+            // Single retry attempt (always fresh call since original promise failed)
+            try {
+                const result = await decipher(message);
+                console.log("[Decipher] Retry succeeded!");
+                // Restore original acknowledgment text
+                if (textElement && originalText) {
+                    textElement.textContent = originalText;
+                }
+                return result;
+            } catch (retryError) {
+                console.error("[Decipher] Retry also failed:", retryError);
+                throw retryError;
+            }
+        }
+        // Non-timeout errors are re-thrown immediately
+        throw error;
+    }
+}
+
 async function processComponents(components) {
     console.time('processComponents');
     const response = await fetchWithTimeout(`/poky/chats/${chatId}/processComponents`, {
@@ -1340,12 +1429,21 @@ async function extract(message, excelOnly = false) {
     return data.text
 }
 
-async function processExtraction(extraction) {
+async function processExtraction(extraction, idempotencyKey = null) {
     console.time('processExtraction');
+
+    // Generate idempotency key if not provided (retries will pass the same key)
+    if (!idempotencyKey) {
+        idempotencyKey = generateIdempotencyKey();
+    }
+
+    console.log(`[processExtraction] Using idempotency key: ${idempotencyKey.substring(0, 8)}...`);
+
     const response = await fetchWithTimeout(`/poky/chats/${chatId}/processExtraction`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'Idempotency-Key': idempotencyKey  // Send key to server for deduplication
         },
         body: JSON.stringify({ extraction: extraction })
     });
@@ -1361,7 +1459,14 @@ async function processExtraction(extraction) {
 
     console.log("Processed extraction response:", data);
 
-    return { nextQuestion: data.nextQuestion, passedDataPoints: data.passedDataPoints, shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion, isFollowUp: data.isFollowUp, answeredQuestionId: data.answeredQuestionId };
+    return {
+        nextQuestion: data.nextQuestion,
+        passedDataPoints: data.passedDataPoints,
+        shouldWeSummarizeQuestion: data.shouldWeSummarizeQuestion,
+        isFollowUp: data.isFollowUp,
+        answeredQuestionId: data.answeredQuestionId,
+        idempotencyKey: idempotencyKey  // Return key so retry can reuse it
+    };
 }
 
 // async function assembleResponse(layer1Response, passedDataPoints = [], observations = [], nextQuestion, componentAnswers = []) {

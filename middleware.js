@@ -1,5 +1,6 @@
 const catchAsync = require('./utils/catchAsync');
 const mongoose = require('mongoose');
+const idempotencyCache = require('./utils/idempotencyCache');
 
 // Add these schema requires:
 const {
@@ -373,3 +374,57 @@ module.exports.chatCheckout = catchAsync(async (req, res, next) => {
     res.redirect('/poky/chats');
   }
 });
+
+/**
+ * Idempotency middleware for preventing duplicate request processing
+ *
+ * When a client-side timeout occurs, the server may have already processed
+ * and saved state before the client timed out. If the client retries with
+ * the same idempotency key, we return the cached response instead of
+ * re-processing (which would operate on already-mutated state).
+ */
+module.exports.checkIdempotency = (req, res, next) => {
+  const idempotencyKey = req.headers['idempotency-key'] || req.body?.idempotencyKey;
+
+  if (!idempotencyKey) {
+    // No key provided - proceed normally (backward compatible)
+    return next();
+  }
+
+  // Validate key format (basic security check)
+  if (typeof idempotencyKey !== 'string' || idempotencyKey.length < 10 || idempotencyKey.length > 100) {
+    return res.status(400).json({ error: 'Invalid idempotency key format' });
+  }
+
+  // Build scoped cache key: user + chat + operation + key
+  const cacheKey = `${req.user._id}:${req.params.chatId}:${req.path}:${idempotencyKey}`;
+
+  // Check cache for existing response
+  const cachedResponse = idempotencyCache.get(cacheKey);
+  if (cachedResponse) {
+    console.log(`[Idempotency] Cache HIT for key: ${idempotencyKey.substring(0, 8)}... Returning cached response.`);
+    return res.status(cachedResponse.status || 200).json(cachedResponse.body);
+  }
+
+  console.log(`[Idempotency] Cache MISS for key: ${idempotencyKey.substring(0, 8)}... Processing request.`);
+
+  // Store cache key for later use
+  res.locals.idempotencyCacheKey = cacheKey;
+  res.locals.idempotencyKey = idempotencyKey;
+
+  // Intercept res.json() to auto-cache successful responses
+  const originalJson = res.json.bind(res);
+  res.json = function(body) {
+    // Only cache 2xx responses
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      console.log(`[Idempotency] Caching response for key: ${idempotencyKey.substring(0, 8)}...`);
+      idempotencyCache.set(cacheKey, {
+        status: res.statusCode,
+        body: body
+      });
+    }
+    return originalJson(body);
+  };
+
+  next();
+};
