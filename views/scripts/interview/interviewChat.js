@@ -303,23 +303,80 @@ function isNearBottom() {
     return (height - position) < threshold;
 }
 
+// Helper function to build allocation description from space data
+function buildAllocationDescription(space) {
+    const alloc = space.primaryAllocation;
+    if (!alloc || !alloc.x || !alloc.y || !alloc.allocationUnit) {
+        return "Quantity varies";
+    }
+    return `${alloc.x} per ${alloc.y} ${alloc.allocationUnit}`;
+}
+
+// Helper function to create qty controls HTML for a space card
+function createQtyControlsHTML(spaceId, allocationDescription) {
+    return `
+        <div class="qty-controls d-none" data-space-id="${spaceId}">
+            <div class="qty-toggle">
+                <label class="qty-option selected" data-mode="calculated">
+                    <input type="radio" name="qty-mode-${spaceId}" value="calculated" checked>
+                    <span class="option-label">Use calculated quantity</span>
+                    <span class="option-helper">${allocationDescription}</span>
+                </label>
+                <label class="qty-option" data-mode="manual">
+                    <input type="radio" name="qty-mode-${spaceId}" value="manual">
+                    <span class="option-label">Specify quantity</span>
+                </label>
+            </div>
+            <div class="manual-qty-input d-none">
+                <button type="button" class="qty-btn qty-minus" disabled>−</button>
+                <span class="qty-display">1</span>
+                <button type="button" class="qty-btn qty-plus">+</button>
+            </div>
+        </div>
+    `;
+}
+
 function collectSpecialInputData() {
     if (!isSpecialInputActive) return null;
-    
+
     const specialInputContainer = document.getElementById("specialInputContainer");
     if (specialInputContainer.classList.contains("d-none")) return null;
-    
-    // For conditional spaces
+
+    // For conditional spaces - collect qty mode and manual qty for each selected space
     const selectedSpaces = [];
     const spaceButtons = specialInputContainer.querySelectorAll('.special-toggle-space[include="true"]');
-    
+
     spaceButtons.forEach(button => {
         const spaceId = button.getAttribute('space-id');
         if (spaceId) {
-            selectedSpaces.push(spaceId);
+            const card = document.querySelector(`.special-card[space-id="${spaceId}"]`);
+            const qtyControls = card ? card.querySelector('.qty-controls') : null;
+
+            // Determine qty mode and manual qty value
+            let useCalculated = true;
+            let manualQty = 1;
+
+            if (qtyControls) {
+                const manualRadio = qtyControls.querySelector('input[value="manual"]');
+                const qtyDisplay = qtyControls.querySelector('.qty-display');
+
+                if (manualRadio && manualRadio.checked) {
+                    useCalculated = false;
+                    manualQty = parseInt(qtyDisplay?.textContent) || 1;
+                    // Ensure valid range
+                    if (manualQty < 1) manualQty = 1;
+                    if (manualQty > 99) manualQty = 99;
+                }
+            }
+
+            selectedSpaces.push({
+                spaceId: spaceId,
+                useCalculated: useCalculated,
+                manualQty: manualQty
+            });
         }
     });
-    
+
     return {
         type: 'conditionalSpaces',
         selectedSpaces: selectedSpaces,
@@ -877,7 +934,21 @@ document.addEventListener('DOMContentLoaded', function() {
                     return;
                 }
             } else if (!hasTextToProcess && hasSpecialInput) {
-                nextQuestion = await determineNextQuestion() || 'No next question identified.';
+                const result = await determineNextQuestion();
+                nextQuestion = result.nextQuestion || 'No next question identified.';
+
+                // Add special input question to sidebar
+                if (result.previousQuestionId && specialInputSummary) {
+                    const shortQuestionText = "Specialty Spaces";
+                    const whyWeAsk = "Understanding which specialty spaces you need helps us build a more accurate program.";
+                    const summary = specialInputSummary;
+                    const implications = specialInputDetails.spacesAdded > 0
+                        ? `Added ${specialInputDetails.spacesAdded} space(s): ${specialInputDetails.spaceNames.join(', ')}`
+                        : "No specialty spaces were added.";
+                    const observations = "";
+
+                    updateSidebar(shortQuestionText, whyWeAsk, summary, implications, observations, result.previousQuestionId);
+                }
             } else {
                 console.log("Nothing to extract");
             }
@@ -1013,9 +1084,13 @@ function populateSpecialInput(specialInputType, specialInputData) {
                             </button>
                         </div>
                     </div>
-                    <hr class="my-2" style="border-color: #ddd;">
                 `;
                 specialInputContainer.appendChild(headerDiv);
+
+                // Scroll to top if auto-expanded so user sees header and first cards
+                if (isAutoExpand) {
+                    specialInputContainer.scrollTop = 0;
+                }
 
                 // Add toggle event listener
                 const expandToggle = headerDiv.querySelector('.expand-toggle');
@@ -1030,12 +1105,14 @@ function populateSpecialInput(specialInputType, specialInputData) {
                 specialInputData.forEach(item => {
                     const spaceElement = document.createElement("div");
                     spaceElement.classList.add("col-lg-6", "px-1", "pb-2", "d-flex");
+                    const allocationDesc = buildAllocationDescription(item.space);
                     spaceElement.innerHTML = `
                         <div class="card card-body special-card h-100" space-id="${item.space._id}">
                             <h5>${item.space.name}</h5>
                             <p class="text-grey twoThirdP ${item.space.description ? item.space.description : ''}">${item.space.description}</p>
                             <p class="fw-bold twoThirdP mb-0">Why we suggested this space:</p>
                             <p class="twoThirdP">${item.whyIdentified}</p>
+                            ${createQtyControlsHTML(item.space._id, allocationDesc)}
                             <div class="mt-auto">
                                 <button class="btn btn-sm btn-primary special-toggle-space" space-id="${item.space._id}" include="false">Add</button>
                             </div>
@@ -1070,22 +1147,118 @@ function populateSpecialInput(specialInputType, specialInputData) {
                     }
                 }
 
+                // Helper function to reset qty controls to default state
+                function resetQtyControls(qtyControls) {
+                    if (!qtyControls) return;
+
+                    // Reset to calculated mode
+                    const calculatedOption = qtyControls.querySelector('.qty-option[data-mode="calculated"]');
+                    const manualOption = qtyControls.querySelector('.qty-option[data-mode="manual"]');
+                    const calculatedRadio = qtyControls.querySelector('input[value="calculated"]');
+                    const manualRadio = qtyControls.querySelector('input[value="manual"]');
+                    const manualQtyInput = qtyControls.querySelector('.manual-qty-input');
+                    const qtyDisplay = qtyControls.querySelector('.qty-display');
+                    const minusBtn = qtyControls.querySelector('.qty-minus');
+
+                    if (calculatedOption) calculatedOption.classList.add('selected');
+                    if (manualOption) manualOption.classList.remove('selected');
+                    if (calculatedRadio) calculatedRadio.checked = true;
+                    if (manualRadio) manualRadio.checked = false;
+                    if (manualQtyInput) manualQtyInput.classList.add('d-none');
+                    if (qtyDisplay) qtyDisplay.textContent = '1';
+                    if (minusBtn) minusBtn.disabled = true;
+                }
+
+                // Helper function to setup qty controls event listeners for a card
+                // Uses data attribute to track if listeners already attached (prevents duplication)
+                function setupQtyControlsListeners(qtyControls) {
+                    if (!qtyControls) return;
+
+                    // Skip if listeners already set up
+                    if (qtyControls.dataset.listenersAttached === 'true') return;
+                    qtyControls.dataset.listenersAttached = 'true';
+
+                    const calculatedOption = qtyControls.querySelector('.qty-option[data-mode="calculated"]');
+                    const manualOption = qtyControls.querySelector('.qty-option[data-mode="manual"]');
+                    const manualQtyInput = qtyControls.querySelector('.manual-qty-input');
+                    const qtyDisplay = qtyControls.querySelector('.qty-display');
+                    const minusBtn = qtyControls.querySelector('.qty-minus');
+                    const plusBtn = qtyControls.querySelector('.qty-plus');
+
+                    // Radio toggle listeners
+                    if (calculatedOption) {
+                        calculatedOption.addEventListener('click', function() {
+                            calculatedOption.classList.add('selected');
+                            manualOption.classList.remove('selected');
+                            calculatedOption.querySelector('input').checked = true;
+                            manualQtyInput.classList.add('d-none');
+                        });
+                    }
+
+                    if (manualOption) {
+                        manualOption.addEventListener('click', function() {
+                            manualOption.classList.add('selected');
+                            calculatedOption.classList.remove('selected');
+                            manualOption.querySelector('input').checked = true;
+                            manualQtyInput.classList.remove('d-none');
+                        });
+                    }
+
+                    // Plus/minus button listeners
+                    if (minusBtn && qtyDisplay) {
+                        minusBtn.addEventListener('click', function() {
+                            const currentVal = parseInt(qtyDisplay.textContent) || 1;
+                            if (currentVal > 1) {
+                                qtyDisplay.textContent = currentVal - 1;
+                                // Disable minus if at 1
+                                if (currentVal - 1 <= 1) {
+                                    minusBtn.disabled = true;
+                                }
+                            }
+                        });
+                    }
+
+                    if (plusBtn && qtyDisplay) {
+                        plusBtn.addEventListener('click', function() {
+                            const currentVal = parseInt(qtyDisplay.textContent) || 1;
+                            if (currentVal < 99) {
+                                qtyDisplay.textContent = currentVal + 1;
+                                // Enable minus since we're above 1
+                                minusBtn.disabled = false;
+                            }
+                        });
+                    }
+                }
+
                 // Add event listeners to the toggle buttons
                 const toggleSpaceButtons = document.querySelectorAll('.special-toggle-space');
-                
+
                 toggleSpaceButtons.forEach((btn) => {
                     btn.addEventListener('click', function() {
                         console.log("Individual button clicked"); // Debug log
                         const spaceId = this.getAttribute('space-id');
                         const card = document.querySelector(`.special-card[space-id="${spaceId}"]`);
+                        const qtyControls = card.querySelector('.qty-controls');
 
                         card.classList.toggle('selected');
                         btn.classList.toggle('added');
                         btn.classList.toggle('btn-primary');
 
-                        btn.innerHTML = card.classList.contains('selected') ? "Added <i class='bi bi-check-circle'></i>" : "Add";
-                        btn.setAttribute("include", card.classList.contains('selected') ? "true" : "false");
-                        
+                        const isSelected = card.classList.contains('selected');
+                        btn.innerHTML = isSelected ? "Added <i class='bi bi-check-circle'></i>" : "Add";
+                        btn.setAttribute("include", isSelected ? "true" : "false");
+
+                        // Show/hide qty controls based on selection
+                        if (qtyControls) {
+                            if (isSelected) {
+                                qtyControls.classList.remove('d-none');
+                                setupQtyControlsListeners(qtyControls);
+                            } else {
+                                qtyControls.classList.add('d-none');
+                                resetQtyControls(qtyControls);
+                            }
+                        }
+
                         // Update the "Add All" button after each individual toggle
                         const addAllButton = specialInputContainer.querySelector('.add-all-button');
                         if (addAllButton) {
@@ -1114,6 +1287,7 @@ function populateSpecialInput(specialInputType, specialInputData) {
                     currentButtons.forEach((btn) => {
                         const spaceId = btn.getAttribute('space-id');
                         const card = document.querySelector(`.special-card[space-id="${spaceId}"]`);
+                        const qtyControls = card.querySelector('.qty-controls');
 
                         if (action === 'add') {
                             // Add this space if not already selected
@@ -1123,6 +1297,11 @@ function populateSpecialInput(specialInputType, specialInputData) {
                                 btn.classList.remove('btn-primary');
                                 btn.innerHTML = "Added <i class='bi bi-check-circle'></i>";
                                 btn.setAttribute("include", "true");
+                                // Show qty controls and setup listeners
+                                if (qtyControls) {
+                                    qtyControls.classList.remove('d-none');
+                                    setupQtyControlsListeners(qtyControls);
+                                }
                             }
                         } else if (action === 'remove') {
                             // Remove this space if currently selected
@@ -1132,6 +1311,11 @@ function populateSpecialInput(specialInputType, specialInputData) {
                                 btn.classList.add('btn-primary');
                                 btn.innerHTML = "Add";
                                 btn.setAttribute("include", "false");
+                                // Hide and reset qty controls
+                                if (qtyControls) {
+                                    qtyControls.classList.add('d-none');
+                                    resetQtyControls(qtyControls);
+                                }
                             }
                         }
                     });
@@ -1812,10 +1996,10 @@ async function determineNextQuestion() {
         }
 
         console.log("Determined next question:", data);
-        return data.nextQuestion;
+        return data; // Return full data object (includes nextQuestion and previousQuestionId)
     } catch (error) {
         console.error('Error determining next question:', error);
-        return null;
+        return { nextQuestion: null, previousQuestionId: null };
     }
 }
 

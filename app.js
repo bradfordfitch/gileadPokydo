@@ -19364,11 +19364,21 @@ app.post("/poky/chats/:chatId/determineNextQuestion", isLoggedIn, deviceUtils.ch
       return res.status(404).send('Chat not found');
   }
 
+  // Capture the current question (special input) before moving to next
+  const previousQuestion = chat.currentQuestion;
+  const previousQuestionId = previousQuestion?._id?.toString();
+
+  // Push current question to questionsAsked before moving to next
+  // This handles special input questions that don't go through extractAndProcess
+  if (previousQuestion) {
+      chat.questionsAsked.push(previousQuestion);
+  }
+
   const nextQuestion = await interview.determineNextQuestion(chat)
 
   await chat.save();
 
-  res.json({ nextQuestion });
+  res.json({ nextQuestion, previousQuestionId });
 }));
 
 // LAYER 4 - ASSEMBLE RESPONSE

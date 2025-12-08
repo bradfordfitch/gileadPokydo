@@ -2862,46 +2862,91 @@ const processSpecialInput = async (specialInputData, chat) => {
 // Process Conditional Spaces - validates and adds selected spaces to interview
 const processConditionalSpaces = async (specialInputData, chat) => {
     const { selectedSpaces, totalAvailable } = specialInputData;
-    
+
     try {
         let summary = "";
         let spacesAdded = 0;
         let spaceNames = [];
+        let manualQtySpaces = [];
 
         if (selectedSpaces.length === 0) {
             // User chose not to add any spaces - this is valid!
             summary = `The user chose not to add any of the ${totalAvailable} suggested spaces to their program.`;
         } else {
-            const validSpaces = await Space.find({ 
-                '_id': { $in: selectedSpaces } 
-            });
-            
-            if (validSpaces.length !== selectedSpaces.length) {
-                console.warn(`Some selected spaces not found. Expected: ${selectedSpaces.length}, Found: ${validSpaces.length}`);
+            // Handle both old format (array of IDs) and new format (array of objects with qty info)
+            const isNewFormat = selectedSpaces.length > 0 && typeof selectedSpaces[0] === 'object';
+
+            // Extract space IDs for lookup
+            const spaceIds = isNewFormat
+                ? selectedSpaces.map(s => s.spaceId)
+                : selectedSpaces;
+
+            // Create a map of qty settings by spaceId for quick lookup
+            const qtySettingsMap = {};
+            if (isNewFormat) {
+                selectedSpaces.forEach(s => {
+                    qtySettingsMap[s.spaceId] = {
+                        useCalculated: s.useCalculated !== false, // Default to true
+                        manualQty: s.manualQty || 1
+                    };
+                });
             }
-            
+
+            const validSpaces = await Space.find({
+                '_id': { $in: spaceIds }
+            });
+
+            if (validSpaces.length !== spaceIds.length) {
+                console.warn(`Some selected spaces not found. Expected: ${spaceIds.length}, Found: ${validSpaces.length}`);
+            }
+
             const existingSpaceIds = chat.spaceLibrary.map(space => space._id.toString());
-            const newSpaces = validSpaces.filter(space => 
-                !existingSpaceIds.includes(space._id.toString())
-            );
-            
+
+            // Process each space, applying qty overrides if specified
+            const newSpaces = [];
+            for (const space of validSpaces) {
+                if (existingSpaceIds.includes(space._id.toString())) {
+                    continue; // Skip duplicates
+                }
+
+                const qtySettings = qtySettingsMap[space._id.toString()];
+
+                if (qtySettings && !qtySettings.useCalculated && qtySettings.manualQty) {
+                    // User specified a manual quantity - override the allocation
+                    // Set allocation to "X per 1 building" for fixed quantity
+                    space.primaryAllocation = {
+                        x: qtySettings.manualQty,
+                        y: 1,
+                        allocationUnit: 'building'
+                    };
+                    space.usePrimary = true;
+                    manualQtySpaces.push(`${space.name} (qty: ${qtySettings.manualQty})`);
+                }
+
+                newSpaces.push(space);
+            }
+
             chat.spaceLibrary.push(...newSpaces);
             await chat.save();
-            
+
             spacesAdded = newSpaces.length;
             spaceNames = newSpaces.map(space => space.name);
-            
+
             if (selectedSpaces.length === totalAvailable) {
                 summary = `The user added all ${totalAvailable} suggested spaces to their space program.`;
             } else {
                 summary = `The user added ${selectedSpaces.length} of ${totalAvailable} suggested spaces to their space program.`;
             }
-            
+
             if (spaceNames.length > 0) {
                 summary += ` The added spaces are: ${spaceNames.join(', ')}.`;
             }
+
+            if (manualQtySpaces.length > 0) {
+                summary += ` The following spaces have user-specified quantities: ${manualQtySpaces.join(', ')}.`;
+            }
         }
-        
+
         return {
             success: true,
             summary: summary,
@@ -2909,7 +2954,7 @@ const processConditionalSpaces = async (specialInputData, chat) => {
             totalSelected: selectedSpaces.length,
             spaceNames: spaceNames
         };
-        
+
     } catch (error) {
         console.error('Error processing conditional spaces:', error);
         return {

@@ -201,14 +201,14 @@ main.sidebar-hidden #chatMessagesContainer {
     padding: 8px 0;
     resize: none;
     min-height: 24px;
-    max-height: 400px;
+    max-height: 440px; /* ~10% taller than 400px */
     overflow-y: auto;
     line-height: 1.5;
     transition: max-height 0.3s ease;
 }
 
 #specialInputContainer.expanded {
-    max-height: none;
+    max-height: 70vh; /* Expanded but capped at 70% viewport height */
 }
 
 .expand-toggle {
@@ -694,6 +694,101 @@ main.sidebar-hidden .sidebar-toggle {
     background-color: #28a745 !important;
     border-color: #28a745 !important;
     color: white !important;
+}
+
+/* Qty Controls for Special Input Cards */
+.qty-controls {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #e0e0e0;
+}
+
+.qty-toggle {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.qty-option {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    transition: all 0.15s ease-in-out;
+}
+
+.qty-option:hover {
+    background-color: #f8f9fa;
+}
+
+.qty-option.selected {
+    background-color: #e6f7ff;
+    border-color: #2aa3cf;
+}
+
+.qty-option input[type="radio"] {
+    display: none;
+}
+
+.qty-option .option-label {
+    font-weight: 500;
+    font-size: 0.875rem;
+    color: #333;
+}
+
+.qty-option .option-helper {
+    font-size: 0.75rem;
+    color: #6c757d;
+    margin-top: 0.125rem;
+}
+
+.manual-qty-input {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    padding: 0.5rem;
+    background-color: #f8f9fa;
+    border-radius: 0.375rem;
+}
+
+.qty-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+    background-color: white;
+    font-size: 1.25rem;
+    font-weight: bold;
+    color: #495057;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease-in-out;
+}
+
+.qty-btn:hover:not(:disabled) {
+    background-color: #e9ecef;
+    border-color: #adb5bd;
+}
+
+.qty-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.qty-display {
+    min-width: 40px;
+    height: 32px;
+    line-height: 32px;
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #333;
 }
 
 /* Slow down the spinner-grow animation */
