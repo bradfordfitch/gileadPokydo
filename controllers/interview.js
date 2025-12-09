@@ -3195,7 +3195,7 @@ async function generateChatTitleDescription(chat) {
         const response = await openAIController.makeCompletion(
             [{ role: "user", content: prompt }],
             responseFormat,
-            "gpt-5-nano-2025-08-07"
+            "gpt-4.1-nano-2025-04-14"
         );
 
         const result = JSON.parse(response);
@@ -5049,8 +5049,6 @@ function setDesignAssumptions(chat, workpointCoverages, percentAssigned, plannin
         threshold = 25000;
         floors = Math.ceil(targetArea / threshold);
     }
-    
-    
 
     const designAssumptions = {
         unitOfMeasurement: "Square Feet",
@@ -5607,8 +5605,15 @@ async function generateProgram(chatId) {
         // Get planning show up rate
         const planningShowUpRate = chat.dataPoints.find(dp => dp.name === 'planningShowUpRate')?.value || 60;
 
+        let desireOpenCollab = chat.dataPoints.find(dp => dp.name === 'desireOpenCollab').value;
         // Get open collaboration percentage
-        const openCollabPercentage = workStyle.openCollabPercentage || 25;
+        let openCollabPercentage;
+
+        if (desireOpenCollab === true) {
+            openCollabPercentage = workStyle.openCollabPercentage || 25;
+        } else {
+            openCollabPercentage = 0;
+        }
 
         // Set design assumptions (returns all scenario configuration data)
         const scenarioData = setDesignAssumptions(

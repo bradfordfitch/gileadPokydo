@@ -95,8 +95,8 @@ const makeCompletion = async (messages, responseFormat = null, model = "gpt-4.1-
     } catch (error) {
       lastError = error;
 
-      // Check if it's a timeout/abort error
-      const isTimeout = error.name === 'AbortError' || error.message?.includes('aborted');
+      // Check if it's a timeout/abort error (OpenAI SDK throws APIUserAbortError)
+      const isTimeout = error.name === 'AbortError' || error.name === 'APIUserAbortError' || error.message?.includes('aborted');
       const isRetryable = isTimeout || error.status === 429 || error.status >= 500;
 
       if (isTimeout) {
