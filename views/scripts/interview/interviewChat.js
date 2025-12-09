@@ -998,21 +998,20 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (nextQuestion && nextQuestion.isInterviewComplete) {
                     console.log("🎉 Interview complete - generating program");
 
-                    // Replace acknowledgment with hard-coded completion message
+                    // Display completion message with typewriter effect
                     textElement.textContent = '';
                     const completionTypewriter = new StreamingTypewriter(textElement, cursorElement, 22);
                     completionTypewriter.addContent(nextQuestion.questionText);
                     completionTypewriter.complete();
 
-                    // Wait for completion message to finish, then generate program
-                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    // Wait for typewriter to finish typing
+                    await new Promise(resolve => setTimeout(resolve, 1500));
 
-                    // Cancel typewriter's pending finishWithHtmlReplacement to prevent it from
-                    // overwriting the program artifact (fixes race condition)
-                    completionTypewriter.cancelFinish();
+                    // Hide cursor on the completion message
+                    cursorElement.style.display = 'none';
 
-                    // Generate and display program
-                    await generateAndDisplayProgram(textElement, cursorElement);
+                    // Generate and display program as a NEW separate message below
+                    await generateAndDisplayProgram();
 
                     // Return early - skip normal assembly
                     return;
@@ -2117,7 +2116,7 @@ async function determineNextQuestion() {
 }
 
 // Generate and display program when interview is complete
-async function generateAndDisplayProgram(textElement, cursorElement) {
+async function generateAndDisplayProgram() {
     try {
         console.log("Calling generateProgram endpoint...");
 
@@ -2132,33 +2131,38 @@ async function generateAndDisplayProgram(textElement, cursorElement) {
         const programData = await response.json();
         console.log("Program generated:", programData);
 
-        // Display the program
-        await displayProgram(textElement, cursorElement, programData);
+        // Display the program as a new message
+        displayProgramArtifact(programData);
 
     } catch (error) {
         console.error('Error generating program:', error);
         // Display error message
-        await displayProgram(textElement, cursorElement, {
+        displayProgramArtifact({
             error: true,
             message: "Sorry, there was an error generating your program."
         });
     }
 }
 
-// Display program results instantly (no typewriter effect for HTML artifacts)
-async function displayProgram(textElement, cursorElement, programData) {
+// Display program artifact as a new standalone message
+function displayProgramArtifact(programData) {
     // Format program data for display
     const programDisplay = formatProgramForDisplay(programData);
 
-    // Display instantly without typewriter effect
-    textElement.innerHTML = ' ' + programDisplay;
+    // Create a brand new AI message for the artifact
+    const chatContainer = document.getElementById('chatMessagesContainer');
+    const chatSpacer = document.getElementById('chatSpacer');
 
-    // Hide the cursor
-    cursorElement.style.transition = 'opacity 0.3s ease';
-    cursorElement.style.opacity = '0';
-    setTimeout(() => {
-        cursorElement.style.display = 'none';
-    }, 300);
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'aiMessage';
+    messageDiv.innerHTML = `
+        <div class="ai-content">
+            <p>${programDisplay}</p>
+        </div>
+    `;
+
+    // Insert before the spacer
+    chatContainer.insertBefore(messageDiv, chatSpacer);
 
     // Scroll to ensure everything is visible
     scrollToBottom(true);
