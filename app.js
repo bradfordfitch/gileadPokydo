@@ -15897,6 +15897,16 @@ app.get('/user/projects/:projectId/scenarios/:scenarioId/export-assumptions', is
 //     }
 // }));
 
+// API endpoint to fetch a single knowledge item (for source pills in interview chat)
+app.get("/api/knowledge/:id", isLoggedIn, validateObjectIds, catchAsync(async (req, res) => {
+    const item = await KnowledgeItem.findById(req.params.id)
+        .select('title conceptName summary detailedContent category');
+    if (!item) {
+        return res.status(404).json({ error: 'Knowledge item not found' });
+    }
+    res.json(item);
+}));
+
 app.get("/admin/knowledge", isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
   try {
       const page = parseInt(req.query.page) || 1;

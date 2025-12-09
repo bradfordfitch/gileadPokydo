@@ -516,6 +516,56 @@ main.sidebar-hidden {
     color: #dc3545;
 }
 
+/* Source Pills - shows knowledge definitions used in response */
+.source-pills-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+    margin-bottom: 4px;
+}
+
+.source-pill {
+    background-color: #f0f0f0;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    padding: 3px 10px;
+    font-size: 12px;
+    color: #555;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+}
+
+.source-pill:hover {
+    background-color: #e0e0e0;
+    border-color: #ccc;
+    color: #333;
+}
+
+.source-pill:active {
+    background-color: #d0d0d0;
+    transform: scale(0.98);
+}
+
+/* Knowledge Modal content styling */
+.knowledge-content {
+    line-height: 1.6;
+}
+
+.knowledge-content h1,
+.knowledge-content h2,
+.knowledge-content h3 {
+    margin-top: 1em;
+    margin-bottom: 0.5em;
+}
+
+.knowledge-content ul,
+.knowledge-content ol {
+    padding-left: 20px;
+}
+
 /* Retry button for failed AI responses */
 .retry-button {
     display: block;

@@ -1063,7 +1063,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 postAckStartTime,
                 answeredQuestionId  // Pass the answered question ID for correct prompt context
             );
-            
+
+            // Append source pills for any definition requests that used knowledge items
+            if (componentAnswers && componentAnswers.length > 0 && messageElements?.messageDiv) {
+                appendSourcePills(componentAnswers, messageElements.messageDiv);
+            }
+
         } catch (error) {
             console.error('Error in handleSubmit:', error);
         } finally {
@@ -3405,6 +3410,92 @@ document.getElementById('submitFeedback').addEventListener('click', async functi
         submitButton.textContent = originalText;
     }
 });
+
+// ==================== SOURCE PILLS FUNCTIONALITY ====================
+
+/**
+ * Append source pills to an AI message showing which knowledge definitions were used
+ * @param {Array} componentAnswers - Array of component answers with sourceItems
+ * @param {HTMLElement} messageDiv - The AI message container div
+ */
+function appendSourcePills(componentAnswers, messageDiv) {
+    // Only process definitionRequest components that have sourceItems
+    const definitionSources = componentAnswers
+        .filter(ca => ca.type === 'definitionRequest' && ca.sourceItems?.length > 0)
+        .flatMap(ca => ca.sourceItems);
+
+    if (definitionSources.length === 0) return;
+
+    // Deduplicate by _id
+    const uniqueSources = [...new Map(definitionSources.map(s => [s._id.toString(), s])).values()];
+
+    const aiContent = messageDiv.querySelector('.ai-content');
+    if (!aiContent) return;
+
+    // Create pills container
+    const pillsContainer = document.createElement('div');
+    pillsContainer.className = 'source-pills-container';
+
+    // Create each pill
+    uniqueSources.forEach(source => {
+        const pill = document.createElement('button');
+        pill.className = 'source-pill';
+        pill.setAttribute('data-knowledge-id', source._id);
+        pill.textContent = source.conceptName || source.title;
+        pill.addEventListener('click', () => openKnowledgeModal(source._id));
+        pillsContainer.appendChild(pill);
+    });
+
+    // Insert BEFORE feedback buttons (if they exist)
+    const feedbackButtons = aiContent.querySelector('.feedback-buttons');
+    if (feedbackButtons) {
+        aiContent.insertBefore(pillsContainer, feedbackButtons);
+    } else {
+        aiContent.appendChild(pillsContainer);
+    }
+}
+
+/**
+ * Open modal showing knowledge item content
+ * @param {string} knowledgeId - The knowledge item's MongoDB ObjectId
+ */
+async function openKnowledgeModal(knowledgeId) {
+    const modal = new bootstrap.Modal(document.getElementById('knowledgeModal'));
+    const modalBody = document.getElementById('knowledgeModalBody');
+    const modalTitle = document.getElementById('knowledgeModalLabel');
+
+    // Show loading state
+    modalTitle.textContent = 'Loading...';
+    modalBody.innerHTML = `
+        <div class="d-flex justify-content-center align-items-center" style="height: 150px;">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    `;
+    modal.show();
+
+    try {
+        const response = await fetch(`/api/knowledge/${knowledgeId}`);
+        if (!response.ok) throw new Error('Failed to fetch knowledge item');
+
+        const item = await response.json();
+
+        // Update modal with content
+        modalTitle.textContent = item.conceptName || item.title;
+        modalBody.innerHTML = `
+            <p class="text-muted mb-3">${item.summary}</p>
+            <div class="knowledge-content">${item.detailedContent || ''}</div>
+        `;
+    } catch (error) {
+        console.error('Error loading knowledge item:', error);
+        modalBody.innerHTML = `
+            <div class="alert alert-danger" role="alert">
+                <i class="bi bi-exclamation-triangle me-2"></i>Failed to load content.
+            </div>
+        `;
+    }
+}
 
 // ==================== EXCEL FILE UPLOAD FUNCTIONALITY ====================
 

@@ -497,7 +497,11 @@ async function answerComponents(retrievedInfoArray) {
             answer: answerResult.answer,
             confidence: answerResult.confidence,
             reason: answerResult.reason,
-            sourceIds: info.results?.map(r => r._id) || []
+            sourceItems: info.results?.map(r => ({
+                _id: r._id,
+                title: r.title,
+                conceptName: r.conceptName
+            })) || []
         });
     }
 
