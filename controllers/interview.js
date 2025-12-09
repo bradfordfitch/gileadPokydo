@@ -2152,7 +2152,7 @@ function categorizeDataPointsForFollowUp(requiredDataPoints, allDataPoints, pass
     return categories;
 }
 
-async function generateFollowUpQuestion(currentQuestion, userResponse, requiredDataPoints, allDataPoints, passedResults, failedResults, ragChanged = false, newRagValue = null) {
+async function generateFollowUpQuestion(currentQuestion, userResponse, requiredDataPoints, allDataPoints, passedResults, failedResults, ragChanged = false, oldRagValue = null, newRagValue = null, originalQuestionText = null) {
     try {
         // Categorize data points for clearer prompting
         // Use allDataPoints for categorization to include optional data points that may have context
@@ -2220,12 +2220,12 @@ async function generateFollowUpQuestion(currentQuestion, userResponse, requiredD
 
         // Prepare RAG change context
         let ragChangeContext = "No";
-        if (ragChanged && currentQuestion.hasRag && newRagValue) {
-            ragChangeContext = `Yes - the AI's best guess has been updated to "${newRagValue}" based on the user's latest response. You should re-ask the original question with this new value.`;
+        if (ragChanged && currentQuestion.hasRag && oldRagValue && newRagValue && oldRagValue !== newRagValue) {
+            ragChangeContext = `Yes - the user rejected "${oldRagValue}". Based on their response, the AI's best guess has been updated to "${newRagValue}". You should acknowledge that "${oldRagValue}" wasn't the right fit and ask if "${newRagValue}" is a better match.`;
         }
 
         let prompt = prompts['interview-followUpQuestion']
-            .replace('${originalQuestion}', currentQuestion.questionText || '')
+            .replace('${originalQuestion}', originalQuestionText || currentQuestion.questionText || '')
             .replace('${whyWeAsk}', currentQuestion.whyWeAsk || '')
             .replace('${helpIfUserIsStuck}', currentQuestion.helpIfUserIsStuck || '')
             .replace('${userResponse}', userResponse || '')
@@ -2610,6 +2610,7 @@ async function processExtraction(extraction, chatId) {
 
     // Track if RAG value changed during calculations (for prescriptive follow-ups)
     const ragValueBeforeCalculations = currentQuestion.ragValue;
+    const questionTextBeforeCalculations = currentQuestion.questionText;
     let ragChangedDuringCalculations = false;
 
     if (results.passed.length > 0) {
@@ -2745,7 +2746,9 @@ async function processExtraction(extraction, chatId) {
             results.passed,
             results.failed,
             ragChangedDuringCalculations,
-            currentQuestion.ragValue
+            ragValueBeforeCalculations,
+            currentQuestion.ragValue,
+            questionTextBeforeCalculations
         );
         console.timeEnd('⏱️ Generate follow-up question');
 
