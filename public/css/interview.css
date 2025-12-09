@@ -516,6 +516,12 @@ main.sidebar-hidden {
     color: #dc3545;
 }
 
+/* Retry button for failed AI responses */
+.retry-button {
+    display: block;
+    margin-top: 8px;
+}
+
 .userMessage {
     display: flex;
     margin: 8px 0 16px 0;

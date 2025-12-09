@@ -19144,10 +19144,8 @@ app.post("/poky/chats/:chatId/extract", isLoggedIn, deviceUtils.checkDevice, val
         extracted = await interview.extract(userResponse, chat, null, '', excelData, excelOnly);
     }
 
-    // Clear Excel data after successful extraction
-    if (req.session.excelData && req.session.excelData[chatId]) {
-        delete req.session.excelData[chatId];
-    }
+    // Note: Excel data is NOT cleared here anymore - it's cleared in processExtraction
+    // after successful completion, to support retry functionality
 
     console.log("Extraction result:", extracted);
     res.json({ text: extracted });
@@ -19204,7 +19202,13 @@ app.post("/poky/chats/:chatId/retryExtraction", isLoggedIn, deviceUtils.checkDev
 app.post("/poky/chats/:chatId/processExtraction", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, checkChatCheckout, checkIdempotency, catchAsync(async (req, res) => {
   console.log("Hit process extraction route")
   const { extraction } = req.body;
-  const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp, answeredQuestionId } = await interview.processExtraction(extraction, req.params.chatId);
+  const chatId = req.params.chatId;
+  const { nextQuestion, passedDataPoints, shouldWeSummarizeQuestion, isFollowUp, answeredQuestionId } = await interview.processExtraction(extraction, chatId);
+
+  // Clear Excel data after successful processing (supports retry - Excel preserved until success)
+  if (req.session.excelData && req.session.excelData[chatId]) {
+    delete req.session.excelData[chatId];
+  }
 
   // console.log("Processed extraction result: ", nextQuestion);
 

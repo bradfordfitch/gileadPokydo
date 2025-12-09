@@ -21,6 +21,14 @@ const complexExtractionMessages = [
     " Taking a moment to work through all of this."
 ];
 
+// State tracking for retry functionality
+let lastSubmission = {
+    message: null,
+    hadExcel: false,
+    specialInputData: null
+};
+let isRetryAttempt = false;
+
 if (isAdmin) {
     console.log("Admin mode enabled");
     const jumpToQuestionModal = document.getElementById("jumpToQuestionModal");
@@ -625,7 +633,46 @@ document.addEventListener('DOMContentLoaded', function() {
     const submitButton = document.getElementById('submitButton');
     const messageInput = document.getElementById('messageInput');
     const aiSpinner = document.getElementById('aiSpinner');
-    
+
+    // Handle retry when AI service fails
+    async function handleRetry() {
+        // Set retry flag so handleSubmit knows not to clear Excel
+        isRetryAttempt = true;
+
+        // Remove the failed AI message from DOM
+        const retryButton = document.querySelector('.retry-button');
+        const aiMessage = retryButton?.closest('.aiMessage');
+        if (aiMessage) {
+            aiMessage.remove();
+        }
+
+        // Remove the user message that failed
+        const userMessages = document.querySelectorAll('.userMessage');
+        const lastUserMessage = userMessages[userMessages.length - 1];
+        if (lastUserMessage) {
+            lastUserMessage.remove();
+        }
+
+        // Restore message to input
+        messageInput.value = lastSubmission.message || '';
+        autoResize();
+
+        // Restore Excel badge if there was Excel data
+        if (lastSubmission.hadExcel) {
+            hasExcelAttached = true;
+            const excelFileBadge = document.getElementById('excelFileBadge');
+            const uploadFileButton = document.getElementById('uploadFileButton');
+            if (excelFileBadge) excelFileBadge.classList.remove('d-none');
+            if (uploadFileButton) uploadFileButton.style.display = 'none';
+        }
+
+        // Re-submit (will use preserved Excel data from session)
+        await handleSubmit();
+
+        // Reset retry flag after submission completes
+        isRetryAttempt = false;
+    }
+
     async function handleSubmit() {
         // Prevent submission if interview is complete
         if (interviewStatus === 'completed') {
@@ -639,7 +686,23 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!message && !specialInputData && !hasExcelAttached) {
             return; // Only prevent submission if no message AND no special input AND no excel attached
         }
-        
+
+        // Store Excel state BEFORE clearing (needed for retry and wasExcelAttached flag)
+        const wasExcelAttached = hasExcelAttached;
+
+        // If this is NOT a retry AND the PREVIOUS submission had Excel but current one doesn't,
+        // clear stale Excel data from server session (user abandoned retry and typed new message)
+        if (!isRetryAttempt && lastSubmission.hadExcel && !wasExcelAttached) {
+            fetch(`/poky/chats/${chatId}/clear-excel`, { method: 'POST' }).catch(() => {});
+        }
+
+        // Store submission data for potential retry
+        lastSubmission = {
+            message: message,
+            hadExcel: wasExcelAttached,
+            specialInputData: specialInputData
+        };
+
         // Add user message to chat (combine text and special input summary if both exist)
         let displayMessage = message;
         if (specialInputData) {
@@ -666,7 +729,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const excelFileBadge = document.getElementById('excelFileBadge');
         const uploadFileButton = document.getElementById('uploadFileButton');
         const excelFileInput = document.getElementById('excelFileInput');
-        const wasExcelAttached = hasExcelAttached; // Store before resetting for excelOnly flag
+        // Note: wasExcelAttached is already captured earlier for retry functionality
         if (excelFileBadge && !excelFileBadge.classList.contains('d-none')) {
             excelFileBadge.classList.add('d-none');
             if (uploadFileButton) uploadFileButton.style.display = 'block';
@@ -892,10 +955,22 @@ document.addEventListener('DOMContentLoaded', function() {
                     textElement.textContent = acknowledgementResultText || "Got it!";
                 } catch (retryError) {
                     console.error("Extraction retry also failed:", retryError);
-                    textElement.textContent = "I'm sorry, our AI service is experiencing issues right now. Could you please try again in a moment?";
+                    textElement.textContent = "I'm sorry, our AI service is experiencing issues right now.";
+
+                    // Add Try Again button below error message
+                    const retryButton = document.createElement('button');
+                    retryButton.className = 'btn btn-sm btn-outline-primary mt-2 retry-button';
+                    retryButton.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Try Again';
+                    retryButton.addEventListener('click', handleRetry);
+
+                    const aiContent = messageElements.messageDiv.querySelector('.ai-content');
+                    if (aiContent) {
+                        aiContent.appendChild(retryButton);
+                    }
+
                     cursorElement.style.display = 'none';
 
-                    // Re-enable input so user can try again
+                    // Re-enable input so user can try again manually if they prefer
                     submitButton.disabled = false;
                     submitButton.querySelector('i').classList.remove('d-none');
                     aiSpinner.classList.add('d-none');
