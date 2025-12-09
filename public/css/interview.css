@@ -208,7 +208,7 @@ main.sidebar-hidden #chatMessagesContainer {
 }
 
 #specialInputContainer.expanded {
-    max-height: 70vh; /* Expanded but capped at 70% viewport height */
+    max-height: 90vh; /* Expanded but capped at 90% viewport height */
 }
 
 .expand-toggle {

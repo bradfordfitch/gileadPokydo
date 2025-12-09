@@ -99,7 +99,8 @@ ${layerGuidance}
    - Respect dataType constraints exactly as specified
    - For enum types, value must be one of the specified options
    - For numeric types, respect min/max ranges if specified
-   - **CRITICAL: Numeric values must be RAW NUMBERS only (e.g., 175, 10.5) - NEVER include text like "use 175", code like "fmt.Sprintf(...)", or any wrapper around the number**
+   - **CRITICAL: ALL values must be STRING format in the JSON response. For numeric values, return them as strings (e.g., "175", "10.5") - NEVER include text, code, formulas, or any wrapper around the number. Just the numeric string.**
+   - **CRITICAL for calculated values (like currentHeadcount when summing departments):** Calculate the final number yourself and return ONLY that number as a string (e.g., "50"). NEVER return formulas like "%(3+5+4)%", expressions, placeholders, or comments.
    - **For object dataType: Return a proper JSON object with the exact structure shown in the data point description**
    - **For text dataType that expects arrays: Return a properly escaped JSON string containing the array of objects**
    - **For date dataType: Return a string in ISO 8601 format (YYYY-MM-DD) or a parseable date string like "MM/DD/YYYY" or "Month DD, YYYY". CRITICAL: When interpreting relative dates like "next January" or "this summer", always calculate from TODAY'S DATE. Planning dates should always be in the FUTURE, never in the past.**
@@ -181,7 +182,7 @@ User: "We have 35 software engineers and 25 sales people. Engineering is growing
     },
     {
       "key": "currentHeadcount",
-      "value": 60,
+      "value": "60",
       "confidence": 1.0
     }
   ],
@@ -204,28 +205,28 @@ User: "We have about 150 people that we're planning for. It's hard to say though
       "confidence": 0.8
     },
     {
-      "key": "headcountLumpSum", 
-      "value": true,
+      "key": "headcountLumpSum",
+      "value": "true",
       "confidence": 0.8
     },
     {
       "key": "calculateHeadcountGrowth",
-      "value": false,
-      "confidence": 0.8  
-    },
-    {
-      "key": "currentHeadcount",
-      "value": 150,
+      "value": "false",
       "confidence": 0.8
     },
     {
-      "key": "headcountGrowth", 
-      "value": 0,
+      "key": "currentHeadcount",
+      "value": "150",
+      "confidence": 0.8
+    },
+    {
+      "key": "headcountGrowth",
+      "value": "0",
       "confidence": 0.8
     },
     {
       "key": "totalHeadcount",
-      "value": 150, 
+      "value": "150",
       "confidence": 0.8
     }
   ],
@@ -301,22 +302,29 @@ User: "We're looking at January next year for the move."
 {"key": "flowType", "value": "people", "confidence": 1}
 ```
 
-**Bad Example 3 - Wrong data type (text instead of number):**
+**Bad Example 3 - Wrong data type (text instead of number string):**
 ```json
 {"key": "currentHeadcount", "value": "one hundred", "confidence": 0.8}
 ```
+(Should be: `"value": "100"` - just the numeric string)
 
 **Bad Example 3b - Numeric value with extra text:**
 ```json
 {"key": "currentHeadcount", "value": "use 175", "confidence": 0.8}
 ```
-(Should be: `"value": 175` - just the raw number, no text)
+(Should be: `"value": "175"` - just the numeric string, no extra text)
 
-**Bad Example 3c - Numeric value wrapped in code:**
+**Bad Example 3c - Numeric value wrapped in code or formula:**
 ```json
-{"key": "headcountGrowth", "value": "fmt.Sprintf(\"%d\", 10)", "confidence": 1.0}
+{"key": "headcountGrowth", "value": "%(3+5+4)%", "confidence": 1.0}
 ```
-(Should be: `"value": 10` - just the raw number, never code or functions)
+(Should be: `"value": "12"` - calculate the result yourself and return only the final number as a string)
+
+**Bad Example 3d - Numeric value with comments/placeholders:**
+```json
+{"key": "currentHeadcount", "value": "/* placeholder */ 0", "confidence": 0.8}
+```
+(Should be: `"value": "50"` or whatever the actual calculated value is - never include comments)
 
 **Bad Example 4 - Single value for object:**
 ```json

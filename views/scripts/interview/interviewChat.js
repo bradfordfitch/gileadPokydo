@@ -816,8 +816,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 extractionPromise = (async () => {
                     const extraction = await extract(message, isExcelOnlySubmission);
                     extractionDataForRetry.extraction = extraction;  // Store for potential retry
-                    const extractionResult = await processExtraction(extraction);
-                    extractionDataForRetry.idempotencyKey = extractionResult.idempotencyKey;  // Store key for retry
+
+                    // Generate idempotency key BEFORE calling processExtraction
+                    // This ensures we have the key even if the request times out
+                    const idempotencyKey = generateIdempotencyKey();
+                    extractionDataForRetry.idempotencyKey = idempotencyKey;  // Store key for retry BEFORE request
+
+                    const extractionResult = await processExtraction(extraction, idempotencyKey);
                     return { extraction, extractionResult };
                 })();
                 parallelPromises.push(extractionPromise);
@@ -1080,7 +1085,7 @@ function populateSpecialInput(specialInputType, specialInputData) {
                         <div class="d-flex align-items-center gap-2">
                             <span class="badge bg-secondary">${specialInputData.length} ${specialInputData.length === 1 ? 'space' : 'spaces'}</span>
                             <button class="btn btn-sm btn-link p-0 expand-toggle" type="button" title="Expand/Collapse">
-                                <i class="bi bi-chevron-${isAutoExpand ? 'up' : 'down'}"></i>
+                                <i class="bi bi-chevron-${isAutoExpand ? 'down' : 'up'}"></i>
                             </button>
                         </div>
                     </div>
@@ -1106,9 +1111,21 @@ function populateSpecialInput(specialInputType, specialInputData) {
                     const spaceElement = document.createElement("div");
                     spaceElement.classList.add("col-lg-6", "px-1", "pb-2", "d-flex");
                     const allocationDesc = buildAllocationDescription(item.space);
+
+                    // Build size display string
+                    let sizeDisplay = '';
+                    if (item.space.size) {
+                        if (item.space.size.fixed === false) {
+                            sizeDisplay = `<span class="badge bg-light text-dark ms-2">Size Varies</span>`;
+                        } else if (item.space.size.size) {
+                            const unit = item.space.size.unitOfMeasurement === 'Square Meters' ? 'SM' : 'SF';
+                            sizeDisplay = `<span class="badge bg-light text-dark ms-2">${item.space.size.size} ${unit}</span>`;
+                        }
+                    }
+
                     spaceElement.innerHTML = `
                         <div class="card card-body special-card h-100" space-id="${item.space._id}">
-                            <h5>${item.space.name}</h5>
+                            <h5>${item.space.name}${sizeDisplay}</h5>
                             <p class="text-grey twoThirdP ${item.space.description ? item.space.description : ''}">${item.space.description}</p>
                             <p class="fw-bold twoThirdP mb-0">Why we suggested this space:</p>
                             <p class="twoThirdP">${item.whyIdentified}</p>

@@ -51,13 +51,16 @@ Based on the data type "${dataType}", you must format the value correctly:
 - Case-sensitive match required
 
 **For numeric types (number, integer, percent):**
-- Must be actual numbers, not strings
+- **CRITICAL: ALL values must be STRING format in the JSON response**
+- For numeric values, return them as strings (e.g., "175", "10.5")
+- NEVER include text, code, formulas, or any wrapper around the number
+- Just the numeric string - calculate any sums yourself and return only the final result
+- Example: If departments sum to 50 total, return `"value": "50"` not `"value": "%(3+15+12...)%"`
 - Respect min/max constraints if specified
-- Integers must be whole numbers
-- **CRITICAL: Return ONLY the raw number (e.g., 175, 10.5) - NEVER include text like "use 175", code like "fmt.Sprintf(...)", or any wrapper around the number**
+- Integers must be whole numbers (as strings like "42")
 
 **For dataType "boolean":**
-- Must be true or false (not "true" or "false" strings)
+- Return as string "true" or "false"
 
 **For dataType "date":**
 - Must be a string that can be parsed as a valid date
@@ -144,25 +147,60 @@ Do not extract a different data point just because it appears in an example belo
 }
 ```
 
+**Integer Data Type Retry:**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "currentHeadcount",
+      "value": "50",
+      "confidence": 1.0
+    }
+  ],
+  "observations": []
+}
+```
+(Note: numeric values are returned as strings like "50", not raw numbers like 50)
+
+**Boolean Data Type Retry:**
+```json
+{
+  "dataPoints": [
+    {
+      "key": "headcountLumpSum",
+      "value": "false",
+      "confidence": 1.0
+    }
+  ],
+  "observations": []
+}
+```
+
 ## INCORRECT FORMATS - DO NOT DO THIS:
 
-**Wrong - Numeric value with text:**
+**Wrong - Numeric value with extra text:**
 ```json
 {"key": "currentHeadcount", "value": "use 175", "confidence": 1.0}
 ```
-(Should be: `"value": 175`)
+(Should be: `"value": "175"` - just the numeric string, no extra text)
+
+**Wrong - Numeric value as formula or expression:**
+```json
+{"key": "currentHeadcount", "value": "%(3+15+12+6+5+4+5)%", "confidence": 1.0}
+```
+(Should be: `"value": "50"` - calculate the sum yourself, return only the final number)
 
 **Wrong - Numeric value wrapped in code:**
 ```json
 {"key": "headcountGrowth", "value": "fmt.Sprintf(\"%d\", 10)", "confidence": 1.0}
 ```
-(Should be: `"value": 10`)
+(Should be: `"value": "10"` - just the numeric string)
 
-**Wrong - Number as string:**
+**Wrong - Numeric value with comments or placeholders:**
 ```json
-{"key": "currentHeadcount", "value": "175", "confidence": 1.0}
+{"key": "currentHeadcount", "value": "/* placeholder */ 0", "confidence": 1.0}
 ```
-(Should be: `"value": 175` - no quotes around numbers)
+(Should be: `"value": "50"` or whatever the actual value is - never include comments)
 
 ## INSTRUCTIONS:
 

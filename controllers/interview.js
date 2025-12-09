@@ -1236,9 +1236,9 @@ async function retryDataExtraction(userResponse, failedDataPoints, currentQuesti
                 .replace('${extractionInstructions}', retryContext.extractionInstructions)
                 .replace('${specialtyInstructions}', retryContext.specialtyInstructions);
 
-            console.log(`=== RETRY PROMPT for ${failedDP.key} ===`);
-            console.log(prompt);
-            console.log("=====================================");
+            // console.log(`=== RETRY PROMPT for ${failedDP.key} ===`);
+            // console.log(prompt);
+            // console.log("=====================================");
 
             const startTime = Date.now();
 
@@ -3297,11 +3297,11 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
 
         console.time('Layer 4 - Response Assembly (Streaming)');
 
-        console.log("=== RESPONSE ASSEMBLY PROMPT ===");
-        console.log(prompt);
-        console.log("===============================================");
-        console.log("===============================================");
-        console.log("===============================================");
+        // console.log("=== RESPONSE ASSEMBLY PROMPT ===");
+        // console.log(prompt);
+        // console.log("===============================================");
+        // console.log("===============================================");
+        // console.log("===============================================");
         
         // Call with streaming = true
         const stream = await openAIController.makeCompletion(
