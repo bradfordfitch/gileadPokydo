@@ -1007,6 +1007,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Wait for completion message to finish, then generate program
                     await new Promise(resolve => setTimeout(resolve, 1000));
 
+                    // Cancel typewriter's pending finishWithHtmlReplacement to prevent it from
+                    // overwriting the program artifact (fixes race condition)
+                    completionTypewriter.cancelFinish();
+
                     // Generate and display program
                     await generateAndDisplayProgram(textElement, cursorElement);
 
@@ -1787,6 +1791,7 @@ class StreamingTypewriter {
         this.htmlStack = [];
         this.incompleteTagBuffer = '';
         this.completeHtmlResponse = ''; // Store complete HTML for final replacement
+        this.finishTimeoutId = null; // Track pending finishWithHtmlReplacement timeout
     }
 
     addContent(chunk) {
@@ -2062,17 +2067,28 @@ class StreamingTypewriter {
         // Hide cursor with transition
         this.cursorElement.style.transition = 'opacity 0.3s ease';
         this.cursorElement.style.opacity = '0';
-        
+
         // After cursor fade, replace content with properly formatted HTML
-        setTimeout(() => {
+        this.finishTimeoutId = setTimeout(() => {
+            this.finishTimeoutId = null;
             this.cursorElement.style.display = 'none';
-            
+
             // Replace with the complete HTML response
             this.textElement.innerHTML = ' ' + this.completeHtmlResponse;
-            
+
             // Scroll to ensure everything is visible
             scrollToBottom(true);
         }, 300);
+    }
+
+    // Cancel pending finishWithHtmlReplacement to prevent overwriting new content
+    cancelFinish() {
+        if (this.finishTimeoutId) {
+            clearTimeout(this.finishTimeoutId);
+            this.finishTimeoutId = null;
+        }
+        // Also hide cursor immediately since we're canceling the finish
+        this.cursorElement.style.display = 'none';
     }
 }
 
