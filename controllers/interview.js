@@ -5313,7 +5313,7 @@ async function createScenarioForInterview(chat, project, scenarioData) {
                         growthRate: deptData.growth?.growthRate || 0
                     },
                     individualWorkSeating: {
-                        useDefault: deptData.useDefault !== undefined ? deptData.useDefault : true,
+                        useDefault: true, // Always use default seating - custom department seating not yet supported in interview
                         dsr: defaultSeating.dsr,
                         percentAssigned: defaultSeating.percentAssigned,
                         assignedPercentEnclosed: defaultSeating.assignedPercentEnclosed,
