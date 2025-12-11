@@ -141,7 +141,36 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Initial setup
     handleResize();
-    
+
     // Make sure show button visibility is correct on load
     updateShowButtonVisibility();
+
+    // Auto-scroll collapsed content into view when expanded
+    // AND enforce accordion behavior within each question
+    const questionHistory = document.getElementById('questionHistory');
+    if (questionHistory) {
+        // Close other sections for the same question when one opens
+        questionHistory.addEventListener('show.bs.collapse', function(e) {
+            const openingId = e.target.id;
+            // Extract index from ID (e.g., "whyWeAsk_3" -> "3")
+            const index = openingId.split('_')[1];
+
+            // Close other sections with the same index
+            const siblingIds = ['whyWeAsk_', 'implications_', 'observations_']
+                .map(prefix => prefix + index)
+                .filter(id => id !== openingId);
+
+            siblingIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.classList.contains('show')) {
+                    bootstrap.Collapse.getOrCreateInstance(el).hide();
+                }
+            });
+        });
+
+        // Scroll into view after fully expanded
+        questionHistory.addEventListener('shown.bs.collapse', function(e) {
+            e.target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+    }
 });
