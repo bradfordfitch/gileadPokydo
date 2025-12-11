@@ -1,5 +1,18 @@
 console.log("Interview Chat Loaded");
 
+// Helper function to reliably focus the message input
+function focusMessageInput(delay = 100) {
+    setTimeout(() => {
+        const input = document.getElementById('messageInput');
+        if (input && !input.disabled) {
+            input.focus();
+            // Move cursor to end of any existing text
+            const len = input.value.length;
+            input.setSelectionRange(len, len);
+        }
+    }, delay);
+}
+
 const initials = document.getElementById("data").getAttribute("initials");
 const isNewChat = document.getElementById("data").getAttribute("isNewChat") === 'true';
 const currentQuestion = document.getElementById("data").getAttribute("currentQuestion");
@@ -428,8 +441,8 @@ function hideSpecialInputContainer() {
             const totalBuffer = inputHeight + 40 + 10;
             chatSpacer.style.minHeight = totalBuffer + 'px';
         }
-        messageInput.focus();
     }, 10);
+    focusMessageInput(50);
 
     isSpecialInputActive = false;
 
@@ -611,6 +624,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initial setup
     updateSpacerHeight();
     scrollToBottom(false); // Scroll to bottom on load (instant)
+    focusMessageInput(150); // Focus the message input on page load
     
     // Update spacer height on window resize
     window.addEventListener('resize', function() {
@@ -974,7 +988,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     submitButton.disabled = false;
                     submitButton.querySelector('i').classList.remove('d-none');
                     aiSpinner.classList.add('d-none');
-                    messageInput.focus();
+                    focusMessageInput(50);
                     return;
                 }
             }
@@ -1114,9 +1128,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             // Always focus the message input after AI response completes
-            setTimeout(() => {
-                messageInput.focus();
-            }, 100);
+            focusMessageInput(100);
         }
     }
     
