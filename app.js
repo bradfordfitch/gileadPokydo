@@ -3400,7 +3400,7 @@ app.get("/api/scenarios/:scenarioId/retrieveGuestProgram", authenticateToken, va
 }));
 
 // Project Details Page
-app.get("/user/projects/:projectId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/projects/:projectId", isLoggedIn, deviceUtils.checkDevice, isActive, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { projectId } = req.params;
     const userId = req.user._id; 
 
@@ -9982,7 +9982,7 @@ app.get("/api/user/projects/:projectId/scenarios/:scenarioId/categorySpacesSpeci
 }));
 
 // ASSUMPTIONS
-app.get("/user/assumptions/default/:unit", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, catchAsync(async (req, res) => {
+app.get("/user/assumptions/default/:unit", isLoggedIn, deviceUtils.checkDevice, isActive, validateObjectIds, catchAsync(async (req, res) => {
   // console.log("Hit default assumptions")
   const { unit } = req.params;
   const userId = req.user._id; 
@@ -10858,7 +10858,7 @@ app.post("/admin/interview/presets/new", isLoggedIn, deviceUtils.checkDevice, is
 }));
 
 // Preset Hub
-app.get("/user/assumptions/presets", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
+app.get("/user/assumptions/presets", isLoggedIn, deviceUtils.checkDevice, isActive, catchAsync(async (req, res) => {
   const { page = 1 } = req.query; // Default to page 1
   const limit = 20; // Presets per page
   const userId = req.user._id;
@@ -11358,7 +11358,7 @@ app.post("/user/assumptions/presets/spaceLibrary/upload", isLoggedIn, deviceUtil
 }));
 
 // Details - Preset Page
-app.get("/user/assumptions/presets/:scenarioId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+app.get("/user/assumptions/presets/:scenarioId", isLoggedIn, deviceUtils.checkDevice, isActive, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const highlightSpace = req.query.highlightSpace
   const { scenarioId } = req.params;
 
@@ -18363,7 +18363,7 @@ app.get('/admin/interview/feedback/:feedbackId/chatHistory', isLoggedIn, deviceU
   });
 }));
 
-app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, catchAsync(async (req, res) => {
+app.get("/poky/chats", isLoggedIn, deviceUtils.checkDevice, isActive, catchAsync(async (req, res) => {
   const userId = req.user._id;
   const page = parseInt(req.query.page) || 1;
   const limit = 24; // 24 chats per page (works well with col-6 and col-4)

@@ -1163,13 +1163,8 @@ function populateSpecialInput(specialInputType, specialInputData) {
             if (specialInputData && specialInputData.length > 0) {
                 specialInputContainer.innerHTML = ""; // Clear previous content
 
-                // Auto-expand if more than 4 spaces
-                const isAutoExpand = specialInputData.length > 4;
-                if (isAutoExpand) {
-                    specialInputContainer.classList.add('expanded');
-                } else {
-                    specialInputContainer.classList.remove('expanded');
-                }
+                // Always start collapsed
+                specialInputContainer.classList.remove('expanded');
 
                 // Add a header section with expand/collapse toggle
                 const headerDiv = document.createElement("div");
@@ -1180,17 +1175,12 @@ function populateSpecialInput(specialInputType, specialInputData) {
                         <div class="d-flex align-items-center gap-2">
                             <span class="badge bg-secondary">${specialInputData.length} ${specialInputData.length === 1 ? 'space' : 'spaces'}</span>
                             <button class="btn btn-sm btn-link p-0 expand-toggle" type="button" title="Expand/Collapse">
-                                <i class="bi bi-chevron-${isAutoExpand ? 'down' : 'up'}"></i>
+                                <i class="bi bi-chevron-up"></i>
                             </button>
                         </div>
                     </div>
                 `;
                 specialInputContainer.appendChild(headerDiv);
-
-                // Scroll to top if auto-expanded so user sees header and first cards
-                if (isAutoExpand) {
-                    specialInputContainer.scrollTop = 0;
-                }
 
                 // Add toggle event listener
                 const expandToggle = headerDiv.querySelector('.expand-toggle');
