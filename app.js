@@ -18681,7 +18681,7 @@ app.put("/poky/chats/:chatId/updateChatAccess", isLoggedIn, deviceUtils.checkDev
 }));
 
 // Open a specific chat
-app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyChat, chatCheckout, catchAsync(async (req, res) => {
+app.get("/poky/chats/:chatId", isLoggedIn, deviceUtils.checkDevice, isActive, validateObjectIds, verifyChat, chatCheckout, catchAsync(async (req, res) => {
   const chat = await Interview.findById(req.params.chatId);
 
   let isNewChat = false;
