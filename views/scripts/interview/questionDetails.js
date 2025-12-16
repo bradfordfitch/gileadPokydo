@@ -1654,4 +1654,222 @@ document.addEventListener('DOMContentLoaded', function() {
     if (lastSuccess) {
         console.log('Last layered extraction success:', JSON.parse(lastSuccess));
     }
+
+    // ==============================================
+    // ESCAPE CONDITION FUNCTIONALITY
+    // ==============================================
+
+    const escapeConditionType = document.getElementById('escapeConditionType');
+    const routeEscapeOptions = document.getElementById('routeEscapeOptions');
+    const fallbackEscapeOptions = document.getElementById('fallbackEscapeOptions');
+    const routeSetsDataPointsContainer = document.getElementById('routeSetsDataPointsContainer');
+    const fallbackValuesContainer = document.getElementById('fallbackValuesContainer');
+    const addRouteSetsDataPointBtn = document.getElementById('addRouteSetsDataPoint');
+    const addFallbackValueBtn = document.getElementById('addFallbackValue');
+
+    let routeSetsDataPointIndex = routeSetsDataPointsContainer ?
+        routeSetsDataPointsContainer.querySelectorAll('.sets-datapoint-row').length : 0;
+    let fallbackValueIndex = fallbackValuesContainer ?
+        fallbackValuesContainer.querySelectorAll('.fallback-value-row').length : 0;
+
+    // Toggle escape type sections
+    if (escapeConditionType) {
+        escapeConditionType.addEventListener('change', function() {
+            const type = this.value;
+            const routeConfigTitle = document.getElementById('routeConfigTitle');
+            const routeConfigDescription = document.getElementById('routeConfigDescription');
+
+            if (routeEscapeOptions) {
+                // Show route options for both 'route' and 'goBack' types
+                routeEscapeOptions.style.display = (type === 'route' || type === 'goBack') ? 'block' : 'none';
+
+                // Update title and description based on type
+                if (routeConfigTitle) {
+                    routeConfigTitle.textContent = type === 'goBack' ? 'Go Back Configuration' : 'Route Configuration';
+                }
+                if (routeConfigDescription) {
+                    routeConfigDescription.style.display = type === 'goBack' ? 'block' : 'none';
+                }
+            }
+            if (fallbackEscapeOptions) {
+                fallbackEscapeOptions.style.display = type === 'fallback' ? 'block' : 'none';
+            }
+        });
+    }
+
+    // Add route setsDataPoints row
+    if (addRouteSetsDataPointBtn) {
+        addRouteSetsDataPointBtn.addEventListener('click', function() {
+            const newRow = createSetsDataPointRow(routeSetsDataPointIndex);
+            routeSetsDataPointsContainer.appendChild(newRow);
+            routeSetsDataPointIndex++;
+        });
+    }
+
+    // Add fallback value row
+    if (addFallbackValueBtn) {
+        addFallbackValueBtn.addEventListener('click', function() {
+            const newRow = createFallbackValueRow(fallbackValueIndex);
+            fallbackValuesContainer.appendChild(newRow);
+            fallbackValueIndex++;
+        });
+    }
+
+    // Remove handlers using event delegation
+    if (routeSetsDataPointsContainer) {
+        routeSetsDataPointsContainer.addEventListener('click', function(e) {
+            if (e.target.classList.contains('remove-sets-datapoint') ||
+                e.target.closest('.remove-sets-datapoint')) {
+                const row = e.target.closest('.sets-datapoint-row');
+                if (row) {
+                    row.remove();
+                    reindexSetsDataPoints();
+                }
+            }
+        });
+    }
+
+    if (fallbackValuesContainer) {
+        fallbackValuesContainer.addEventListener('click', function(e) {
+            if (e.target.classList.contains('remove-fallback-value') ||
+                e.target.closest('.remove-fallback-value')) {
+                const row = e.target.closest('.fallback-value-row');
+                if (row) {
+                    row.remove();
+                    reindexFallbackValues();
+                }
+            }
+        });
+    }
+
+    function createSetsDataPointRow(index) {
+        const div = document.createElement('div');
+        div.className = 'sets-datapoint-row border rounded p-2 mb-2';
+        div.setAttribute('data-index', index);
+
+        div.innerHTML = `
+            <div class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <select class="form-select form-select-sm" name="escapeCondition[setsDataPoints][${index}][name]">
+                        ${getDataPointOptionsForEscape()}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <input type="text" class="form-control form-control-sm"
+                           name="escapeCondition[setsDataPoints][${index}][value]"
+                           placeholder="Value (or 'null')">
+                </div>
+                <div class="col-md-3">
+                    <input type="number" class="form-control form-control-sm"
+                           name="escapeCondition[setsDataPoints][${index}][confidence]"
+                           value="50"
+                           min="0" max="100" step="1"
+                           placeholder="Confidence">
+                </div>
+                <div class="col-md-1">
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-sets-datapoint">
+                        <i class="bi bi-x"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        return div;
+    }
+
+    function createFallbackValueRow(index) {
+        const div = document.createElement('div');
+        div.className = 'fallback-value-row border rounded p-2 mb-2';
+        div.setAttribute('data-index', index);
+
+        div.innerHTML = `
+            <div class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <select class="form-select form-select-sm" name="escapeCondition[fallbackValues][${index}][name]">
+                        ${getDataPointOptionsForEscape()}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <input type="text" class="form-control form-control-sm"
+                           name="escapeCondition[fallbackValues][${index}][value]"
+                           placeholder="Default value (or 'null')">
+                </div>
+                <div class="col-md-3">
+                    <input type="number" class="form-control form-control-sm"
+                           name="escapeCondition[fallbackValues][${index}][confidence]"
+                           value="50"
+                           min="0" max="100" step="1"
+                           placeholder="Confidence">
+                </div>
+                <div class="col-md-1">
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-fallback-value">
+                        <i class="bi bi-x"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        return div;
+    }
+
+    function getDataPointOptionsForEscape() {
+        // Get data point options from display logic condition select (reuse existing pattern)
+        const firstConditionSelect = document.querySelector('select[name*="displayLogic"][name*="[dataPoint]"]');
+        if (firstConditionSelect) {
+            // Build options with data point names as values instead of IDs
+            const options = ['<option value="">Select data point...</option>'];
+            firstConditionSelect.querySelectorAll('option').forEach(opt => {
+                if (opt.value) {
+                    // Get data-name attribute if available, otherwise use text content
+                    const dataName = opt.getAttribute('data-name') || opt.textContent.trim().split(' - ')[0];
+                    options.push(`<option value="${dataName}">${opt.textContent}</option>`);
+                }
+            });
+            return options.join('');
+        }
+        // Fallback: use the main data points select
+        if (cachedDataPointOptions) {
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = cachedDataPointOptions;
+            const options = ['<option value="">Select data point...</option>'];
+            tempDiv.querySelectorAll('option').forEach(opt => {
+                if (opt.value) {
+                    const dataName = opt.getAttribute('data-name') || opt.textContent.trim().split(' - ')[0];
+                    options.push(`<option value="${dataName}">${opt.textContent}</option>`);
+                }
+            });
+            return options.join('');
+        }
+        return '<option value="">Select data point...</option>';
+    }
+
+    function reindexSetsDataPoints() {
+        const rows = routeSetsDataPointsContainer.querySelectorAll('.sets-datapoint-row');
+        rows.forEach((row, index) => {
+            row.setAttribute('data-index', index);
+            const nameSelect = row.querySelector('select[name*="[name]"]');
+            const valueInput = row.querySelector('input[name*="[value]"]');
+            const confidenceInput = row.querySelector('input[name*="[confidence]"]');
+
+            if (nameSelect) nameSelect.name = `escapeCondition[setsDataPoints][${index}][name]`;
+            if (valueInput) valueInput.name = `escapeCondition[setsDataPoints][${index}][value]`;
+            if (confidenceInput) confidenceInput.name = `escapeCondition[setsDataPoints][${index}][confidence]`;
+        });
+        routeSetsDataPointIndex = rows.length;
+    }
+
+    function reindexFallbackValues() {
+        const rows = fallbackValuesContainer.querySelectorAll('.fallback-value-row');
+        rows.forEach((row, index) => {
+            row.setAttribute('data-index', index);
+            const nameSelect = row.querySelector('select[name*="[name]"]');
+            const valueInput = row.querySelector('input[name*="[value]"]');
+            const confidenceInput = row.querySelector('input[name*="[confidence]"]');
+
+            if (nameSelect) nameSelect.name = `escapeCondition[fallbackValues][${index}][name]`;
+            if (valueInput) valueInput.name = `escapeCondition[fallbackValues][${index}][value]`;
+            if (confidenceInput) confidenceInput.name = `escapeCondition[fallbackValues][${index}][confidence]`;
+        });
+        fallbackValueIndex = rows.length;
+    }
 });

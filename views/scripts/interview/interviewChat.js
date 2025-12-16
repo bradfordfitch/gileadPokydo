@@ -875,8 +875,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // Determine if this is an excel-only submission (no text, but excel was attached)
             const isExcelOnlySubmission = wasExcelAttached && !hasTextToProcess;
-            const shouldExtract = (hasTextToProcess && deciphering && deciphering.classification.attemptingToAnswer === true) || isExcelOnlySubmission;
+            // triggerEscape: server says escape condition threshold reached (3+ messages on question with escape)
+            const triggerEscape = deciphering?.triggerEscape === true;
+            const shouldExtract = (hasTextToProcess && deciphering && deciphering.classification.attemptingToAnswer === true) || isExcelOnlySubmission || triggerEscape;
             const shouldProcessComponents = deciphering?.hasComponents && deciphering.components.length > 0;
+
+            if (triggerEscape) {
+                console.log("🚨 Escape condition triggered - forcing extraction to execute escape logic");
+            }
 
             // Build array of promises to run in parallel
             const parallelPromises = [];
@@ -1622,7 +1628,12 @@ async function decipher(message) {
 
     console.log("Deciphered response:", data.text);
 
-    return data.text
+    // Include triggerEscape flag if server says escape should trigger
+    const result = data.text;
+    if (data.triggerEscape) {
+        result.triggerEscape = true;
+    }
+    return result;
 }
 
 // Wrapper for awaiting decipher with automatic retry on timeout

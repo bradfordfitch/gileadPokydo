@@ -17838,13 +17838,57 @@ app.post('/admin/interview/questions', isLoggedIn, deviceUtils.checkDevice, isAd
           }
       }
   }
-  
+
+  // Process escape condition
+  if (req.body.escapeCondition && req.body.escapeCondition.type) {
+      questionData.escapeCondition = {
+          type: req.body.escapeCondition.type
+      };
+
+      if (req.body.escapeCondition.type === 'route' || req.body.escapeCondition.type === 'goBack') {
+          if (req.body.escapeCondition.questionId) {
+              questionData.escapeCondition.questionId = req.body.escapeCondition.questionId;
+          }
+          if (req.body.escapeCondition.setsDataPoints && Array.isArray(req.body.escapeCondition.setsDataPoints)) {
+              questionData.escapeCondition.setsDataPoints = req.body.escapeCondition.setsDataPoints
+                  .filter(dp => dp.name)
+                  .map(dp => ({
+                      name: dp.name,
+                      value: parseEscapeValue(dp.value),
+                      confidence: parseInt(dp.confidence) || 50
+                  }));
+          }
+      } else if (req.body.escapeCondition.type === 'fallback') {
+          questionData.escapeCondition.fallbackExplanation = req.body.escapeCondition.fallbackExplanation || '';
+          if (req.body.escapeCondition.fallbackValues && Array.isArray(req.body.escapeCondition.fallbackValues)) {
+              questionData.escapeCondition.fallbackValues = req.body.escapeCondition.fallbackValues
+                  .filter(dp => dp.name)
+                  .map(dp => ({
+                      name: dp.name,
+                      value: parseEscapeValue(dp.value),
+                      confidence: parseInt(dp.confidence) || 50
+                  }));
+          }
+      }
+  }
+
   // Create the new question
   const newQuestion = await Question.create(questionData);
-  
+
   // Redirect to questions list with created question ID
   res.redirect(`/admin/interview/questions?highlight=${newQuestion._id}`);
 }));
+
+// Helper function to parse escape condition values - handles null, booleans, numbers
+function parseEscapeValue(value) {
+    if (value === null || value === undefined || value === '') return null;
+    if (value === 'null') return null;
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    const num = Number(value);
+    if (!isNaN(num) && value !== '') return num;
+    return value;
+}
 
 // PUT route for updating question (using POST with method override)
 app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkDevice, isAdmin, catchAsync(async (req, res) => {
@@ -18095,12 +18139,48 @@ app.put('/admin/interview/questions/:questionId', isLoggedIn, deviceUtils.checkD
   } else {
       console.log("No displayLogic groups found in request body");
   }
-  
+
   console.log("Final displayLogic structure:", JSON.stringify(updateData.displayLogic, null, 2));
-  
+
+  // Process escape condition
+  if (req.body.escapeCondition && req.body.escapeCondition.type) {
+      updateData.escapeCondition = {
+          type: req.body.escapeCondition.type
+      };
+
+      if (req.body.escapeCondition.type === 'route' || req.body.escapeCondition.type === 'goBack') {
+          if (req.body.escapeCondition.questionId) {
+              updateData.escapeCondition.questionId = req.body.escapeCondition.questionId;
+          }
+          if (req.body.escapeCondition.setsDataPoints && Array.isArray(req.body.escapeCondition.setsDataPoints)) {
+              updateData.escapeCondition.setsDataPoints = req.body.escapeCondition.setsDataPoints
+                  .filter(dp => dp.name)
+                  .map(dp => ({
+                      name: dp.name,
+                      value: parseEscapeValue(dp.value),
+                      confidence: parseInt(dp.confidence) || 50
+                  }));
+          }
+      } else if (req.body.escapeCondition.type === 'fallback') {
+          updateData.escapeCondition.fallbackExplanation = req.body.escapeCondition.fallbackExplanation || '';
+          if (req.body.escapeCondition.fallbackValues && Array.isArray(req.body.escapeCondition.fallbackValues)) {
+              updateData.escapeCondition.fallbackValues = req.body.escapeCondition.fallbackValues
+                  .filter(dp => dp.name)
+                  .map(dp => ({
+                      name: dp.name,
+                      value: parseEscapeValue(dp.value),
+                      confidence: parseInt(dp.confidence) || 50
+                  }));
+          }
+      }
+  } else {
+      // Clear escape condition if type is empty or not provided
+      updateData.escapeCondition = undefined;
+  }
+
   // Update the question
   const updatedQuestion = await Question.findByIdAndUpdate(questionId, updateData, { new: true });
-  
+
   // Redirect back to questions list
   res.redirect(`/admin/interview/questions?highlight=${updatedQuestion._id}`);
 }));
@@ -18967,6 +19047,22 @@ app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, va
 
   const deciphered = await interview.decipher(userResponse, chat.currentQuestion.questionText);
 
+  // Increment user message count for this question (used for escape condition tracking)
+  if (!chat.currentQuestion.userMessageCount) {
+    chat.currentQuestion.userMessageCount = 0;
+  }
+  chat.currentQuestion.userMessageCount++;
+  console.log(`📬 User message #${chat.currentQuestion.userMessageCount} for current question`);
+
+  // Check if escape condition should trigger based on message count
+  const MAX_USER_MESSAGES = 3;
+  const hasEscapeCondition = chat.currentQuestion.escapeCondition && chat.currentQuestion.escapeCondition.type;
+  const shouldTriggerEscape = hasEscapeCondition && chat.currentQuestion.userMessageCount >= MAX_USER_MESSAGES;
+
+  if (shouldTriggerEscape) {
+    console.log(`🚨 ESCAPE TRIGGERED: ${chat.currentQuestion.userMessageCount} messages >= ${MAX_USER_MESSAGES}, escape type: ${chat.currentQuestion.escapeCondition.type}`);
+  }
+
   // Enhanced decipher logging
   console.log("📋 DECIPHER RESULT:");
   console.log("   User said:", userResponse.substring(0, 50) + (userResponse.length > 50 ? "..." : ""));
@@ -18980,7 +19076,7 @@ app.post("/poky/chats/:chatId/decipher", isLoggedIn, deviceUtils.checkDevice, va
 
   await chat.save();
 
-  res.json({ text: deciphered });
+  res.json({ text: deciphered, triggerEscape: shouldTriggerEscape });
 }));
 
 // OFF-TOPIC/CHIT-CHAT RESPONSE - Generate friendly redirect

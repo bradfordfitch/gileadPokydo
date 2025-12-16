@@ -140,6 +140,58 @@
                                 </div>
                             <% } %>
 
+                            <% if (question.escapeCondition && question.escapeCondition.type) { %>
+                                <div class="mt-2">
+                                    <small class="text-muted">Escape Condition:</small>
+                                    <div class="mt-1">
+                                        <% if (question.escapeCondition.type === 'route') { %>
+                                            <span class="badge bg-warning text-dark me-1">
+                                                <i class="bi bi-arrow-right-circle"></i> Route
+                                            </span>
+                                            <% if (question.escapeCondition.questionId) { %>
+                                                <%
+                                                    const targetQ = questions.find(q => q._id.toString() === question.escapeCondition.questionId.toString());
+                                                %>
+                                                <span class="badge bg-light text-dark">
+                                                    → Q#<%= targetQ ? targetQ.displayOrder : '?' %>
+                                                </span>
+                                            <% } %>
+                                            <% if (question.escapeCondition.setsDataPoints && question.escapeCondition.setsDataPoints.length > 0) { %>
+                                                <span class="badge bg-secondary ms-1" title="<%= question.escapeCondition.setsDataPoints.map(dp => dp.name + '=' + dp.value).join(', ') %>">
+                                                    Sets <%= question.escapeCondition.setsDataPoints.length %> dp<%= question.escapeCondition.setsDataPoints.length > 1 ? 's' : '' %>
+                                                </span>
+                                            <% } %>
+                                        <% } else if (question.escapeCondition.type === 'goBack') { %>
+                                            <span class="badge bg-secondary text-white me-1">
+                                                <i class="bi bi-arrow-left-circle"></i> Go Back
+                                            </span>
+                                            <% if (question.escapeCondition.questionId) { %>
+                                                <%
+                                                    const goBackTargetQ = questions.find(q => q._id.toString() === question.escapeCondition.questionId.toString());
+                                                %>
+                                                <span class="badge bg-light text-dark">
+                                                    ← Q#<%= goBackTargetQ ? goBackTargetQ.displayOrder : '?' %>
+                                                </span>
+                                            <% } %>
+                                            <% if (question.escapeCondition.setsDataPoints && question.escapeCondition.setsDataPoints.length > 0) { %>
+                                                <span class="badge bg-secondary ms-1" title="<%= question.escapeCondition.setsDataPoints.map(dp => dp.name + '=' + dp.value).join(', ') %>">
+                                                    Sets <%= question.escapeCondition.setsDataPoints.length %> dp<%= question.escapeCondition.setsDataPoints.length > 1 ? 's' : '' %>
+                                                </span>
+                                            <% } %>
+                                        <% } else if (question.escapeCondition.type === 'fallback') { %>
+                                            <span class="badge bg-info text-white me-1">
+                                                <i class="bi bi-arrow-down-circle"></i> Fallback
+                                            </span>
+                                            <% if (question.escapeCondition.fallbackValues && question.escapeCondition.fallbackValues.length > 0) { %>
+                                                <span class="badge bg-secondary" title="<%= question.escapeCondition.fallbackValues.map(dp => dp.name + '=' + dp.value).join(', ') %>">
+                                                    <%= question.escapeCondition.fallbackValues.length %> default<%= question.escapeCondition.fallbackValues.length > 1 ? 's' : '' %>
+                                                </span>
+                                            <% } %>
+                                        <% } %>
+                                    </div>
+                                </div>
+                            <% } %>
+
                             <div class="mt-3 halfP btn btn-sm btn-outline-secondary questionIds"><%= question._id %></div>
                         </div>
                         <div class="card-footer">

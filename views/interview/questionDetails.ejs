@@ -481,6 +481,151 @@
             </div>
         </div>
 
+        <hr>
+
+        <!-- Escape Condition Section -->
+        <div class="mb-4">
+            <h5>Escape Condition</h5>
+            <p class="text-muted small">Configure what happens if the user cannot answer after 3 follow-up attempts</p>
+
+            <!-- Escape Type Selection -->
+            <div class="mb-3">
+                <label for="escapeConditionType" class="form-label">Escape Type</label>
+                <select class="form-select" id="escapeConditionType" name="escapeCondition[type]">
+                    <option value="" <%= !question.escapeCondition || !question.escapeCondition.type ? 'selected' : '' %>>None (no escape)</option>
+                    <option value="route" <%= question.escapeCondition && question.escapeCondition.type === 'route' ? 'selected' : '' %>>Route (jump forward to different question)</option>
+                    <option value="goBack" <%= question.escapeCondition && question.escapeCondition.type === 'goBack' ? 'selected' : '' %>>Go Back (return to previous question)</option>
+                    <option value="fallback" <%= question.escapeCondition && question.escapeCondition.type === 'fallback' ? 'selected' : '' %>>Fallback (use default values)</option>
+                </select>
+            </div>
+
+            <!-- Route/GoBack Escape Options -->
+            <div id="routeEscapeOptions" class="border rounded p-3 mb-3" style="display: <%= question.escapeCondition && (question.escapeCondition.type === 'route' || question.escapeCondition.type === 'goBack') ? 'block' : 'none' %>;">
+                <h6 id="routeConfigTitle"><%= question.escapeCondition && question.escapeCondition.type === 'goBack' ? 'Go Back Configuration' : 'Route Configuration' %></h6>
+                <p id="routeConfigDescription" class="text-muted small" style="display: <%= question.escapeCondition && question.escapeCondition.type === 'goBack' ? 'block' : 'none' %>;">
+                    This will revert data points and return to the selected previous question.
+                </p>
+
+                <!-- Target Question Selector -->
+                <div class="mb-3">
+                    <label for="escapeQuestionId" class="form-label">Jump to Question</label>
+                    <select class="form-select" id="escapeQuestionId" name="escapeCondition[questionId]">
+                        <option value="">-- Select Target Question --</option>
+                        <% allQuestions.forEach(function(q) { %>
+                            <% if (q._id.toString() !== question._id.toString()) { %>
+                                <option value="<%= q._id %>"
+                                        <%= question.escapeCondition && question.escapeCondition.questionId && question.escapeCondition.questionId.toString() === q._id.toString() ? 'selected' : '' %>>
+                                    <%= q.displayOrder %>: <%= q.shortQuestionText || q.questionText.substring(0, 100) %><%= q.questionText.length > 100 ? '...' : '' %>
+                                </option>
+                            <% } %>
+                        <% }); %>
+                    </select>
+                </div>
+
+                <!-- Sets Data Points -->
+                <div class="mb-3">
+                    <label class="form-label">Set Data Points on Escape</label>
+                    <small class="text-muted d-block mb-2">Optionally set data point values when escaping to the route question</small>
+                    <div id="routeSetsDataPointsContainer">
+                        <% if (question.escapeCondition && question.escapeCondition.setsDataPoints && question.escapeCondition.setsDataPoints.length > 0) { %>
+                            <% question.escapeCondition.setsDataPoints.forEach(function(sdp, index) { %>
+                                <div class="sets-datapoint-row border rounded p-2 mb-2" data-index="<%= index %>">
+                                    <div class="row g-2 align-items-center">
+                                        <div class="col-md-4">
+                                            <select class="form-select form-select-sm" name="escapeCondition[setsDataPoints][<%= index %>][name]">
+                                                <option value="">Select data point...</option>
+                                                <% allDataPoints.forEach(function(dp) { %>
+                                                    <option value="<%= dp.name %>" <%= sdp.name === dp.name ? 'selected' : '' %>><%= dp.cleanName %></option>
+                                                <% }); %>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <input type="text" class="form-control form-control-sm"
+                                                   name="escapeCondition[setsDataPoints][<%= index %>][value]"
+                                                   value="<%= sdp.value === null ? 'null' : sdp.value %>"
+                                                   placeholder="Value (or 'null')">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <input type="number" class="form-control form-control-sm"
+                                                   name="escapeCondition[setsDataPoints][<%= index %>][confidence]"
+                                                   value="<%= sdp.confidence || 50 %>"
+                                                   min="0" max="100" step="1"
+                                                   placeholder="Confidence">
+                                        </div>
+                                        <div class="col-md-1">
+                                            <button type="button" class="btn btn-sm btn-outline-danger remove-sets-datapoint">
+                                                <i class="bi bi-x"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        <% } %>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="addRouteSetsDataPoint">
+                        <i class="bi bi-plus"></i> Add Data Point
+                    </button>
+                </div>
+            </div>
+
+            <!-- Fallback Escape Options -->
+            <div id="fallbackEscapeOptions" class="border rounded p-3 mb-3" style="display: <%= question.escapeCondition && question.escapeCondition.type === 'fallback' ? 'block' : 'none' %>;">
+                <h6>Fallback Configuration</h6>
+
+                <!-- Fallback Explanation -->
+                <div class="mb-3">
+                    <label for="fallbackExplanation" class="form-label">Explanation Message</label>
+                    <small class="text-muted d-block mb-2">This message will be shown to the user when fallback values are applied</small>
+                    <textarea class="form-control" id="fallbackExplanation" name="escapeCondition[fallbackExplanation]" rows="2"><%= question.escapeCondition && question.escapeCondition.fallbackExplanation ? question.escapeCondition.fallbackExplanation : '' %></textarea>
+                </div>
+
+                <!-- Fallback Values -->
+                <div class="mb-3">
+                    <label class="form-label">Fallback Data Point Values</label>
+                    <small class="text-muted d-block mb-2">These values will be applied when the escape is triggered</small>
+                    <div id="fallbackValuesContainer">
+                        <% if (question.escapeCondition && question.escapeCondition.fallbackValues && question.escapeCondition.fallbackValues.length > 0) { %>
+                            <% question.escapeCondition.fallbackValues.forEach(function(fv, index) { %>
+                                <div class="fallback-value-row border rounded p-2 mb-2" data-index="<%= index %>">
+                                    <div class="row g-2 align-items-center">
+                                        <div class="col-md-4">
+                                            <select class="form-select form-select-sm" name="escapeCondition[fallbackValues][<%= index %>][name]">
+                                                <option value="">Select data point...</option>
+                                                <% allDataPoints.forEach(function(dp) { %>
+                                                    <option value="<%= dp.name %>" <%= fv.name === dp.name ? 'selected' : '' %>><%= dp.cleanName %></option>
+                                                <% }); %>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <input type="text" class="form-control form-control-sm"
+                                                   name="escapeCondition[fallbackValues][<%= index %>][value]"
+                                                   value="<%= fv.value === null ? 'null' : fv.value %>"
+                                                   placeholder="Default value (or 'null')">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <input type="number" class="form-control form-control-sm"
+                                                   name="escapeCondition[fallbackValues][<%= index %>][confidence]"
+                                                   value="<%= fv.confidence || 50 %>"
+                                                   min="0" max="100" step="1"
+                                                   placeholder="Confidence">
+                                        </div>
+                                        <div class="col-md-1">
+                                            <button type="button" class="btn btn-sm btn-outline-danger remove-fallback-value">
+                                                <i class="bi bi-x"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        <% } %>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="addFallbackValue">
+                        <i class="bi bi-plus"></i> Add Fallback Value
+                    </button>
+                </div>
+            </div>
+        </div>
+
         <!-- Submit Buttons -->
         <div class="row">
             <div class="col-12">

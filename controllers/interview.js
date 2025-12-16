@@ -2306,6 +2306,9 @@ function determineNextQuestion(chat) {
             q._id ? q._id.toString() !== nextQuestion._id.toString() : q !== nextQuestion
         );
 
+        // Reset user message count for new question (used for escape condition tracking)
+        nextQuestion.userMessageCount = 0;
+
         // Set as current question
         chat.currentQuestion = nextQuestion;
 
@@ -2662,9 +2665,15 @@ async function processExtraction(extraction, chatId) {
             console.log("Current question has post-calculation. Performing calculations...");
             const postCalculationId = currentQuestion.postCalculationId;
             console.time('⏱️ Question post-calculation');
-            await questionCalculation(postCalculationId, chat);
+            const postCalcResult = await questionCalculation(postCalculationId, chat);
             console.timeEnd('⏱️ Question post-calculation');
             console.log("*****************")
+
+            // Check if post-calculation triggered a rewind
+            if (postCalcResult && postCalcResult.triggerRewind) {
+                console.log(`Post-calculation triggered rewind to question: ${postCalcResult.targetQuestionId}`);
+                return await executeCalculationRewind(chat, currentQuestion, observations, chatId, postCalcResult);
+            }
         }
 
         chat.questionsAsked.push(currentQuestion);
@@ -2729,9 +2738,32 @@ async function processExtraction(extraction, chatId) {
         shouldWeSummarizeQuestion = true;
         
     } else {
-        // Not all required data points answered - generate follow-up
-        console.log("Not all required data points answered. Generating follow-up question...");
+        // Not all required data points answered - check for escape condition or generate follow-up
+        console.log("Not all required data points answered...");
         isFollowUp = true;
+
+        const MAX_USER_MESSAGES = 3;
+        const userMessageCount = currentQuestion.userMessageCount || 0;
+        console.log(`User message count for this question: ${userMessageCount}`);
+
+        // Check if escape condition should trigger (based on total user messages, not just follow-ups)
+        if (userMessageCount >= MAX_USER_MESSAGES &&
+            currentQuestion.escapeCondition &&
+            currentQuestion.escapeCondition.type) {
+
+            console.log(`Max user messages (${MAX_USER_MESSAGES}) reached. Triggering escape: ${currentQuestion.escapeCondition.type}`);
+
+            if (currentQuestion.escapeCondition.type === 'route') {
+                return await executeRouteEscape(chat, currentQuestion, observations, chatId);
+            } else if (currentQuestion.escapeCondition.type === 'fallback') {
+                return await executeFallbackEscape(chat, currentQuestion, observations, chatId);
+            } else if (currentQuestion.escapeCondition.type === 'goBack') {
+                return await executeGoBackEscape(chat, currentQuestion, observations, chatId);
+            }
+        }
+
+        // Continue with normal follow-up generation
+        console.log("Generating follow-up question...");
 
         // Get the user's response from the current question
         const userResponse = currentQuestion.responses && currentQuestion.responses.length > 0
@@ -2773,11 +2805,9 @@ async function processExtraction(extraction, chatId) {
             updateFields.$set.dataPoints = chat.dataPoints;
         }
 
-        // Save currentQuestion with updated snapshots for go-back feature
-        if (currentQuestion.dataPointSnapshot && currentQuestion.dataPointSnapshot.length > 0) {
-            updateFields.$set = updateFields.$set || {};
-            updateFields.$set.currentQuestion = currentQuestion;
-        }
+        // Save currentQuestion with updated snapshots and attempt count
+        updateFields.$set = updateFields.$set || {};
+        updateFields.$set.currentQuestion = currentQuestion;
 
         await Interview.updateOne({ _id: chatId }, updateFields);
         console.timeEnd('⏱️ DB: Save chat (follow-up)');
@@ -2822,6 +2852,350 @@ async function processExtraction(extraction, chatId) {
     console.timeEnd('⏱️ DB: Save chat (main)');
 
     return { nextQuestion, passedDataPoints: results.passed, shouldWeSummarizeQuestion, answeredQuestionId };
+}
+
+/**
+ * Execute a "route" escape - jump to a different question
+ * Called when user cannot answer after max follow-up attempts
+ */
+async function executeRouteEscape(chat, currentQuestion, observations, chatId) {
+    const escapeCondition = currentQuestion.escapeCondition;
+
+    console.log("Executing ROUTE escape condition");
+
+    // 1. Apply any setsDataPoints values
+    if (escapeCondition.setsDataPoints && escapeCondition.setsDataPoints.length > 0) {
+        for (const dpSet of escapeCondition.setsDataPoints) {
+            const dataPoint = chat.dataPoints.find(dp => dp.name === dpSet.name);
+            if (dataPoint) {
+                dataPoint.value = dpSet.value;
+                dataPoint.confidence = dpSet.confidence || 50;
+                dataPoint.isAnswered = true;
+                console.log(`Set data point ${dpSet.name} to ${dpSet.value} (confidence: ${dpSet.confidence})`);
+            } else {
+                console.warn(`Data point ${dpSet.name} not found in chat.dataPoints`);
+            }
+        }
+    }
+
+    // 2. Find the target question
+    const targetQuestionId = escapeCondition.questionId;
+    let targetQuestion = chat.potentialQuestions.find(q =>
+        q._id && q._id.toString() === targetQuestionId.toString()
+    );
+
+    if (!targetQuestion) {
+        // Question might be in the Questions collection (not yet in potential)
+        targetQuestion = await Question.findById(targetQuestionId).lean();
+        if (!targetQuestion) {
+            console.error(`Route escape target question ${targetQuestionId} not found`);
+            // Fall back to normal next question
+            const fallbackNext = determineNextQuestion(chat);
+            return {
+                nextQuestion: fallbackNext,
+                passedDataPoints: [],
+                shouldWeSummarizeQuestion: true,
+                isFollowUp: false,
+                answeredQuestionId: currentQuestion._id
+            };
+        }
+    }
+
+    // 3. Remove target from potentialQuestions if present
+    chat.potentialQuestions = chat.potentialQuestions.filter(q =>
+        !q._id || q._id.toString() !== targetQuestionId.toString()
+    );
+
+    // 4. Mark current question as answered and add to questionsAsked
+    currentQuestion.status = 'answered';
+    chat.questionsAsked.push(currentQuestion);
+
+    // 5. Set target as currentQuestion (reset userMessageCount to 0)
+    targetQuestion.userMessageCount = 0;
+    chat.currentQuestion = targetQuestion;
+
+    // 6. Run pre-calculation if target question has one
+    if (targetQuestion.hasPreCalculation) {
+        console.log("Running pre-calculation for escape target question...");
+        const calculation = await questionCalculation(targetQuestion.preCalculationId, chat, targetQuestion);
+        if (targetQuestion.hasSpecialInput) {
+            targetQuestion.specialInputData = calculation;
+        }
+    }
+
+    // 7. Save changes
+    console.time('⏱️ DB: Save chat (route escape)');
+    const updateFields = {
+        $set: {
+            currentQuestion: chat.currentQuestion,
+            potentialQuestions: chat.potentialQuestions,
+            dataPoints: chat.dataPoints,
+            questionsAsked: chat.questionsAsked
+        }
+    };
+
+    if (observations.length > 0) {
+        updateFields.$push = { observations: { $each: observations } };
+    }
+
+    await Interview.updateOne({ _id: chatId }, updateFields);
+    console.timeEnd('⏱️ DB: Save chat (route escape)');
+
+    console.log(`Route escape complete. Jumping to question: ${targetQuestion.shortQuestionText || targetQuestion.questionText.substring(0, 50)}`);
+
+    return {
+        nextQuestion: targetQuestion,
+        passedDataPoints: [],
+        shouldWeSummarizeQuestion: true,
+        isFollowUp: false,
+        answeredQuestionId: currentQuestion._id,
+        wasEscapeTriggered: true,
+        escapeType: 'route'
+    };
+}
+
+/**
+ * Execute a "fallback" escape - apply default values and continue normally
+ * Called when user cannot answer after max follow-up attempts
+ */
+async function executeFallbackEscape(chat, currentQuestion, observations, chatId) {
+    const escapeCondition = currentQuestion.escapeCondition;
+
+    console.log("Executing FALLBACK escape condition");
+
+    // 1. Apply fallback values to data points
+    const appliedDataPoints = [];
+    if (escapeCondition.fallbackValues && escapeCondition.fallbackValues.length > 0) {
+        for (const fallback of escapeCondition.fallbackValues) {
+            const dataPoint = chat.dataPoints.find(dp => dp.name === fallback.name);
+            if (dataPoint) {
+                dataPoint.value = fallback.value;
+                dataPoint.confidence = fallback.confidence || 50;
+                dataPoint.isAnswered = true;
+                appliedDataPoints.push({
+                    key: fallback.name,
+                    value: fallback.value,
+                    isAnswered: true
+                });
+                console.log(`Applied fallback value to ${fallback.name}: ${fallback.value} (confidence: ${fallback.confidence})`);
+            } else {
+                console.warn(`Data point ${fallback.name} not found in chat.dataPoints`);
+            }
+        }
+    }
+
+    // 2. Run post-calculation if question has one
+    if (currentQuestion.hasPostCalculation) {
+        console.log("Running post-calculation for escaped question...");
+        await questionCalculation(currentQuestion.postCalculationId, chat);
+    }
+
+    // 3. Mark current question as answered and move to questionsAsked
+    currentQuestion.status = 'answered';
+    chat.questionsAsked.push(currentQuestion);
+
+    // 4. Determine next question normally
+    const nextQuestion = determineNextQuestion(chat);
+
+    // 5. Run pre-calculation on next question if needed
+    if (nextQuestion && !nextQuestion.isInterviewComplete && nextQuestion.hasPreCalculation) {
+        console.log("Running pre-calculation for next question...");
+        const calculation = await questionCalculation(nextQuestion.preCalculationId, chat, nextQuestion);
+        if (nextQuestion.hasSpecialInput) {
+            nextQuestion.specialInputData = calculation;
+        }
+    }
+
+    // 6. Save changes
+    console.time('⏱️ DB: Save chat (fallback escape)');
+    const updateFields = {
+        $set: {
+            currentQuestion: chat.currentQuestion,
+            potentialQuestions: chat.potentialQuestions,
+            dataPoints: chat.dataPoints,
+            questionsAsked: chat.questionsAsked
+        }
+    };
+
+    if (observations.length > 0) {
+        updateFields.$push = { observations: { $each: observations } };
+    }
+
+    await Interview.updateOne({ _id: chatId }, updateFields);
+    console.timeEnd('⏱️ DB: Save chat (fallback escape)');
+
+    console.log(`Fallback escape complete. Moving to next question.`);
+    if (escapeCondition.fallbackExplanation) {
+        console.log(`Fallback explanation: ${escapeCondition.fallbackExplanation}`);
+    }
+
+    return {
+        nextQuestion: nextQuestion,
+        passedDataPoints: appliedDataPoints,
+        shouldWeSummarizeQuestion: true,
+        isFollowUp: false,
+        answeredQuestionId: currentQuestion._id,
+        wasEscapeTriggered: true,
+        escapeType: 'fallback',
+        fallbackExplanation: escapeCondition.fallbackExplanation
+    };
+}
+
+/**
+ * Execute a "goBack" escape - go back to a previously answered question
+ * Uses the existing goBackToQuestion function which reverts data points
+ * Called when user cannot answer after max follow-up attempts
+ */
+async function executeGoBackEscape(chat, currentQuestion, observations, chatId) {
+    const escapeCondition = currentQuestion.escapeCondition;
+    const targetQuestionId = escapeCondition.questionId;
+
+    console.log("Executing GOBACK escape condition");
+
+    // 1. Apply any setsDataPoints values BEFORE going back
+    // (these will be applied on top of the reverted state)
+    const dataPointsToSetAfterRevert = [];
+    if (escapeCondition.setsDataPoints && escapeCondition.setsDataPoints.length > 0) {
+        for (const dpSet of escapeCondition.setsDataPoints) {
+            dataPointsToSetAfterRevert.push({
+                name: dpSet.name,
+                value: dpSet.value,
+                confidence: dpSet.confidence || 50
+            });
+        }
+    }
+
+    // 2. Save observations before goBack (goBack will save the chat)
+    if (observations.length > 0) {
+        chat.observations.push(...observations);
+    }
+
+    // 3. Call the existing goBackToQuestion function
+    // This handles: reverting data points, moving questions back to potential,
+    // and setting the target as currentQuestion
+    // Pass preserveChatHistory=true so the conversation remains visible
+    try {
+        const goBackResult = await goBackToQuestion(chatId, targetQuestionId.toString(), true);
+
+        if (!goBackResult.success) {
+            console.error("goBackToQuestion failed");
+            // Fall back to normal next question
+            const fallbackNext = determineNextQuestion(chat);
+            return {
+                nextQuestion: fallbackNext,
+                passedDataPoints: [],
+                shouldWeSummarizeQuestion: true,
+                isFollowUp: false,
+                answeredQuestionId: currentQuestion._id
+            };
+        }
+
+        // 4. Apply setsDataPoints on top of the reverted state
+        if (dataPointsToSetAfterRevert.length > 0) {
+            const updatedChat = await Interview.findById(chatId);
+            for (const dpSet of dataPointsToSetAfterRevert) {
+                const dataPoint = updatedChat.dataPoints.find(dp => dp.name === dpSet.name);
+                if (dataPoint) {
+                    dataPoint.value = dpSet.value;
+                    dataPoint.confidence = dpSet.confidence;
+                    dataPoint.isAnswered = true;
+                    console.log(`Set data point ${dpSet.name} to ${dpSet.value} after goBack`);
+                }
+            }
+            await updatedChat.save();
+        }
+
+        console.log(`GoBack escape complete. Returned to question: ${goBackResult.currentQuestion.shortQuestionText || goBackResult.currentQuestion.questionText.substring(0, 50)}`);
+
+        return {
+            nextQuestion: goBackResult.currentQuestion,
+            passedDataPoints: [],
+            shouldWeSummarizeQuestion: true,
+            isFollowUp: false,
+            answeredQuestionId: currentQuestion._id,
+            wasEscapeTriggered: true,
+            escapeType: 'goBack'
+        };
+
+    } catch (error) {
+        console.error("Error in executeGoBackEscape:", error);
+        // Fall back to normal next question
+        const fallbackNext = determineNextQuestion(chat);
+        return {
+            nextQuestion: fallbackNext,
+            passedDataPoints: [],
+            shouldWeSummarizeQuestion: true,
+            isFollowUp: false,
+            answeredQuestionId: currentQuestion._id
+        };
+    }
+}
+
+/**
+ * Execute a calculation-triggered rewind - go back to a previously answered question
+ * based on the result of a post-calculation (e.g., continueWithBetaDistribution = false)
+ * Similar to executeGoBackEscape but triggered by calculation result rather than escape condition
+ */
+async function executeCalculationRewind(chat, currentQuestion, observations, chatId, rewindResult) {
+    const targetQuestionId = rewindResult.targetQuestionId;
+
+    console.log("Executing CALCULATION REWIND");
+    console.log(`  Reason: ${rewindResult.reason}`);
+    console.log(`  Target question ID: ${targetQuestionId}`);
+
+    // 1. Save observations before goBack (goBack will save the chat)
+    if (observations.length > 0) {
+        chat.observations.push(...observations);
+    }
+
+    // 2. Call the existing goBackToQuestion function
+    // This handles: reverting data points, moving questions back to potential,
+    // and setting the target as currentQuestion
+    // Pass preserveChatHistory=true so the conversation remains visible
+    try {
+        const goBackResult = await goBackToQuestion(chatId, targetQuestionId, true);
+
+        if (!goBackResult.success) {
+            console.error("goBackToQuestion failed in calculation rewind");
+            // Fall back to normal next question
+            chat.questionsAsked.push(currentQuestion);
+            const fallbackNext = determineNextQuestion(chat);
+            await chat.save();
+            return {
+                nextQuestion: fallbackNext,
+                passedDataPoints: [],
+                shouldWeSummarizeQuestion: true,
+                isFollowUp: false,
+                answeredQuestionId: currentQuestion._id
+            };
+        }
+
+        console.log(`Calculation rewind complete. Returned to question: ${goBackResult.currentQuestion.shortQuestionText || goBackResult.currentQuestion.questionText.substring(0, 50)}`);
+
+        return {
+            nextQuestion: goBackResult.currentQuestion,
+            passedDataPoints: [],
+            shouldWeSummarizeQuestion: true,
+            isFollowUp: false,
+            answeredQuestionId: currentQuestion._id,
+            wasCalculationRewind: true,
+            rewindReason: rewindResult.reason
+        };
+
+    } catch (error) {
+        console.error("Error in executeCalculationRewind:", error);
+        // Fall back to normal next question
+        chat.questionsAsked.push(currentQuestion);
+        const fallbackNext = determineNextQuestion(chat);
+        await chat.save();
+        return {
+            nextQuestion: fallbackNext,
+            passedDataPoints: [],
+            shouldWeSummarizeQuestion: true,
+            isFollowUp: false,
+            answeredQuestionId: currentQuestion._id
+        };
+    }
 }
 
 function addAIResponseToLastQuestion(interview, fullResponse) {
@@ -3304,11 +3678,11 @@ async function assembleResponseStreaming(layer1Response, currentQuestion, passed
 
         console.time('Layer 4 - Response Assembly (Streaming)');
 
-        // console.log("=== RESPONSE ASSEMBLY PROMPT ===");
-        // console.log(prompt);
-        // console.log("===============================================");
-        // console.log("===============================================");
-        // console.log("===============================================");
+        console.log("=== RESPONSE ASSEMBLY PROMPT ===");
+        console.log(prompt);
+        console.log("===============================================");
+        console.log("===============================================");
+        console.log("===============================================");
         
         // Call with streaming = true
         const stream = await openAIController.makeCompletion(
@@ -4681,6 +5055,33 @@ async function questionCalculation(calculationId, chat, nextQuestion = null) {
             }
 
             break;
+        case 'rewindToCalculationMethodQuestion':
+            console.log("Checking if rewind to calculation method question is needed...");
+            const continueWithBetaDP = chat.dataPoints.find(dp => dp.name === 'continueWithBetaDistribution');
+
+            if (continueWithBetaDP && continueWithBetaDP.value === false) {
+                console.log("continueWithBetaDistribution is false - triggering rewind to calculation method question");
+
+                // Find the calculation method question in questionsAsked (displayOrder 28-45)
+                const calcMethodQuestion = chat.questionsAsked.find(q =>
+                    q.displayOrder >= 28 && q.displayOrder <= 45
+                );
+
+                if (calcMethodQuestion) {
+                    console.log(`Found calculation method question: displayOrder ${calcMethodQuestion.displayOrder}, id ${calcMethodQuestion._id}`);
+                    return {
+                        triggerRewind: true,
+                        targetQuestionId: calcMethodQuestion._id.toString(),
+                        reason: 'User indicated they do not want to continue with beta distribution calculation'
+                    };
+                } else {
+                    console.warn("Could not find calculation method question in questionsAsked (displayOrder 28-45)");
+                }
+            } else {
+                console.log("continueWithBetaDistribution is not false - continuing normally");
+            }
+            break;
+
         case 'processDepartments':
             console.log("Processing departments for headcount growth...");
             const departmentsDP = chat.dataPoints.find(dp => dp.name === 'departments');
@@ -5689,8 +6090,11 @@ async function generateProgram(chatId) {
  * Go back to a previous question in the interview
  * Reverts data points to their state before that question was answered,
  * moves intermediate questions back to potentialQuestions, and resumes normal flow
+ * @param {string} chatId - The chat/interview ID
+ * @param {string} targetQuestionId - The question ID to go back to
+ * @param {boolean} preserveChatHistory - If true, keeps chat history intact (used for escape/calculation rewinds)
  */
-async function goBackToQuestion(chatId, targetQuestionId) {
+async function goBackToQuestion(chatId, targetQuestionId, preserveChatHistory = false) {
     const chat = await Interview.findById(chatId);
 
     if (!chat) {
@@ -5754,6 +6158,7 @@ async function goBackToQuestion(chatId, targetQuestionId) {
         q.implicationsSummary = undefined;
         q.observationsSummary = undefined;
         q.dataPointSnapshot = [];
+        q.userMessageCount = 0;
     });
 
     // 6. Move to potentialQuestions
@@ -5767,6 +6172,7 @@ async function goBackToQuestion(chatId, targetQuestionId) {
     targetQuestion.hasMultipleUserResponses = false;
     targetQuestion.status = 'inQueue';
     targetQuestion.dataPointSnapshot = [];
+    targetQuestion.userMessageCount = 0;
     chat.currentQuestion = targetQuestion;
 
     // 8. Truncate questionsAsked
@@ -5780,23 +6186,31 @@ async function goBackToQuestion(chatId, targetQuestionId) {
     // if the user's answers change after going back.
     console.log(`  potentialQuestions now has ${chat.potentialQuestions.length} questions`);
 
-    // 10. Truncate chatHistory - remove all messages from target question onward
-    // Find the FIRST AI message for the target question (there may be follow-ups)
-    const targetMsgIndex = chat.chatHistory.findIndex(
-        msg => msg.questionId && msg.questionId.toString() === targetQuestionId
-    );
-    if (targetMsgIndex !== -1) {
-        const removedMessages = chat.chatHistory.length - targetMsgIndex;
-        chat.chatHistory = chat.chatHistory.slice(0, targetMsgIndex);
-        console.log(`  Removed ${removedMessages} messages from chat history`);
-    }
+    // 10. Handle chatHistory based on preserveChatHistory flag
+    if (preserveChatHistory) {
+        // For escape/calculation rewinds: keep chat history intact
+        // DO NOT add question text here - assembleResponseStreaming will add the assembled response
+        // which includes the question. Adding it here would result in a duplicate.
+        console.log(`  Preserving chat history (${chat.chatHistory.length} messages) - not adding question (will come from assembled response)`);
+    } else {
+        // For manual go-back: truncate chatHistory - remove all messages from target question onward
+        // Find the FIRST AI message for the target question (there may be follow-ups)
+        const targetMsgIndex = chat.chatHistory.findIndex(
+            msg => msg.questionId && msg.questionId.toString() === targetQuestionId
+        );
+        if (targetMsgIndex !== -1) {
+            const removedMessages = chat.chatHistory.length - targetMsgIndex;
+            chat.chatHistory = chat.chatHistory.slice(0, targetMsgIndex);
+            console.log(`  Removed ${removedMessages} messages from chat history`);
+        }
 
-    // 11. Add target question back as fresh AI message in chatHistory
-    chat.chatHistory.push({
-        messageType: 'ai',
-        message: targetQuestion.questionText,
-        questionId: targetQuestion._id
-    });
+        // Add target question back as fresh AI message in chatHistory
+        chat.chatHistory.push({
+            messageType: 'ai',
+            message: targetQuestion.questionText,
+            questionId: targetQuestion._id
+        });
+    }
 
     // 12. Reset interview status to in_progress (in case it was completed)
     chat.interviewStatus = 'in_progress';

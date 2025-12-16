@@ -271,7 +271,34 @@ const questionSchema = new Schema({
         confidenceAfter: { type: Number },
         isAnsweredBefore: { type: Boolean },
         isAnsweredAfter: { type: Boolean }
-    }]
+    }],
+
+    // Escape Condition - triggered after 3 follow-up attempts when user can't answer
+    escapeCondition: {
+        type: {
+            type: String,
+            enum: ['route', 'fallback', 'goBack'],
+        },
+        // For type: "route" or "goBack" - target question to jump to
+        // route: jumps forward to a question in potentialQuestions
+        // goBack: jumps backward to a question in questionsAsked (reverts data points)
+        questionId: { type: Schema.Types.ObjectId, ref: 'Question' },
+        setsDataPoints: [{
+            name: { type: String },
+            value: { type: Schema.Types.Mixed },
+            confidence: { type: Number, default: 50 }
+        }],
+        // For type: "fallback" - apply default values and continue
+        fallbackValues: [{
+            name: { type: String },
+            value: { type: Schema.Types.Mixed },
+            confidence: { type: Number, default: 50 }
+        }],
+        fallbackExplanation: { type: String }
+    },
+
+    // Track user message count for escape condition triggering (counts ALL messages, not just follow-ups)
+    userMessageCount: { type: Number, default: 0 }
 });
 
 
