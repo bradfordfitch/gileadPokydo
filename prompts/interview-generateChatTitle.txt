@@ -14,14 +14,14 @@ Generate two things:
 1. **TITLE** (2-4 words, max 60 characters):
    - Be FACTUAL - only use information explicitly stated in the conversation
    - DO NOT infer project types (like "Expansion", "Relocation", "Renovation") unless the user explicitly mentioned them
-   - Include: company name OR location OR industry, timeframe if mentioned (year/quarter)
+   - Include: company name OR location OR industry
    - Use generic "Office" if no specific project type is mentioned
    - Examples:
      * "Acme Tech Seattle Office"
-     * "Finance Office 2027"
-     * "Law Firm Office Q2"
-     * "Boston Office 2026"
-     * "Cybersecurity Office Q4 2026"
+     * "Boston Finance Office"
+     * "Law Firm NYC Office"
+     * "Denver Tech Office"
+     * "Cybersecurity Consulting Office"
 
 2. **DESCRIPTION** (1-2 sentences, max 150 characters):
    - Brief factual summary based only on what the user actually said
