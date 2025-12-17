@@ -1532,15 +1532,30 @@ app.get('/logout', catchAsync(async(req, res) => {
 
 const requirePasswordUpdate = catchAsync(async (req, res, next) => {
   if (req.user) {
-    const user = await User.findById(req.user._id);
-    const threeMonthsAgo = new Date();
-    threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-    
-    // If lastPasswordUpdate doesn't exist (old users) or is older than 3 months
-    if (!user.lastPasswordUpdate || user.lastPasswordUpdate < threeMonthsAgo) {
-      // Store the original URL they were trying to access
+    const user = await User.findById(req.user._id).populate('account');
+
+    if (!user || !user.account) {
+      return next();
+    }
+
+    const account = user.account;
+
+    // Default to enabled if passwordPolicy doesn't exist (backward compatibility)
+    const policyEnabled = !account.passwordPolicy || account.passwordPolicy.enabled !== false;
+
+    if (!policyEnabled) {
+      return next();
+    }
+
+    const expirationDays = (account.passwordPolicy && account.passwordPolicy.expirationDays) || 90;
+    const expirationDate = new Date();
+    expirationDate.setDate(expirationDate.getDate() - expirationDays);
+
+    // If lastPasswordUpdate doesn't exist (old users) or is older than the threshold
+    if (!user.lastPasswordUpdate || user.lastPasswordUpdate < expirationDate) {
       req.session.returnTo = req.originalUrl;
-      req.flash('error', 'Your password is older than 3 months. Please update your password to continue.');
+      const durationText = expirationDays === 90 ? '3 months' : expirationDays === 180 ? '6 months' : '1 year';
+      req.flash('error', `Your password is older than ${durationText}. Please update your password to continue.`);
       return res.redirect('/user/updatePassword?required=true');
     }
   }
@@ -2406,6 +2421,34 @@ app.get("/user/settings", isLoggedIn, deviceUtils.checkDevice, isActive, catchAs
   } else {
       res.render("user/settings", { user, usersInAccount: [], userLogs: [], page: 1, totalPages: 1 });
   }
+}));
+
+// OWNER PRIVILEGE: Update password policy settings
+app.put("/user/settings/password-policy", isLoggedIn, deviceUtils.checkDevice, isOwner, catchAsync(async (req, res) => {
+    const user = await User.findById(req.user._id).populate("account");
+
+    if (!user || !user.account) {
+        req.flash('error', 'Account not found.');
+        return res.redirect('/user/settings');
+    }
+
+    const { passwordPolicy } = req.body;
+    const validDays = [90, 180, 365];
+    const expirationDays = parseInt(passwordPolicy.expirationDays);
+
+    if (!validDays.includes(expirationDays)) {
+        req.flash('error', 'Invalid expiration period.');
+        return res.redirect('/user/settings');
+    }
+
+    const account = await Company.findById(user.account._id);
+    if (!account.passwordPolicy) account.passwordPolicy = {};
+    account.passwordPolicy.enabled = passwordPolicy.enabled === 'true';
+    account.passwordPolicy.expirationDays = expirationDays;
+    await account.save();
+
+    req.flash('success', 'Password policy updated successfully.');
+    res.redirect('/user/settings');
 }));
 
 // OWNER PRIVILEGE: Get new user page

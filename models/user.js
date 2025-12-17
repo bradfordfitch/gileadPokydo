@@ -85,6 +85,17 @@
         onePagerUnit: {
             type: String,
             default: "usable"
+        },
+        passwordPolicy: {
+            enabled: {
+                type: Boolean,
+                default: true
+            },
+            expirationDays: {
+                type: Number,
+                enum: [90, 180, 365],
+                default: 90
+            }
         }
     })
 
