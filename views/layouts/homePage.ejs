@@ -63,8 +63,16 @@
       <%- body %>
     </main>
 
-    <!-- Footer (hidden on homepage) -->
-    <% if (typeof isHomepage === 'undefined' || !isHomepage) { %>
+    <!-- Footer -->
+    <% if (typeof isHomepage !== 'undefined' && isHomepage) { %>
+    <footer class="py-4" style="background-color: transparent;">
+      <div class="container text-center">
+        <span style="color: var(--dark-slate);">© 2025 Pokydo. All rights reserved.</span>
+        <span style="margin: 0 1rem; color: var(--dark-slate);">|</span>
+        <a href="/privacy-policy" style="color: var(--dark-slate);">Privacy Policy</a>
+      </div>
+    </footer>
+    <% } else { %>
     <footer class="mt-auto py-3 bg-light">
       <div class="container">
         <span class="text-muted">© 2025 Pokydo. All rights reserved.</span>

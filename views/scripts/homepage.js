@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', function() {
   initBackgroundTransitions();
   initCardAnimations();
   initCarousels();
-  initDottedLineAnimations();
+  initConnectorAnimations();
   initSectionHeadlineAnimations();
   initTypewriterEffect();
 
@@ -36,8 +36,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (!heroSection || !heroContent || !phoneMockup) return;
 
-    // Position phone to peek from bottom initially (about 1/4 visible)
-    gsap.set(phoneMockup, { y: '60vh' });
+    // Phone initial position is set in CSS to prevent flicker
 
     // Hero content fades and shrinks (it's position:fixed in CSS, so truly static)
     gsap.to(heroContent, {
@@ -98,6 +97,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   /**
    * Card Stack to Spread Animations
+   * Cards start as a TRUE tight stack (like a deck of cards) and spread out on scroll
    */
   function initCardAnimations() {
     const carousels = document.querySelectorAll('.card-carousel');
@@ -106,37 +106,78 @@ document.addEventListener('DOMContentLoaded', function() {
       const cards = carousel.querySelectorAll('.feature-card');
       if (cards.length === 0) return;
 
-      // Initial stacked state - cards offset to the right
+      // Get card dimensions
+      const cardWidth = cards[0].offsetWidth;
+      const edgeVisible = 8; // Pixels of colored edge visible per card in stack
+      const spreadGap = 20; // Spacing between spread cards
+
+      // Initial stacked state - all cards stack on top of card 0
+      // Card 0 stays at x=0, others move LEFT to stack behind it
       cards.forEach((card, index) => {
-        gsap.set(card, {
-          x: index * 15,
-          zIndex: cards.length - index,
-        });
+        if (index === 0) {
+          // First card stays in place
+          gsap.set(card, {
+            x: 0,
+            zIndex: cards.length,
+          });
+        } else {
+          // Other cards: calculate position to stack behind card 0
+          // They need to move left by their natural flex position, then add small offset for edge
+          const naturalPosition = index * cardWidth; // Where flex puts this card
+          const stackPosition = index * edgeVisible; // Where we want the edge to show
+          const moveAmount = -(naturalPosition - stackPosition);
+
+          gsap.set(card, {
+            x: moveAmount,
+            zIndex: cards.length - index,
+          });
+        }
       });
 
       // Spread animation on scroll
       ScrollTrigger.create({
         trigger: carousel,
-        start: 'top 80%',
+        start: 'top 75%',
         onEnter: () => {
-          gsap.to(cards, {
-            x: 0,
-            duration: 0.4,
-            stagger: 0.05,
-            ease: 'back.out(1.5)',
-            clearProps: 'zIndex'
+          // Spread cards out with spacing
+          cards.forEach((card, index) => {
+            // Target position: natural flex position + gap offset
+            // Card 0: x = 0 (stays in place)
+            // Card 1: x = spreadGap (small gap from natural position)
+            // Card 2: x = spreadGap * 2, etc.
+            const spreadOffset = index * spreadGap;
+
+            gsap.to(card, {
+              x: spreadOffset,
+              duration: 0.5,
+              delay: index * 0.06, // Stagger
+              ease: 'back.out(1.4)', // Bounce/overshoot effect
+              onComplete: () => {
+                if (index === cards.length - 1) {
+                  // Mark carousel as spread after last card animates
+                  carousel.classList.add('spread');
+                  // Clear z-index after spread
+                  cards.forEach(c => gsap.set(c, { clearProps: 'zIndex' }));
+                }
+              }
+            });
           });
         },
         once: true // Only trigger once
       });
 
       // Card hover jiggle effect
-      cards.forEach((card) => {
+      cards.forEach((card, index) => {
         card.addEventListener('mouseenter', () => {
-          const randomRotation = (Math.random() - 0.5) * 4; // -2 to 2 degrees
+          // Only jiggle if carousel has spread
+          if (!carousel.classList.contains('spread')) return;
+
+          // Alternate rotation direction for variety
+          const rotationDirection = index % 2 === 0 ? 1 : -1;
           gsap.to(card, {
-            rotation: randomRotation,
-            y: -5,
+            rotation: 2 * rotationDirection,
+            y: -8,
+            scale: 1.02,
             duration: 0.2,
             ease: 'power2.out'
           });
@@ -146,6 +187,7 @@ document.addEventListener('DOMContentLoaded', function() {
           gsap.to(card, {
             rotation: 0,
             y: 0,
+            scale: 1,
             duration: 0.2,
             ease: 'power2.out'
           });
@@ -162,24 +204,25 @@ document.addEventListener('DOMContentLoaded', function() {
 
     carouselWrappers.forEach((wrapper) => {
       const carousel = wrapper.querySelector('.card-carousel');
-      const leftBtn = wrapper.querySelector('.carousel-arrow-left');
-      const rightBtn = wrapper.querySelector('.carousel-arrow-right');
+      const leftBtn = wrapper.querySelector('.carousel-nav-left');
+      const rightBtn = wrapper.querySelector('.carousel-nav-right');
 
       if (!carousel) return;
 
-      const cardWidth = 216; // card width + gap
-      let currentIndex = 0;
+      const cardWidth = 395; // card width + gap
 
-      // Update arrow visibility
+      // Update arrow visibility based on scroll position
       function updateArrows() {
         const maxScroll = carousel.scrollWidth - carousel.clientWidth;
         const currentScroll = carousel.scrollLeft;
 
+        // Left arrow: hidden when at start
         if (leftBtn) {
-          leftBtn.disabled = currentScroll <= 0;
+          leftBtn.disabled = currentScroll <= 5;
         }
+        // Right arrow: hidden when at end or no scroll needed
         if (rightBtn) {
-          rightBtn.disabled = currentScroll >= maxScroll - 10;
+          rightBtn.disabled = maxScroll <= 10 || currentScroll >= maxScroll - 5;
         }
       }
 
@@ -200,42 +243,45 @@ document.addEventListener('DOMContentLoaded', function() {
       // Update arrows on scroll
       carousel.addEventListener('scroll', updateArrows);
 
-      // Initial arrow state
-      updateArrows();
+      // Initial arrow state (delay to ensure layout is ready)
+      setTimeout(updateArrows, 200);
+      // Also update after animations complete
+      setTimeout(updateArrows, 1000);
     });
   }
 
   /**
-   * Dotted Line Draw Animation
+   * Or Circle and AI Drives Pill Animation
    */
-  function initDottedLineAnimations() {
+  function initConnectorAnimations() {
     const connectors = document.querySelectorAll('.connector');
 
     connectors.forEach((connector) => {
-      const topLine = connector.querySelector('.dotted-line.top');
-      const bottomLine = connector.querySelector('.dotted-line.bottom');
       const orCircle = connector.querySelector('.or-circle');
 
-      // Set initial state
-      if (topLine) gsap.set(topLine, { scaleY: 0, transformOrigin: 'top center' });
-      if (bottomLine) gsap.set(bottomLine, { scaleY: 0, transformOrigin: 'top center' });
-      if (orCircle) gsap.set(orCircle, { scale: 0 });
+      // Find the AI Drives pill (next card-row-container's pill-badge)
+      const nextSection = connector.nextElementSibling;
+      const aiDrivesPill = nextSection ? nextSection.querySelector('.pill-badge') : null;
 
-      // Animate on scroll
+      // Set initial state
+      if (orCircle) gsap.set(orCircle, { scale: 0, opacity: 0 });
+      if (aiDrivesPill) gsap.set(aiDrivesPill, { scale: 0, opacity: 0 });
+
+      // Animate on scroll - triggered when "or" becomes visible
       ScrollTrigger.create({
-        trigger: connector,
-        start: 'top 80%',
+        trigger: orCircle,
+        start: 'top 85%',
         onEnter: () => {
           const tl = gsap.timeline();
 
-          if (topLine) {
-            tl.to(topLine, { scaleY: 1, duration: 0.3, ease: 'power2.out' });
-          }
+          // 1. "or" circle pops in
           if (orCircle) {
-            tl.to(orCircle, { scale: 1, duration: 0.3, ease: 'back.out(1.5)' }, '-=0.1');
+            tl.to(orCircle, { scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(1.5)' });
           }
-          if (bottomLine) {
-            tl.to(bottomLine, { scaleY: 1, duration: 0.3, ease: 'power2.out' }, '-=0.1');
+
+          // 2. AI Drives pill pops in
+          if (aiDrivesPill) {
+            tl.to(aiDrivesPill, { scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(1.5)' }, '-=0.1');
           }
         },
         once: true
