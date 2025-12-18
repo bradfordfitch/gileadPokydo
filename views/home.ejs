@@ -1,182 +1,161 @@
 <% layout('layouts/homePage') %>
 
-<div id="alertPlaceholder" style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1050; width: 90%; max-width: 500px; box-sizing: border-box; text-align: center;"></div>
+<!-- Section 1: Hero -->
+<section class="hero-section homepage-section" data-bg-color="cream">
+  <div class="hero-content">
+    <h1 class="hero-headline">Stop drowning in spreadsheets</h1>
+    <p class="hero-subhead">The AI workplace strategist that turns conversations into space programs</p>
+    <a href="/contact" class="btn btn-lg btn-outline-primary">Book a Demo</a>
+  </div>
 
-
-<style>
-    @media (max-width: 768px) {
-        #alertPlaceholder {
-        width: 90%; /* Adjust the width to fit mobile screens */
-        padding: 10px; /* Add some padding for spacing */
-        box-sizing: border-box; /* Include padding in the width calculation */
-        text-align: center; /* Center the text if necessary */
-        }
-    }
-
-</style>
-
-<div class="container-fluid">
-    <div class="row mb-4">
-        
-        <div class="col-12 px-4" >
-            <div class="row">
-                <div class="col-12 px-3 roundedRectangle" style="background-color: #7AC8E5">
-                    <h3 class="textWhite mt-3">Space Planning Made Easy</h3>
-                    <hr class="mb-1 mt-1">
-                    <h5 class="textWhite">Plan your future office space with ease and precision, backed by the guiding principles of workplace strategy.</h5>
-                    <a href="/about" class="btn btn-outline-light mb-3 mt-2 learn-more">Learn More</a>
-                    <a href="/contact" class="btn btn-outline-light mb-3 mt-2 ms-2 learn-more">Schedule a Demo</a>
-                </div>
-            </div>
-        </div>
+  <div class="phone-mockup-container">
+    <div class="phone-mockup">
+      <!-- Placeholder for future Cloudinary-hosted looping video -->
+      <!-- Replace with: <video autoplay muted loop playsinline src="VIDEO_URL"></video> -->
+      <div class="phone-screen"></div>
     </div>
-    <section class="row text-center ">
-        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
-            <div class="row">
-                <div class="col-12 pt-3 roundedRectangle" style="background-color: #6C8C80;">
-                    <i class="fa-regular fa-comments textWhite mt-2" style="font-size: 2rem;"></i>
-                    <h5 class="mt-2 textWhite">Poky AI Assistant <span class="btn btn-sm btn-success my-0 py-0">New</span></h5>
-                    <p class="textWhite">Harness AI to program office scenarios, ask questions, and validate decisions.</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
-            <div class="row">
-                <div class="col-12 pt-3 roundedRectangle" style="background-color: #46543f;">
-                    <i class="bi bi-layout-text-sidebar-reverse textWhite" style="font-size: 2rem;"></i>
-                    <h5 class="mt-2 textWhite">Custom Design Guidelines</h5>
-                    <p class="textWhite">Create unlimited sets of design guidelines for space planning or select from our expertly curated presets.</p>
-                </div>
-                
-            </div>
-        </div>
-        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
-            <div class="row">
-                <div class="col-12 pt-3 roundedRectangle" style="background-color: #535868;">
-                    <i class="bi bi-bar-chart-line textWhite" style="font-size: 2rem;"></i>
-                    <h5 class="mt-2 textWhite">Occupancy Planner</h5>
-                    <p class="textWhite">Select your in-office policy and predict in-office attendance and sharing ratios, if applicable.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-    <section class="row text-center ">
-        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
-            <div class="row">
-                <div class="col-12 pt-3 roundedRectangle" style="background-color: #6c8c80b8;">
-                    <i class="bi bi-card-checklist textWhite" style="font-size: 2rem;"></i>
-                    <h5 class="mt-2 textWhite">Multiple Scenarios</h5>
-                    <p class="textWhite">Easily create and compare different workplace strategy scenarios within the same project.</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
-            <div class="row">
-                <div class="col-12 pt-3 roundedRectangle" style="background-color: #46543fb8;">
-                    <i class="bi bi-sliders textWhite" style="font-size: 2rem;"></i>
-                    <h5 class="mt-2 textWhite mb-0">Full Control</h5>
-                    <div class="halfP textWhite mb-2">(When you want it)</div>
-                    <p class="textWhite">Control every input and lever that goes into planning your office.</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
-            <div class="row">
-                <div class="col-12 pt-3 roundedRectangle" style="background-color: #535868bb;" >
-                    <i class="bi bi-tags textWhite" style="font-size: 2rem;"></i>
-                    <h5 class="mt-2 textWhite">Space Components</h5>
-                    <p class="textWhite">Add components to spaces in your design guidelines to track furniture and technology standards.</p>
-                </div>
-            </div>
-        </div>
-        
-    </section>
-    <section class="row text-center ">
-        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
-            <div class="row">
-                <div class="col-12 pt-3 roundedRectangle" style="background-color: #88a497b8;">
-                    <i class="bi bi-gear-wide textWhite" style="font-size: 2rem;"></i>
-                    <h5 class="mt-2 textWhite">Custom Spaces</h5>
-                    <p class="textWhite">Define spaces in your design guidelines however you want, from variable size spaces to specialty spaces, like lab space.</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
-            <div class="row">
-                <div class="col-12 pt-3 roundedRectangle" style="background-color: #798f70b8;">
-                    <i class="bi bi-check-square textWhite" style="font-size: 2rem;"></i>
-                    <h5 class="mt-2 textWhite">Smart Planning Simplified</h5>
-                    <p class="textWhite">Plan an office at the level of detail of a workplace strategist, without having to be a workplace strategist.</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-md-4 px-4 mb-4 custom-col">
-            <div class="row">
-                <div class="col-12 pt-3 roundedRectangle" style="background-color: #707176bb;">
-                    <i class="bi bi-calendar4-week textWhite" style="font-size: 2rem;"></i>
-                    <h5 class="mt-2 textWhite">Data-Driven Insights</h5>
-                    <p class="textWhite">Make informed decisions with analytics and insights tailored to your workplace.</p>
-                </div>
-            </div>
-        </div>
-       
-    </section>
-    
-   
+  </div>
+</section>
 
+<!-- Section 2: Drive or Ride Shotgun -->
+<section class="drive-section homepage-section" data-bg-color="blue">
+  <h2 class="section-headline">Drive or ride shotgun</h2>
+  <p class="section-subhead">With Pokydo you can do both.</p>
 
-</div>
+  <!-- You Drive Row -->
+  <div class="card-row-container">
+    <div class="pill-badge">You Drive</div>
 
-<!-- <div class="modal" tabindex="-1" id="cookiePopup">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Cookie Use on Pokydo</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p>We use cookies on our website solely for essential functionality to ensure the best experience while on our site. These cookies are necessary for features like session management and do not track your personal information or browsing habits for marketing purposes.</p>
-                <p>By continuing to use our site and clicking "Ok", you acknowledge our use of these essential cookies.</p>    
-            </div>
-            <div class="modal-footer">
-                <a href="/privacy-policy" type="button" class="btn btn-secondary">View Privacy Policy</a>
-                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Ok</button>
-            </div>
+    <div class="card-carousel-wrapper">
+      <div class="card-carousel" id="youDriveCarousel">
+        <div class="feature-card card-dark-slate">
+          <h4>Full control over every assumption</h4>
         </div>
+        <div class="feature-card card-orange">
+          <h4>Occupancy planning</h4>
+        </div>
+        <div class="feature-card card-teal">
+          <h4>Scenario building</h4>
+        </div>
+        <div class="feature-card card-coral-red">
+          <h4>Store design guidelines</h4>
+        </div>
+      </div>
+
+      <div class="carousel-arrows">
+        <button class="carousel-arrow carousel-arrow-left" aria-label="Previous">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+          </svg>
+        </button>
+        <button class="carousel-arrow carousel-arrow-right" aria-label="Next">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12z"/>
+          </svg>
+        </button>
+      </div>
     </div>
-</div> -->
+  </div>
 
-<div 
-  id="data" 
-  style="display: none;" 
-  logged-in="<%= loggedIn %>" 
-  >
-</div>
+  <!-- Or Connector -->
+  <div class="connector">
+    <div class="dotted-line top"></div>
+    <div class="or-circle">or</div>
+    <div class="dotted-line bottom"></div>
+  </div>
 
-<style>
-.custom-col {
-    display: flex;
-    flex-direction: column;
-}
+  <!-- AI Drives Row -->
+  <div class="card-row-container">
+    <div class="card-carousel-wrapper">
+      <div class="card-carousel" id="aiDrivesCarousel">
+        <div class="feature-card card-yellow">
+          <h4>Generate a custom space program</h4>
+        </div>
+        <div class="feature-card card-lavender">
+          <h4>Extract requirements</h4>
+        </div>
+        <div class="feature-card card-light-lavender">
+          <h4>Let Poky interview you</h4>
+        </div>
+      </div>
 
-.custom-col > div {
-    flex-grow: 1;
-}
+      <div class="carousel-arrows">
+        <button class="carousel-arrow carousel-arrow-left" aria-label="Previous">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+          </svg>
+        </button>
+        <button class="carousel-arrow carousel-arrow-right" aria-label="Next">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
 
-hr {
-  height: 4px; /* Adjust the thickness */
-  background-color: white; /* Color of the hr */
-  border: none; /* Removes the default border */
-}
+    <div class="pill-badge">AI Drives</div>
+  </div>
+</section>
 
-.card-body {
-    background-color: transparent; /* Removes the background fill */
-    border: 2px solid white; /* Adds a white outline of 2px */
-}
+<!-- Section 3: Meet Poky -->
+<section class="meet-poky-section homepage-section" data-bg-color="cream">
+  <h2 class="section-headline">
+    What can Poky do for you?
+  </h2>
+  <p class="section-subhead">
+    <span class="typewriter-text"></span><span class="typewriter-cursor"><img src="/visualAssets/pokydoLogo.svg" alt="" class="typing-icon"></span>
+  </p>
 
-</style>
+  <div class="card-row-container">
+    <div class="card-carousel-wrapper">
+      <div class="card-carousel" id="pokyFeaturesCarousel">
+        <div class="feature-card poky-feature-card card-pokydo-blue">
+          <h4>Adaptive AI interviews</h4>
+          <p>80+ questions that respond to your answers.</p>
+          <span class="card-footer-text">No two interviews are the same.</span>
+        </div>
+        <div class="feature-card poky-feature-card card-pink-salmon">
+          <h4>Real-time extraction</h4>
+          <p>100+ data points validated as you go.</p>
+        </div>
+        <div class="feature-card poky-feature-card card-purple">
+          <h4>Grounded in workplace knowledge</h4>
+          <p>Contextual answers with citations, not generic AI fluff.</p>
+        </div>
+        <div class="feature-card poky-feature-card card-amber">
+          <h4>Auditable trail</h4>
+          <p>Every decision documented. Every recommendation traceable.</p>
+        </div>
+        <div class="feature-card poky-feature-card card-green">
+          <h4>End-to-end generation</h4>
+          <p>From interview to space program. Generated, not assembled.</p>
+        </div>
+      </div>
 
-<script src="/scripts/home.js"></script>
+      <div class="carousel-arrows">
+        <button class="carousel-arrow carousel-arrow-left" aria-label="Previous">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+          </svg>
+        </button>
+        <button class="carousel-arrow carousel-arrow-right" aria-label="Next">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
 
+<!-- Section 4: CTA -->
+<section class="cta-section homepage-section" data-bg-color="blue">
+  <h2 class="section-headline">See it in action</h2>
+  <a href="/contact" class="btn-cta">Book a Demo</a>
+</section>
 
-  
+<!-- Data element for passing props to JavaScript -->
+<div id="homepageData" style="display: none;" data-logged-in="<%= loggedIn %>"></div>
+
+<!-- Homepage JavaScript -->
+<script src="/scripts/homepage.js"></script>

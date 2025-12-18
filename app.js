@@ -283,6 +283,7 @@ app.use(helmet({
         "'self'", // Allow styles from the same origin
         "https://cdn.jsdelivr.net", // Allow styles from jsDelivr
         "https://cdnjs.cloudflare.com", // Allow styles from Cloudflare CDN
+        "https://fonts.googleapis.com", // Allow Google Fonts stylesheets
         "'unsafe-inline'" // Allow inline styles (use cautiously)
       ],
       upgradeInsecureRequests: [],
@@ -806,7 +807,7 @@ app.get("/", (req, res) => {
   if (res.locals.currentUser) {
     loggedIn = true;
   }
-  res.render("home.ejs", {loggedIn});
+  res.render("home.ejs", {loggedIn, isHomepage: true});
 });
 
 app.get("/login", (req, res) => {

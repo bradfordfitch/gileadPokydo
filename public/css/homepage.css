@@ -1,0 +1,614 @@
+/* Homepage 2.0 Styles */
+
+/* =====================
+   CSS Variables
+   ===================== */
+:root {
+  --cream: #FFFDF5;
+  --pokydo-blue: #8CC6E2;
+  --dark-slate: #3D5A5B;
+  --orange: #F47B4B;
+  --teal: #4A9B9B;
+  --coral-red: #E85A4F;
+  --yellow: #F9D56E;
+  --lavender: #B8A9C9;
+  --light-lavender: #D4C8E8;
+  --pink-salmon: #E8A0A0;
+  --purple: #9B8DC2;
+  --amber: #E5A84B;
+  --green: #7CB87C;
+  --nav-pills-bg: #E8F4F8;
+  --dark-text: #1a1a1a;
+  --muted-text: #666;
+}
+
+/* =====================
+   Global Homepage Styles
+   ===================== */
+body.homepage {
+  font-family: 'Poppins', sans-serif;
+  background-color: var(--cream);
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+  transition: background-color 0.5s ease;
+}
+
+/* Remove default vh-100 for homepage */
+body.homepage.vh-100 {
+  height: auto !important;
+  min-height: 100vh;
+}
+
+/* =====================
+   Homepage Navbar Override
+   ===================== */
+body.homepage #fancyNav {
+  background-color: transparent !important;
+  position: fixed !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+}
+
+/* =====================
+   Sections Base
+   ===================== */
+.homepage-section {
+  min-height: 100vh;
+  padding: 6rem 2rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* =====================
+   Hero Section
+   ===================== */
+.hero-section {
+  background-color: transparent; /* Body background shows through */
+  min-height: 100vh;
+  padding-top: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  position: relative;
+  overflow: visible;
+}
+
+.hero-content {
+  text-align: center;
+  padding: 2rem;
+  z-index: 2;
+  transform-origin: center center;
+  position: fixed;
+  top: 15vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90%;
+  max-width: 800px;
+}
+
+.hero-headline {
+  font-size: clamp(3rem, 10vw, 72px);
+  font-weight: 700;
+  color: var(--dark-text);
+  margin-bottom: 1rem;
+  line-height: 1.1;
+}
+
+.hero-subhead {
+  font-size: clamp(1rem, 2.5vw, 1.5rem);
+  color: var(--muted-text);
+  max-width: 600px;
+  margin: 0 auto 2rem;
+  line-height: 1.5;
+}
+
+.btn-book-demo {
+  display: inline-block;
+  padding: 0.875rem 2rem;
+  border: 2px solid var(--dark-text);
+  border-radius: 50px;
+  color: var(--dark-text);
+  text-decoration: none;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.btn-book-demo:hover {
+  background-color: var(--dark-text);
+  color: var(--cream);
+}
+
+/* Phone Mockup */
+.phone-mockup-container {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  margin: 2rem auto 0;
+  z-index: 3; /* Above hero content so it overlaps when scrolling */
+}
+
+.phone-mockup {
+  width: 100%;
+  aspect-ratio: 9 / 16; /* Shorter phone ratio */
+  background-color: #1a1a1a;
+  border-radius: 40px;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  position: relative;
+}
+
+.phone-screen {
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  margin: 6px;
+  border-radius: 34px;
+  background-color: var(--pokydo-blue);
+  /* Placeholder for future video */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phone-screen::after {
+  content: '';
+  width: 80px;
+  height: 80px;
+  background-image: url('/visualAssets/pokydoLogo.svg');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  opacity: 0.8;
+}
+
+/* =====================
+   Drive Section (Blue BG)
+   ===================== */
+.drive-section {
+  background-color: transparent; /* Body background shows through */
+  padding: 14rem 2rem 6rem; /* More top padding to clear phone */
+}
+
+.section-headline {
+  font-size: clamp(3rem, 10vw, 72px);
+  font-weight: 700;
+  color: var(--dark-text);
+  text-align: center;
+  margin-bottom: 0.5rem;
+}
+
+.section-subhead {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  color: var(--dark-slate);
+  text-align: center;
+  margin-bottom: 4rem; /* More spacing before cards */
+}
+
+/* Card Row Container */
+.card-row-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+}
+
+/* Pill Badges */
+.pill-badge {
+  background-color: var(--yellow);
+  color: var(--dark-text);
+  padding: 0.5rem 1.25rem;
+  border-radius: 50px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Card Carousel */
+.card-carousel-wrapper {
+  position: relative;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.card-carousel {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 1rem 0;
+}
+
+.card-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+/* Feature Cards */
+.feature-card {
+  flex: 0 0 auto;
+  width: 200px;
+  min-height: 180px;
+  padding: 1.5rem;
+  border-radius: 20px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  scroll-snap-align: start;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+  position: relative;
+}
+
+.feature-card.stacked {
+  position: absolute;
+  top: 0;
+}
+
+.feature-card h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.feature-card p {
+  font-size: 0.875rem;
+  margin: 0.5rem 0 0;
+  opacity: 0.9;
+}
+
+.feature-card .card-footer-text {
+  font-size: 0.75rem;
+  opacity: 0.7;
+  margin-top: 0.5rem;
+  font-style: italic;
+}
+
+/* Card Colors */
+.card-dark-slate { background-color: var(--dark-slate); }
+.card-orange { background-color: var(--orange); }
+.card-teal { background-color: var(--teal); }
+.card-coral-red { background-color: var(--coral-red); }
+.card-yellow { background-color: var(--yellow); color: var(--dark-text); }
+.card-lavender { background-color: var(--lavender); color: var(--dark-text); }
+.card-light-lavender { background-color: var(--light-lavender); color: var(--dark-text); }
+.card-pokydo-blue { background-color: var(--pokydo-blue); color: var(--dark-text); }
+.card-pink-salmon { background-color: var(--pink-salmon); color: var(--dark-text); }
+.card-purple { background-color: var(--purple); }
+.card-amber { background-color: var(--amber); color: var(--dark-text); }
+.card-green { background-color: var(--green); }
+
+/* Carousel Navigation Arrows */
+.carousel-arrows {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  justify-content: center;
+}
+
+.carousel-arrow {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--yellow);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.carousel-arrow:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+
+.carousel-arrow:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.carousel-arrow svg {
+  width: 20px;
+  height: 20px;
+  fill: var(--dark-text);
+}
+
+/* Or Connector */
+.connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5rem 0;
+}
+
+.dotted-line {
+  width: 2px;
+  height: 40px;
+  background-image: linear-gradient(var(--dark-slate) 50%, transparent 50%);
+  background-size: 2px 8px;
+  transform-origin: top center;
+}
+
+.or-circle {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background-color: var(--yellow);
+  color: var(--dark-text);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0.5rem 0;
+}
+
+/* =====================
+   Meet Poky Section (Cream BG)
+   ===================== */
+.meet-poky-section {
+  background-color: transparent; /* Body background shows through */
+  padding: 6rem 2rem;
+}
+
+/* Typewriter effect styles */
+.meet-poky-section .section-subhead {
+  min-height: 2rem; /* Prevent layout shift */
+  margin-bottom: 5rem; /* More spacing before cards */
+}
+
+.typewriter-text {
+  display: inline;
+}
+
+.typewriter-cursor {
+  display: inline;
+  margin-left: 2px;
+}
+
+.typing-icon {
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+  margin-left: 8px; /* Spacing between Strategist and logo */
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.typing-icon.visible {
+  opacity: 1;
+  animation: typing-pulse 1.2s ease-in-out infinite;
+}
+
+.typing-icon.static {
+  opacity: 1;
+  animation: none;
+}
+
+@keyframes typing-pulse {
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+/* Poky Feature Cards */
+.poky-feature-card {
+  width: 280px;
+  min-height: 220px;
+}
+
+/* =====================
+   CTA Section (Blue BG)
+   ===================== */
+.cta-section {
+  background-color: transparent; /* Body background shows through */
+  min-height: 50vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4rem 2rem;
+}
+
+.cta-section .section-headline {
+  margin-bottom: 2rem;
+}
+
+.btn-cta {
+  display: inline-block;
+  padding: 1rem 2.5rem;
+  background-color: var(--yellow);
+  color: var(--dark-text);
+  border-radius: 50px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 1.125rem;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+.btn-cta:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+  color: var(--dark-text);
+}
+
+/* =====================
+   Animations
+   ===================== */
+.card-jiggle {
+  animation: jiggle 0.2s ease-in-out;
+}
+
+@keyframes jiggle {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-2deg) translateY(-5px); }
+  75% { transform: rotate(2deg) translateY(-5px); }
+}
+
+/* Initial state for scroll animations */
+.animate-on-scroll {
+  opacity: 0;
+  transform: translateY(30px);
+}
+
+.animate-on-scroll.visible {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+/* =====================
+   Responsive Styles
+   ===================== */
+@media (max-width: 991px) {
+  .card-row-container {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .pill-badge {
+    order: -1;
+  }
+
+  .feature-card {
+    width: 180px;
+    min-height: 160px;
+  }
+
+  .poky-feature-card {
+    width: 240px;
+    min-height: 200px;
+  }
+}
+
+@media (max-width: 767px) {
+  #homepageNav .navbar-collapse {
+    background-color: var(--cream);
+    padding: 1rem;
+    margin-top: 0.5rem;
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  }
+
+  .homepage-nav-pills {
+    flex-direction: column;
+    width: 100%;
+    background-color: transparent;
+    box-shadow: none;
+    gap: 0.25rem;
+  }
+
+  .homepage-nav-pills .nav-link {
+    text-align: center;
+    padding: 0.75rem 1rem;
+  }
+
+  .btn-homepage-auth {
+    display: block !important;
+    width: 100%;
+    text-align: center;
+    margin-top: 1rem;
+  }
+
+  .hero-section {
+    padding-top: 80px;
+    min-height: auto;
+    padding-bottom: 3rem;
+  }
+
+  .phone-mockup-container {
+    max-width: 250px;
+  }
+
+  .phone-mockup {
+    border-radius: 30px;
+  }
+
+  .phone-screen {
+    border-radius: 24px;
+  }
+
+  .homepage-section {
+    padding: 4rem 1rem;
+    min-height: auto;
+  }
+
+  .drive-section,
+  .meet-poky-section {
+    padding: 4rem 1rem;
+  }
+
+  .feature-card {
+    width: 160px;
+    min-height: 140px;
+    padding: 1rem;
+    border-radius: 15px;
+  }
+
+  .feature-card h4 {
+    font-size: 0.875rem;
+  }
+
+  .poky-feature-card {
+    width: 200px;
+    min-height: 180px;
+  }
+
+  .connector {
+    padding: 1rem 0;
+  }
+
+  .dotted-line {
+    height: 25px;
+  }
+
+  .or-circle {
+    width: 40px;
+    height: 40px;
+    font-size: 0.875rem;
+  }
+
+  .inline-logo {
+    width: 40px;
+    height: 40px;
+  }
+
+  .cta-section {
+    min-height: auto;
+    padding: 4rem 1.5rem;
+  }
+}
+
+/* =====================
+   Background Transition Overlay
+   ===================== */
+.bg-transition-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  transition: background-color 0.3s ease;
+}
+
+/* =====================
+   Utility Classes
+   ===================== */
+.text-center { text-align: center; }
+.mb-0 { margin-bottom: 0; }
+.mt-2 { margin-top: 0.5rem; }
+.mt-4 { margin-top: 1.5rem; }

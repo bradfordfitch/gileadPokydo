@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta property="og:description" content="Space Planning Made Easy" />
-    
+
     <meta property="og:image" content="https://www.pokydo.com/visualAssets/pokydoLogo192x192.png">
     <link rel="icon" type="image/svg+xml" href="/visualAssets/pokydoLogo.svg">
     <link rel="icon" href="/visualAssets/pokydoLogo.ico">
@@ -14,23 +14,32 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/visualAssets/pokydoLogo192x192.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/visualAssets/pokydoLogo32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/visualAssets/pokydoLogo16x16.png">
-    
+
     <meta name="format-detection" content="telephone=no">
     <title>Pokydo</title>
 
-    
+
     <!-- Cookie Yes -->
     <script id="cookieyes" type="text/javascript" src="https://cdn-cookieyes.com/client_data/fb9c2b979794d65419c0035a/script.js"></script> <!-- End cookieyes banner -->
+
+    <!-- Google Fonts - Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Bootstrap CDN: -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
     <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" ></script>
-    
+
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.8.1/font/bootstrap-icons.css">
 
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <!-- GSAP for animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
 
     <!-- chartJS -->
     <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/chart.js@latest"></script>
@@ -38,24 +47,31 @@
 
     <!-- My Stylesheet  -->
     <link rel="stylesheet" href="/css/styles.css" />
-    
+
+    <!-- Homepage specific styles (loaded conditionally) -->
+    <% if (typeof isHomepage !== 'undefined' && isHomepage) { %>
+    <link rel="stylesheet" href="/css/homepage.css" />
+    <% } %>
+
   </head>
 
   <body data-bs-theme="light" class="d-flex flex-column vh-100">
     <!-- Include navbar partial -->
     <%- include('../partials/navbar') %>
-    <main class="mt-3 mx-2">
+    <main class="<%= (typeof isHomepage !== 'undefined' && isHomepage) ? '' : 'mt-3 mx-2' %>">
       <%- include('../partials/flash') %>
       <%- body %>
     </main>
 
-    <!-- Footer -->
+    <!-- Footer (hidden on homepage) -->
+    <% if (typeof isHomepage === 'undefined' || !isHomepage) { %>
     <footer class="mt-auto py-3 bg-light">
       <div class="container">
         <span class="text-muted">© 2025 Pokydo. All rights reserved.</span>
         <a href="/privacy-policy" class="text-muted" style="float:right;">Privacy Policy</a>
       </div>
     </footer>
+    <% } %>
     
   
     <script src="/js/dismissFlash.js"></script>
