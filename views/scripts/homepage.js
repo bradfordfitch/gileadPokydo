@@ -39,13 +39,14 @@ document.addEventListener('DOMContentLoaded', function() {
     // Phone initial position is set in CSS to prevent flicker
 
     // Hero content fades and shrinks (it's position:fixed in CSS, so truly static)
+    // Fade faster on mobile so it's gone before phone centers
     gsap.to(heroContent, {
       opacity: 0,
       scale: 0.8,
       scrollTrigger: {
         trigger: heroSection,
         start: 'top top',
-        end: '+=25%', // Fade out faster
+        end: isMobile ? '+=12%' : '+=25%', // Faster fade on mobile
         scrub: 0.3,
       }
     });
@@ -206,10 +207,18 @@ document.addEventListener('DOMContentLoaded', function() {
       const carousel = wrapper.querySelector('.card-carousel');
       const leftBtn = wrapper.querySelector('.carousel-nav-left');
       const rightBtn = wrapper.querySelector('.carousel-nav-right');
+      const cards = carousel ? carousel.querySelectorAll('.feature-card') : [];
 
-      if (!carousel) return;
+      if (!carousel || cards.length === 0) return;
 
-      const cardWidth = 395; // card width + gap
+      // Calculate actual card width + gap from DOM
+      const getCardStep = () => {
+        if (cards.length < 2) return cards[0].offsetWidth + 20;
+        // Get the distance between first two cards after spread
+        const card0Rect = cards[0].getBoundingClientRect();
+        const card1Rect = cards[1].getBoundingClientRect();
+        return card1Rect.left - card0Rect.left;
+      };
 
       // Update arrow visibility based on scroll position
       function updateArrows() {
@@ -229,14 +238,16 @@ document.addEventListener('DOMContentLoaded', function() {
       // Scroll left
       if (leftBtn) {
         leftBtn.addEventListener('click', () => {
-          carousel.scrollBy({ left: -cardWidth, behavior: 'smooth' });
+          const step = getCardStep();
+          carousel.scrollBy({ left: -step, behavior: 'smooth' });
         });
       }
 
       // Scroll right
       if (rightBtn) {
         rightBtn.addEventListener('click', () => {
-          carousel.scrollBy({ left: cardWidth, behavior: 'smooth' });
+          const step = getCardStep();
+          carousel.scrollBy({ left: step, behavior: 'smooth' });
         });
       }
 

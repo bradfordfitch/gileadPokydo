@@ -189,7 +189,7 @@ body.homepage #fancyNav {
   font-size: clamp(1.25rem, 2.5vw, 1.75rem);
   color: var(--dark-slate);
   text-align: center;
-  margin-bottom: 4rem; /* More spacing before cards */
+  margin-bottom: 12rem; /* Much more spacing before cards */
 }
 
 /* Card Row Container */
@@ -219,11 +219,11 @@ body.homepage #fancyNav {
 /* Card Carousel */
 .card-carousel-wrapper {
   position: relative;
-  width: 100%;
+  width: 100%; /* Use parent width, not viewport */
   overflow: visible;
   display: flex;
   flex-direction: column;
-  align-items: flex-start; /* Align carousel to left */
+  align-items: center; /* Center children (nav) */
 }
 
 .card-carousel {
@@ -235,9 +235,10 @@ body.homepage #fancyNav {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  padding: 1rem 3rem 1rem 4rem; /* Extra left padding for card visibility */
+  padding: 1rem 2rem 1rem 3rem; /* Padding from true viewport edges */
   min-height: 500px; /* Ensure height for stacked cards */
-  width: 100%;
+  width: 100vw; /* Full viewport width */
+  margin-left: calc(-50vw + 50%); /* Break out of container */
   box-sizing: border-box;
   position: relative;
 }
@@ -313,7 +314,6 @@ body.homepage #fancyNav {
   display: inline-flex;
   gap: 8px;
   margin-top: 0.75rem; /* Closer to cards */
-  align-self: center; /* Center the nav below cards */
 }
 
 .carousel-nav-btn {
@@ -351,7 +351,7 @@ body.homepage #fancyNav {
   display: flex;
   justify-content: center;
   align-items: center;
-  margin: 0.5rem 0 1.5rem; /* Shifted up - less top margin */
+  margin: 3rem 0 4.5rem; /* More breathing room around "or" */
 }
 
 .or-circle {
@@ -379,7 +379,7 @@ body.homepage #fancyNav {
 /* Typewriter effect styles */
 .meet-poky-section .section-subhead {
   min-height: 2rem; /* Prevent layout shift */
-  margin-bottom: 5rem; /* More spacing before cards */
+  margin-bottom: 5rem; /* Spacing before cards */
 }
 
 .typewriter-text {
@@ -512,12 +512,42 @@ body.homepage #fancyNav {
     font-size: 1.25rem;
   }
 
-  #homepageNav .navbar-collapse {
-    background-color: var(--cream);
+  /* Fix navbar mobile menu background for homepage - both miniNav and fancyNav */
+  body.homepage #fancyNav,
+  body.homepage #fancyNav.navbar,
+  body.homepage #miniNav,
+  body.homepage #miniNav.navbar {
+    background-color: var(--cream) !important;
+    background: var(--cream) !important;
+  }
+
+  body.homepage #fancyNav .navbar-collapse,
+  body.homepage #fancyNav #navbarNavDropdown,
+  body.homepage #miniNav .navbar-collapse,
+  body.homepage #miniNav #navbarText {
+    background-color: var(--cream) !important;
+    background: var(--cream) !important;
     padding: 1rem;
     margin-top: 0.5rem;
     border-radius: 15px;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  }
+
+  body.homepage #fancyNav #pillNav2,
+  body.homepage #miniNav .navbar-nav {
+    flex-direction: column;
+    width: 100%;
+    background-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none;
+    gap: 0.25rem;
+  }
+
+  body.homepage #fancyNav #pillNav2 .nav-link,
+  body.homepage #miniNav .nav-link {
+    text-align: center;
+    padding: 0.75rem 1rem;
+    color: var(--dark-text) !important;
   }
 
   .homepage-nav-pills {
@@ -540,14 +570,38 @@ body.homepage #fancyNav {
     margin-top: 1rem;
   }
 
+  /* Hero section - keep minimum height on mobile */
   .hero-section {
     padding-top: 80px;
-    min-height: auto;
+    min-height: 100vh;
     padding-bottom: 3rem;
   }
 
+  /* Hero content positioning on mobile - closer to phone */
+  .hero-content {
+    position: fixed;
+    top: 10vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 92%;
+    padding: 1rem;
+  }
+
+  /* Smaller hero headline on mobile - fit "drowning in" on one line */
+  .hero-headline {
+    font-size: clamp(1.8rem, 7vw, 2.5rem);
+    text-align: center;
+  }
+
+  /* Reduce spacing below subhead/button on mobile */
+  .hero-subhead {
+    margin-bottom: 1rem;
+  }
+
+  /* Show more of the phone on mobile */
   .phone-mockup-container {
-    max-width: 250px;
+    max-width: 300px;
+    transform: translateY(35vh); /* Bring phone up more to fill space */
   }
 
   .phone-mockup {
@@ -563,9 +617,27 @@ body.homepage #fancyNav {
     min-height: auto;
   }
 
-  .drive-section,
+  /* More top padding on mobile to push content well below hero */
+  .drive-section {
+    padding: 20rem 1rem 4rem;
+    margin-top: 0;
+  }
+
   .meet-poky-section {
     padding: 4rem 1rem;
+  }
+
+  /* Smaller footer text on mobile */
+  body.homepage footer {
+    font-size: 0.65rem;
+  }
+
+  body.homepage footer .container {
+    padding: 0 0.5rem;
+  }
+
+  body.homepage footer span[style*="margin: 0 1rem"] {
+    margin: 0 0.5rem !important;
   }
 
   .feature-card {
@@ -592,7 +664,7 @@ body.homepage #fancyNav {
 
   .card-carousel {
     min-height: 360px;
-    padding-left: 1.5rem; /* Less padding on mobile */
+    padding: 1rem 1rem 1rem 1.5rem; /* Less padding on mobile */
   }
 
   .inline-logo {
