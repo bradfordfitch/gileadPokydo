@@ -535,21 +535,26 @@ body.homepage #fancyNav {
   body.homepage #fancyNav,
   body.homepage #fancyNav.navbar,
   body.homepage #miniNav,
-  body.homepage #miniNav.navbar {
+  body.homepage #miniNav.navbar,
+  body.homepage .navbar {
     background-color: var(--cream) !important;
     background: var(--cream) !important;
+    z-index: 1050 !important;
   }
 
   body.homepage #fancyNav .navbar-collapse,
   body.homepage #fancyNav #navbarNavDropdown,
   body.homepage #miniNav .navbar-collapse,
-  body.homepage #miniNav #navbarText {
+  body.homepage #miniNav #navbarText,
+  body.homepage .navbar-collapse {
     background-color: var(--cream) !important;
     background: var(--cream) !important;
     padding: 1rem;
     margin-top: 0.5rem;
     border-radius: 15px;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    position: relative;
+    z-index: 1000;
   }
 
   body.homepage #fancyNav #pillNav2,

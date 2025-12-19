@@ -582,6 +582,7 @@
   justify-content: space-between;
   padding-left: 15px; /* Match the hr padding */
   padding-right: 15px; /* Match the hr padding */
+  font-family: 'Poppins', sans-serif;
 }
 
 .navbar-brand {
