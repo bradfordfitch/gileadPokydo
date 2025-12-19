@@ -139,7 +139,7 @@ body.homepage #fancyNav {
   width: 100%;
   aspect-ratio: 9 / 16; /* Shorter phone ratio */
   background-color: #1a1a1a;
-  border-radius: 40px;
+  border-radius: 28px;
   overflow: hidden;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
   position: relative;
@@ -149,14 +149,16 @@ body.homepage #fancyNav {
   width: calc(100% - 12px);
   height: calc(100% - 12px);
   margin: 6px;
-  border-radius: 34px;
+  border-radius: 22px;
   background-color: var(--pokydo-blue);
-  /* Placeholder for future video */
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  position: relative;
 }
 
+/* Fallback logo - hidden when video loads */
 .phone-screen::after {
   content: '';
   width: 80px;
@@ -166,6 +168,20 @@ body.homepage #fancyNav {
   background-repeat: no-repeat;
   background-position: center;
   opacity: 0.8;
+  position: absolute;
+  z-index: 1;
+}
+
+/* Fallback logo stays visible until video covers it */
+.phone-screen video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 22px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
 }
 
 /* =====================
@@ -280,9 +296,10 @@ body.homepage #fancyNav {
 }
 
 .feature-card p {
-  font-size: 1.125rem;
-  margin: 0.5rem 0 0;
+  font-size: 1.4rem;
+  margin: 1.25rem 0 0;
   opacity: 0.9;
+  line-height: 1.4;
 }
 
 .feature-card .card-footer-text {
@@ -305,6 +322,7 @@ body.homepage #fancyNav {
 .card-purple { background-color: var(--purple); }
 .card-amber { background-color: var(--amber); color: var(--dark-text); }
 .card-green { background-color: var(--green); }
+.card-mint { background-color: #C5EBC3; color: var(--dark-text); }
 
 /* Carousel Navigation - Yellow pill with circular buttons */
 .carousel-nav {
@@ -605,11 +623,11 @@ body.homepage #fancyNav {
   }
 
   .phone-mockup {
-    border-radius: 30px;
+    border-radius: 24px;
   }
 
   .phone-screen {
-    border-radius: 24px;
+    border-radius: 18px;
   }
 
   .homepage-section {

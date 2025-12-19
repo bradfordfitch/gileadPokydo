@@ -260,6 +260,10 @@ app.use(helmet({
          "https://res.cloudinary.com",
          "cdn-cookieyes.com"
       ], // Allow images from the same origin and data URLs
+      mediaSrc: [
+        "'self'",
+        "https://res.cloudinary.com"
+      ], // Allow videos from Cloudinary
       objectSrc: ["'none'"],
       scriptSrc: [
         "'self'", // Allow scripts from the same origin
