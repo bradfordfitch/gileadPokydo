@@ -52,6 +52,12 @@ body.homepage #fancyNav {
   z-index: 1000;
 }
 
+/* Flash messages should appear above hero content */
+body.homepage .alert {
+  position: relative;
+  z-index: 1100;
+}
+
 /* =====================
    Sections Base
    ===================== */

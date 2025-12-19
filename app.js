@@ -264,6 +264,12 @@ app.use(helmet({
         "'self'",
         "https://res.cloudinary.com"
       ], // Allow videos from Cloudinary
+      frameSrc: [
+        "'self'",
+        "https://outlook.office365.com",
+        "https://outlook.office.com",
+        "https://book.ms"
+      ], // Allow Microsoft Bookings iframes
       objectSrc: ["'none'"],
       scriptSrc: [
         "'self'", // Allow scripts from the same origin
