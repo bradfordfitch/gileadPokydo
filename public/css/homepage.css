@@ -252,7 +252,7 @@ body.homepage #fancyNav {
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   padding: 1rem 2rem 1rem 3rem; /* Padding from true viewport edges */
-  min-height: 500px; /* Ensure height for stacked cards */
+  min-height: 350px; /* Ensure height for stacked cards */
   width: 100vw; /* Full viewport width */
   margin-left: calc(-50vw + 50%); /* Break out of container */
   box-sizing: border-box;
@@ -267,7 +267,7 @@ body.homepage #fancyNav {
 .feature-card {
   flex: 0 0 auto;
   width: 375px;
-  min-height: 475px;
+  min-height: 317px;
   padding: 2rem;
   border-radius: 32px;
   color: #fff;
@@ -369,7 +369,7 @@ body.homepage #fancyNav {
   display: flex;
   justify-content: center;
   align-items: center;
-  margin: 3rem 0 4.5rem; /* More breathing room around "or" */
+  margin: 3rem 0 7rem; /* More breathing room around "or", extra space before AI Drives */
 }
 
 .or-circle {
@@ -390,7 +390,7 @@ body.homepage #fancyNav {
    ===================== */
 .meet-poky-section {
   background-color: transparent; /* Body background shows through */
-  padding: 6rem 2rem;
+  padding: 12rem 2rem 6rem; /* More top padding */
   overflow: visible;
 }
 
@@ -436,7 +436,7 @@ body.homepage #fancyNav {
 /* Poky Feature Cards */
 .poky-feature-card {
   width: 400px;
-  min-height: 500px;
+  min-height: 333px;
 }
 
 /* =====================
@@ -507,12 +507,12 @@ body.homepage #fancyNav {
 @media (max-width: 991px) {
   .feature-card {
     width: 300px;
-    min-height: 380px;
+    min-height: 253px;
   }
 
   .poky-feature-card {
     width: 320px;
-    min-height: 400px;
+    min-height: 267px;
   }
 
   .feature-card h4 {
@@ -520,7 +520,7 @@ body.homepage #fancyNav {
   }
 
   .card-carousel {
-    min-height: 400px;
+    min-height: 280px;
   }
 }
 
@@ -642,7 +642,7 @@ body.homepage #fancyNav {
   }
 
   .meet-poky-section {
-    padding: 4rem 1rem;
+    padding: 16rem 1rem 4rem; /* Much more top padding on mobile */
   }
 
   /* Smaller footer text on mobile */
@@ -660,7 +660,7 @@ body.homepage #fancyNav {
 
   .feature-card {
     width: 260px;
-    min-height: 330px;
+    min-height: 220px;
     padding: 1.5rem;
     border-radius: 24px;
   }
@@ -669,9 +669,14 @@ body.homepage #fancyNav {
     font-size: 1.25rem;
   }
 
+  .feature-card p {
+    font-size: 1rem;
+    margin-top: 0.75rem;
+  }
+
   .poky-feature-card {
     width: 280px;
-    min-height: 350px;
+    min-height: 233px;
   }
 
   .or-circle {
@@ -681,7 +686,7 @@ body.homepage #fancyNav {
   }
 
   .card-carousel {
-    min-height: 360px;
+    min-height: 250px;
     padding: 1rem 1rem 1rem 1.5rem; /* Less padding on mobile */
   }
 
