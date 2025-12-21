@@ -67,16 +67,33 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Phone moves up as user scrolls
-    // Use faster scrub on touch devices to prevent momentum scroll interference
-    gsap.to(phoneMockup, {
-      y: '-20vh',
-      scrollTrigger: {
-        trigger: heroSection,
-        start: 'top top',
-        end: isMobile ? '+=60%' : '+=100%', // Shorter animation on mobile
-        scrub: isTouchDevice ? true : 0.5, // Instant on touch, smooth on desktop
-      }
-    });
+    // On touch devices: use onEnter/onLeave for momentum-friendly animation
+    // On desktop: use scrub for smooth parallax
+    if (isTouchDevice) {
+      // Touch device: simple trigger-based animation (no scrub)
+      gsap.to(phoneMockup, {
+        y: '-20vh',
+        duration: 0.6,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: heroSection,
+          start: 'top top',
+          end: 'bottom top',
+          toggleActions: 'play none none reverse',
+        }
+      });
+    } else {
+      // Desktop: smooth scrubbed animation
+      gsap.to(phoneMockup, {
+        y: '-20vh',
+        scrollTrigger: {
+          trigger: heroSection,
+          start: 'top top',
+          end: '+=100%',
+          scrub: 0.5,
+        }
+      });
+    }
   }
 
   /**
