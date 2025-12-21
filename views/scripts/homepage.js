@@ -15,9 +15,6 @@ document.addEventListener('DOMContentLoaded', function() {
   // Check if we're on mobile
   const isMobile = window.matchMedia('(max-width: 767px)').matches;
 
-  // Detect touch device capability
-  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-
   // Initialize all animations
   initHeroAnimations();
   initBackgroundTransitions();
@@ -66,24 +63,9 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
 
-    // Phone moves up as user scrolls
-    // On touch devices: use onEnter/onLeave for momentum-friendly animation
-    // On desktop: use scrub for smooth parallax
-    if (isTouchDevice) {
-      // Touch device: simple trigger-based animation (no scrub)
-      gsap.to(phoneMockup, {
-        y: '-20vh',
-        duration: 0.6,
-        ease: 'power2.out',
-        scrollTrigger: {
-          trigger: heroSection,
-          start: 'top top',
-          end: 'bottom top',
-          toggleActions: 'play none none reverse',
-        }
-      });
-    } else {
-      // Desktop: smooth scrubbed animation
+    // Phone moves up as user scrolls (desktop only)
+    // On mobile, keep phone static to avoid sticky scrolling issues
+    if (!isMobile) {
       gsap.to(phoneMockup, {
         y: '-20vh',
         scrollTrigger: {
