@@ -38,30 +38,44 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Phone initial position is set in CSS to prevent flicker
 
-    // Hero content fades and shrinks (it's position:fixed in CSS, so truly static)
-    // Fade faster on mobile so it's gone before phone centers
-    gsap.to(heroContent, {
-      opacity: 0,
-      scale: 0.8,
-      scrollTrigger: {
-        trigger: heroSection,
-        start: 'top top',
-        end: isMobile ? '+=12%' : '+=25%', // Faster fade on mobile
-        scrub: 0.3,
-      }
-    });
+    // Hero content animations (desktop only to avoid sticky scrolling on mobile)
+    if (!isMobile) {
+      // Hero content fades and shrinks (it's position:fixed in CSS, so truly static)
+      gsap.to(heroContent, {
+        opacity: 0,
+        scale: 0.8,
+        scrollTrigger: {
+          trigger: heroSection,
+          start: 'top top',
+          end: '+=25%',
+          scrub: 0.3,
+        }
+      });
 
-    // Hide hero content completely after scrolling past hero section
-    ScrollTrigger.create({
-      trigger: heroSection,
-      start: 'bottom top',
-      onEnter: () => {
-        heroContent.style.visibility = 'hidden';
-      },
-      onLeaveBack: () => {
-        heroContent.style.visibility = 'visible';
-      }
-    });
+      // Hide hero content completely after scrolling past hero section
+      ScrollTrigger.create({
+        trigger: heroSection,
+        start: 'bottom top',
+        onEnter: () => {
+          heroContent.style.visibility = 'hidden';
+        },
+        onLeaveBack: () => {
+          heroContent.style.visibility = 'visible';
+        }
+      });
+    } else {
+      // On mobile: hide hero content immediately when scrolling starts
+      ScrollTrigger.create({
+        trigger: heroSection,
+        start: 'top top-=50',
+        onEnter: () => {
+          heroContent.style.display = 'none';
+        },
+        onLeaveBack: () => {
+          heroContent.style.display = 'block';
+        }
+      });
+    }
 
     // Phone moves up as user scrolls (desktop only)
     // On mobile, keep phone static to avoid sticky scrolling issues
