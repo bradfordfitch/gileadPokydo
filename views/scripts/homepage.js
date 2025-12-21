@@ -64,15 +64,17 @@ document.addEventListener('DOMContentLoaded', function() {
         }
       });
     } else {
-      // On mobile: hide hero content immediately when scrolling starts
+      // On mobile: fade out hero content smoothly when scrolling starts
       ScrollTrigger.create({
         trigger: heroSection,
         start: 'top top-=50',
         onEnter: () => {
-          heroContent.style.display = 'none';
+          heroContent.style.opacity = '0';
+          heroContent.style.visibility = 'hidden';
         },
         onLeaveBack: () => {
-          heroContent.style.display = 'block';
+          heroContent.style.opacity = '1';
+          heroContent.style.visibility = 'visible';
         }
       });
     }

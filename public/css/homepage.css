@@ -627,6 +627,7 @@ body.homepage .alert {
     transform: translateX(-50%);
     width: 92%;
     padding: 1rem;
+    transition: opacity 0.4s ease, visibility 0.4s ease; /* Smooth fade transition */
   }
 
   /* Smaller hero headline on mobile - fit "drowning in" on one line */
