@@ -1,7 +1,19 @@
 <% layout('/layouts/homePage') %>
 
+<style>
+body {
+    background-color: rgb(255, 253, 245) !important;
+    margin: 0 !important;
+}
+main {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+</style>
+
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
+<div class="container" style="padding-top: 80px;">
 <div class="col-xl-4 offset-xl-4 col-md-6 offset-md-3 col-10 offset-1">
   <h1 class="mb-3">Login</h1>
   <form id="loginForm" class="needs-validation" novalidate>
@@ -114,3 +126,4 @@
 <!-- Modal -->
 <script src="/scripts/login.js"></script>
 <script src="/js/validateForms.js"></script>
+</div>

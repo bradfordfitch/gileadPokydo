@@ -1,11 +1,23 @@
 <% layout('layouts/homePage') %>
 
-<div class="row">
-    <div class="col-8 offset-2">
-        <div class="alert alert-warning" role="alert">
-            <h3>Something went wrong.</h3>
-            <h4 class="alert-heading"><%= err.message %></h4>
+<style>
+body {
+    background-color: rgb(255, 253, 245) !important;
+    margin: 0 !important;
+}
+main {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+</style>
+
+<div class="container" style="padding-top: 80px;">
+    <div class="row">
+        <div class="col-8 offset-2">
+            <div class="alert alert-warning" role="alert">
+                <h3>Something went wrong.</h3>
+                <h4 class="alert-heading"><%= err.message %></h4>
+            </div>
         </div>
     </div>
 </div>
-

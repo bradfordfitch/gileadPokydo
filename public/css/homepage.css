@@ -44,18 +44,23 @@ body.homepage.vh-100 {
    Homepage Navbar Override
    ===================== */
 body.homepage #fancyNav {
-  background-color: transparent !important;
+  background-color: transparent !important; /* Transparent on homepage for hero effect */
   position: fixed !important;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 1000;
+  z-index: 2000; /* Above hero content and phone */
+}
+
+/* Ensure miniNav also has high z-index */
+body.homepage #miniNav {
+  z-index: 2000; /* Above hero content and phone */
 }
 
 /* Flash messages should appear above hero content */
 body.homepage .alert {
   position: relative;
-  z-index: 1100;
+  z-index: 2100;
 }
 
 /* =====================
@@ -537,15 +542,13 @@ body.homepage .alert {
     font-size: 1.25rem;
   }
 
-  /* Fix navbar mobile menu background for homepage - both miniNav and fancyNav */
+  /* Mobile navbar menu styling for homepage */
   body.homepage #fancyNav,
   body.homepage #fancyNav.navbar,
   body.homepage #miniNav,
   body.homepage #miniNav.navbar,
   body.homepage .navbar {
-    background-color: var(--cream) !important;
-    background: var(--cream) !important;
-    z-index: 1050 !important;
+    z-index: 2000 !important; /* Above hero content and phone */
   }
 
   body.homepage #fancyNav .navbar-collapse,
@@ -553,14 +556,12 @@ body.homepage .alert {
   body.homepage #miniNav .navbar-collapse,
   body.homepage #miniNav #navbarText,
   body.homepage .navbar-collapse {
-    background-color: var(--cream) !important;
-    background: var(--cream) !important;
     padding: 1rem;
     margin-top: 0.5rem;
     border-radius: 15px;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
     position: relative;
-    z-index: 1000;
+    z-index: 2001; /* Above navbar itself */
   }
 
   body.homepage #fancyNav #pillNav2,
@@ -578,6 +579,9 @@ body.homepage .alert {
     text-align: center;
     padding: 0.75rem 1rem;
     color: var(--dark-text) !important;
+    position: relative;
+    z-index: 2002; /* Ensure links are clickable above everything */
+    pointer-events: auto; /* Ensure clicks work */
   }
 
   .homepage-nav-pills {

@@ -15,6 +15,9 @@ document.addEventListener('DOMContentLoaded', function() {
   // Check if we're on mobile
   const isMobile = window.matchMedia('(max-width: 767px)').matches;
 
+  // Detect touch device capability
+  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
   // Initialize all animations
   initHeroAnimations();
   initBackgroundTransitions();
@@ -64,13 +67,14 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Phone moves up as user scrolls
+    // Use faster scrub on touch devices to prevent momentum scroll interference
     gsap.to(phoneMockup, {
       y: '-20vh',
       scrollTrigger: {
         trigger: heroSection,
         start: 'top top',
-        end: '+=100%',
-        scrub: 0.5,
+        end: isMobile ? '+=60%' : '+=100%', // Shorter animation on mobile
+        scrub: isTouchDevice ? true : 0.5, // Instant on touch, smooth on desktop
       }
     });
   }
