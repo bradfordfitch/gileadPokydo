@@ -537,6 +537,13 @@ body.homepage .alert {
 }
 
 @media (max-width: 767px) {
+  /* Optimize body for smooth mobile scrolling */
+  body.homepage {
+    -webkit-overflow-scrolling: auto; /* Disable momentum scrolling quirks */
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
   .pill-badge {
     padding: 1rem 2.5rem;
     font-size: 1.25rem;
@@ -604,16 +611,17 @@ body.homepage .alert {
     margin-top: 1rem;
   }
 
-  /* Hero section - keep minimum height on mobile */
+  /* Hero section - optimize for mobile scrolling */
   .hero-section {
     padding-top: 80px;
     min-height: 100vh;
     padding-bottom: 3rem;
+    touch-action: pan-y; /* Allow only vertical scrolling */
   }
 
-  /* Hero content positioning on mobile - closer to phone */
+  /* Hero content positioning on mobile - use absolute instead of fixed to avoid scroll jank */
   .hero-content {
-    position: fixed;
+    position: absolute;
     top: 10vh;
     left: 50%;
     transform: translateX(-50%);
@@ -632,10 +640,11 @@ body.homepage .alert {
     margin-bottom: 1rem;
   }
 
-  /* Show more of the phone on mobile */
+  /* Show more of the phone on mobile - make it non-interactive to avoid scroll interference */
   .phone-mockup-container {
     max-width: 300px;
     transform: translateY(35vh); /* Bring phone up more to fill space */
+    pointer-events: none; /* Static on mobile, no interaction needed */
   }
 
   .phone-mockup {
