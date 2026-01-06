@@ -1,15 +1,33 @@
 // SSO Settings JavaScript
-// Handles provider selection, form validation, and save functionality
+// Handles provider selection, form validation, change tracking, and save functionality
 
 document.addEventListener('DOMContentLoaded', function() {
     // Get data from hidden element
     const ssoDataEl = document.getElementById('ssoData');
     if (!ssoDataEl) return; // Not on settings page or not an owner
 
+    // Current saved values from server
     const currentProvider = ssoDataEl.dataset.currentProvider;
     const hasAuth0Secret = ssoDataEl.dataset.hasAuth0Secret === 'true';
     const hasAzureSecret = ssoDataEl.dataset.hasAzureSecret === 'true';
     const hasGoogleSecret = ssoDataEl.dataset.hasGoogleSecret === 'true';
+
+    // Initial values for change detection
+    const initialValues = {
+        provider: currentProvider,
+        // Password policy
+        passwordPolicyEnabled: ssoDataEl.dataset.passwordPolicyEnabled === 'true',
+        passwordPolicyExpiration: ssoDataEl.dataset.passwordPolicyExpiration,
+        // Auth0
+        auth0Domain: ssoDataEl.dataset.auth0Domain || '',
+        auth0ClientId: ssoDataEl.dataset.auth0ClientId || '',
+        // Azure
+        azureTenantId: ssoDataEl.dataset.azureTenantId || '',
+        azureClientId: ssoDataEl.dataset.azureClientId || '',
+        // Google
+        googleClientId: ssoDataEl.dataset.googleClientId || '',
+        googleHdDomain: ssoDataEl.dataset.googleHdDomain || ''
+    };
 
     // DOM Elements
     const providerRadios = document.querySelectorAll('input[name="ssoProvider"]');
@@ -21,6 +39,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const testSSOConnectionBtn = document.getElementById('testSSOConnection');
     const saveSSOConfigBtn = document.getElementById('saveSSOConfig');
     const ssoTestResult = document.getElementById('ssoTestResult');
+
+    // Password policy elements
+    const passwordExpirationEnabled = document.getElementById('passwordExpirationEnabled');
+    const policyEnabledHidden = document.getElementById('policyEnabledHidden');
+    const expirationRadios = document.querySelectorAll('input[name="passwordPolicy[expirationDays]"]');
 
     // Modal Elements
     const ssoConfirmModal = document.getElementById('ssoConfirmModal');
@@ -40,31 +63,83 @@ document.addEventListener('DOMContentLoaded', function() {
         // Show the relevant section
         if (provider === 'password' && passwordConfigSection) {
             passwordConfigSection.style.display = 'block';
-            if (ssoActionButtons) ssoActionButtons.style.display = 'none';
+            // Hide test button for password
+            if (testSSOConnectionBtn) {
+                testSSOConnectionBtn.style.display = 'none';
+            }
         } else if (provider === 'auth0' && auth0ConfigSection) {
             auth0ConfigSection.style.display = 'block';
-            if (ssoActionButtons) ssoActionButtons.style.display = 'block';
+            if (testSSOConnectionBtn) testSSOConnectionBtn.style.display = 'inline-block';
         } else if (provider === 'azure' && azureConfigSection) {
             azureConfigSection.style.display = 'block';
-            if (ssoActionButtons) ssoActionButtons.style.display = 'block';
+            if (testSSOConnectionBtn) testSSOConnectionBtn.style.display = 'inline-block';
         } else if (provider === 'google' && googleConfigSection) {
             googleConfigSection.style.display = 'block';
-            if (ssoActionButtons) ssoActionButtons.style.display = 'block';
+            if (testSSOConnectionBtn) testSSOConnectionBtn.style.display = 'inline-block';
         }
 
-        // Validate form and update button states
-        validateSSOForm();
+        // Update button states based on changes and validation
+        updateButtonStates();
     }
 
-    // Validate SSO form fields
-    function validateSSOForm() {
+    // Check if there are any changes from initial values
+    function hasChanges() {
         const selectedProvider = document.querySelector('input[name="ssoProvider"]:checked')?.value;
 
-        if (selectedProvider === 'password') {
-            return true; // Password doesn't need SSO validation
+        // Provider changed
+        if (selectedProvider !== initialValues.provider) {
+            return true;
         }
 
-        let isValid = false;
+        // Check changes based on current provider
+        if (selectedProvider === 'password') {
+            // Check password policy changes
+            const currentEnabled = passwordExpirationEnabled?.checked;
+            const currentExpiration = document.querySelector('input[name="passwordPolicy[expirationDays]"]:checked')?.value;
+
+            if (currentEnabled !== initialValues.passwordPolicyEnabled) {
+                return true;
+            }
+            if (currentExpiration !== initialValues.passwordPolicyExpiration) {
+                return true;
+            }
+        } else if (selectedProvider === 'auth0') {
+            const domain = document.getElementById('auth0Domain')?.value?.trim() || '';
+            const clientId = document.getElementById('auth0ClientId')?.value?.trim() || '';
+            const clientSecret = document.getElementById('auth0ClientSecret')?.value?.trim() || '';
+
+            if (domain !== initialValues.auth0Domain) return true;
+            if (clientId !== initialValues.auth0ClientId) return true;
+            if (clientSecret) return true; // Any new secret is a change
+        } else if (selectedProvider === 'azure') {
+            const tenantId = document.getElementById('azureTenantId')?.value?.trim() || '';
+            const clientId = document.getElementById('azureClientId')?.value?.trim() || '';
+            const clientSecret = document.getElementById('azureClientSecret')?.value?.trim() || '';
+
+            if (tenantId !== initialValues.azureTenantId) return true;
+            if (clientId !== initialValues.azureClientId) return true;
+            if (clientSecret) return true; // Any new secret is a change
+        } else if (selectedProvider === 'google') {
+            const clientId = document.getElementById('googleClientId')?.value?.trim() || '';
+            const clientSecret = document.getElementById('googleClientSecret')?.value?.trim() || '';
+            const hdDomain = document.getElementById('googleHdDomain')?.value?.trim() || '';
+
+            if (clientId !== initialValues.googleClientId) return true;
+            if (hdDomain !== initialValues.googleHdDomain) return true;
+            if (clientSecret) return true; // Any new secret is a change
+        }
+
+        return false;
+    }
+
+    // Validate SSO form fields (check if required fields are filled)
+    function isFormValid() {
+        const selectedProvider = document.querySelector('input[name="ssoProvider"]:checked')?.value;
+
+        // Password is always valid (no required fields beyond what's already filled)
+        if (selectedProvider === 'password') {
+            return true;
+        }
 
         if (selectedProvider === 'auth0') {
             const domain = document.getElementById('auth0Domain')?.value?.trim();
@@ -72,29 +147,38 @@ document.addEventListener('DOMContentLoaded', function() {
             const clientSecret = document.getElementById('auth0ClientSecret')?.value?.trim();
             // Secret is valid if there's a new value OR there's an existing saved secret
             const hasValidSecret = clientSecret || (currentProvider === 'auth0' && hasAuth0Secret);
-            isValid = domain && clientId && hasValidSecret;
+            return domain && clientId && hasValidSecret;
         } else if (selectedProvider === 'azure') {
             const tenantId = document.getElementById('azureTenantId')?.value?.trim();
             const clientId = document.getElementById('azureClientId')?.value?.trim();
             const clientSecret = document.getElementById('azureClientSecret')?.value?.trim();
             const hasValidSecret = clientSecret || (currentProvider === 'azure' && hasAzureSecret);
-            isValid = tenantId && clientId && hasValidSecret;
+            return tenantId && clientId && hasValidSecret;
         } else if (selectedProvider === 'google') {
             const clientId = document.getElementById('googleClientId')?.value?.trim();
             const clientSecret = document.getElementById('googleClientSecret')?.value?.trim();
             const hasValidSecret = clientSecret || (currentProvider === 'google' && hasGoogleSecret);
-            isValid = clientId && hasValidSecret;
+            return clientId && hasValidSecret;
         }
 
-        // Update button states
+        return false;
+    }
+
+    // Update button states based on changes and validation
+    function updateButtonStates() {
+        const selectedProvider = document.querySelector('input[name="ssoProvider"]:checked')?.value;
+        const changed = hasChanges();
+        const valid = isFormValid();
+
+        // Test button: enabled only for SSO providers when form is valid
         if (testSSOConnectionBtn) {
-            testSSOConnectionBtn.disabled = !isValid;
-        }
-        if (saveSSOConfigBtn) {
-            saveSSOConfigBtn.disabled = !isValid;
+            testSSOConnectionBtn.disabled = selectedProvider === 'password' || !valid;
         }
 
-        return isValid;
+        // Save button: enabled only when there are changes AND form is valid
+        if (saveSSOConfigBtn) {
+            saveSSOConfigBtn.disabled = !changed || !valid;
+        }
     }
 
     // Get current config values
@@ -102,7 +186,11 @@ document.addEventListener('DOMContentLoaded', function() {
         const provider = document.querySelector('input[name="ssoProvider"]:checked')?.value;
         const config = {};
 
-        if (provider === 'auth0') {
+        if (provider === 'password') {
+            // Include password policy settings
+            config.passwordPolicyEnabled = passwordExpirationEnabled?.checked ? 'true' : 'false';
+            config.passwordPolicyExpiration = document.querySelector('input[name="passwordPolicy[expirationDays]"]:checked')?.value || '90';
+        } else if (provider === 'auth0') {
             config.auth0Domain = document.getElementById('auth0Domain')?.value?.trim();
             config.auth0ClientId = document.getElementById('auth0ClientId')?.value?.trim();
             const secret = document.getElementById('auth0ClientSecret')?.value?.trim();
@@ -194,7 +282,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // Add config fields
             for (const [key, value] of Object.entries(pendingConfig.config)) {
-                if (value) {
+                if (value !== undefined && value !== null) {
                     const input = document.createElement('input');
                     input.type = 'hidden';
                     input.name = `config[${key}]`;
@@ -211,41 +299,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Track pending provider change (for cancellation)
-    let pendingProviderSwitch = null;
-
     // Event Listeners
 
-    // Provider selection change
+    // Provider selection change - just update UI, no modal
     providerRadios.forEach(radio => {
         radio.addEventListener('change', function() {
-            const newProvider = this.value;
-
-            // Check if switching FROM an SSO provider TO password (or any other provider)
-            const isSwitchingFromSSO = (currentProvider === 'auth0' || currentProvider === 'azure' || currentProvider === 'google');
-            const isDifferentProvider = newProvider !== currentProvider;
-
-            // Always show confirmation when switching away from current SSO provider
-            if (isSwitchingFromSSO && isDifferentProvider) {
-                // Store the pending switch
-                pendingProviderSwitch = newProvider;
-                pendingConfig = { provider: newProvider, config: {} };
-
-                // Reset modal state
-                if (ssoConfirmInput) {
-                    ssoConfirmInput.value = '';
-                }
-                if (confirmSSOChangeBtn) {
-                    confirmSSOChangeBtn.disabled = true;
-                }
-
-                // Show confirmation modal
-                const modal = new bootstrap.Modal(ssoConfirmModal);
-                modal.show();
-                return;
-            }
-
-            updateConfigSections(newProvider);
+            updateConfigSections(this.value);
             // Clear test result
             if (ssoTestResult) {
                 ssoTestResult.innerHTML = '';
@@ -256,21 +315,37 @@ document.addEventListener('DOMContentLoaded', function() {
     // SSO field input changes
     const ssoFields = document.querySelectorAll('.sso-field');
     ssoFields.forEach(field => {
-        field.addEventListener('input', validateSSOForm);
+        field.addEventListener('input', updateButtonStates);
     });
 
     // Google hosted domain field (optional, so also needs listener)
     const googleHdDomain = document.getElementById('googleHdDomain');
     if (googleHdDomain) {
-        googleHdDomain.addEventListener('input', validateSSOForm);
+        googleHdDomain.addEventListener('input', updateButtonStates);
     }
+
+    // Password policy toggle
+    if (passwordExpirationEnabled) {
+        passwordExpirationEnabled.addEventListener('change', function() {
+            // Update hidden input for form submission
+            if (policyEnabledHidden) {
+                policyEnabledHidden.value = this.checked ? 'true' : 'false';
+            }
+            updateButtonStates();
+        });
+    }
+
+    // Password policy expiration radio buttons
+    expirationRadios.forEach(radio => {
+        radio.addEventListener('change', updateButtonStates);
+    });
 
     // Test connection button
     if (testSSOConnectionBtn) {
         testSSOConnectionBtn.addEventListener('click', testSSOConnection);
     }
 
-    // Save button
+    // Save button - always shows confirmation modal
     if (saveSSOConfigBtn) {
         saveSSOConfigBtn.addEventListener('click', showConfirmationModal);
     }
@@ -287,19 +362,10 @@ document.addEventListener('DOMContentLoaded', function() {
     // Confirm button in modal
     if (confirmSSOChangeBtn) {
         confirmSSOChangeBtn.addEventListener('click', function() {
-            // Clear the pending switch flag so modal close handler doesn't revert
-            const confirmedSwitch = pendingProviderSwitch;
-            pendingProviderSwitch = null;
-
             // Close modal
             const modalEl = bootstrap.Modal.getInstance(ssoConfirmModal);
             if (modalEl) {
                 modalEl.hide();
-            }
-
-            // If switching to a new SSO provider (not password), update the UI first
-            if (confirmedSwitch && confirmedSwitch !== 'password') {
-                updateConfigSections(confirmedSwitch);
             }
 
             // Save the configuration
@@ -307,7 +373,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Reset modal state when hidden (cancel behavior)
+    // Reset modal state when hidden
     if (ssoConfirmModal) {
         ssoConfirmModal.addEventListener('hidden.bs.modal', function() {
             if (ssoConfirmInput) {
@@ -316,20 +382,10 @@ document.addEventListener('DOMContentLoaded', function() {
             if (confirmSSOChangeBtn) {
                 confirmSSOChangeBtn.disabled = true;
             }
-
-            // If there was a pending provider switch that wasn't confirmed, revert the radio selection
-            if (pendingProviderSwitch) {
-                // Revert to the current provider
-                const currentRadio = document.getElementById(`provider${currentProvider.charAt(0).toUpperCase() + currentProvider.slice(1)}`);
-                if (currentRadio) {
-                    currentRadio.checked = true;
-                }
-                pendingProviderSwitch = null;
-                pendingConfig = null;
-            }
+            pendingConfig = null;
         });
     }
 
-    // Initialize
-    validateSSOForm();
+    // Initialize - buttons start disabled (no changes yet)
+    updateButtonStates();
 });

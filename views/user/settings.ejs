@@ -145,7 +145,6 @@ const ssoConfig = (user.account && user.account.sso && user.account.sso.config) 
                                     </div>
                                 </div>
 
-                                <button type="submit" class="btn btn-primary">Save Password Policy</button>
                             </form>
                         </div>
                     </div>
@@ -244,9 +243,9 @@ const ssoConfig = (user.account && user.account.sso && user.account.sso.config) 
                     </div>
                 </div>
 
-                <!-- SSO Action Buttons (shown for SSO providers) -->
-                <div id="ssoActionButtons" class="mt-3" style="<%= ssoProvider === 'password' ? 'display: none;' : '' %>">
-                    <button type="button" class="btn btn-secondary me-2" id="testSSOConnection" disabled>
+                <!-- SSO Action Buttons (shown for all providers) -->
+                <div id="ssoActionButtons" class="mt-3">
+                    <button type="button" class="btn btn-secondary me-2" id="testSSOConnection" disabled style="<%= ssoProvider === 'password' ? 'display: none;' : '' %>">
                         Test Connection
                     </button>
                     <button type="button" class="btn btn-primary" id="saveSSOConfig" disabled>
@@ -398,6 +397,14 @@ const ssoConfig = (user.account && user.account.sso && user.account.sso.config) 
      data-has-auth0-secret="<%= ssoConfig.auth0ClientSecret ? 'true' : 'false' %>"
      data-has-azure-secret="<%= ssoConfig.azureClientSecret ? 'true' : 'false' %>"
      data-has-google-secret="<%= ssoConfig.googleClientSecret ? 'true' : 'false' %>"
+     data-password-policy-enabled="<%= (!user.account.passwordPolicy || user.account.passwordPolicy.enabled !== false) ? 'true' : 'false' %>"
+     data-password-policy-expiration="<%= (user.account.passwordPolicy && user.account.passwordPolicy.expirationDays) ? user.account.passwordPolicy.expirationDays : 90 %>"
+     data-auth0-domain="<%= ssoConfig.auth0Domain || '' %>"
+     data-auth0-client-id="<%= ssoConfig.auth0ClientId || '' %>"
+     data-azure-tenant-id="<%= ssoConfig.azureTenantId || '' %>"
+     data-azure-client-id="<%= ssoConfig.azureClientId || '' %>"
+     data-google-client-id="<%= ssoConfig.googleClientId || '' %>"
+     data-google-hd-domain="<%= ssoConfig.googleHdDomain || '' %>"
      style="display: none;"></div>
 
 <script src="/js/preventDoubleClick.js"></script>

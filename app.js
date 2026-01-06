@@ -3065,6 +3065,53 @@ app.put("/user/settings/sso", isLoggedIn, deviceUtils.checkDevice, isOwner, catc
         return res.redirect('/user/settings');
     }
 
+    // Test SSO connection before saving (for non-password providers)
+    if (provider !== 'password') {
+        try {
+            if (provider === 'auth0') {
+                // Test Auth0 by fetching OpenID configuration
+                const openidUrl = `https://${config.auth0Domain}/.well-known/openid-configuration`;
+                const response = await fetch(openidUrl, { method: 'GET', timeout: 10000 });
+                if (!response.ok) {
+                    req.flash('error', `Auth0 connection failed: Unable to reach Auth0 domain. Please verify your domain is correct.`);
+                    return res.redirect('/user/settings');
+                }
+                const openidConfig = await response.json();
+                if (!openidConfig.authorization_endpoint) {
+                    req.flash('error', `Auth0 connection failed: Invalid OpenID configuration returned.`);
+                    return res.redirect('/user/settings');
+                }
+            } else if (provider === 'azure') {
+                // Test Azure AD by fetching OpenID configuration
+                const openidUrl = `https://login.microsoftonline.com/${config.azureTenantId}/v2.0/.well-known/openid-configuration`;
+                const response = await fetch(openidUrl, { method: 'GET', timeout: 10000 });
+                if (!response.ok) {
+                    req.flash('error', `Azure AD connection failed: Unable to verify Tenant ID. Please check your Tenant ID is correct.`);
+                    return res.redirect('/user/settings');
+                }
+                const openidConfig = await response.json();
+                if (!openidConfig.authorization_endpoint) {
+                    req.flash('error', `Azure AD connection failed: Invalid OpenID configuration returned.`);
+                    return res.redirect('/user/settings');
+                }
+            } else if (provider === 'google') {
+                // Test Google by fetching OpenID configuration
+                const openidUrl = 'https://accounts.google.com/.well-known/openid-configuration';
+                const response = await fetch(openidUrl, { method: 'GET', timeout: 10000 });
+                if (!response.ok) {
+                    req.flash('error', `Google connection failed: Unable to reach Google OAuth servers.`);
+                    return res.redirect('/user/settings');
+                }
+                // For Google, we can't fully validate client credentials without OAuth flow,
+                // but we at least know Google's servers are reachable
+            }
+        } catch (fetchError) {
+            console.error('SSO connection test failed:', fetchError);
+            req.flash('error', `SSO connection test failed: ${fetchError.message}. Please verify your configuration.`);
+            return res.redirect('/user/settings');
+        }
+    }
+
     const account = await Company.findById(user.account._id);
 
     // Initialize SSO object if it doesn't exist
@@ -3128,6 +3175,22 @@ app.put("/user/settings/sso", isLoggedIn, deviceUtils.checkDevice, isOwner, catc
     } else {
         // Password - clear all SSO configs
         account.sso.config = {};
+
+        // Handle password policy updates if provided
+        if (config && (config.passwordPolicyEnabled !== undefined || config.passwordPolicyExpiration !== undefined)) {
+            if (!account.passwordPolicy) {
+                account.passwordPolicy = {};
+            }
+            if (config.passwordPolicyEnabled !== undefined) {
+                account.passwordPolicy.enabled = config.passwordPolicyEnabled === 'true';
+            }
+            if (config.passwordPolicyExpiration !== undefined) {
+                const days = parseInt(config.passwordPolicyExpiration, 10);
+                if ([90, 180, 365].includes(days)) {
+                    account.passwordPolicy.expirationDays = days;
+                }
+            }
+        }
     }
 
     account.sso.lastModified = new Date();
@@ -3136,14 +3199,18 @@ app.put("/user/settings/sso", isLoggedIn, deviceUtils.checkDevice, isOwner, catc
     await account.save();
 
     // Log the change
+    let logDetails = `Authentication method changed from ${previousProvider} to ${provider}`;
+    if (provider === 'password' && config && config.passwordPolicyEnabled !== undefined) {
+        logDetails += ` (password expiration: ${config.passwordPolicyEnabled === 'true' ? 'enabled' : 'disabled'})`;
+    }
     const userLog = new UserLog({
         user: user._id,
         action: 'sso_config_change',
-        details: `Authentication method changed from ${previousProvider} to ${provider}`
+        details: logDetails
     });
     await userLog.save();
 
-    req.flash('success', `Authentication method updated to ${provider === 'password' ? 'Password' : provider.charAt(0).toUpperCase() + provider.slice(1)}.`);
+    req.flash('success', `Authentication settings updated successfully.`);
     res.redirect('/user/settings');
 }));
 
@@ -3162,9 +3229,9 @@ app.post("/user/settings/sso/test", isLoggedIn, deviceUtils.checkDevice, isOwner
         if (!config.auth0Domain || !config.auth0ClientId || !config.auth0ClientSecret) {
             return res.json({ success: false, message: 'Missing required Auth0 configuration fields.' });
         }
-        // Validate domain format (Auth0 domains can be *.auth0.com or custom domains)
-        if (!config.auth0Domain.match(/^[a-zA-Z0-9-]+\.(auth0\.com|[a-zA-Z0-9-]+\.[a-zA-Z]+)$/)) {
-            return res.json({ success: false, message: 'Invalid Auth0 domain format. Expected: yourcompany.auth0.com or custom domain' });
+        // Validate domain format (Auth0 domains can be *.auth0.com, *.us.auth0.com, *.eu.auth0.com, etc. or custom domains)
+        if (!config.auth0Domain.match(/^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.auth0\.com$|^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$/)) {
+            return res.json({ success: false, message: 'Invalid Auth0 domain format. Expected: yourcompany.auth0.com or yourcompany.us.auth0.com' });
         }
     } else if (provider === 'azure') {
         if (!config.azureTenantId || !config.azureClientId || !config.azureClientSecret) {

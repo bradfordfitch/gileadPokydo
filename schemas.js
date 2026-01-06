@@ -242,7 +242,10 @@ module.exports.ssoConfigSchema = Joi.object({
             then: Joi.required(),
             otherwise: Joi.optional().allow('', null)
         }),
-        googleHdDomain: Joi.string().optional().allow('', null).escapeHTML()
+        googleHdDomain: Joi.string().optional().allow('', null).escapeHTML(),
+        // Password policy fields (for password provider)
+        passwordPolicyEnabled: Joi.string().optional().valid('true', 'false'),
+        passwordPolicyExpiration: Joi.string().optional().valid('90', '180', '365')
     }).when('provider', {
         is: 'password',
         then: Joi.optional(),
