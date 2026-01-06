@@ -4,8 +4,8 @@
     <div class="row justify-content-center">
       <div class="card px-4 pt-2 col-xl-6 col-12">
         <h1><a class="me-3" href="/user/settings"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Create New User</h1>
-        <form action="/user/newUser" method="POST" class="my-2 needs-validation" novalidate oninput='confirmPassword.setCustomValidity(confirmPassword.value != password.value ? "Passwords do not match." : "")'>
-          
+        <form action="/user/newUser" method="POST" class="my-2 needs-validation" novalidate <% if (!usesSSO) { %>oninput='confirmPassword.setCustomValidity(confirmPassword.value != password.value ? "Passwords do not match." : "")'<% } %>>
+
           <div class="row">
             <!-- First Name -->
             <div class="col-md-6 col-12 mt-4">
@@ -47,13 +47,16 @@
             <div class="invalid-feedback">Please provide a valid email address.</div>
           </div>
 
-          <div class="row">
-                    
-            
-            
+          <% if (usesSSO) { %>
+          <!-- SSO Notice -->
+          <div class="col-12 mt-4">
+            <div class="alert alert-info mb-0">
+              <i class="bi bi-info-circle me-2"></i>
+              This user will authenticate using your company's SSO provider. No password is required.
+            </div>
           </div>
-
-          <!-- Password -->
+          <% } else { %>
+          <!-- Password (only shown for password auth) -->
           <div class="col-12 mt-4">
             <label for="password" class="form-label">Password</label>
             <input
@@ -78,6 +81,7 @@
               required />
             <div class="invalid-feedback">Passwords do not match.</div>
           </div>
+          <% } %>
 
           <!-- Submit Button -->
           <div class="col-12 mt-4 mb-2">

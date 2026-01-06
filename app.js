@@ -9,11 +9,13 @@ const mongoose = require("mongoose");
 const fs = require('fs');
 
 // Joi Schema
-const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema, attributeSchema } = require('./schemas.js')
+const { projectSchema, scenarioSchema, spaceSchema, departmentSchema, userSchema, attributeSchema, ssoConfigSchema } = require('./schemas.js')
 
 const catchAsync = require('./utils/catchAsync');
 const deviceUtils = require('./utils/deviceUtils.js');
 const prompts = require('./utils/prompts.js');
+const { encrypt, decrypt, isEncryptionConfigured } = require('./utils/encryption.js');
+const ssoStrategies = require('./utils/ssoStrategies.js');
 
 // Controllers
 const scenarios = require("./controllers/scenarios");
@@ -1059,7 +1061,7 @@ app.post('/login', storeReturnTo, catchAsync(async (req, res, next) => {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production', // Only HTTPS in production
         maxAge: oneYear,
-        sameSite: 'strict'
+        sameSite: 'lax' // Use 'lax' to allow cookie on SSO redirects
       });
 
       // Log the login activity - deviceName is now always defined
@@ -1137,7 +1139,7 @@ app.post('/force-login', catchAsync(async (req, res) => {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       maxAge: oneYear,
-      sameSite: 'strict'
+      sameSite: 'lax'
     });
 
     // Log the device switch
@@ -1343,7 +1345,7 @@ app.post('/verify-device-swap', catchAsync(async (req, res) => {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       maxAge: oneYear,
-      sameSite: 'strict'
+      sameSite: 'lax'
     });
     
     console.log('Creating user log...');
@@ -1504,6 +1506,589 @@ app.get('/logout', catchAsync(async(req, res) => {
     res.redirect('/');
   }
 }));
+
+// ==========================================
+// SSO AUTHENTICATION ROUTES
+// ==========================================
+
+// Check authentication method for a given email
+app.post('/auth/check-method', catchAsync(async (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.json({ method: 'password' });
+  }
+
+  // Look up user by email (case-insensitive)
+  const user = await User.findOne({ email: email.toLowerCase() }).populate('account');
+
+  // If user not found, return password (don't reveal whether email exists)
+  if (!user || !user.account) {
+    return res.json({ method: 'password' });
+  }
+
+  // Check if company has SSO enabled
+  const company = user.account;
+  if (company.sso && company.sso.enabled && company.sso.provider !== 'password') {
+    return res.json({
+      method: company.sso.provider,
+      companyId: company._id.toString()
+    });
+  }
+
+  return res.json({ method: 'password' });
+}));
+
+// Get pending SSO login info (for device limit modal)
+app.get('/auth/pending-login', (req, res) => {
+  const pendingLogin = req.session.pendingLogin;
+
+  if (!pendingLogin || !pendingLogin.ssoLogin) {
+    return res.json({ success: false, message: 'No pending SSO login' });
+  }
+
+  // Return the pending login data for the modal
+  return res.json({
+    success: true,
+    userId: pendingLogin.userId,
+    devices: pendingLogin.devices || [],
+    message: pendingLogin.message
+  });
+});
+
+// SSO Initiation: Auth0
+app.get('/auth/auth0', catchAsync(async (req, res, next) => {
+  const { companyId, email } = req.query;
+
+  if (!companyId) {
+    req.flash('error', 'Invalid SSO request');
+    return res.redirect('/login');
+  }
+
+  const company = await Company.findById(companyId);
+  if (!company || !company.sso || company.sso.provider !== 'auth0') {
+    req.flash('error', 'SSO is not configured for this company');
+    return res.redirect('/login');
+  }
+
+  // Store company ID and email in session for callback
+  req.session.ssoCompanyId = companyId;
+  req.session.ssoEmail = email;
+
+  // Register the strategy dynamically
+  const baseUrl = ssoStrategies.getBaseUrl(req);
+  const strategyName = ssoStrategies.registerAuth0Strategy(company, baseUrl);
+
+  // Initiate passport authentication
+  passport.authenticate(strategyName, {
+    scope: ['openid', 'profile', 'email']
+  })(req, res, next);
+}));
+
+// SSO Callback: Auth0
+app.get('/auth/auth0/callback', catchAsync(async (req, res, next) => {
+  const companyId = req.session.ssoCompanyId;
+
+  if (!companyId) {
+    req.flash('error', 'Invalid SSO session');
+    return res.redirect('/login');
+  }
+
+  const company = await Company.findById(companyId);
+  if (!company) {
+    req.flash('error', 'Company not found');
+    return res.redirect('/login');
+  }
+
+  const baseUrl = ssoStrategies.getBaseUrl(req);
+  const strategyName = ssoStrategies.registerAuth0Strategy(company, baseUrl);
+
+  passport.authenticate(strategyName, async (err, profile, info) => {
+    if (err || !profile) {
+      console.error('Auth0 SSO error:', err || info);
+      req.flash('error', 'SSO authentication failed');
+      return res.redirect('/login');
+    }
+
+    // Find user by email
+    const user = await User.findOne({ email: profile.email.toLowerCase() }).populate('account');
+
+    if (!user) {
+      req.flash('error', 'No account found with this email. Please contact your administrator.');
+      return res.redirect('/login');
+    }
+
+    // Verify user belongs to the SSO company
+    if (user.account._id.toString() !== companyId) {
+      req.flash('error', 'Account mismatch. Please contact your administrator.');
+      return res.redirect('/login');
+    }
+
+    // Link SSO profile if first time
+    if (!user.ssoProfile || !user.ssoProfile.providerId) {
+      user.ssoProfile = {
+        provider: 'auth0',
+        providerId: profile.providerId,
+        linkedAt: new Date()
+      };
+
+      // Log SSO link
+      const linkLog = new UserLog({
+        user: user._id,
+        action: 'sso_link',
+        details: 'Auth0 account linked'
+      });
+      await linkLog.save();
+    }
+
+    // Update last SSO login
+    user.ssoProfile.lastSSOLogin = new Date();
+    await user.save();
+
+    // Handle device management (same as password login)
+    let deviceToken = req.cookies.deviceToken;
+    let isNewDevice = false;
+    let deviceName = 'Unknown Device';
+
+    if (deviceToken) {
+      const existingDevice = user.devices.find(d => d.deviceToken === deviceToken);
+      if (!existingDevice) {
+        isNewDevice = true;
+        deviceToken = null;
+      } else {
+        deviceName = existingDevice.customName || existingDevice.deviceName;
+      }
+    } else {
+      isNewDevice = true;
+    }
+
+    if (isNewDevice) {
+      // Check device limit
+      if (deviceUtils.isDeviceLimitReached(user)) {
+        req.session.pendingLogin = {
+          userId: user._id.toString(),
+          ssoLogin: true,
+          message: 'You have reached the maximum number of devices (3). Please remove a device to continue.',
+          devices: user.devices.map(d => ({
+            deviceName: d.customName || d.deviceName,
+            lastActivity: d.lastActivity,
+            isActive: d.isActive
+          })),
+          newDeviceData: {
+            deviceToken: deviceUtils.generateDeviceToken(),
+            deviceFingerprint: deviceUtils.generateDeviceFingerprint(req),
+            deviceName: deviceUtils.generateDeviceName(req.headers['user-agent']),
+            customName: null,
+            lastActivity: new Date(),
+            isActive: false,
+            registeredAt: new Date(),
+            userAgent: req.headers['user-agent'] || ''
+          }
+        };
+        return res.redirect('/login?showDeviceLimit=true');
+      }
+
+      // Create new device
+      deviceToken = deviceUtils.generateDeviceToken();
+      const deviceFingerprint = deviceUtils.generateDeviceFingerprint(req);
+      deviceName = deviceUtils.generateDeviceName(req.headers['user-agent']);
+
+      const newDevice = {
+        deviceToken,
+        deviceFingerprint,
+        deviceName,
+        customName: null,
+        lastActivity: new Date(),
+        isActive: true,
+        registeredAt: new Date(),
+        userAgent: req.headers['user-agent'] || ''
+      };
+
+      user.devices.push(newDevice);
+    }
+
+    // Set active device
+    await deviceUtils.setActiveDevice(user, deviceToken);
+    await user.save();
+
+    // Set device cookie
+    const oneYear = 365 * 24 * 60 * 60 * 1000;
+    res.cookie('deviceToken', deviceToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: oneYear,
+      sameSite: 'lax'
+    });
+
+    // Log SSO login
+    const userLog = new UserLog({
+      user: user._id,
+      action: 'sso_login',
+      details: `Auth0 SSO login: ${deviceName}`
+    });
+    await userLog.save();
+
+    // Clear SSO session data
+    delete req.session.ssoCompanyId;
+    delete req.session.ssoEmail;
+
+    // Log in the user
+    req.logIn(user, (err) => {
+      if (err) {
+        console.error('Session login error:', err);
+        req.flash('error', 'Login failed');
+        return res.redirect('/login');
+      }
+      res.redirect('/user/projects');
+    });
+  })(req, res, next);
+}));
+
+// SSO Initiation: Azure AD
+app.get('/auth/azure', catchAsync(async (req, res, next) => {
+  const { companyId, email } = req.query;
+
+  if (!companyId) {
+    req.flash('error', 'Invalid SSO request');
+    return res.redirect('/login');
+  }
+
+  const company = await Company.findById(companyId);
+  if (!company || !company.sso || company.sso.provider !== 'azure') {
+    req.flash('error', 'SSO is not configured for this company');
+    return res.redirect('/login');
+  }
+
+  req.session.ssoCompanyId = companyId;
+  req.session.ssoEmail = email;
+
+  const baseUrl = ssoStrategies.getBaseUrl(req);
+  const strategyName = ssoStrategies.registerAzureStrategy(company, baseUrl);
+
+  passport.authenticate(strategyName, {
+    scope: ['profile', 'email', 'openid']
+  })(req, res, next);
+}));
+
+// SSO Callback: Azure AD
+app.get('/auth/azure/callback', catchAsync(async (req, res, next) => {
+  const companyId = req.session.ssoCompanyId;
+
+  if (!companyId) {
+    req.flash('error', 'Invalid SSO session');
+    return res.redirect('/login');
+  }
+
+  const company = await Company.findById(companyId);
+  if (!company) {
+    req.flash('error', 'Company not found');
+    return res.redirect('/login');
+  }
+
+  const baseUrl = ssoStrategies.getBaseUrl(req);
+  const strategyName = ssoStrategies.registerAzureStrategy(company, baseUrl);
+
+  passport.authenticate(strategyName, async (err, profile, info) => {
+    if (err || !profile) {
+      console.error('Azure SSO error:', err || info);
+      req.flash('error', 'SSO authentication failed');
+      return res.redirect('/login');
+    }
+
+    const user = await User.findOne({ email: profile.email.toLowerCase() }).populate('account');
+
+    if (!user) {
+      req.flash('error', 'No account found with this email. Please contact your administrator.');
+      return res.redirect('/login');
+    }
+
+    if (user.account._id.toString() !== companyId) {
+      req.flash('error', 'Account mismatch. Please contact your administrator.');
+      return res.redirect('/login');
+    }
+
+    if (!user.ssoProfile || !user.ssoProfile.providerId) {
+      user.ssoProfile = {
+        provider: 'azure',
+        providerId: profile.providerId,
+        linkedAt: new Date()
+      };
+
+      const linkLog = new UserLog({
+        user: user._id,
+        action: 'sso_link',
+        details: 'Azure AD account linked'
+      });
+      await linkLog.save();
+    }
+
+    user.ssoProfile.lastSSOLogin = new Date();
+    await user.save();
+
+    // Device management (same pattern as Auth0)
+    let deviceToken = req.cookies.deviceToken;
+    let isNewDevice = false;
+    let deviceName = 'Unknown Device';
+
+    if (deviceToken) {
+      const existingDevice = user.devices.find(d => d.deviceToken === deviceToken);
+      if (!existingDevice) {
+        isNewDevice = true;
+        deviceToken = null;
+      } else {
+        deviceName = existingDevice.customName || existingDevice.deviceName;
+      }
+    } else {
+      isNewDevice = true;
+    }
+
+    if (isNewDevice) {
+      if (deviceUtils.isDeviceLimitReached(user)) {
+        req.session.pendingLogin = {
+          userId: user._id.toString(),
+          ssoLogin: true,
+          message: 'You have reached the maximum number of devices (3). Please remove a device to continue.',
+          devices: user.devices.map(d => ({
+            deviceName: d.customName || d.deviceName,
+            lastActivity: d.lastActivity,
+            isActive: d.isActive
+          })),
+          newDeviceData: {
+            deviceToken: deviceUtils.generateDeviceToken(),
+            deviceFingerprint: deviceUtils.generateDeviceFingerprint(req),
+            deviceName: deviceUtils.generateDeviceName(req.headers['user-agent']),
+            customName: null,
+            lastActivity: new Date(),
+            isActive: false,
+            registeredAt: new Date(),
+            userAgent: req.headers['user-agent'] || ''
+          }
+        };
+        return res.redirect('/login?showDeviceLimit=true');
+      }
+
+      deviceToken = deviceUtils.generateDeviceToken();
+      const deviceFingerprint = deviceUtils.generateDeviceFingerprint(req);
+      deviceName = deviceUtils.generateDeviceName(req.headers['user-agent']);
+
+      user.devices.push({
+        deviceToken,
+        deviceFingerprint,
+        deviceName,
+        customName: null,
+        lastActivity: new Date(),
+        isActive: true,
+        registeredAt: new Date(),
+        userAgent: req.headers['user-agent'] || ''
+      });
+    }
+
+    await deviceUtils.setActiveDevice(user, deviceToken);
+    await user.save();
+
+    const oneYear = 365 * 24 * 60 * 60 * 1000;
+    res.cookie('deviceToken', deviceToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: oneYear,
+      sameSite: 'lax'
+    });
+
+    const userLog = new UserLog({
+      user: user._id,
+      action: 'sso_login',
+      details: `Azure AD SSO login: ${deviceName}`
+    });
+    await userLog.save();
+
+    delete req.session.ssoCompanyId;
+    delete req.session.ssoEmail;
+
+    req.logIn(user, (err) => {
+      if (err) {
+        console.error('Session login error:', err);
+        req.flash('error', 'Login failed');
+        return res.redirect('/login');
+      }
+      res.redirect('/user/projects');
+    });
+  })(req, res, next);
+}));
+
+// SSO Initiation: Google
+app.get('/auth/google', catchAsync(async (req, res, next) => {
+  const { companyId, email } = req.query;
+
+  if (!companyId) {
+    req.flash('error', 'Invalid SSO request');
+    return res.redirect('/login');
+  }
+
+  const company = await Company.findById(companyId);
+  if (!company || !company.sso || company.sso.provider !== 'google') {
+    req.flash('error', 'SSO is not configured for this company');
+    return res.redirect('/login');
+  }
+
+  req.session.ssoCompanyId = companyId;
+  req.session.ssoEmail = email;
+
+  const baseUrl = ssoStrategies.getBaseUrl(req);
+  const strategyName = ssoStrategies.registerGoogleStrategy(company, baseUrl);
+
+  passport.authenticate(strategyName, {
+    scope: ['profile', 'email']
+  })(req, res, next);
+}));
+
+// SSO Callback: Google
+app.get('/auth/google/callback', catchAsync(async (req, res, next) => {
+  const companyId = req.session.ssoCompanyId;
+
+  if (!companyId) {
+    req.flash('error', 'Invalid SSO session');
+    return res.redirect('/login');
+  }
+
+  const company = await Company.findById(companyId);
+  if (!company) {
+    req.flash('error', 'Company not found');
+    return res.redirect('/login');
+  }
+
+  const baseUrl = ssoStrategies.getBaseUrl(req);
+  const strategyName = ssoStrategies.registerGoogleStrategy(company, baseUrl);
+
+  passport.authenticate(strategyName, async (err, profile, info) => {
+    if (err || !profile) {
+      console.error('Google SSO error:', err || info);
+      req.flash('error', 'SSO authentication failed');
+      return res.redirect('/login');
+    }
+
+    const user = await User.findOne({ email: profile.email.toLowerCase() }).populate('account');
+
+    if (!user) {
+      req.flash('error', 'No account found with this email. Please contact your administrator.');
+      return res.redirect('/login');
+    }
+
+    if (user.account._id.toString() !== companyId) {
+      req.flash('error', 'Account mismatch. Please contact your administrator.');
+      return res.redirect('/login');
+    }
+
+    if (!user.ssoProfile || !user.ssoProfile.providerId) {
+      user.ssoProfile = {
+        provider: 'google',
+        providerId: profile.providerId,
+        linkedAt: new Date()
+      };
+
+      const linkLog = new UserLog({
+        user: user._id,
+        action: 'sso_link',
+        details: 'Google account linked'
+      });
+      await linkLog.save();
+    }
+
+    user.ssoProfile.lastSSOLogin = new Date();
+    await user.save();
+
+    // Device management
+    let deviceToken = req.cookies.deviceToken;
+    let isNewDevice = false;
+    let deviceName = 'Unknown Device';
+
+    if (deviceToken) {
+      const existingDevice = user.devices.find(d => d.deviceToken === deviceToken);
+      if (!existingDevice) {
+        isNewDevice = true;
+        deviceToken = null;
+      } else {
+        deviceName = existingDevice.customName || existingDevice.deviceName;
+      }
+    } else {
+      isNewDevice = true;
+    }
+
+    if (isNewDevice) {
+      if (deviceUtils.isDeviceLimitReached(user)) {
+        req.session.pendingLogin = {
+          userId: user._id.toString(),
+          ssoLogin: true,
+          message: 'You have reached the maximum number of devices (3). Please remove a device to continue.',
+          devices: user.devices.map(d => ({
+            deviceName: d.customName || d.deviceName,
+            lastActivity: d.lastActivity,
+            isActive: d.isActive
+          })),
+          newDeviceData: {
+            deviceToken: deviceUtils.generateDeviceToken(),
+            deviceFingerprint: deviceUtils.generateDeviceFingerprint(req),
+            deviceName: deviceUtils.generateDeviceName(req.headers['user-agent']),
+            customName: null,
+            lastActivity: new Date(),
+            isActive: false,
+            registeredAt: new Date(),
+            userAgent: req.headers['user-agent'] || ''
+          }
+        };
+        return res.redirect('/login?showDeviceLimit=true');
+      }
+
+      deviceToken = deviceUtils.generateDeviceToken();
+      const deviceFingerprint = deviceUtils.generateDeviceFingerprint(req);
+      deviceName = deviceUtils.generateDeviceName(req.headers['user-agent']);
+
+      user.devices.push({
+        deviceToken,
+        deviceFingerprint,
+        deviceName,
+        customName: null,
+        lastActivity: new Date(),
+        isActive: true,
+        registeredAt: new Date(),
+        userAgent: req.headers['user-agent'] || ''
+      });
+    }
+
+    await deviceUtils.setActiveDevice(user, deviceToken);
+    await user.save();
+
+    const oneYear = 365 * 24 * 60 * 60 * 1000;
+    res.cookie('deviceToken', deviceToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: oneYear,
+      sameSite: 'lax'
+    });
+
+    const userLog = new UserLog({
+      user: user._id,
+      action: 'sso_login',
+      details: `Google SSO login: ${deviceName}`
+    });
+    await userLog.save();
+
+    delete req.session.ssoCompanyId;
+    delete req.session.ssoEmail;
+
+    req.logIn(user, (err) => {
+      if (err) {
+        console.error('Session login error:', err);
+        req.flash('error', 'Login failed');
+        return res.redirect('/login');
+      }
+      res.redirect('/user/projects');
+    });
+  })(req, res, next);
+}));
+
+// ==========================================
+// END SSO AUTHENTICATION ROUTES
+// ==========================================
 
 // const deviceUtils.checkDevice = async (req, res, next) => {
 //   if (!req.isAuthenticated() || !req.user.ipAddress) {
@@ -2462,6 +3047,152 @@ app.put("/user/settings/password-policy", isLoggedIn, deviceUtils.checkDevice, i
     res.redirect('/user/settings');
 }));
 
+// OWNER PRIVILEGE: Update SSO settings
+app.put("/user/settings/sso", isLoggedIn, deviceUtils.checkDevice, isOwner, catchAsync(async (req, res) => {
+    const user = await User.findById(req.user._id).populate("account");
+
+    if (!user || !user.account) {
+        req.flash('error', 'Account not found.');
+        return res.redirect('/user/settings');
+    }
+
+    const { provider, config } = req.body;
+
+    // Validate the SSO config
+    const { error } = ssoConfigSchema.validate({ provider, config });
+    if (error) {
+        req.flash('error', `Invalid SSO configuration: ${error.details[0].message}`);
+        return res.redirect('/user/settings');
+    }
+
+    const account = await Company.findById(user.account._id);
+
+    // Initialize SSO object if it doesn't exist
+    if (!account.sso) {
+        account.sso = {};
+    }
+
+    // Store previous provider for logging
+    const previousProvider = account.sso.provider || 'password';
+
+    // Update SSO settings
+    account.sso.provider = provider;
+    account.sso.enabled = provider !== 'password';
+
+    // Initialize config if it doesn't exist
+    if (!account.sso.config) {
+        account.sso.config = {};
+    }
+
+    // Handle provider-specific config with encryption for secrets
+    if (provider === 'auth0') {
+        account.sso.config.auth0Domain = config.auth0Domain;
+        account.sso.config.auth0ClientId = config.auth0ClientId;
+        // Only update secret if provided (not masked)
+        if (config.auth0ClientSecret && !config.auth0ClientSecret.startsWith('***')) {
+            account.sso.config.auth0ClientSecret = encrypt(config.auth0ClientSecret);
+        }
+        // Clear other provider configs
+        account.sso.config.azureTenantId = null;
+        account.sso.config.azureClientId = null;
+        account.sso.config.azureClientSecret = null;
+        account.sso.config.googleClientId = null;
+        account.sso.config.googleClientSecret = null;
+        account.sso.config.googleHdDomain = null;
+    } else if (provider === 'azure') {
+        account.sso.config.azureTenantId = config.azureTenantId;
+        account.sso.config.azureClientId = config.azureClientId;
+        if (config.azureClientSecret && !config.azureClientSecret.startsWith('***')) {
+            account.sso.config.azureClientSecret = encrypt(config.azureClientSecret);
+        }
+        // Clear other provider configs
+        account.sso.config.auth0Domain = null;
+        account.sso.config.auth0ClientId = null;
+        account.sso.config.auth0ClientSecret = null;
+        account.sso.config.googleClientId = null;
+        account.sso.config.googleClientSecret = null;
+        account.sso.config.googleHdDomain = null;
+    } else if (provider === 'google') {
+        account.sso.config.googleClientId = config.googleClientId;
+        if (config.googleClientSecret && !config.googleClientSecret.startsWith('***')) {
+            account.sso.config.googleClientSecret = encrypt(config.googleClientSecret);
+        }
+        account.sso.config.googleHdDomain = config.googleHdDomain || null;
+        // Clear other provider configs
+        account.sso.config.auth0Domain = null;
+        account.sso.config.auth0ClientId = null;
+        account.sso.config.auth0ClientSecret = null;
+        account.sso.config.azureTenantId = null;
+        account.sso.config.azureClientId = null;
+        account.sso.config.azureClientSecret = null;
+    } else {
+        // Password - clear all SSO configs
+        account.sso.config = {};
+    }
+
+    account.sso.lastModified = new Date();
+    account.sso.modifiedBy = user._id;
+
+    await account.save();
+
+    // Log the change
+    const userLog = new UserLog({
+        user: user._id,
+        action: 'sso_config_change',
+        details: `Authentication method changed from ${previousProvider} to ${provider}`
+    });
+    await userLog.save();
+
+    req.flash('success', `Authentication method updated to ${provider === 'password' ? 'Password' : provider.charAt(0).toUpperCase() + provider.slice(1)}.`);
+    res.redirect('/user/settings');
+}));
+
+// OWNER PRIVILEGE: Test SSO connection
+app.post("/user/settings/sso/test", isLoggedIn, deviceUtils.checkDevice, isOwner, catchAsync(async (req, res) => {
+    const user = await User.findById(req.user._id).populate("account");
+
+    if (!user || !user.account) {
+        return res.json({ success: false, message: 'Account not found.' });
+    }
+
+    const { provider, config } = req.body;
+
+    // Basic validation that required fields are present
+    if (provider === 'auth0') {
+        if (!config.auth0Domain || !config.auth0ClientId || !config.auth0ClientSecret) {
+            return res.json({ success: false, message: 'Missing required Auth0 configuration fields.' });
+        }
+        // Validate domain format (Auth0 domains can be *.auth0.com or custom domains)
+        if (!config.auth0Domain.match(/^[a-zA-Z0-9-]+\.(auth0\.com|[a-zA-Z0-9-]+\.[a-zA-Z]+)$/)) {
+            return res.json({ success: false, message: 'Invalid Auth0 domain format. Expected: yourcompany.auth0.com or custom domain' });
+        }
+    } else if (provider === 'azure') {
+        if (!config.azureTenantId || !config.azureClientId || !config.azureClientSecret) {
+            return res.json({ success: false, message: 'Missing required Azure AD configuration fields.' });
+        }
+        // Validate tenant ID format (GUID)
+        if (!config.azureTenantId.match(/^[a-f0-9-]{36}$/i)) {
+            return res.json({ success: false, message: 'Invalid Azure Tenant ID format. Expected: GUID format.' });
+        }
+    } else if (provider === 'google') {
+        if (!config.googleClientId || !config.googleClientSecret) {
+            return res.json({ success: false, message: 'Missing required Google configuration fields.' });
+        }
+    }
+
+    // Check if encryption is configured
+    if (!isEncryptionConfigured()) {
+        return res.json({ success: false, message: 'SSO encryption is not configured. Please contact the administrator.' });
+    }
+
+    // For now, just validate the config format
+    // In a production environment, you might want to actually test the OAuth flow
+    return res.json({
+        success: true,
+        message: `${provider.charAt(0).toUpperCase() + provider.slice(1)} configuration appears valid. Save to apply changes.`
+    });
+}));
+
 // OWNER PRIVILEGE: Get new user page
 // New User Page
 app.get("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
@@ -2469,26 +3200,28 @@ app.get("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
   const user = await User.findById(id).populate("account");
   const usersInAccount = await User.find({ account: user.account._id });
   const account = user.account
-  
+
   console.log("usersInAccount")
   console.log(usersInAccount)
   console.log("account.maxAllowedUsers")
   console.log(account.maxAllowedUsers)
 
   if (account.maxAllowedUsers && account.maxAllowedUsers > usersInAccount.length) {
-    res.render('admin/ownerNewUser');
+    // Check if company uses SSO
+    const usesSSO = account.sso && account.sso.enabled && account.sso.provider !== 'password';
+    res.render('admin/ownerNewUser', { usesSSO });
     console.log("Proceed to create new user form")
   } else {
     console.log("Redirecting")
     req.flash("error", `You are at your maximum number of allowed users for your company's account.`)
     res.redirect("/user/settings")
-  } 
+  }
 }))
 
 // OWNER PRIVLEGE: IF USER AVAILABLE FOR ACCOUNT, CREATE NEW USER
 app.post("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
   console.log("Hit new user post")
-  
+
   const id = res.locals.currentUser._id; // or req.user._id
   const user = await User.findById(id).populate("account");
   const usersInAccount = await User.find({ account: user.account._id });
@@ -2502,17 +3235,27 @@ app.post("/user/newUser", isLoggedIn, isOwner, catchAsync(async (req, res) => {
   if (account.maxAllowedUsers && account.maxAllowedUsers > usersInAccount.length) {
     if (!req.body.user) throw new ExpressError('Invalid project', 400);
 
+    // Check if company uses SSO
+    const usesSSO = account.sso && account.sso.enabled && account.sso.provider !== 'password';
+
+    // Determine password: use provided password or generate random one for SSO users
+    let password = req.body.user.password;
+    if (usesSSO && !password) {
+      // Generate a cryptographically secure random password (will never be used for SSO)
+      password = require('crypto').randomBytes(32).toString('base64');
+    }
+
     // const { user } = req.body;
-    const newUser = new User({ 
-      email: req.body.user.email.toLowerCase(), 
+    const newUser = new User({
+      email: req.body.user.email.toLowerCase(),
       username: req.body.user.email.toLowerCase(),
-      firstName: req.body.user.firstName, 
+      firstName: req.body.user.firstName,
       lastName: req.body.user.lastName,
       owner: false,
       account: user.account,
       admin: false
     });
-    await User.register(newUser, req.body.user.password);
+    await User.register(newUser, password);
 
     // Find the master project from an admin user
     // const adminUser = await User.findOne({ admin: true });

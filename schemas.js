@@ -195,3 +195,57 @@ module.exports.attributeSchema = Joi.object({
     })).optional(),
     deleteImages: Joi.array().optional()
 });
+
+module.exports.ssoConfigSchema = Joi.object({
+    provider: Joi.string().required().valid("password", "auth0", "azure", "google").escapeHTML(),
+    config: Joi.object({
+        // Auth0 fields
+        auth0Domain: Joi.string().when('...provider', {
+            is: 'auth0',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }).escapeHTML(),
+        auth0ClientId: Joi.string().when('...provider', {
+            is: 'auth0',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }).escapeHTML(),
+        auth0ClientSecret: Joi.string().when('...provider', {
+            is: 'auth0',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }),
+        // Azure AD fields
+        azureTenantId: Joi.string().when('...provider', {
+            is: 'azure',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }).escapeHTML(),
+        azureClientId: Joi.string().when('...provider', {
+            is: 'azure',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }).escapeHTML(),
+        azureClientSecret: Joi.string().when('...provider', {
+            is: 'azure',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }),
+        // Google fields
+        googleClientId: Joi.string().when('...provider', {
+            is: 'google',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }).escapeHTML(),
+        googleClientSecret: Joi.string().when('...provider', {
+            is: 'google',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }),
+        googleHdDomain: Joi.string().optional().allow('', null).escapeHTML()
+    }).when('provider', {
+        is: 'password',
+        then: Joi.optional(),
+        otherwise: Joi.required()
+    })
+});

@@ -16,21 +16,43 @@ main {
 <div class="container" style="padding-top: 80px;">
 <div class="col-xl-4 offset-xl-4 col-md-6 offset-md-3 col-10 offset-1">
   <h1 class="mb-3">Login</h1>
-  <form id="loginForm" class="needs-validation" novalidate>
-    <div class="mb-3">
-      <label class="form-label" for="username">Email</label>
-      <input class="form-control" type="text" id="username" name="username" required />
-    </div>
 
+  <!-- Step 1: Email Entry -->
+  <form id="emailCheckForm" class="needs-validation" novalidate>
     <div class="mb-3">
-      <label class="form-label" for="password">Password</label>
-      <input class="form-control" type="password" id="password" name="password" required />
+      <label class="form-label" for="emailInput">Email</label>
+      <input class="form-control" type="email" id="emailInput" name="email" required autocomplete="email" />
+      <div class="invalid-feedback">Please enter a valid email address.</div>
     </div>
-    <button type="submit" class="btn btn-success">Login</button>
+    <button type="submit" class="btn btn-success" id="continueBtn">Continue</button>
     <button type="button" class="btn btn-link" id="triggerResetPasswordModal" data-toggle="modal" data-target="#resetPasswordModal">
       Forgot Password?
     </button>
   </form>
+
+  <!-- Step 2: Password Entry (hidden initially) -->
+  <form id="loginForm" class="needs-validation" style="display: none;" novalidate>
+    <div class="mb-3">
+      <label class="form-label" for="usernameDisplay">Email</label>
+      <input class="form-control" type="text" id="usernameDisplay" readonly />
+      <input type="hidden" id="username" name="username" />
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label" for="password">Password</label>
+      <input class="form-control" type="password" id="password" name="password" required autocomplete="current-password" />
+    </div>
+    <button type="submit" class="btn btn-success">Login</button>
+    <button type="button" class="btn btn-link" id="changeEmail">Use different email</button>
+  </form>
+
+  <!-- SSO Redirect Message (hidden initially) -->
+  <div id="ssoRedirect" style="display: none;">
+    <div class="alert alert-info">
+      <span class="spinner-border spinner-border-sm me-2"></span>
+      Redirecting to your company's login provider...
+    </div>
+  </div>
 </div>
 
 
@@ -43,7 +65,7 @@ main {
         <h2 class="modal-title">Reset Password</h2>
       </div>
 
-      <form 
+      <form
         id="resetPasswordForm"
         class="needs-validation"
         method="POST"
@@ -91,22 +113,22 @@ main {
       </div>
       <div class="modal-body">
         <p>You have reached the maximum number of devices (3). Please select a device to remove:</p>
-        
+
         <!-- Device Selection -->
         <div id="deviceList" class="mb-4">
           <!-- Devices populated by JavaScript -->
         </div>
-        
+
         <!-- Email Verification Section (hidden initially) -->
         <div id="emailVerificationSection" style="display: none;">
           <hr>
           <h6>Email Verification Required</h6>
           <p>We've sent a verification code to your email. Please enter it below:</p>
           <div class="input-group mb-3">
-            <input type="text" 
-                  class="form-control" 
-                  id="verificationCodeInput" 
-                  placeholder="6-digit code" 
+            <input type="text"
+                  class="form-control"
+                  id="verificationCodeInput"
+                  placeholder="6-digit code"
                   maxlength="6">
             <button class="btn btn-success" type="button" id="verifyCodeButton">
               Verify & Login

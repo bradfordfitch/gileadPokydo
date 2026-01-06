@@ -59,7 +59,13 @@
     <!-- Include navbar partial -->
     <%- include('../partials/navbar') %>
     <main class="<%= (typeof isHomepage !== 'undefined' && isHomepage) ? '' : 'mt-3 mx-2' %>">
+      <% if (typeof isHomepage !== 'undefined' && isHomepage) { %>
+      <div class="container mt-3">
+        <%- include('../partials/flash') %>
+      </div>
+      <% } else { %>
       <%- include('../partials/flash') %>
+      <% } %>
       <%- body %>
     </main>
 

@@ -22,7 +22,7 @@
         },
         action: {
             type: String,
-            enum: ['login', 'logout', 'password_change', 'project_creation', 'project_deletion', 'status_change', 'profile_update', 'device_swap', 'interview_creation', 'interview_deletion'],
+            enum: ['login', 'logout', 'password_change', 'project_creation', 'project_deletion', 'status_change', 'profile_update', 'device_swap', 'interview_creation', 'interview_deletion', 'sso_config_change', 'sso_login', 'sso_link'],
             required: true
         },
         details: {
@@ -95,6 +95,36 @@
                 type: Number,
                 enum: [90, 180, 365],
                 default: 90
+            }
+        },
+        sso: {
+            enabled: {
+                type: Boolean,
+                default: false
+            },
+            provider: {
+                type: String,
+                enum: ["password", "auth0", "azure", "google"],
+                default: "password"
+            },
+            config: {
+                // Auth0 OIDC
+                auth0Domain: String,
+                auth0ClientId: String,
+                auth0ClientSecret: String,
+                // Azure AD
+                azureTenantId: String,
+                azureClientId: String,
+                azureClientSecret: String,
+                // Google OAuth
+                googleClientId: String,
+                googleClientSecret: String,
+                googleHdDomain: String
+            },
+            lastModified: Date,
+            modifiedBy: {
+                type: Schema.Types.ObjectId,
+                ref: 'User'
             }
         }
     })
@@ -173,7 +203,16 @@
             userAgent: String          // For auto-naming
         }],
         activeDevice: String,      // Current active device ID
-        lastActivity: Date         // Global user activity
+        lastActivity: Date,        // Global user activity
+        ssoProfile: {
+            provider: {
+                type: String,
+                enum: ["auth0", "azure", "google"]
+            },
+            providerId: String,
+            linkedAt: Date,
+            lastSSOLogin: Date
+        }
     }, opts);
 
     UserSchema.virtual("fullName").get(function () {
