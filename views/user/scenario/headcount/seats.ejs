@@ -538,7 +538,7 @@
                                     <div class="col-6">
                                       <div class="row halfP text-end me-1">
                                         <div class="px-0"><strong>Primary:</strong> <%= space.primaryAllocationDescription %></div>
-                                        <% if (space.alternativeAllocation.x && space.alternativeAllocation.y) { %>
+                                        <% if (space.alternativeAllocation?.x && space.alternativeAllocation?.y) { %>
                                           <div class="px-0"><strong>Alt:</strong> <%= space.alternativeAllocationDescription %></div>
                                         <% } %>
                                       </div>
