@@ -17764,7 +17764,8 @@ app.put('/admin/interview/masterSpace/:id', isLoggedIn, deviceUtils.checkDevice,
     quickSignalFill,
     primaryAllocation,
     alternativeAllocation,
-    composition
+    composition,
+    allocationMethod
   } = req.body;
 
   // Update basic fields
@@ -17780,6 +17781,7 @@ app.put('/admin/interview/masterSpace/:id', isLoggedIn, deviceUtils.checkDevice,
   space.primaryAllocation = primaryAllocation;
   space.alternativeAllocations = alternativeAllocation;
   space.composition = composition;
+  space.allocationMethod = allocationMethod || 'Standard';
 
 
   // Handle size object
