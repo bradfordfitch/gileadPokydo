@@ -1684,17 +1684,25 @@ function validateObjects(parsedObject, dataPointName) {
 function validateIndustryArchetypeConfidence(obj) {
     // List of valid industry keys
     const validIndustries = [
-        "Technology & Software",
         "Legal",
-        "Management Consulting",
-        "Financial Services",
         "Accounting & Tax Services",
+        "Management Consulting",
+        "Design Services",
+        "Engineering Consulting",
+        "Financial Services",
+        "Financial Services - Trading & Investment",
+        "Technology - Software",
+        "Technology - Hardware & R&D",
         "Healthcare & Life Sciences",
-        "Creative & Media",
-        "Manufacturing & Engineering",
-        "Consumer Products",
-        "Government / Public Sector",
-        "Energy / Utilities",
+        "Manufacturing & Industrial",
+        "Construction & Trades",
+        "Consumer Products - Food & Beverage",
+        "Consumer Products - Retail & Goods",
+        "Marketing & Advertising",
+        "Media Production",
+        "Real Estate",
+        "Government & Public Sector",
+        "Energy & Utilities",
         "General Corporate"
     ];
 
