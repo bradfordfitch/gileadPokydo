@@ -1062,8 +1062,8 @@ main.sidebar-hidden .sidebar-toggle {
    ======================================== */
 
 .program-modal-dialog {
-    max-width: 90vw;
-    width: 1100px;
+    max-width: 95vw;
+    width: 1375px;
 }
 
 .program-modal-content {
@@ -1071,8 +1071,10 @@ main.sidebar-hidden .sidebar-toggle {
     border: none;
     border-radius: 16px;
     overflow: hidden;
-    min-height: 80vh;
+    height: 92vh;
     position: relative;
+    display: flex;
+    flex-direction: column;
 }
 
 .program-modal-close {
@@ -1106,14 +1108,14 @@ main.sidebar-hidden .sidebar-toggle {
 .program-modal-nav-container {
     display: flex;
     justify-content: center;
-    padding: 20px 60px 15px;
+    padding: 12px 60px 8px;
 }
 
 .program-nav-pills {
     background: #2aa3cf;
     display: flex;
     gap: 0;
-    padding: 5px;
+    padding: 3px;
     border-radius: 50rem;
     --bs-nav-link-color: var(--bs-white);
     --bs-nav-pills-link-active-color: var(--bs-primary);
@@ -1123,7 +1125,8 @@ main.sidebar-hidden .sidebar-toggle {
 .program-nav-pills .nav-link {
     color: white;
     font-weight: 400;
-    padding: 10px 24px;
+    padding: 6px 16px;
+    font-size: 0.85rem;
     border-radius: 50rem;
     transition: all 0.15s ease-in-out;
     background: transparent;
@@ -1157,8 +1160,27 @@ main.sidebar-hidden .sidebar-toggle {
 .program-tab-content {
     background: #fffcf4;
     border-radius: 0;
-    padding: 20px;
-    min-height: calc(80vh - 80px);
+    padding: 15px 20px;
+    flex: 1;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.program-tab-content > .tab-pane {
+    height: 100%;
+}
+
+.program-tab-content > .tab-pane.active {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+#programModalBody {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    gap: 24px;
 }
 
 /* ========================================
@@ -1168,18 +1190,22 @@ main.sidebar-hidden .sidebar-toggle {
 .program-summary-card {
     background: white;
     border-radius: 12px;
-    padding: 20px;
-    padding-bottom: 25px;
-    margin-bottom: 40px;
+    padding: 15px 20px;
+    padding-bottom: 20px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     position: relative;
+    flex-shrink: 0; /* Don't shrink the summary card */
 }
 
 .summary-header {
+    display: inline-block;
     font-weight: 600;
-    font-size: 1rem;
-    color: #333;
-    margin-bottom: 15px;
+    font-size: 0.8rem;
+    color: white;
+    background: #2aa3cf;
+    padding: 4px 12px;
+    border-radius: 50rem;
+    margin-bottom: 12px;
 }
 
 .summary-metrics-row {
@@ -1191,20 +1217,21 @@ main.sidebar-hidden .sidebar-toggle {
 
 .summary-metric {
     text-align: center;
-    min-width: 100px;
+    min-width: 80px;
+    flex: 1 1 auto;
 }
 
 .summary-value {
-    font-size: 1.5rem;
+    font-size: 1.35rem;
     font-weight: 700;
     color: #333;
 }
 
 .summary-label {
-    font-size: 0.75rem;
+    font-size: 0.65rem;
     color: #666;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.3px;
 }
 
 .summary-label-with-icon {
@@ -1212,10 +1239,10 @@ main.sidebar-hidden .sidebar-toggle {
     align-items: center;
     justify-content: center;
     gap: 4px;
-    font-size: 0.75rem;
+    font-size: 0.65rem;
     color: #666;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.3px;
 }
 
 .summary-label-with-icon .bi-sliders {
@@ -1321,24 +1348,31 @@ main.sidebar-hidden .sidebar-toggle {
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     overflow: hidden;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
 }
 
 .full-program-header {
-    font-weight: 600;
-    font-size: 1rem;
-    color: #333;
     padding: 15px 15px 0 15px;
 }
 
-.program-categories-container {
-    max-height: calc(80vh - 220px);
-    overflow-y: auto;
-    padding: 15px;
-    transition: max-height 0.3s ease;
+.full-program-header span {
+    display: inline-block;
+    font-weight: 600;
+    font-size: 0.8rem;
+    color: white;
+    background: #2aa3cf;
+    padding: 4px 12px;
+    border-radius: 50rem;
 }
 
-.program-categories-container.summary-expanded {
-    max-height: calc(50vh - 100px);
+.program-categories-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 15px;
+    min-height: 0;
 }
 
 /* Custom scrollbar for program categories */
@@ -1478,8 +1512,14 @@ main.sidebar-hidden .sidebar-toggle {
    ANALYSIS TAB PLACEHOLDER
    ======================================== */
 
+#analysisModalBody {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
 .analysis-placeholder {
-    min-height: 400px;
+    flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1508,24 +1548,25 @@ main.sidebar-hidden .sidebar-toggle {
 
 @media (max-width: 992px) {
     .program-modal-dialog {
-        max-width: 95vw;
-        margin: 10px auto;
+        max-width: 98vw;
     }
 
     .summary-metrics-row {
-        gap: 10px;
+        gap: 8px;
     }
 
     .summary-metric {
-        min-width: 80px;
+        min-width: 70px;
+        flex: 1 1 calc(33.33% - 8px); /* 3 per row */
     }
 
     .summary-value {
-        font-size: 1.25rem;
+        font-size: 1.1rem;
     }
 
-    .summary-label {
-        font-size: 0.65rem;
+    .summary-label,
+    .summary-label-with-icon {
+        font-size: 0.6rem;
     }
 }
 
@@ -1545,25 +1586,20 @@ main.sidebar-hidden .sidebar-toggle {
     }
 
     .summary-metrics-row {
-        flex-direction: column;
-        align-items: center;
+        justify-content: center;
     }
 
     .summary-metric {
-        min-width: auto;
-        width: 100%;
+        flex: 1 1 calc(50% - 10px); /* 2 per row on mobile */
+        min-width: 120px;
+        max-width: none;
     }
 
     .program-modal-content {
-        min-height: 90vh;
+        height: 90vh;
     }
 
     .program-tab-content {
-        min-height: calc(90vh - 80px);
         padding: 15px;
-    }
-
-    .program-categories-container {
-        max-height: calc(70vh - 200px);
     }
 }

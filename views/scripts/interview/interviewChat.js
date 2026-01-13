@@ -2867,7 +2867,7 @@ function generateProgramTabHTML(data, projectId) {
 
         <!-- Full Program Card -->
         <div class="full-program-card" id="fullProgramCard">
-            <div class="full-program-header">Full Program</div>
+            <div class="full-program-header"><span>Full Program</span></div>
             <div class="program-categories-container" id="programCategoriesContainer">
                 ${generateCategorySectionsHTML(data)}
             </div>
