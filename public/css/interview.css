@@ -1603,3 +1603,230 @@ main.sidebar-hidden .sidebar-toggle {
         padding: 15px;
     }
 }
+
+/* ========================================
+   MOBILE BREAKPOINT (480px and below)
+   ======================================== */
+
+@media (max-width: 480px) {
+    /* Modal - Full Screen */
+    .program-modal-dialog {
+        max-width: 100vw;
+        margin: 0;
+    }
+
+    .program-modal-content {
+        height: 100vh;
+        height: 100dvh; /* Dynamic viewport height for mobile browsers */
+        border-radius: 0;
+    }
+
+    /* Nav Pills - Smaller */
+    .program-modal-nav-container {
+        padding: 10px 15px 6px;
+    }
+
+    .program-nav-pills {
+        padding: 2px;
+    }
+
+    .program-nav-pills .nav-link {
+        padding: 5px 12px;
+        font-size: 0.75rem;
+    }
+
+    /* Close Button - Smaller */
+    .program-modal-close {
+        top: 8px;
+        right: 8px;
+        width: 30px;
+        height: 30px;
+    }
+
+    .program-modal-close i {
+        font-size: 0.85rem;
+    }
+
+    /* Tab Content - Less Padding */
+    .program-tab-content {
+        padding: 10px;
+    }
+
+    #programModalBody {
+        gap: 16px;
+    }
+
+    /* Summary Card - Compact */
+    .program-summary-card {
+        padding: 12px;
+        padding-bottom: 16px;
+    }
+
+    .summary-header {
+        font-size: 0.7rem;
+        padding: 3px 10px;
+        margin-bottom: 10px;
+    }
+
+    .summary-metrics-row {
+        gap: 8px;
+    }
+
+    .summary-metric {
+        flex: 1 1 calc(50% - 8px);
+        min-width: 0;
+    }
+
+    .summary-value {
+        font-size: 1rem;
+    }
+
+    .summary-label,
+    .summary-label-with-icon {
+        font-size: 0.55rem;
+        letter-spacing: 0;
+    }
+
+    .summary-label-with-icon .bi-sliders {
+        font-size: 0.5rem;
+    }
+
+    /* Show More Button - Smaller */
+    .summary-collapse-btn {
+        font-size: 0.75rem;
+        padding: 4px 12px;
+    }
+
+    /* Full Program Card */
+    .full-program-header {
+        padding: 10px 12px 0;
+    }
+
+    .full-program-header span {
+        font-size: 0.7rem;
+        padding: 3px 10px;
+    }
+
+    .program-categories-container {
+        padding: 10px;
+    }
+
+    /* Category Sections */
+    .category-header {
+        padding: 10px 12px;
+    }
+
+    .category-header .category-name {
+        font-size: 0.9rem;
+    }
+
+    /* Horizontal scroll for table content */
+    .category-content {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        position: relative;
+        padding: 10px 12px 12px;
+    }
+
+    /* Scroll indicator - subtle fade on right edge */
+    .category-section {
+        position: relative;
+    }
+
+    .category-section::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        top: 48px; /* Below header */
+        width: 24px;
+        background: linear-gradient(to right, transparent, rgba(255,255,255,0.9));
+        pointer-events: none;
+        z-index: 1;
+        opacity: 0.8;
+    }
+
+    .category-table-header,
+    .space-row,
+    .subtotal-row {
+        min-width: 380px;
+    }
+
+    .category-table-header {
+        font-size: 0.65rem;
+    }
+
+    .space-row {
+        font-size: 0.8rem;
+    }
+
+    .space-name {
+        flex: 1.5;
+        min-width: 100px;
+    }
+
+    .space-value {
+        flex: 1;
+        min-width: 55px;
+        font-size: 0.75rem;
+    }
+
+    .subcategory-label {
+        font-size: 0.65rem;
+        min-width: 380px;
+    }
+
+    .subtotal-row {
+        font-size: 0.8rem;
+    }
+
+    /* Completion Card (program-artifact) */
+    .program-artifact {
+        padding: 15px;
+        margin: 15px 0;
+    }
+
+    .program-card-header {
+        font-size: 1rem;
+        margin-bottom: 10px;
+    }
+
+    .program-card-metrics {
+        padding: 12px;
+        gap: 15px;
+    }
+
+    .metric-item i:first-child {
+        font-size: 1rem;
+    }
+
+    .metric-value {
+        font-size: 1.25rem;
+    }
+
+    .metric-label {
+        font-size: 0.8rem;
+    }
+
+    .area-unit-select {
+        font-size: 0.75rem;
+    }
+
+    .program-card-buttons {
+        gap: 8px;
+    }
+
+    .program-card-buttons .btn {
+        font-size: 0.8rem;
+        padding: 8px 12px;
+    }
+
+    /* Analysis placeholder */
+    .analysis-placeholder i {
+        font-size: 3rem;
+    }
+
+    .analysis-placeholder h5 {
+        font-size: 1rem;
+    }
+}
