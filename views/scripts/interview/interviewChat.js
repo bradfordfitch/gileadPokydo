@@ -476,6 +476,117 @@ function updateSpecialInputSubmitButton() {
     }
 }
 
+// Upgrade old-format program artifacts to the new format on page load
+async function upgradeOldProgramArtifacts() {
+    const artifacts = document.querySelectorAll('.program-artifact');
+
+    for (const artifact of artifacts) {
+        // Check if this is an old-format artifact
+        // Old format: has inline styles and .view-program-btn child
+        // New format: has data-scenario-id on the artifact itself and .space-program-btn/.analysis-btn children
+        const hasNewButtons = artifact.querySelector('.space-program-btn, .analysis-btn');
+        const hasOldButton = artifact.querySelector('.view-program-btn');
+
+        if (hasOldButton && !hasNewButtons) {
+            // This is an old-format artifact - upgrade it
+            const projectId = hasOldButton.dataset.projectId;
+            const scenarioId = hasOldButton.dataset.scenarioId;
+
+            if (projectId && scenarioId) {
+                try {
+                    // Fetch current scenario data
+                    const response = await fetch(`/api/retrieveScenarioProgram/${scenarioId}`);
+                    if (!response.ok) continue;
+
+                    const data = await response.json();
+                    const { totalArea, flow, planningPopulation, dynamicHeadcount } = data;
+
+                    // Format area numbers
+                    const netArea = totalArea?.net ? Math.round(totalArea.net).toLocaleString("en-US") : 'N/A';
+                    const usableArea = totalArea?.usable ? Math.round(totalArea.usable).toLocaleString("en-US") : 'N/A';
+                    const rentableArea = totalArea?.rentable ? Math.round(totalArea.rentable).toLocaleString("en-US") : 'N/A';
+
+                    const headcount = flow === "Headcount"
+                        ? (planningPopulation ? Math.round(planningPopulation).toLocaleString("en-US") : 'N/A')
+                        : (dynamicHeadcount ? Math.round(dynamicHeadcount).toLocaleString("en-US") : 'N/A');
+
+                    // Create new format HTML
+                    const newHTML = `
+                        <h4 class="program-card-header">
+                            <i class="bi bi-check-circle-fill"></i>
+                            Your Space Program is Ready!
+                        </h4>
+
+                        <div class="program-card-metrics">
+                            <div class="metric-item">
+                                <i class="bi bi-person-fill"></i>
+                                <span class="metric-value" data-artifact-headcount>${headcount}</span>
+                                <span class="metric-label">people</span>
+                            </div>
+
+                            <div class="metric-divider"></div>
+
+                            <div class="metric-item">
+                                <i class="bi bi-rulers"></i>
+                                <span class="metric-value" data-artifact-area>${usableArea}</span>
+                                <select class="area-unit-select" data-artifact-id="${scenarioId}">
+                                    <option value="nsf">NSF</option>
+                                    <option value="usf" selected>USF</option>
+                                    <option value="rsf">RSF</option>
+                                </select>
+                                <i class="bi bi-question-circle area-help-icon"
+                                   data-bs-toggle="tooltip"
+                                   data-bs-placement="top"
+                                   data-bs-html="true"
+                                   title="<strong>NSF</strong>: Net Square Feet - actual space footprint<br><strong>USF</strong>: Usable Square Feet - includes circulation<br><strong>RSF</strong>: Rentable Square Feet - includes loss factor"></i>
+                            </div>
+                        </div>
+
+                        <div class="program-card-buttons">
+                            <button class="program-btn space-program-btn"
+                                    data-project-id="${projectId}"
+                                    data-scenario-id="${scenarioId}"
+                                    data-tab="program">
+                                <i class="bi bi-building"></i>
+                                Space Program
+                            </button>
+                            <button class="program-btn analysis-btn"
+                                    data-project-id="${projectId}"
+                                    data-scenario-id="${scenarioId}"
+                                    data-tab="analysis">
+                                <i class="bi bi-bar-chart-line"></i>
+                                Analysis
+                            </button>
+                        </div>
+                    `;
+
+                    // Update artifact attributes and content
+                    artifact.setAttribute('data-project-id', projectId);
+                    artifact.setAttribute('data-scenario-id', scenarioId);
+                    artifact.setAttribute('data-net-area', netArea);
+                    artifact.setAttribute('data-usable-area', usableArea);
+                    artifact.setAttribute('data-rentable-area', rentableArea);
+
+                    // Remove old inline styles and apply new class-based styling
+                    artifact.removeAttribute('style');
+                    artifact.innerHTML = newHTML;
+
+                    // Initialize tooltip for the upgraded artifact
+                    const tooltipEl = artifact.querySelector('[data-bs-toggle="tooltip"]');
+                    if (tooltipEl && !bootstrap.Tooltip.getInstance(tooltipEl)) {
+                        new bootstrap.Tooltip(tooltipEl);
+                    }
+
+                    console.log(`Upgraded program artifact for scenario ${scenarioId}`);
+
+                } catch (error) {
+                    console.error(`Error upgrading artifact for scenario ${scenarioId}:`, error);
+                }
+            }
+        }
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const textarea = document.getElementById('messageInput');
     const chatInput = document.getElementById('chatInput');
@@ -486,6 +597,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Initialize go-back buttons for any existing sidebar items (from page load)
     initializeExistingGoBackButtons();
+
+    // Upgrade any old-format program artifacts to the new format
+    upgradeOldProgramArtifacts();
 
     // Inject CSS for message highlight animation
     if (!document.getElementById('message-highlight-styles')) {
@@ -547,32 +661,79 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Event delegation for view program button
+    // Event delegation for program card buttons (Space Program and Analysis)
     document.addEventListener('click', function(e) {
-        if (e.target.closest('.view-program-btn')) {
-            const btn = e.target.closest('.view-program-btn');
+        const btn = e.target.closest('.space-program-btn, .analysis-btn');
+        if (btn) {
             const projectId = btn.dataset.projectId;
             const scenarioId = btn.dataset.scenarioId;
-            viewProgramModal(projectId, scenarioId);
+            const activeTab = btn.dataset.tab;
+            viewProgramModal(projectId, scenarioId, activeTab);
         }
     });
 
-    // Hover effects for view program button
-    document.addEventListener('mouseover', function(e) {
-        if (e.target.closest('.view-program-btn')) {
-            const btn = e.target.closest('.view-program-btn');
-            btn.style.transform = 'translateY(-2px)';
-            btn.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)';
+    // Event delegation for area unit dropdown change
+    document.addEventListener('change', function(e) {
+        if (e.target.classList.contains('area-unit-select')) {
+            const select = e.target;
+            const artifact = select.closest('.program-artifact');
+            const areaDisplay = artifact.querySelector('[data-artifact-area]');
+
+            if (areaDisplay && artifact) {
+                const unit = select.value;
+                let newValue;
+
+                switch(unit) {
+                    case 'nsf':
+                        newValue = artifact.dataset.netArea;
+                        break;
+                    case 'usf':
+                        newValue = artifact.dataset.usableArea;
+                        break;
+                    case 'rsf':
+                        newValue = artifact.dataset.rentableArea;
+                        break;
+                }
+
+                if (newValue) {
+                    areaDisplay.textContent = newValue;
+                }
+            }
         }
     });
 
-    document.addEventListener('mouseout', function(e) {
-        if (e.target.closest('.view-program-btn')) {
-            const btn = e.target.closest('.view-program-btn');
-            btn.style.transform = 'translateY(0)';
-            btn.style.boxShadow = 'none';
-        }
+    // Initialize tooltips for dynamically added program artifacts
+    function initializeArtifactTooltips() {
+        const tooltipElements = document.querySelectorAll('.program-artifact [data-bs-toggle="tooltip"]');
+        tooltipElements.forEach(el => {
+            if (!bootstrap.Tooltip.getInstance(el)) {
+                new bootstrap.Tooltip(el);
+            }
+        });
+    }
+
+    // Initialize tooltips when artifacts are added
+    const chatObserver = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+            if (mutation.addedNodes.length) {
+                // Check if a program artifact was added
+                mutation.addedNodes.forEach(function(node) {
+                    if (node.nodeType === 1) {
+                        if (node.classList && node.classList.contains('program-artifact')) {
+                            initializeArtifactTooltips();
+                        } else if (node.querySelector && node.querySelector('.program-artifact')) {
+                            initializeArtifactTooltips();
+                        }
+                    }
+                });
+            }
+        });
     });
+
+    // Start observing the chat container for new artifacts (uses chatContainer from line 483)
+    if (chatContainer) {
+        chatObserver.observe(chatContainer, { childList: true, subtree: true });
+    }
     
     let wasNearBottom = true;
     
@@ -2192,72 +2353,74 @@ function formatProgramForDisplay(programData) {
     const { totalArea, planningPopulation, _id: scenarioId } = scenario;
     const projectId = project._id;
 
-    // Format area numbers
-    const netArea = totalArea?.net ? Math.round(totalArea.net).toLocaleString("en-US") : 'N/A';
-    const usableArea = totalArea?.usable ? Math.round(totalArea.usable).toLocaleString("en-US") : 'N/A';
-    const rentableArea = totalArea?.rentable ? Math.round(totalArea.rentable).toLocaleString("en-US") : 'N/A';
+    // Format area numbers (store raw for data attributes, formatted for display)
+    const netAreaRaw = totalArea?.net ? Math.round(totalArea.net) : 0;
+    const usableAreaRaw = totalArea?.usable ? Math.round(totalArea.usable) : 0;
+    const rentableAreaRaw = totalArea?.rentable ? Math.round(totalArea.rentable) : 0;
+
+    const netArea = netAreaRaw ? netAreaRaw.toLocaleString("en-US") : 'N/A';
+    const usableArea = usableAreaRaw ? usableAreaRaw.toLocaleString("en-US") : 'N/A';
+    const rentableArea = rentableAreaRaw ? rentableAreaRaw.toLocaleString("en-US") : 'N/A';
+
     const headcount = scenario.flow === "Headcount"
         ? (planningPopulation ? Math.round(planningPopulation).toLocaleString("en-US") : 'N/A')
         : (scenario.dynamicHeadcount ? Math.round(scenario.dynamicHeadcount).toLocaleString("en-US") : 'N/A');
 
-    // Create artifact card HTML using Pokydo colors
+    // Create artifact card HTML using new design with CSS classes
     let html = `
         <br><br>
-        <div class="program-artifact" style="
-            background: linear-gradient(135deg, #2aa3cf 0%, #84d9f8 100%);
-            border-radius: 12px;
-            padding: 20px;
-            margin: 20px 0;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            color: white;
-        ">
-            <h4 style="margin: 0 0 15px 0; font-weight: 600;">
-                <i class="bi bi-check-circle-fill" style="margin-right: 8px;"></i>
+        <div class="program-artifact"
+             data-project-id="${projectId}"
+             data-scenario-id="${scenarioId}"
+             data-net-area="${netArea}"
+             data-usable-area="${usableArea}"
+             data-rentable-area="${rentableArea}">
+            <h4 class="program-card-header">
+                <i class="bi bi-check-circle-fill"></i>
                 Your Space Program is Ready!
             </h4>
 
-            <div style="
-                background: rgba(255,252,244,0.2);
-                border-radius: 8px;
-                padding: 15px;
-                margin: 15px 0;
-                backdrop-filter: blur(10px);
-            ">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
-                    <div>
-                        <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Planning Headcount</div>
-                        <div data-artifact-headcount style="font-size: 24px; font-weight: 700; margin-top: 4px;">${headcount}</div>
-                    </div>
-                    <div>
-                        <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Rentable Area</div>
-                        <div data-artifact-rentable style="font-size: 24px; font-weight: 700; margin-top: 4px;">${rentableArea} SF</div>
-                    </div>
+            <div class="program-card-metrics">
+                <div class="metric-item">
+                    <i class="bi bi-person-fill"></i>
+                    <span class="metric-value" data-artifact-headcount>${headcount}</span>
+                    <span class="metric-label">people</span>
                 </div>
 
-                <div style="font-size: 13px; opacity: 0.85; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.3);">
-                    <strong>Net:</strong> <span data-artifact-net>${netArea}</span> SF &nbsp;|&nbsp; <strong>Usable:</strong> <span data-artifact-usable>${usableArea}</span> SF
+                <div class="metric-divider"></div>
+
+                <div class="metric-item">
+                    <i class="bi bi-rulers"></i>
+                    <span class="metric-value" data-artifact-area>${usableArea}</span>
+                    <select class="area-unit-select" data-artifact-id="${scenarioId}">
+                        <option value="nsf">NSF</option>
+                        <option value="usf" selected>USF</option>
+                        <option value="rsf">RSF</option>
+                    </select>
+                    <i class="bi bi-question-circle area-help-icon"
+                       data-bs-toggle="tooltip"
+                       data-bs-placement="top"
+                       data-bs-html="true"
+                       title="<strong>NSF</strong>: Net Square Feet - actual space footprint<br><strong>USF</strong>: Usable Square Feet - includes circulation<br><strong>RSF</strong>: Rentable Square Feet - includes loss factor"></i>
                 </div>
             </div>
 
-            <button
-                class="view-program-btn"
-                data-project-id="${projectId}"
-                data-scenario-id="${scenarioId}"
-                style="
-                    background: #fffcf4;
-                    color: #2aa3cf;
-                    border: none;
-                    border-radius: 6px;
-                    padding: 12px 24px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    width: 100%;
-                    font-size: 15px;
-                    transition: transform 0.2s, box-shadow 0.2s;
-                "
-            >
-                <i class="bi bi-eye" style="margin-right: 8px;"></i>View Full Program
-            </button>
+            <div class="program-card-buttons">
+                <button class="program-btn space-program-btn"
+                        data-project-id="${projectId}"
+                        data-scenario-id="${scenarioId}"
+                        data-tab="program">
+                    <i class="bi bi-building"></i>
+                    Space Program
+                </button>
+                <button class="program-btn analysis-btn"
+                        data-project-id="${projectId}"
+                        data-scenario-id="${scenarioId}"
+                        data-tab="analysis">
+                    <i class="bi bi-bar-chart-line"></i>
+                    Analysis
+                </button>
+            </div>
         </div>
     `;
 
@@ -2275,10 +2438,7 @@ async function updateArtifactsWithCurrentData() {
 
     // Update each artifact with its scenario's current data
     for (const artifact of artifacts) {
-        const viewBtn = artifact.querySelector('.view-program-btn');
-        if (!viewBtn) continue;
-
-        const scenarioId = viewBtn.dataset.scenarioId;
+        const scenarioId = artifact.dataset.scenarioId;
         if (!scenarioId) continue;
 
         try {
@@ -2288,20 +2448,39 @@ async function updateArtifactsWithCurrentData() {
             const data = await response.json();
             const { totalArea, flow, planningPopulation, dynamicHeadcount } = data;
 
-            // Update values for this specific artifact
+            // Update headcount
             const headcountEl = artifact.querySelector('[data-artifact-headcount]');
-            const rentableEl = artifact.querySelector('[data-artifact-rentable]');
-            const netEl = artifact.querySelector('[data-artifact-net]');
-            const usableEl = artifact.querySelector('[data-artifact-usable]');
-
             const headcount = flow === "Headcount"
                 ? (planningPopulation ? Math.round(planningPopulation).toLocaleString("en-US") : 'N/A')
                 : (dynamicHeadcount ? Math.round(dynamicHeadcount).toLocaleString("en-US") : 'N/A');
-
             if (headcountEl) headcountEl.textContent = headcount;
-            if (rentableEl) rentableEl.textContent = `${totalArea?.rentable ? Math.round(totalArea.rentable).toLocaleString("en-US") : 'N/A'} SF`;
-            if (netEl) netEl.textContent = totalArea?.net ? Math.round(totalArea.net).toLocaleString("en-US") : 'N/A';
-            if (usableEl) usableEl.textContent = totalArea?.usable ? Math.round(totalArea.usable).toLocaleString("en-US") : 'N/A';
+
+            // Update area data attributes
+            const netArea = totalArea?.net ? Math.round(totalArea.net).toLocaleString("en-US") : 'N/A';
+            const usableArea = totalArea?.usable ? Math.round(totalArea.usable).toLocaleString("en-US") : 'N/A';
+            const rentableArea = totalArea?.rentable ? Math.round(totalArea.rentable).toLocaleString("en-US") : 'N/A';
+
+            artifact.dataset.netArea = netArea;
+            artifact.dataset.usableArea = usableArea;
+            artifact.dataset.rentableArea = rentableArea;
+
+            // Update displayed area based on current dropdown selection
+            const areaEl = artifact.querySelector('[data-artifact-area]');
+            const unitSelect = artifact.querySelector('.area-unit-select');
+            if (areaEl && unitSelect) {
+                const selectedUnit = unitSelect.value;
+                switch(selectedUnit) {
+                    case 'nsf':
+                        areaEl.textContent = netArea;
+                        break;
+                    case 'usf':
+                        areaEl.textContent = usableArea;
+                        break;
+                    case 'rsf':
+                        areaEl.textContent = rentableArea;
+                        break;
+                }
+            }
 
         } catch (error) {
             console.error(`Error updating artifact for scenario ${scenarioId}:`, error);
@@ -2309,23 +2488,35 @@ async function updateArtifactsWithCurrentData() {
     }
 }
 
-// Function to fetch and display program in modal
-async function viewProgramModal(projectId, scenarioId) {
+// Function to fetch and display program in modal with tabbed interface
+async function viewProgramModal(projectId, scenarioId, activeTab = 'program') {
     try {
         // Show modal with loading state
-        const modal = new bootstrap.Modal(document.getElementById('programModal'));
-        const modalBody = document.getElementById('programModalBody');
-        const modalTitle = document.getElementById('programModalTitle');
+        const modalEl = document.getElementById('programModal');
+        const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        const programBody = document.getElementById('programModalBody');
+        const analysisBody = document.getElementById('analysisModalBody');
 
-        modalTitle.textContent = 'Loading Program...';
-        modalBody.innerHTML = `
-            <div class="d-flex justify-content-center align-items-center" style="height: 200px;">
+        // Set loading state for both tabs
+        const loadingHTML = `
+            <div class="d-flex justify-content-center align-items-center" style="height: 300px;">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">Loading...</span>
                 </div>
             </div>
         `;
+        programBody.innerHTML = loadingHTML;
+        analysisBody.innerHTML = loadingHTML;
+
         modal.show();
+
+        // Set active tab based on parameter
+        const tabToActivate = activeTab === 'analysis' ? 'analysis-tab' : 'program-tab';
+        const tabEl = document.getElementById(tabToActivate);
+        if (tabEl) {
+            const tab = new bootstrap.Tab(tabEl);
+            tab.show();
+        }
 
         // Fetch scenario data
         const response = await fetch(`/api/retrieveScenarioProgram/${scenarioId}`);
@@ -2334,18 +2525,30 @@ async function viewProgramModal(projectId, scenarioId) {
         const scenarioData = await response.json();
         console.log("Fetched scenario for modal:", scenarioData);
 
-        // Update modal with program data
-        modalTitle.textContent = scenarioData.name || 'Space Program';
-        modalBody.innerHTML = generateProgramHTML(scenarioData, projectId);
+        // Store scenario data for chart updates
+        window.currentProgramScenarioData = scenarioData;
+
+        // Populate both tabs
+        programBody.innerHTML = generateProgramTabHTML(scenarioData, projectId);
+        analysisBody.innerHTML = generateAnalysisTabHTML(scenarioData, projectId);
+
+        // Initialize modal components after content is loaded
+        initializeProgramModalComponents(scenarioData);
+
+        // Initialize nav pill hover animation
+        initializeNavPillHover();
 
     } catch (error) {
         console.error('Error loading program:', error);
-        const modalBody = document.getElementById('programModalBody');
-        modalBody.innerHTML = `
+        const programBody = document.getElementById('programModalBody');
+        const analysisBody = document.getElementById('analysisModalBody');
+        const errorHTML = `
             <div class="alert alert-danger" role="alert">
                 <i class="bi bi-exclamation-triangle"></i> Failed to load program data. Please try again.
             </div>
         `;
+        programBody.innerHTML = errorHTML;
+        analysisBody.innerHTML = errorHTML;
     }
 }
 
@@ -2572,6 +2775,754 @@ function generateProgramHTML(data, projectId) {
     }
 
     return html;
+}
+
+// Generate HTML for the new Space Program tab with Summary and Full Program cards
+function generateProgramTabHTML(data, projectId) {
+    const {
+        programHelper, totalArea,
+        shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement,
+        scenarioId, flow, workstations, offices, combinedWorkstations, combinedOffices,
+        openCirculation, enclosedCirculation, lossFactor,
+        planningPopulation, dynamicHeadcount
+    } = data;
+
+    const netUnit = shortNetUnitOfMeasurement || 'SF';
+    const usableUnit = shortUsableUnitOfMeasurement || 'SF';
+    const rentableUnit = shortRentableUnitOfMeasurement || 'SF';
+
+    // Calculate seat counts
+    const individualSeats = calculateIndividualSeats(data);
+    const collaborationSeats = calculateCollaborationSeats(data);
+    const headcount = flow === "Headcount" ? planningPopulation : dynamicHeadcount;
+
+    let html = `
+        <!-- Summary Card -->
+        <div class="program-summary-card">
+            <div class="summary-header">Summary</div>
+            <div class="summary-metrics-row">
+                <div class="summary-metric">
+                    <div class="summary-value">${Math.round(headcount || 0).toLocaleString()}</div>
+                    <div class="summary-label">Total Headcount</div>
+                </div>
+                <div class="summary-metric">
+                    <div class="summary-value">${individualSeats.toLocaleString()}</div>
+                    <div class="summary-label">Individual Seats</div>
+                </div>
+                <div class="summary-metric">
+                    <div class="summary-value">${collaborationSeats.toLocaleString()}</div>
+                    <div class="summary-label">Collaboration Seats</div>
+                </div>
+                <div class="summary-metric">
+                    <div class="summary-value">${Math.round(totalArea?.net || 0).toLocaleString()}</div>
+                    <div class="summary-label">Net Square Feet</div>
+                </div>
+                <div class="summary-metric">
+                    <div class="summary-value">${Math.round(totalArea?.usable || 0).toLocaleString()}</div>
+                    <div class="summary-label-with-icon">
+                        <span>Usable Square Feet</span>
+                        <i class="bi bi-sliders" title="Adjust circulation (coming soon)"></i>
+                    </div>
+                </div>
+                <div class="summary-metric">
+                    <div class="summary-value">${Math.round(totalArea?.rentable || 0).toLocaleString()}</div>
+                    <div class="summary-label-with-icon">
+                        <span>Rentable Square Feet</span>
+                        <i class="bi bi-sliders" title="Adjust loss factor (coming soon)"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Collapse Toggle -->
+            <div class="summary-collapse-container">
+                <button class="btn btn-sm summary-collapse-btn"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#summaryChartCollapse"
+                        aria-expanded="false"
+                        aria-controls="summaryChartCollapse">
+                    <span class="collapse-text">Show More</span>
+                    <i class="bi bi-chevron-down collapse-icon"></i>
+                </button>
+            </div>
+
+            <!-- Collapsible Chart Section -->
+            <div class="collapse" id="summaryChartCollapse">
+                <div class="summary-chart-section">
+                    <div class="chart-header">
+                        <span>Category Totals by</span>
+                        <select class="form-select form-select-sm chart-unit-select" id="summaryChartUnitSelect">
+                            <option value="nsf">NSF</option>
+                            <option value="usf" selected>USF</option>
+                            <option value="rsf">RSF</option>
+                        </select>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="categorySummaryChart"></canvas>
+                    </div>
+                    <div class="chart-legend" id="chartLegend"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Full Program Card -->
+        <div class="full-program-card" id="fullProgramCard">
+            <div class="full-program-header">Full Program</div>
+            <div class="program-categories-container" id="programCategoriesContainer">
+                ${generateCategorySectionsHTML(data)}
+            </div>
+        </div>
+    `;
+
+    return html;
+}
+
+// Calculate total individual seats from workstations and offices
+function calculateIndividualSeats(data) {
+    const { flow, workstations, offices, combinedWorkstations, combinedOffices } = data;
+
+    let total = 0;
+
+    if (flow === "Headcount") {
+        // Headcount flow: workstations and offices are objects keyed by type
+        if (workstations) {
+            Object.values(workstations).forEach(w => {
+                total += w.qty || 0;
+            });
+        }
+        if (offices) {
+            Object.values(offices).forEach(o => {
+                total += o.qty || 0;
+            });
+        }
+    } else {
+        // Area flow: combinedWorkstations and combinedOffices are arrays
+        if (combinedWorkstations) {
+            combinedWorkstations.forEach(w => {
+                total += w.totalQty || 0;
+            });
+        }
+        if (combinedOffices) {
+            combinedOffices.forEach(o => {
+                total += o.totalQty || 0;
+            });
+        }
+    }
+
+    return total;
+}
+
+// Calculate total collaboration seats from programHelper
+function calculateCollaborationSeats(data) {
+    const { programHelper } = data;
+    let total = 0;
+
+    if (programHelper) {
+        programHelper.forEach(category => {
+            if (category.categoryName === 'Collaboration') {
+                const allSpaces = [...(category.noSubcategory || [])];
+                if (category.subcategories) {
+                    Object.values(category.subcategories).forEach(sub => allSpaces.push(...sub));
+                }
+                allSpaces.forEach(space => {
+                    // Each space has seats property and finalQty
+                    const seats = space.seats || 0;
+                    const qty = space.finalQty || space.qty?.initialQty || 0;
+                    total += seats * qty;
+                });
+            }
+        });
+    }
+
+    return total;
+}
+
+// Generate HTML for all category sections in the Full Program card
+function generateCategorySectionsHTML(data) {
+    const {
+        programHelper, flow, workstations, offices, combinedWorkstations, combinedOffices,
+        shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement,
+        openCirculation, enclosedCirculation, lossFactor
+    } = data;
+
+    const netUnit = shortNetUnitOfMeasurement || 'SF';
+    const usableUnit = shortUsableUnitOfMeasurement || 'SF';
+    const rentableUnit = shortRentableUnitOfMeasurement || 'SF';
+
+    let html = '';
+
+    // Generate Individual section first (workstations and offices)
+    html += generateIndividualSectionHTML(data);
+
+    // Define category order (Focus is a valid category alongside the others)
+    const categoryOrder = ['Collaboration', 'Focus', 'Support', 'Amenity', 'Specialty'];
+
+    // Generate other category sections from programHelper
+    if (programHelper && programHelper.length > 0) {
+        categoryOrder.forEach(catName => {
+            const categoryData = programHelper.find(c => c.categoryName === catName);
+            if (categoryData) {
+                const sectionHTML = generateCategorySectionHTML(categoryData, netUnit, usableUnit, rentableUnit);
+                if (sectionHTML) {
+                    html += sectionHTML;
+                }
+            }
+        });
+    }
+
+    if (!html) {
+        html = `
+            <div class="alert alert-info" role="alert">
+                No spaces found in this program.
+            </div>
+        `;
+    }
+
+    return html;
+}
+
+// Generate HTML for the Individual section (workstations and offices)
+function generateIndividualSectionHTML(data) {
+    const {
+        flow, workstations, offices, combinedWorkstations, combinedOffices,
+        shortNetUnitOfMeasurement, shortUsableUnitOfMeasurement, shortRentableUnitOfMeasurement,
+        openCirculation, enclosedCirculation, lossFactor
+    } = data;
+
+    const netUnit = shortNetUnitOfMeasurement || 'SF';
+    const usableUnit = shortUsableUnitOfMeasurement || 'SF';
+    const rentableUnit = shortRentableUnitOfMeasurement || 'SF';
+
+    const isHeadcountFlow = flow === "Headcount";
+    const workstationEntries = isHeadcountFlow ? (workstations ? Object.values(workstations) : []) : (combinedWorkstations || []);
+    const officeEntries = isHeadcountFlow ? (offices ? Object.values(offices) : []) : (combinedOffices || []);
+
+    if (workstationEntries.length === 0 && officeEntries.length === 0) {
+        return '';
+    }
+
+    let html = `
+        <div class="category-section">
+            <div class="category-header" data-bs-toggle="collapse" data-bs-target="#individualSection" aria-expanded="true" aria-controls="individualSection">
+                <span class="category-name"><i class="bi bi-caret-down-fill caret-icon"></i> Individual</span>
+            </div>
+            <div class="collapse show category-content" id="individualSection">
+                <div class="category-table-header">
+                    <div class="space-name"></div>
+                    <div class="space-value">Qty</div>
+                    <div class="space-value">NSF</div>
+                    <div class="space-value">USF</div>
+                    <div class="space-value">RSF</div>
+                </div>
+    `;
+
+    let individualTotalNet = 0;
+    let individualTotalUsable = 0;
+    let individualTotalRentable = 0;
+
+    // Add workstations
+    if (workstationEntries.length > 0) {
+        html += `<div class="subcategory-label">Workstations</div>`;
+        workstationEntries.forEach(workstation => {
+            let qty, size, name;
+            if (isHeadcountFlow) {
+                qty = workstation.qty;
+                size = workstation.size;
+                name = workstation.name;
+            } else {
+                qty = workstation.totalQty;
+                size = workstation.object.size.size;
+                name = workstation.object.fullName;
+            }
+
+            if (qty > 0) {
+                const nsf = Math.round(size * qty);
+                const usf = Math.round(nsf / (1 - (openCirculation || 0) / 100));
+                const rsf = Math.round(usf * (1 + (lossFactor || 0) / 100));
+
+                individualTotalNet += nsf;
+                individualTotalUsable += usf;
+                individualTotalRentable += rsf;
+
+                html += `
+                    <div class="space-row">
+                        <div class="space-name">${name} - ${size.toLocaleString()} ${netUnit}</div>
+                        <div class="space-value">${qty.toLocaleString()}</div>
+                        <div class="space-value">${nsf.toLocaleString()}</div>
+                        <div class="space-value">${usf.toLocaleString()}</div>
+                        <div class="space-value">${rsf.toLocaleString()}</div>
+                    </div>
+                `;
+            }
+        });
+    }
+
+    // Add offices
+    if (officeEntries.length > 0) {
+        html += `<div class="subcategory-label">Offices</div>`;
+        officeEntries.forEach(office => {
+            let qty, size, name;
+            if (isHeadcountFlow) {
+                qty = office.qty;
+                size = office.size;
+                name = office.name;
+            } else {
+                qty = office.totalQty;
+                size = office.object.size.size;
+                name = office.object.fullName;
+            }
+
+            if (qty > 0) {
+                const nsf = Math.round(size * qty);
+                const usf = Math.round(nsf / (1 - (enclosedCirculation || 0) / 100));
+                const rsf = Math.round(usf * (1 + (lossFactor || 0) / 100));
+
+                individualTotalNet += nsf;
+                individualTotalUsable += usf;
+                individualTotalRentable += rsf;
+
+                html += `
+                    <div class="space-row">
+                        <div class="space-name">${name} - ${size.toLocaleString()} ${netUnit}</div>
+                        <div class="space-value">${qty.toLocaleString()}</div>
+                        <div class="space-value">${nsf.toLocaleString()}</div>
+                        <div class="space-value">${usf.toLocaleString()}</div>
+                        <div class="space-value">${rsf.toLocaleString()}</div>
+                    </div>
+                `;
+            }
+        });
+    }
+
+    // Add subtotal
+    html += `
+                <div class="subtotal-row">
+                    <div class="space-name">Individual Subtotal</div>
+                    <div class="space-value"></div>
+                    <div class="space-value">${individualTotalNet.toLocaleString()}</div>
+                    <div class="space-value">${individualTotalUsable.toLocaleString()}</div>
+                    <div class="space-value">${individualTotalRentable.toLocaleString()}</div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    return html;
+}
+
+// Generate HTML for a single category section
+function generateCategorySectionHTML(categoryData, netUnit, usableUnit, rentableUnit) {
+    // Flatten the category structure
+    const allSpaces = [...(categoryData.noSubcategory || [])];
+    if (categoryData.subcategories) {
+        Object.values(categoryData.subcategories).forEach(subcategorySpaces => {
+            allSpaces.push(...subcategorySpaces);
+        });
+    }
+
+    // Skip if no spaces in this category
+    if (allSpaces.length === 0) return '';
+
+    const categoryId = categoryData.categoryName.replace(/\s+/g, '').toLowerCase();
+
+    let html = `
+        <div class="category-section">
+            <div class="category-header" data-bs-toggle="collapse" data-bs-target="#${categoryId}Section" aria-expanded="true" aria-controls="${categoryId}Section">
+                <span class="category-name"><i class="bi bi-caret-down-fill caret-icon"></i> ${categoryData.categoryName}</span>
+            </div>
+            <div class="collapse show category-content" id="${categoryId}Section">
+                <div class="category-table-header">
+                    <div class="space-name"></div>
+                    <div class="space-value">Qty</div>
+                    <div class="space-value">NSF</div>
+                    <div class="space-value">USF</div>
+                    <div class="space-value">RSF</div>
+                </div>
+    `;
+
+    let categoryNetTotal = 0;
+    let categoryUsableTotal = 0;
+    let categoryRentableTotal = 0;
+
+    allSpaces.forEach(space => {
+        categoryNetTotal += space.netArea || 0;
+        categoryUsableTotal += space.usableArea || 0;
+        categoryRentableTotal += space.rentableArea || 0;
+
+        html += `
+            <div class="space-row">
+                <div class="space-name">${space.fullName || space.name}</div>
+                <div class="space-value">${(space.finalQty || space.qty?.initialQty || 0).toLocaleString()}</div>
+                <div class="space-value">${Math.round(space.netArea || 0).toLocaleString()}</div>
+                <div class="space-value">${Math.round(space.usableArea || 0).toLocaleString()}</div>
+                <div class="space-value">${Math.round(space.rentableArea || 0).toLocaleString()}</div>
+            </div>
+        `;
+    });
+
+    // Category subtotal
+    html += `
+                <div class="subtotal-row">
+                    <div class="space-name">${categoryData.categoryName} Subtotal</div>
+                    <div class="space-value"></div>
+                    <div class="space-value">${Math.round(categoryNetTotal).toLocaleString()}</div>
+                    <div class="space-value">${Math.round(categoryUsableTotal).toLocaleString()}</div>
+                    <div class="space-value">${Math.round(categoryRentableTotal).toLocaleString()}</div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    return html;
+}
+
+// Generate placeholder HTML for the Analysis tab
+function generateAnalysisTabHTML(data, projectId) {
+    return `
+        <div class="analysis-placeholder">
+            <i class="bi bi-bar-chart-line"></i>
+            <h5>Analysis Coming Soon</h5>
+            <p>Detailed analytics and insights will be available here.</p>
+        </div>
+    `;
+}
+
+// Initialize modal components after content is loaded
+function initializeProgramModalComponents(scenarioData) {
+    // Initialize collapse toggle behavior
+    const collapseEl = document.getElementById('summaryChartCollapse');
+    if (collapseEl) {
+        // Handle collapse show
+        collapseEl.addEventListener('show.bs.collapse', function() {
+            const btn = document.querySelector('.summary-collapse-btn');
+            if (btn) {
+                btn.querySelector('.collapse-text').textContent = 'Show Less';
+                btn.querySelector('.collapse-icon').classList.add('rotated');
+            }
+            // Adjust program card height
+            const container = document.getElementById('programCategoriesContainer');
+            if (container) {
+                container.classList.add('summary-expanded');
+            }
+            // Initialize chart on first expand
+            initializeSummaryChart(scenarioData);
+        });
+
+        // Handle collapse hide
+        collapseEl.addEventListener('hide.bs.collapse', function() {
+            const btn = document.querySelector('.summary-collapse-btn');
+            if (btn) {
+                btn.querySelector('.collapse-text').textContent = 'Show More';
+                btn.querySelector('.collapse-icon').classList.remove('rotated');
+            }
+            // Restore program card height
+            const container = document.getElementById('programCategoriesContainer');
+            if (container) {
+                container.classList.remove('summary-expanded');
+            }
+        });
+    }
+
+    // Initialize chart unit dropdown
+    const chartUnitSelect = document.getElementById('summaryChartUnitSelect');
+    if (chartUnitSelect) {
+        chartUnitSelect.addEventListener('change', function() {
+            updateSummaryChart(scenarioData, this.value);
+        });
+    }
+
+    // Initialize category collapse chevron rotation
+    initializeCategoryCollapseRotation();
+}
+
+// Initialize chevron rotation for category collapse sections
+function initializeCategoryCollapseRotation() {
+    const categoryHeaders = document.querySelectorAll('.category-header[data-bs-toggle="collapse"]');
+
+    categoryHeaders.forEach(header => {
+        const targetId = header.getAttribute('data-bs-target');
+        if (!targetId) return;
+
+        const collapseEl = document.querySelector(targetId);
+        if (!collapseEl) return;
+
+        // Handle collapse hide (collapsing)
+        collapseEl.addEventListener('hide.bs.collapse', function() {
+            const icon = header.querySelector('.caret-icon');
+            if (icon) {
+                icon.style.transform = 'rotate(-90deg)';
+            }
+        });
+
+        // Handle collapse show (expanding)
+        collapseEl.addEventListener('show.bs.collapse', function() {
+            const icon = header.querySelector('.caret-icon');
+            if (icon) {
+                icon.style.transform = 'rotate(0deg)';
+            }
+        });
+    });
+}
+
+// Chart instance storage
+let summaryChartInstance = null;
+
+// Initialize the summary horizontal stacked bar chart
+function initializeSummaryChart(scenarioData) {
+    const ctx = document.getElementById('categorySummaryChart');
+    if (!ctx) return;
+
+    // Destroy existing chart if any
+    if (summaryChartInstance) {
+        summaryChartInstance.destroy();
+    }
+
+    const chartData = prepareCategoryChartData(scenarioData, 'usf');
+
+    // Store total for datalabels access
+    const total = chartData.total;
+
+    // Create horizontal stacked bar chart with datalabels
+    summaryChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: [''],
+            datasets: chartData.datasets
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    stacked: true,
+                    display: false
+                },
+                y: {
+                    stacked: true,
+                    display: false
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const percentage = total > 0 ? ((context.raw / total) * 100).toFixed(0) : 0;
+                            return `${context.dataset.label}: ${context.raw.toLocaleString()} (${percentage}%)`;
+                        }
+                    }
+                },
+                datalabels: {
+                    color: 'white',
+                    font: {
+                        weight: 'bold',
+                        size: 11
+                    },
+                    formatter: function(value, context) {
+                        const percentage = total > 0 ? ((value / total) * 100).toFixed(0) : 0;
+                        // Only show label if segment is large enough (>8%)
+                        if (percentage >= 8) {
+                            return `${value.toLocaleString()}\n${percentage}%`;
+                        }
+                        return '';
+                    },
+                    textAlign: 'center',
+                    anchor: 'center',
+                    align: 'center'
+                }
+            }
+        },
+        plugins: [ChartDataLabels]
+    });
+
+    // Build custom legend
+    buildChartLegend(chartData);
+}
+
+// Prepare chart data from scenario data
+function prepareCategoryChartData(scenarioData, unit) {
+    const { programHelper, flow, workstations, offices, combinedWorkstations, combinedOffices, openCirculation, enclosedCirculation, lossFactor } = scenarioData;
+
+    const datasets = [];
+    let total = 0;
+
+    // Category colors matching the mockup
+    const categoryColors = {
+        'Individual': '#2aa3cf',
+        'Collaboration': '#5cb85c',
+        'Focus': '#5bc0de',
+        'Support': '#9b59b6',
+        'Amenity': '#f0ad4e',
+        'Specialty': '#e74c3c'
+    };
+
+    // Calculate Individual category totals
+    const isHeadcountFlow = flow === "Headcount";
+    const workstationEntries = isHeadcountFlow ? (workstations ? Object.values(workstations) : []) : (combinedWorkstations || []);
+    const officeEntries = isHeadcountFlow ? (offices ? Object.values(offices) : []) : (combinedOffices || []);
+
+    let individualTotal = 0;
+    workstationEntries.forEach(w => {
+        const qty = isHeadcountFlow ? w.qty : w.totalQty;
+        const size = isHeadcountFlow ? w.size : w.object.size.size;
+        if (qty > 0) {
+            const nsf = Math.round(size * qty);
+            const usf = Math.round(nsf / (1 - (openCirculation || 0) / 100));
+            const rsf = Math.round(usf * (1 + (lossFactor || 0) / 100));
+            individualTotal += unit === 'nsf' ? nsf : unit === 'usf' ? usf : rsf;
+        }
+    });
+    officeEntries.forEach(o => {
+        const qty = isHeadcountFlow ? o.qty : o.totalQty;
+        const size = isHeadcountFlow ? o.size : o.object.size.size;
+        if (qty > 0) {
+            const nsf = Math.round(size * qty);
+            const usf = Math.round(nsf / (1 - (enclosedCirculation || 0) / 100));
+            const rsf = Math.round(usf * (1 + (lossFactor || 0) / 100));
+            individualTotal += unit === 'nsf' ? nsf : unit === 'usf' ? usf : rsf;
+        }
+    });
+
+    if (individualTotal > 0) {
+        datasets.push({
+            label: 'Individual',
+            data: [Math.round(individualTotal)],
+            backgroundColor: categoryColors['Individual']
+        });
+        total += individualTotal;
+    }
+
+    // Calculate other category totals from programHelper
+    const categoryOrder = ['Collaboration', 'Focus', 'Support', 'Amenity', 'Specialty'];
+
+    if (programHelper) {
+        categoryOrder.forEach(catName => {
+            const categoryData = programHelper.find(c => c.categoryName === catName);
+            if (categoryData) {
+                let categoryTotal = 0;
+                const allSpaces = [...(categoryData.noSubcategory || [])];
+                if (categoryData.subcategories) {
+                    Object.values(categoryData.subcategories).forEach(sub => allSpaces.push(...sub));
+                }
+
+                allSpaces.forEach(space => {
+                    switch(unit) {
+                        case 'nsf':
+                            categoryTotal += space.netArea || 0;
+                            break;
+                        case 'usf':
+                            categoryTotal += space.usableArea || 0;
+                            break;
+                        case 'rsf':
+                            categoryTotal += space.rentableArea || 0;
+                            break;
+                    }
+                });
+
+                if (categoryTotal > 0) {
+                    datasets.push({
+                        label: catName,
+                        data: [Math.round(categoryTotal)],
+                        backgroundColor: categoryColors[catName] || '#999'
+                    });
+                    total += categoryTotal;
+                }
+            }
+        });
+    }
+
+    return { datasets, total };
+}
+
+// Update the summary chart when unit changes
+function updateSummaryChart(scenarioData, unit) {
+    if (!summaryChartInstance) return;
+
+    const chartData = prepareCategoryChartData(scenarioData, unit);
+    const total = chartData.total;
+
+    // Update datasets
+    summaryChartInstance.data.datasets = chartData.datasets;
+
+    // Update datalabels formatter with new total
+    summaryChartInstance.options.plugins.datalabels.formatter = function(value, context) {
+        const percentage = total > 0 ? ((value / total) * 100).toFixed(0) : 0;
+        // Only show label if segment is large enough (>8%)
+        if (percentage >= 8) {
+            return `${value.toLocaleString()}\n${percentage}%`;
+        }
+        return '';
+    };
+
+    summaryChartInstance.update();
+
+    // Update legend
+    buildChartLegend(chartData);
+}
+
+// Build custom legend below the chart (just category names, values are in bars)
+function buildChartLegend(chartData) {
+    const legendContainer = document.getElementById('chartLegend');
+    if (!legendContainer) return;
+
+    let legendHTML = '';
+    chartData.datasets.forEach(dataset => {
+        legendHTML += `
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: ${dataset.backgroundColor}"></div>
+                <span>${dataset.label}</span>
+            </div>
+        `;
+    });
+
+    legendContainer.innerHTML = legendHTML;
+}
+
+// Initialize nav pill hover animation
+function initializeNavPillHover() {
+    const navLinks = document.querySelectorAll('.program-nav-pills .nav-link');
+    let originalActiveLink = document.querySelector('.program-nav-pills .nav-link.active');
+
+    function updateOriginalActiveLink() {
+        originalActiveLink = document.querySelector('.program-nav-pills .nav-link.active');
+    }
+
+    navLinks.forEach(link => {
+        link.addEventListener('click', function() {
+            if (link !== originalActiveLink) {
+                if (originalActiveLink) {
+                    originalActiveLink.classList.remove('active', 'hover-active');
+                }
+                link.classList.add('active');
+                updateOriginalActiveLink();
+            }
+        });
+
+        link.addEventListener('mouseenter', function() {
+            if (link !== originalActiveLink) {
+                link.classList.add('hover-active');
+                if (originalActiveLink) {
+                    originalActiveLink.classList.add('nav-link-inactive');
+                }
+            }
+        });
+
+        link.addEventListener('mouseleave', function() {
+            link.classList.remove('hover-active');
+            if (originalActiveLink) {
+                originalActiveLink.classList.remove('nav-link-inactive');
+            }
+        });
+    });
+
+    // Update tracking when Bootstrap tab changes
+    const tabContainer = document.querySelector('.program-nav-pills');
+    if (tabContainer) {
+        tabContainer.addEventListener('shown.bs.tab', updateOriginalActiveLink);
+    }
 }
 
 // UPDATED: True streaming assembly function
