@@ -3176,13 +3176,260 @@ function generateCategorySectionHTML(categoryData, netUnit, usableUnit, rentable
     return html;
 }
 
-// Generate placeholder HTML for the Analysis tab
+// Generate HTML for the Analysis tab with Collaboration Analysis
 function generateAnalysisTabHTML(data, projectId) {
     return `
-        <div class="analysis-placeholder">
-            <i class="bi bi-bar-chart-line"></i>
-            <h5>Analysis Coming Soon</h5>
-            <p>Detailed analytics and insights will be available here.</p>
+        <div class="analysis-layout">
+            <nav class="analysis-nav">
+                <div class="analysis-nav-section active">
+                    <div class="analysis-nav-title">Seating Strategy</div>
+                    <ul class="analysis-nav-items">
+                        <li class="analysis-nav-item" data-section="individual-seats">Individual Seats</li>
+                        <li class="analysis-nav-item active" data-section="collaboration-seats">Collaboration Seats</li>
+                        <li class="analysis-nav-item" data-section="workpoints">Workpoints</li>
+                    </ul>
+                </div>
+                <div class="analysis-nav-section">
+                    <div class="analysis-nav-title">Report Card</div>
+                    <ul class="analysis-nav-items">
+                        <li class="analysis-nav-item" data-section="space-efficiency">Space Efficiency</li>
+                        <li class="analysis-nav-item" data-section="focus">Focus</li>
+                        <li class="analysis-nav-item" data-section="collaboration">Collaboration</li>
+                        <li class="analysis-nav-item" data-section="activity-based">Activity Based Working</li>
+                    </ul>
+                </div>
+                <div class="analysis-nav-section">
+                    <div class="analysis-nav-title">Stress Tests</div>
+                    <ul class="analysis-nav-items">
+                        <li class="analysis-nav-item" data-section="daily-occupancy">Daily Occupancy</li>
+                        <li class="analysis-nav-item" data-section="meeting-peaks">Meeting Peaks</li>
+                        <li class="analysis-nav-item" data-section="headcount-growth">Headcount Growth</li>
+                    </ul>
+                </div>
+                <div class="analysis-nav-section">
+                    <div class="analysis-nav-title">Financials</div>
+                    <ul class="analysis-nav-items">
+                        <li class="analysis-nav-item" data-section="lease-cost">Lease Cost</li>
+                        <li class="analysis-nav-item" data-section="fit-outs">Fit Outs</li>
+                        <li class="analysis-nav-item" data-section="persona">Persona</li>
+                    </ul>
+                </div>
+            </nav>
+            <div class="analysis-content">
+                <section id="collaboration-seats" class="analysis-section">
+                    ${generateCollaborationSeatsSection(data)}
+                    ${generateCollaborationRatioSection(data)}
+                </section>
+            </div>
+        </div>
+    `;
+}
+
+// Extract collaboration data from programHelper, categorized by openEnclosed
+function extractCollaborationData(data) {
+    const { programHelper } = data;
+    const meetingRooms = [];
+    const openCollab = [];
+
+    if (programHelper) {
+        programHelper.forEach(category => {
+            if (category.categoryName === 'Collaboration') {
+                // Gather all spaces from noSubcategory and subcategories
+                const allSpaces = [...(category.noSubcategory || [])];
+                if (category.subcategories) {
+                    Object.values(category.subcategories).forEach(sub => allSpaces.push(...sub));
+                }
+
+                // Categorize by openEnclosed field
+                allSpaces.forEach(space => {
+                    const spaceData = {
+                        name: space.fullName || space.name || 'Unknown Space',
+                        seats: space.seats || 0,
+                        qty: space.finalQty || space.qty?.initialQty || 0
+                    };
+
+                    if (space.openEnclosed === 'Enclosed') {
+                        meetingRooms.push(spaceData);
+                    } else {
+                        openCollab.push(spaceData);
+                    }
+                });
+            }
+        });
+    }
+
+    // Sort by seats (smallest to largest)
+    meetingRooms.sort((a, b) => a.seats - b.seats);
+    openCollab.sort((a, b) => a.seats - b.seats);
+
+    // Calculate totals
+    const meetingSeats = meetingRooms.reduce((sum, s) => sum + (s.seats * s.qty), 0);
+    const openSeats = openCollab.reduce((sum, s) => sum + (s.seats * s.qty), 0);
+    const meetingCount = meetingRooms.reduce((sum, s) => sum + s.qty, 0);
+    const openCount = openCollab.reduce((sum, s) => sum + s.qty, 0);
+
+    return {
+        meetingRooms,
+        openCollab,
+        meetingSeats,
+        openSeats,
+        meetingCount,
+        openCount,
+        totalSeats: meetingSeats + openSeats,
+        totalSpaces: meetingCount + openCount
+    };
+}
+
+// Generate the Collaboration Seats section
+function generateCollaborationSeatsSection(data) {
+    const collabData = extractCollaborationData(data);
+
+    // Generate inner cards for a category
+    const generateInnerCards = (spaces) => {
+        if (spaces.length === 0) {
+            return '<div class="collab-inner-card"><div class="collab-space-name">No spaces</div></div>';
+        }
+        return spaces.map(space => `
+            <div class="collab-inner-card-wrapper" style="text-align: center;">
+                <div class="collab-inner-card">
+                    <div class="collab-space-name">${space.name}</div>
+                    <div class="collab-space-seats">${space.seats} seats</div>
+                </div>
+                <div class="collab-space-qty">${space.qty} ${space.qty === 1 ? 'room' : 'rooms'}</div>
+            </div>
+        `).join('');
+    };
+
+    return `
+        <div class="collab-seats-section">
+            <div class="collab-seats-header">Collaboration Seats</div>
+            <div class="collab-seats-container">
+                <div class="collab-cards-row">
+                    <div class="collab-card meeting-rooms">
+                        <div class="collab-card-header">Meeting Rooms</div>
+                        <div class="collab-card-count">${collabData.meetingCount} Rooms</div>
+                        <div class="collab-inner-cards">
+                            ${generateInnerCards(collabData.meetingRooms)}
+                        </div>
+                        <div class="collab-arrow"><i class="bi bi-arrow-down-circle"></i></div>
+                        <div class="collab-total-seats">${collabData.meetingSeats.toLocaleString()} Seats</div>
+                    </div>
+                    <div class="collab-card open-collab">
+                        <div class="collab-card-header">Open Collaboration</div>
+                        <div class="collab-card-count">${collabData.openCount} Settings</div>
+                        <div class="collab-inner-cards">
+                            ${generateInnerCards(collabData.openCollab)}
+                        </div>
+                        <div class="collab-arrow"><i class="bi bi-arrow-down-circle"></i></div>
+                        <div class="collab-total-seats">${collabData.openSeats.toLocaleString()} Seats</div>
+                    </div>
+                </div>
+                <div class="collab-summary-text">
+                    ${collabData.totalSeats.toLocaleString()} collaboration seats across ${collabData.totalSpaces} spaces
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+// Calculate collaboration ratio
+function calculateCollaborationRatioValue(data) {
+    const collabSeats = calculateCollaborationSeats(data);
+    const individualSeats = calculateIndividualSeats(data);
+    return individualSeats > 0 ? collabSeats / individualSeats : 0;
+}
+
+// Get ratio category (low, moderate, high)
+function getRatioCategory(ratio) {
+    if (ratio < 0.75) return 'low';
+    if (ratio > 1.0) return 'high';
+    return 'moderate';
+}
+
+// Get ratio position on scale (0-100%)
+function getRatioPosition(ratio) {
+    const minRatio = 0.5;
+    const maxRatio = 1.5;
+    const clamped = Math.max(minRatio, Math.min(maxRatio, ratio));
+    return ((clamped - minRatio) / (maxRatio - minRatio)) * 100;
+}
+
+// Generate the Collaboration Ratio section
+function generateCollaborationRatioSection(data) {
+    const ratio = calculateCollaborationRatioValue(data);
+    const category = getRatioCategory(ratio);
+    const position = getRatioPosition(ratio);
+
+    const ratioContent = {
+        low: {
+            title: 'Low',
+            range: '< 0.75',
+            summary: 'Risk of room shortages at peak times',
+            details: 'A level of collaboration space that runs the risk of room shortages at peak meeting times. A ratio this low is only permissible in instances of assigned seating or low to moderate desk sharing.'
+        },
+        moderate: {
+            title: 'Moderate',
+            range: '0.75 - 1.0',
+            summary: 'Adequate for most organizations',
+            details: 'A mix of collaboration space suitable for most organizations. For offices with low to moderate desk sharing, this will usually be an adequate to generous amount of collaboration space. For high desk sharing and/or hybrid policies, this allocation of collaboration may feel tight at peak times.'
+        },
+        high: {
+            title: 'High',
+            range: '> 1.0',
+            summary: 'Collaboration-first workplace',
+            details: 'The purpose of the office is for collaboration first, not individual work. A collaboration ratio this high is most commonly seen in hybrid offices with desk sharing, subsequently causing a higher relative ratio of collaboration seats. Meeting room utilization may be low on average but is more tolerant of extreme peaks often seen in hybrid models.'
+        }
+    };
+
+    const generateRatioCard = (type) => {
+        const content = ratioContent[type];
+        const isActive = category === type;
+        const collapseId = `ratioDetails${type.charAt(0).toUpperCase() + type.slice(1)}`;
+        return `
+            <div class="ratio-card ${type} ${isActive ? 'active' : ''}">
+                <div class="ratio-card-title">${content.title}: <span class="ratio-card-range">${content.range}</span></div>
+                <div class="ratio-card-summary">${content.summary}</div>
+                <div class="ratio-read-more-row">
+                    <button class="ratio-read-more-btn" type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
+                        Read more
+                    </button>
+                </div>
+                <div class="ratio-card-details collapse" id="${collapseId}">
+                    <div class="ratio-card-details-inner">
+                        ${content.details}
+                    </div>
+                </div>
+                ${isActive ? '<div class="your-program-pill">Your Program</div>' : ''}
+            </div>
+        `;
+    };
+
+    // Build tooltip text
+    const tooltipText = `Your ratio: ${ratio.toFixed(2)} collaboration seats for every 1 individual seat`;
+
+    return `
+        <div class="ratio-section">
+            <div class="ratio-header">Mix of Collaborative & Individual Space</div>
+            <div class="ratio-scale-container">
+                <div class="ratio-scale-label">Collaboration Ratio: Collaboration seats to individual seats</div>
+                <div class="ratio-scale-wrapper">
+                    <div class="ratio-scale-labels">
+                        <span>&lt;0.5</span>
+                        <span>0.75</span>
+                        <span>1.0</span>
+                        <span>1.25</span>
+                        <span>1.5+</span>
+                    </div>
+                    <div class="ratio-scale-line">
+                        <div class="ratio-indicator" style="left: ${position}%;" data-bs-toggle="tooltip" data-bs-placement="top" title="${tooltipText}"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="ratio-cards-row">
+                ${generateRatioCard('low')}
+                ${generateRatioCard('moderate')}
+                ${generateRatioCard('high')}
+            </div>
         </div>
     `;
 }
@@ -3233,6 +3480,9 @@ function initializeProgramModalComponents(scenarioData) {
 
     // Initialize category collapse chevron rotation
     initializeCategoryCollapseRotation();
+
+    // Initialize analysis tab components
+    initializeAnalysisComponents();
 }
 
 // Initialize chevron rotation for category collapse sections
@@ -3259,6 +3509,61 @@ function initializeCategoryCollapseRotation() {
             const icon = header.querySelector('.caret-icon');
             if (icon) {
                 icon.style.transform = 'rotate(0deg)';
+            }
+        });
+    });
+}
+
+// Initialize analysis tab components (tooltips and read more button text toggle)
+function initializeAnalysisComponents() {
+    // Initialize tooltip on ratio indicator
+    const ratioIndicator = document.querySelector('.ratio-indicator');
+    if (ratioIndicator) {
+        new bootstrap.Tooltip(ratioIndicator);
+    }
+
+    // Get all collapse elements and buttons
+    const collapseIds = ['#ratioDetailsLow', '#ratioDetailsModerate', '#ratioDetailsHigh'];
+    const collapseElements = collapseIds.map(id => document.querySelector(id)).filter(Boolean);
+    const readMoreBtns = document.querySelectorAll('.ratio-read-more-btn');
+
+    // Track expanded state
+    let isExpanded = false;
+
+    // Function to toggle all cards
+    const toggleAllCards = (expand) => {
+        collapseElements.forEach(el => {
+            const bsCollapse = bootstrap.Collapse.getOrCreateInstance(el, { toggle: false });
+            if (expand) {
+                bsCollapse.show();
+            } else {
+                bsCollapse.hide();
+            }
+        });
+    };
+
+    // Add click handler to all read more buttons
+    readMoreBtns.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            isExpanded = !isExpanded;
+            toggleAllCards(isExpanded);
+
+            // Update all button texts
+            readMoreBtns.forEach(b => {
+                b.textContent = isExpanded ? 'Hide' : 'Read more';
+            });
+
+            // Scroll to show expanded content (only when expanding)
+            if (isExpanded) {
+                setTimeout(() => {
+                    const ratioSection = document.querySelector('.ratio-section');
+                    if (ratioSection) {
+                        ratioSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                }, 350); // Wait for collapse animation
             }
         });
     });

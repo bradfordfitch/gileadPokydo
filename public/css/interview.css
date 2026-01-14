@@ -1543,6 +1543,452 @@ main.sidebar-hidden .sidebar-toggle {
 }
 
 /* ========================================
+   COLLABORATION ANALYSIS SECTION
+   ======================================== */
+
+/* Analysis Layout - Nav + Content */
+.analysis-layout {
+    display: flex;
+    gap: 20px;
+    height: 100%;
+}
+
+/* Floating Navigation */
+.analysis-nav {
+    flex: 0 0 200px;
+    position: sticky;
+    top: 0;
+    height: fit-content;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 20px;
+    background: #f5f5f5;
+    border-radius: 12px;
+}
+
+.analysis-nav-section {
+    margin-bottom: 20px;
+}
+
+.analysis-nav-section:last-child {
+    margin-bottom: 0;
+}
+
+.analysis-nav-title {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: #888;
+    margin-bottom: 8px;
+}
+
+.analysis-nav-section.active .analysis-nav-title {
+    font-weight: 700;
+    color: #333;
+}
+
+.analysis-nav-items {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 16px;
+    position: relative;
+    overflow: visible;
+}
+
+.analysis-nav-items::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #ddd;
+    border-radius: 1px;
+}
+
+.analysis-nav-section.active .analysis-nav-items::before {
+    background: #bbb;
+}
+
+.analysis-nav-item {
+    font-size: 0.85rem;
+    color: #666;
+    padding: 6px 0 6px 12px;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.2s ease;
+}
+
+.analysis-nav-item:hover {
+    color: #333;
+}
+
+.analysis-nav-item.active {
+    color: #333;
+    font-weight: 500;
+}
+
+.analysis-nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: -15px;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 10px;
+    height: 10px;
+    background: #F8CF63;
+    border-radius: 50%;
+    z-index: 1;
+}
+
+/* Analysis Content Area */
+.analysis-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+    min-width: 0;
+    overflow-y: auto;
+}
+
+.analysis-section {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+}
+
+/* Section 1: Collaboration Seats */
+.collab-seats-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.collab-seats-header {
+    display: inline-block;
+    font-weight: 600;
+    font-size: 1.25rem;
+    color: white;
+    background: #4a6741;
+    padding: 8px 20px;
+    border-radius: 50rem;
+    align-self: flex-start;
+}
+
+.collab-seats-container {
+    border: 5px solid #4a6741;
+    border-radius: 16px;
+    padding: 20px;
+}
+
+.collab-cards-row {
+    display: flex;
+    gap: 20px;
+}
+
+.collab-card {
+    flex: 1;
+    background: #4a6741;
+    border-radius: 12px;
+    padding: 20px;
+    color: white;
+    text-align: center;
+}
+
+.collab-card.open-collab {
+    background: #5a7751;
+}
+
+.collab-card-header {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+.collab-card-count {
+    font-size: 1.1rem;
+    font-weight: 700;
+    opacity: 0.9;
+    margin-bottom: 15px;
+}
+
+.collab-inner-cards {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+    align-items: stretch;
+}
+
+.collab-inner-card-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 0 0 170px;
+    width: 170px;
+}
+
+.collab-inner-card {
+    background: rgba(200, 230, 201, 0.9);
+    border-radius: 8px;
+    padding: 10px 15px;
+    width: 100%;
+    color: #333;
+    text-align: center;
+    min-height: 75px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.collab-space-name {
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    line-height: 1.2;
+}
+
+.collab-space-seats {
+    font-size: 0.75rem;
+    color: #555;
+}
+
+.collab-space-qty {
+    font-size: 0.85rem;
+    margin-top: 8px;
+    color: rgba(255,255,255,0.9);
+}
+
+.collab-arrow {
+    font-size: 1.5rem;
+    margin: 10px 0;
+    opacity: 0.8;
+}
+
+.collab-total-seats {
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.collab-summary-text {
+    text-align: center;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #333;
+    margin-top: 20px;
+}
+
+/* Section 2: Collaboration Ratio */
+.ratio-section {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.ratio-header {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #333;
+}
+
+.ratio-scale-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 10px;
+}
+
+.ratio-scale-label {
+    font-size: 0.75rem;
+    color: #666;
+}
+
+.ratio-scale-label-small {
+    font-size: 0.65rem;
+    color: #999;
+}
+
+.ratio-scale-wrapper {
+    position: relative;
+    padding-top: 25px;
+}
+
+.ratio-scale-labels {
+    display: flex;
+    justify-content: space-between;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    font-size: 0.75rem;
+    color: #666;
+}
+
+.ratio-scale-line {
+    height: 4px;
+    background: #ddd;
+    border-radius: 2px;
+    position: relative;
+}
+
+.ratio-indicator {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 20px;
+    height: 20px;
+    background: #F8CF63;
+    border-radius: 50%;
+    border: 3px solid white;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    cursor: pointer;
+}
+
+.ratio-cards-row {
+    display: flex;
+    gap: 10px;
+}
+
+.ratio-card {
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    color: white;
+}
+
+/* Card widths align with scale: Low 25%, Moderate 50%, High 25% */
+.ratio-card.low {
+    flex: 1;
+    background: rgba(74, 103, 65, 0.4);
+    color: #333;
+}
+
+.ratio-card.low .ratio-read-more-btn {
+    border-color: rgba(0,0,0,0.4);
+    color: #333;
+}
+
+.ratio-card.low .ratio-read-more-btn:hover {
+    background: rgba(0,0,0,0.1);
+    border-color: #333;
+}
+
+.ratio-card.moderate {
+    flex: 1;
+    background: rgba(74, 103, 65, 0.7);
+}
+
+.ratio-card.high {
+    flex: 2;
+    background: rgba(74, 103, 65, 1);
+}
+
+.ratio-card.active {
+    border: 6px solid #F8CF63;
+}
+
+.ratio-card-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.ratio-card-range {
+    font-weight: 400;
+    opacity: 0.85;
+}
+
+.ratio-card-summary {
+    font-size: 0.9rem;
+    line-height: 1.4;
+    margin-bottom: 12px;
+}
+
+.ratio-read-more-row {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.ratio-read-more-btn {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.6);
+    color: white;
+    font-size: 0.7rem;
+    padding: 3px 10px;
+    border-radius: 50rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.ratio-read-more-btn:hover {
+    background: rgba(255,255,255,0.2);
+    border-color: white;
+}
+
+.ratio-card-details {
+    font-size: 0.85rem;
+    line-height: 1.5;
+    /* Prevent scroll blocking */
+    -webkit-overflow-scrolling: auto;
+    touch-action: pan-y;
+}
+
+.ratio-card-details-inner {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,0.3);
+}
+
+.ratio-card.low .ratio-card-details-inner {
+    border-top-color: rgba(0,0,0,0.2);
+}
+
+.your-program-pill {
+    position: absolute;
+    bottom: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #F8CF63;
+    color: #333;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 50rem;
+    white-space: nowrap;
+}
+
+.ratio-details-btn-container {
+    text-align: center;
+    margin-top: 20px;
+}
+
+.ratio-details-btn {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 50rem;
+    padding: 8px 20px;
+    font-size: 0.85rem;
+    color: #666;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.ratio-details-btn:hover {
+    background: #f5f5f5;
+    border-color: #ccc;
+}
+
+.ratio-details-btn i {
+    margin-left: 5px;
+    transition: transform 0.3s ease;
+}
+
+.ratio-details-btn.expanded i {
+    transform: rotate(180deg);
+}
+
+/* ========================================
    RESPONSIVE ADJUSTMENTS
    ======================================== */
 
@@ -1567,6 +2013,43 @@ main.sidebar-hidden .sidebar-toggle {
     .summary-label,
     .summary-label-with-icon {
         font-size: 0.6rem;
+    }
+
+    /* Collaboration Analysis - Tablet */
+    .analysis-nav {
+        display: none;
+    }
+
+    .analysis-layout {
+        gap: 0;
+    }
+
+    .collab-cards-row {
+        flex-direction: column;
+    }
+
+    .ratio-card {
+        padding: 15px;
+    }
+
+    .ratio-card-title {
+        font-size: 1.1rem;
+    }
+
+    .ratio-card-summary {
+        font-size: 0.85rem;
+    }
+
+    /* Stack ratio cards vertically on tablet/split screen */
+    .ratio-cards-row {
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .ratio-card.low,
+    .ratio-card.moderate,
+    .ratio-card.high {
+        flex: none;
     }
 }
 
@@ -1828,5 +2311,99 @@ main.sidebar-hidden .sidebar-toggle {
 
     .analysis-placeholder h5 {
         font-size: 1rem;
+    }
+
+    /* Collaboration Analysis - Mobile */
+    .analysis-content {
+        gap: 20px;
+    }
+
+    .collab-seats-container {
+        padding: 15px;
+        overflow: hidden;
+    }
+
+    .collab-cards-row {
+        flex-direction: row;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        gap: 15px;
+        padding-bottom: 10px;
+        margin: 0 -15px;
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+
+    .collab-card {
+        flex: 0 0 85%;
+        scroll-snap-align: center;
+        padding: 15px;
+    }
+
+    .collab-card-header {
+        font-size: 1.1rem;
+    }
+
+    .collab-card-count {
+        font-size: 1.25rem;
+    }
+
+    .collab-inner-card-wrapper {
+        flex: 0 0 120px;
+        width: 120px;
+    }
+
+    .collab-inner-card {
+        padding: 8px 10px;
+        min-height: 65px;
+    }
+
+    .collab-space-name {
+        font-size: 0.7rem;
+    }
+
+    .collab-space-seats {
+        font-size: 0.65rem;
+    }
+
+    .collab-total-seats {
+        font-size: 1.25rem;
+    }
+
+    .collab-summary-text {
+        font-size: 0.95rem;
+        margin-top: 15px;
+    }
+
+    /* Ratio section - Mobile */
+    .ratio-header {
+        font-size: 1.1rem;
+    }
+
+    .ratio-cards-row {
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .ratio-card {
+        padding: 15px;
+        padding-bottom: 25px;
+    }
+
+    .ratio-card-title {
+        font-size: 1.1rem;
+    }
+
+    .ratio-card-summary {
+        font-size: 0.85rem;
+    }
+
+    .ratio-card-details {
+        font-size: 0.8rem;
+    }
+
+    .ratio-scale-labels {
+        font-size: 0.65rem;
     }
 }
