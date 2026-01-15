@@ -4094,7 +4094,7 @@ function initializeAnalysisScrollspy() {
                     const listRect = navItemsList.getBoundingClientRect();
 
                     // Position dot at the vertical center of the active item
-                    const dotTop = itemRect.top - listRect.top + (itemRect.height / 2) - 5; // -5 to center the 10px dot
+                    const dotTop = itemRect.top - listRect.top + (itemRect.height / 2) - 10; // -10 to center the 20px dot
                     dot.style.top = `${dotTop}px`;
                 }
             }

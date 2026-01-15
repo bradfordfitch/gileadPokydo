@@ -1636,14 +1636,14 @@ main.sidebar-hidden .sidebar-toggle {
 /* Orange dot indicator - positioned absolutely within nav-items container */
 .analysis-nav-dot {
     position: absolute;
-    left: -4px;
-    width: 10px;
-    height: 10px;
+    left: -9px;
+    width: 20px;
+    height: 20px;
     background: #F8CF63;
     border-radius: 50%;
     z-index: 2;
     transition: top 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
 
 /* Analysis Content Area */
