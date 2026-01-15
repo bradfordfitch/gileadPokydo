@@ -1579,6 +1579,12 @@ main.sidebar-hidden .sidebar-toggle {
     font-weight: 500;
     color: #888;
     margin-bottom: 8px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.analysis-nav-title:hover {
+    color: #555;
 }
 
 .analysis-nav-section.active .analysis-nav-title {
@@ -1624,20 +1630,20 @@ main.sidebar-hidden .sidebar-toggle {
 
 .analysis-nav-item.active {
     color: #333;
-    font-weight: 500;
+    font-weight: 600;
 }
 
-.analysis-nav-item.active::before {
-    content: '';
+/* Orange dot indicator - positioned absolutely within nav-items container */
+.analysis-nav-dot {
     position: absolute;
-    left: -15px;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    left: -4px;
     width: 10px;
     height: 10px;
     background: #F8CF63;
     border-radius: 50%;
-    z-index: 1;
+    z-index: 2;
+    transition: top 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }
 
 /* Analysis Content Area */

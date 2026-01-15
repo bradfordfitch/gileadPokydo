@@ -3181,34 +3181,38 @@ function generateAnalysisTabHTML(data, projectId) {
     return `
         <div class="analysis-layout">
             <nav class="analysis-nav">
-                <div class="analysis-nav-section active">
+                <div class="analysis-nav-section active" data-nav-section="seating-strategy">
                     <div class="analysis-nav-title">Seating Strategy</div>
                     <ul class="analysis-nav-items">
+                        <div class="analysis-nav-dot"></div>
                         <li class="analysis-nav-item active" data-section="individual-seats">Individual Seats</li>
                         <li class="analysis-nav-item" data-section="collaboration-seats">Collaboration Seats</li>
                         <li class="analysis-nav-item" data-section="workpoints">Workpoints</li>
                     </ul>
                 </div>
-                <div class="analysis-nav-section">
+                <div class="analysis-nav-section" data-nav-section="report-card">
                     <div class="analysis-nav-title">Report Card</div>
                     <ul class="analysis-nav-items">
+                        <div class="analysis-nav-dot" style="display: none;"></div>
                         <li class="analysis-nav-item" data-section="space-efficiency">Space Efficiency</li>
                         <li class="analysis-nav-item" data-section="focus">Focus</li>
                         <li class="analysis-nav-item" data-section="collaboration">Collaboration</li>
                         <li class="analysis-nav-item" data-section="activity-based">Activity Based Working</li>
                     </ul>
                 </div>
-                <div class="analysis-nav-section">
+                <div class="analysis-nav-section" data-nav-section="stress-tests">
                     <div class="analysis-nav-title">Stress Tests</div>
                     <ul class="analysis-nav-items">
+                        <div class="analysis-nav-dot" style="display: none;"></div>
                         <li class="analysis-nav-item" data-section="daily-occupancy">Daily Occupancy</li>
                         <li class="analysis-nav-item" data-section="meeting-peaks">Meeting Peaks</li>
                         <li class="analysis-nav-item" data-section="headcount-growth">Headcount Growth</li>
                     </ul>
                 </div>
-                <div class="analysis-nav-section">
+                <div class="analysis-nav-section" data-nav-section="financials">
                     <div class="analysis-nav-title">Financials</div>
                     <ul class="analysis-nav-items">
+                        <div class="analysis-nav-dot" style="display: none;"></div>
                         <li class="analysis-nav-item" data-section="lease-cost">Lease Cost</li>
                         <li class="analysis-nav-item" data-section="fit-outs">Fit Outs</li>
                         <li class="analysis-nav-item" data-section="persona">Persona</li>
@@ -4017,6 +4021,185 @@ function initializeAnalysisComponents() {
         '.sharing-read-more-btn',
         '.sharing-section'
     );
+
+    // Initialize scrollspy for analysis nav
+    initializeAnalysisScrollspy();
+}
+
+// Initialize scrollspy functionality for analysis navigation
+function initializeAnalysisScrollspy() {
+    const analysisContent = document.querySelector('.analysis-content');
+    const analysisNav = document.querySelector('.analysis-nav');
+
+    if (!analysisContent || !analysisNav) return;
+
+    // The scrolling container is .analysis-content itself (has overflow-y: auto)
+    const scrollContainer = analysisContent;
+
+    const navItems = analysisNav.querySelectorAll('.analysis-nav-item');
+    const navSections = analysisNav.querySelectorAll('.analysis-nav-section');
+
+    // Map nav items to their parent sections
+    const sectionMap = {
+        'individual-seats': 'seating-strategy',
+        'collaboration-seats': 'seating-strategy',
+        'workpoints': 'seating-strategy',
+        'space-efficiency': 'report-card',
+        'focus': 'report-card',
+        'collaboration': 'report-card',
+        'activity-based': 'report-card',
+        'daily-occupancy': 'stress-tests',
+        'meeting-peaks': 'stress-tests',
+        'headcount-growth': 'stress-tests',
+        'lease-cost': 'financials',
+        'fit-outs': 'financials',
+        'persona': 'financials'
+    };
+
+    // Update active state and move orange dot
+    function updateActiveState(sectionId) {
+        // Remove active from all nav items
+        navItems.forEach(item => item.classList.remove('active'));
+
+        // Remove active from all nav sections
+        navSections.forEach(section => section.classList.remove('active'));
+
+        // Hide all dots
+        analysisNav.querySelectorAll('.analysis-nav-dot').forEach(dot => {
+            dot.style.display = 'none';
+        });
+
+        // Find the nav item for this section
+        const activeNavItem = analysisNav.querySelector(`[data-section="${sectionId}"]`);
+        if (!activeNavItem) return;
+
+        // Add active to the nav item
+        activeNavItem.classList.add('active');
+
+        // Find and activate the parent section
+        const parentSectionName = sectionMap[sectionId];
+        if (parentSectionName) {
+            const parentSection = analysisNav.querySelector(`[data-nav-section="${parentSectionName}"]`);
+            if (parentSection) {
+                parentSection.classList.add('active');
+
+                // Show and position the dot in this section
+                const dot = parentSection.querySelector('.analysis-nav-dot');
+                if (dot) {
+                    dot.style.display = 'block';
+
+                    // Calculate dot position relative to nav-items container
+                    const navItemsList = parentSection.querySelector('.analysis-nav-items');
+                    const itemRect = activeNavItem.getBoundingClientRect();
+                    const listRect = navItemsList.getBoundingClientRect();
+
+                    // Position dot at the vertical center of the active item
+                    const dotTop = itemRect.top - listRect.top + (itemRect.height / 2) - 5; // -5 to center the 10px dot
+                    dot.style.top = `${dotTop}px`;
+                }
+            }
+        }
+    }
+
+    // Handle scroll to detect which section is in view
+    function handleScroll() {
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const middleY = containerRect.top + (containerRect.height / 2);
+
+        // Get all sections
+        const sections = analysisContent.querySelectorAll('.analysis-section');
+        let activeSection = null;
+
+        sections.forEach(section => {
+            const rect = section.getBoundingClientRect();
+            // Check if section spans the middle of the container
+            if (rect.top <= middleY && rect.bottom >= middleY) {
+                activeSection = section.id;
+            }
+        });
+
+        // If no section at middle, find the closest one
+        if (!activeSection && sections.length > 0) {
+            let closestSection = null;
+            let closestDistance = Infinity;
+
+            sections.forEach(section => {
+                const rect = section.getBoundingClientRect();
+                const sectionMiddle = rect.top + (rect.height / 2);
+                const distance = Math.abs(sectionMiddle - middleY);
+
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closestSection = section.id;
+                }
+            });
+
+            activeSection = closestSection;
+        }
+
+        if (activeSection) {
+            updateActiveState(activeSection);
+        }
+    }
+
+    // Add scroll listener to the analysis content container
+    scrollContainer.addEventListener('scroll', handleScroll);
+
+    // Click handler for nav items - scroll section to top
+    navItems.forEach(item => {
+        item.addEventListener('click', () => {
+            const sectionId = item.dataset.section;
+            const targetSection = document.getElementById(sectionId);
+
+            if (targetSection) {
+                // Scroll the section to the top of the modal body
+                targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+                // Update active state immediately for responsiveness
+                updateActiveState(sectionId);
+            }
+        });
+    });
+
+    // Click handler for nav titles - scroll to first item in that section
+    navSections.forEach(section => {
+        const title = section.querySelector('.analysis-nav-title');
+        if (title) {
+            title.style.cursor = 'pointer';
+            title.addEventListener('click', () => {
+                const firstItem = section.querySelector('.analysis-nav-item');
+                if (firstItem) {
+                    const sectionId = firstItem.dataset.section;
+                    const targetSection = document.getElementById(sectionId);
+
+                    if (targetSection) {
+                        targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        updateActiveState(sectionId);
+                    }
+                }
+            });
+        }
+    });
+
+    // Initialize with the first section active and position the dot
+    // Use a small delay to ensure DOM is ready
+    setTimeout(() => {
+        updateActiveState('individual-seats');
+    }, 100);
+
+    // Also re-position dot when Analysis tab becomes visible (handles case where
+    // user opens modal to Space Program tab first, then switches to Analysis)
+    const analysisTab = document.getElementById('analysis-tab');
+    if (analysisTab) {
+        analysisTab.addEventListener('shown.bs.tab', () => {
+            // Small delay to ensure tab content is fully visible
+            setTimeout(() => {
+                updateActiveState('individual-seats');
+                // Also trigger a scroll check in case they scrolled before
+                handleScroll();
+            }, 50);
+        });
+    }
 }
 
 // Helper function to setup collapse behavior for a group of cards
