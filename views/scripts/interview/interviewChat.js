@@ -3184,8 +3184,8 @@ function generateAnalysisTabHTML(data, projectId) {
                 <div class="analysis-nav-section active">
                     <div class="analysis-nav-title">Seating Strategy</div>
                     <ul class="analysis-nav-items">
-                        <li class="analysis-nav-item" data-section="individual-seats">Individual Seats</li>
-                        <li class="analysis-nav-item active" data-section="collaboration-seats">Collaboration Seats</li>
+                        <li class="analysis-nav-item active" data-section="individual-seats">Individual Seats</li>
+                        <li class="analysis-nav-item" data-section="collaboration-seats">Collaboration Seats</li>
                         <li class="analysis-nav-item" data-section="workpoints">Workpoints</li>
                     </ul>
                 </div>
@@ -3216,6 +3216,10 @@ function generateAnalysisTabHTML(data, projectId) {
                 </div>
             </nav>
             <div class="analysis-content">
+                <section id="individual-seats" class="analysis-section">
+                    ${generateIndividualSeatsSection(data)}
+                    ${generateDeskSharingSection(data)}
+                </section>
                 <section id="collaboration-seats" class="analysis-section">
                     ${generateCollaborationSeatsSection(data)}
                     ${generateCollaborationRatioSection(data)}
@@ -3279,6 +3283,250 @@ function extractCollaborationData(data) {
         totalSpaces: meetingCount + openCount
     };
 }
+
+// ========================================
+// INDIVIDUAL SEATS SECTION
+// ========================================
+
+// Extract individual seats data from kpis
+function extractIndividualSeatsData(data) {
+    const { kpis } = data;
+
+    // Default values if kpis is missing
+    const defaultData = {
+        workstations: { assigned: 0, shared: 0, total: 0 },
+        offices: { assigned: 0, shared: 0, total: 0 },
+        totalSeats: 0,
+        population: 0,
+        sharingRatio: 1.0
+    };
+
+    if (!kpis) {
+        return defaultData;
+    }
+
+    const individualSeats = kpis.individualSeats || {};
+    const efficiency = kpis.efficiency || {};
+
+    return {
+        workstations: {
+            assigned: individualSeats.assignedWorkstations || 0,
+            shared: individualSeats.sharedWorkstations || 0,
+            total: (individualSeats.assignedWorkstations || 0) + (individualSeats.sharedWorkstations || 0)
+        },
+        offices: {
+            assigned: individualSeats.assignedOffices || 0,
+            shared: individualSeats.sharedOffices || 0,
+            total: (individualSeats.assignedOffices || 0) + (individualSeats.sharedOffices || 0)
+        },
+        totalSeats: (individualSeats.assignedSeats || 0) + (individualSeats.sharedSeats || 0),
+        population: efficiency.population || 0,
+        sharingRatio: efficiency.sharingRatioEntirePopulation || 1.0
+    };
+}
+
+// Generate the Individual Seats Breakdown section
+function generateIndividualSeatsSection(data) {
+    const seatsData = extractIndividualSeatsData(data);
+
+    // Calculate percentages for the stacked bar
+    const totalSeats = seatsData.totalSeats || 1;
+    const assignedWsPercent = (seatsData.workstations.assigned / totalSeats) * 100;
+    const sharedWsPercent = (seatsData.workstations.shared / totalSeats) * 100;
+    const assignedOffPercent = (seatsData.offices.assigned / totalSeats) * 100;
+    const sharedOffPercent = (seatsData.offices.shared / totalSeats) * 100;
+
+    // Helper to generate segment with optional label (only show if >= 8% to fit label)
+    const generateSegment = (className, percent) => {
+        if (percent <= 0) return '';
+        const showLabel = percent >= 8;
+        const label = showLabel ? `<span class="stacked-bar-label">${Math.round(percent)}%</span>` : '';
+        return `<div class="stacked-bar-segment ${className}" style="width: ${percent}%">${label}</div>`;
+    };
+
+    return `
+        <div class="individual-seats-section">
+            <div class="individual-seats-header">Individual Seats</div>
+            <div class="individual-seats-container">
+                <div class="individual-cards-row">
+                    <div class="individual-card workstations">
+                        <div class="individual-card-accent"></div>
+                        <div class="individual-card-content">
+                            <div class="individual-card-header">Workstations</div>
+                            <div class="individual-card-stat">Assigned: ${seatsData.workstations.assigned.toLocaleString()}</div>
+                            <div class="individual-card-stat">Shared: ${seatsData.workstations.shared.toLocaleString()}</div>
+                            <div class="individual-card-total">Total: ${seatsData.workstations.total.toLocaleString()}</div>
+                        </div>
+                    </div>
+                    <div class="individual-card offices">
+                        <div class="individual-card-accent"></div>
+                        <div class="individual-card-content">
+                            <div class="individual-card-header">Offices</div>
+                            <div class="individual-card-stat">Assigned: ${seatsData.offices.assigned.toLocaleString()}</div>
+                            <div class="individual-card-stat">Shared: ${seatsData.offices.shared.toLocaleString()}</div>
+                            <div class="individual-card-total">Total: ${seatsData.offices.total.toLocaleString()}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="individual-stacked-bar">
+                    ${generateSegment('assigned-ws', assignedWsPercent)}
+                    ${generateSegment('shared-ws', sharedWsPercent)}
+                    ${generateSegment('assigned-off', assignedOffPercent)}
+                    ${generateSegment('shared-off', sharedOffPercent)}
+                </div>
+
+                <div class="stacked-bar-legend">
+                    <div class="legend-item">
+                        <span class="legend-color assigned-ws"></span>
+                        <span class="legend-label">Assigned Workstations</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color shared-ws"></span>
+                        <span class="legend-label">Shared Workstations</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color assigned-off"></span>
+                        <span class="legend-label">Assigned Offices</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color shared-off"></span>
+                        <span class="legend-label">Shared Offices</span>
+                    </div>
+                </div>
+
+                <div class="individual-summary-text">
+                    ${seatsData.totalSeats.toLocaleString()} individual seats for ${seatsData.population.toLocaleString()} people
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+// Get desk sharing category (low, moderate, high)
+function getDeskSharingCategory(ratio) {
+    if (ratio <= 1.1) return 'low';
+    if (ratio <= 1.3) return 'moderate';
+    return 'high';
+}
+
+// Get desk sharing position on scale (0-100%)
+// Scale labels are at 1.0, 1.1, 1.2, 1.4, 1.6, 1.8+ but evenly spaced visually (0%, 20%, 40%, 60%, 80%, 100%)
+function getDeskSharingPosition(ratio) {
+    // Define the scale points and their visual positions
+    const scalePoints = [
+        { value: 1.0, position: 0 },
+        { value: 1.1, position: 20 },
+        { value: 1.2, position: 40 },
+        { value: 1.4, position: 60 },
+        { value: 1.6, position: 80 },
+        { value: 1.8, position: 100 }
+    ];
+
+    // Clamp ratio to scale bounds
+    if (ratio <= 1.0) return 0;
+    if (ratio >= 1.8) return 100;
+
+    // Find the two scale points the ratio falls between
+    for (let i = 0; i < scalePoints.length - 1; i++) {
+        const lower = scalePoints[i];
+        const upper = scalePoints[i + 1];
+        if (ratio >= lower.value && ratio <= upper.value) {
+            // Linear interpolation between the two points
+            const t = (ratio - lower.value) / (upper.value - lower.value);
+            return lower.position + t * (upper.position - lower.position);
+        }
+    }
+
+    return 50; // Fallback
+}
+
+// Generate the Desk Sharing Ratio section
+function generateDeskSharingSection(data) {
+    const seatsData = extractIndividualSeatsData(data);
+    const ratio = seatsData.sharingRatio || 1.0;
+    const category = getDeskSharingCategory(ratio);
+    const position = getDeskSharingPosition(ratio);
+
+    const sharingContent = {
+        low: {
+            title: 'Low / None',
+            range: '1.0 - 1.1',
+            summary: 'Traditional assigned seating for most or all staff',
+            details: 'Little to no sharing. Most firms typically can handle this level of sharing, even more traditional in-office cultures. Each employee has their own dedicated workspace.'
+        },
+        moderate: {
+            title: 'Moderate',
+            range: '1.1 - 1.3',
+            summary: 'Some sharing, may require attendance tracking or hybrid policy',
+            details: 'Sharing ratios that start to necessitate having either attendance data and/or a hybrid policy in order to implement. Requires coordination to ensure adequate workspace availability.'
+        },
+        high: {
+            title: 'High',
+            range: '> 1.3',
+            summary: 'Aggressive sharing for virtual-first or hybrid workplaces',
+            details: 'Aggressive sharing ratios reserved for more virtual-first hybrid policies and/or a greater reliance on collaboration and focus spaces over traditional individual workspaces.'
+        }
+    };
+
+    const generateSharingCard = (type) => {
+        const content = sharingContent[type];
+        const isActive = category === type;
+        const collapseId = `sharingDetails${type.charAt(0).toUpperCase() + type.slice(1)}`;
+        return `
+            <div class="sharing-card ${type} ${isActive ? 'active' : ''}">
+                <div class="sharing-card-main">
+                    <div class="sharing-card-title">${content.title}: <span class="sharing-card-range">${content.range}</span></div>
+                    <div class="sharing-card-summary">${content.summary}</div>
+                    <div class="sharing-read-more-row">
+                        <button class="sharing-read-more-btn" type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
+                            Read more
+                        </button>
+                    </div>
+                </div>
+                <div class="sharing-card-details collapse" id="${collapseId}">
+                    <div class="sharing-card-details-inner">
+                        ${content.details}
+                    </div>
+                </div>
+                ${isActive ? '<div class="your-program-pill">Your Program</div>' : ''}
+            </div>
+        `;
+    };
+
+    const tooltipText = `Your ratio: ${ratio.toFixed(2)} people for every 1 individual seat`;
+
+    return `
+        <div class="sharing-section">
+            <div class="sharing-header">Desk Sharing</div>
+            <div class="sharing-scale-container">
+                <div class="sharing-scale-label">Sharing Ratio: People to individual seats</div>
+                <div class="sharing-scale-wrapper">
+                    <div class="sharing-scale-labels">
+                        <span>1.0</span>
+                        <span>1.1</span>
+                        <span>1.2</span>
+                        <span>1.4</span>
+                        <span>1.6</span>
+                        <span>1.8+</span>
+                    </div>
+                    <div class="sharing-scale-line">
+                        <div class="sharing-indicator" style="left: ${position}%;" data-bs-toggle="tooltip" data-bs-placement="top" title="${tooltipText}"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="sharing-cards-row">
+                ${generateSharingCard('low')}
+                ${generateSharingCard('moderate')}
+                ${generateSharingCard('high')}
+            </div>
+        </div>
+    `;
+}
+
+// ========================================
+// COLLABORATION SEATS SECTION
+// ========================================
 
 // Generate the Collaboration Seats section
 function generateCollaborationSeatsSection(data) {
@@ -3364,7 +3612,7 @@ function generateCollaborationRatioSection(data) {
         low: {
             title: 'Low',
             range: '< 0.75',
-            summary: 'Risk of room shortages at peak times',
+            summary: 'Risk of shortages at peak times',
             details: 'A level of collaboration space that runs the risk of room shortages at peak meeting times. A ratio this low is only permissible in instances of assigned seating or low to moderate desk sharing.'
         },
         moderate: {
@@ -3387,12 +3635,14 @@ function generateCollaborationRatioSection(data) {
         const collapseId = `ratioDetails${type.charAt(0).toUpperCase() + type.slice(1)}`;
         return `
             <div class="ratio-card ${type} ${isActive ? 'active' : ''}">
-                <div class="ratio-card-title">${content.title}: <span class="ratio-card-range">${content.range}</span></div>
-                <div class="ratio-card-summary">${content.summary}</div>
-                <div class="ratio-read-more-row">
-                    <button class="ratio-read-more-btn" type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
-                        Read more
-                    </button>
+                <div class="ratio-card-main">
+                    <div class="ratio-card-title">${content.title}: <span class="ratio-card-range">${content.range}</span></div>
+                    <div class="ratio-card-summary">${content.summary}</div>
+                    <div class="ratio-read-more-row">
+                        <button class="ratio-read-more-btn" type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}">
+                            Read more
+                        </button>
+                    </div>
                 </div>
                 <div class="ratio-card-details collapse" id="${collapseId}">
                     <div class="ratio-card-details-inner">
@@ -3516,21 +3766,44 @@ function initializeCategoryCollapseRotation() {
 
 // Initialize analysis tab components (tooltips and read more button text toggle)
 function initializeAnalysisComponents() {
-    // Initialize tooltip on ratio indicator
+    // Initialize tooltip on ratio indicator (Collaboration section)
     const ratioIndicator = document.querySelector('.ratio-indicator');
     if (ratioIndicator) {
         new bootstrap.Tooltip(ratioIndicator);
     }
 
-    // Get all collapse elements and buttons
-    const collapseIds = ['#ratioDetailsLow', '#ratioDetailsModerate', '#ratioDetailsHigh'];
-    const collapseElements = collapseIds.map(id => document.querySelector(id)).filter(Boolean);
-    const readMoreBtns = document.querySelectorAll('.ratio-read-more-btn');
+    // Initialize tooltip on sharing indicator (Individual seats section)
+    const sharingIndicator = document.querySelector('.sharing-indicator');
+    if (sharingIndicator) {
+        new bootstrap.Tooltip(sharingIndicator);
+    }
 
-    // Track expanded state
+    // Setup collapse behavior for Collaboration ratio cards
+    setupCollapseGroup(
+        ['#ratioDetailsLow', '#ratioDetailsModerate', '#ratioDetailsHigh'],
+        '.ratio-read-more-btn',
+        '.ratio-section'
+    );
+
+    // Setup collapse behavior for Desk Sharing cards
+    setupCollapseGroup(
+        ['#sharingDetailsLow', '#sharingDetailsModerate', '#sharingDetailsHigh'],
+        '.sharing-read-more-btn',
+        '.sharing-section'
+    );
+}
+
+// Helper function to setup collapse behavior for a group of cards
+function setupCollapseGroup(collapseIds, buttonSelector, sectionSelector) {
+    const collapseElements = collapseIds.map(id => document.querySelector(id)).filter(Boolean);
+    const readMoreBtns = document.querySelectorAll(buttonSelector);
+
+    if (collapseElements.length === 0 || readMoreBtns.length === 0) return;
+
+    // Track expanded state for this group
     let isExpanded = false;
 
-    // Function to toggle all cards
+    // Function to toggle all cards in this group
     const toggleAllCards = (expand) => {
         collapseElements.forEach(el => {
             const bsCollapse = bootstrap.Collapse.getOrCreateInstance(el, { toggle: false });
@@ -3542,7 +3815,7 @@ function initializeAnalysisComponents() {
         });
     };
 
-    // Add click handler to all read more buttons
+    // Add click handler to all read more buttons in this group
     readMoreBtns.forEach(btn => {
         btn.addEventListener('click', (e) => {
             e.preventDefault();
@@ -3551,7 +3824,7 @@ function initializeAnalysisComponents() {
             isExpanded = !isExpanded;
             toggleAllCards(isExpanded);
 
-            // Update all button texts
+            // Update all button texts in this group
             readMoreBtns.forEach(b => {
                 b.textContent = isExpanded ? 'Hide' : 'Read more';
             });
@@ -3559,9 +3832,9 @@ function initializeAnalysisComponents() {
             // Scroll to show expanded content (only when expanding)
             if (isExpanded) {
                 setTimeout(() => {
-                    const ratioSection = document.querySelector('.ratio-section');
-                    if (ratioSection) {
-                        ratioSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    const section = document.querySelector(sectionSelector);
+                    if (section) {
+                        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }
                 }, 350); // Wait for collapse animation
             }

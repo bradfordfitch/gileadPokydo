@@ -20723,24 +20723,88 @@ app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.chec
 
   const project = await projects.findProjectByScenarioId(scenarioId);
 
-  res.json({ 
+  // Calculate KPIs for analysis tab
+  let planningPopulation = 0;
+  let sharingPopulation = 0;
+
+  if (scenario.flow === 'Headcount') {
+    planningPopulation = scenario.planningPopulation || 0;
+    if (scenario.departments) {
+      scenario.departments.forEach(department => sharingPopulation += (department.sharingPopulation || 0));
+    }
+  } else {
+    planningPopulation = scenario.dynamicHeadcount || 0;
+    const assignedSeats = (scenario.summaryStats?.workstations?.assigned || 0) + (scenario.summaryStats?.offices?.assigned || 0);
+    sharingPopulation = planningPopulation - assignedSeats;
+  }
+
+  // Calculate total RSF from spaces
+  let totalRSF = scenario.totalArea?.rentable || 0;
+
+  // Build kpis object (matches retrieveGuestProgram structure)
+  const summaryStats = scenario.summaryStats || {
+    workstations: { all: 0, assigned: 0, shared: 0 },
+    offices: { all: 0, assigned: 0, shared: 0 },
+    meetingRooms: { settings: 0, seats: 0 },
+    openCollabs: { settings: 0, seats: 0 }
+  };
+
+  const totalIndividualSeats = (summaryStats.workstations?.all || 0) + (summaryStats.offices?.all || 0);
+  const totalSharedSeats = (summaryStats.workstations?.shared || 0) + (summaryStats.offices?.shared || 0);
+
+  const kpis = {
+    designFactors: {
+      openCirculation: scenario.designAssumptions?.openCirculation || 0,
+      enclosedCirculation: scenario.designAssumptions?.enclosedCirculation || 0,
+      lossFactor: scenario.designAssumptions?.lossFactor || 0
+    },
+    efficiency: {
+      population: planningPopulation,
+      individualSeats: totalIndividualSeats,
+      sharingRatioEntirePopulation: totalIndividualSeats > 0 ? Math.round(planningPopulation / totalIndividualSeats * 100) / 100 : 1.0,
+      rsfPerEmployee: planningPopulation > 0 ? Math.round(totalRSF / planningPopulation) : 0,
+      rsfPerSeat: totalIndividualSeats > 0 ? Math.round(totalRSF / totalIndividualSeats) : 0,
+      sharingRatioSharingPopulation: totalSharedSeats > 0 ? Math.round(sharingPopulation / totalSharedSeats * 100) / 100 : 1.0
+    },
+    individualSeats: {
+      assignedWorkstations: summaryStats.workstations?.assigned || 0,
+      assignedOffices: summaryStats.offices?.assigned || 0,
+      assignedSeats: (summaryStats.workstations?.assigned || 0) + (summaryStats.offices?.assigned || 0),
+      sharedWorkstations: summaryStats.workstations?.shared || 0,
+      sharedOffices: summaryStats.offices?.shared || 0,
+      sharedSeats: (summaryStats.workstations?.shared || 0) + (summaryStats.offices?.shared || 0)
+    },
+    collaborationSeats: {
+      meetingRooms: summaryStats.meetingRooms?.settings || 0,
+      meetingRoomSeats: summaryStats.meetingRooms?.seats || 0,
+      collaborationRatioEnclosed: totalIndividualSeats > 0 ? Math.round((summaryStats.meetingRooms?.seats || 0) / totalIndividualSeats * 100) / 100 : 0,
+      openCollab: summaryStats.openCollabs?.settings || 0,
+      openCollabSeats: summaryStats.openCollabs?.seats || 0,
+      collaborationRatioAll: totalIndividualSeats > 0 ? Math.round(((summaryStats.meetingRooms?.seats || 0) + (summaryStats.openCollabs?.seats || 0)) / totalIndividualSeats * 100) / 100 : 0
+    }
+  };
+
+  console.log('KPIs for analysis tab:', JSON.stringify(kpis, null, 2));
+
+  res.json({
     scenarioName: scenario.name,
     unitOfMeasurement: project.unitOfMeasurement,
     shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
     shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
     shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
     flow,
-    programHelper, 
-    workstations, 
-    offices, 
-    combinedWorkstations, 
+    programHelper,
+    workstations,
+    offices,
+    combinedWorkstations,
     combinedOffices,
     ...designAssumptions,
     totalArea: scenario.totalArea,
     planningPopulation: scenario.planningPopulation,
     dynamicHeadcount: scenario.dynamicHeadcount,
     scenarioId: scenario._id,
-    projectId: project._id
+    projectId: project._id,
+    kpis
   });
 }));
 
