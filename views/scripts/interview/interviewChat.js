@@ -3224,6 +3224,10 @@ function generateAnalysisTabHTML(data, projectId) {
                     ${generateCollaborationSeatsSection(data)}
                     ${generateCollaborationRatioSection(data)}
                 </section>
+                <section id="workpoints" class="analysis-section">
+                    ${generateWorkpointsSummarySection(data)}
+                    ${generateWorkpointCoverageSection(data)}
+                </section>
             </div>
         </div>
     `;
@@ -3679,6 +3683,228 @@ function generateCollaborationRatioSection(data) {
                 ${generateRatioCard('low')}
                 ${generateRatioCard('moderate')}
                 ${generateRatioCard('high')}
+            </div>
+        </div>
+    `;
+}
+
+// ========================================
+// WORKPOINTS SECTION
+// ========================================
+
+// Default category colors
+const DEFAULT_CATEGORY_COLORS = {
+    'Individual': '#3A8BBC',
+    'Collaboration': '#4a6741',
+    'Focus': '#7FBBD8',
+    'Amenity': '#9B59B6',
+    'Support': '#95A5A6',
+    'Specialty': '#E67E22'
+};
+
+// Extract workpoints data from the API response
+function extractWorkpointsData(data) {
+    const { workpoints, totalWorkpoints, planningPopulation, dynamicHeadcount, flow, categoryColors } = data;
+
+    const population = flow === 'Headcount' ? (planningPopulation || 0) : (dynamicHeadcount || 0);
+
+    // Convert workpoints object to array with calculated values
+    const categories = [];
+    let totalSeats = 0;
+    let totalWps = 0;
+
+    if (workpoints) {
+        Object.entries(workpoints).forEach(([categoryName, categoryData]) => {
+            const seats = categoryData.totalSeats || 0;
+            const efficiency = categoryData.efficiency || 100;
+            const wps = Math.round(seats * efficiency / 100);
+
+            if (seats > 0) {
+                categories.push({
+                    name: categoryName,
+                    seats: seats,
+                    efficiency: efficiency,
+                    workpoints: wps,
+                    color: (categoryColors && categoryColors[categoryName]) || DEFAULT_CATEGORY_COLORS[categoryName] || '#888888'
+                });
+                totalSeats += seats;
+                totalWps += wps;
+            }
+        });
+    }
+
+    // Sort categories: Individual first, then alphabetically
+    categories.sort((a, b) => {
+        if (a.name === 'Individual') return -1;
+        if (b.name === 'Individual') return 1;
+        return a.name.localeCompare(b.name);
+    });
+
+    return {
+        categories,
+        totalSeats,
+        totalWorkpoints: totalWps,
+        planningPopulation: population,
+        totalPopulation: Math.round(population * 1.38) // Approximate total population (can be adjusted)
+    };
+}
+
+// Generate the Workpoints Summary section
+function generateWorkpointsSummarySection(data) {
+    const wpData = extractWorkpointsData(data);
+
+    if (wpData.categories.length === 0) {
+        return `
+            <div class="workpoints-section">
+                <div class="workpoints-header">Workpoints</div>
+                <div class="workpoints-description">No workpoint data available for this scenario.</div>
+            </div>
+        `;
+    }
+
+    // Generate category rows
+    const categoryRows = wpData.categories.map(cat => {
+        const adjustmentText = cat.efficiency === 100 ? 'None' : `${cat.efficiency}%`;
+        return `
+            <div class="workpoints-row">
+                <div class="workpoints-category">${cat.name}</div>
+                <div class="workpoints-seats">${cat.seats.toLocaleString()} seats</div>
+                <div class="workpoints-arrow">→</div>
+                <div class="workpoints-adjustment">${adjustmentText}</div>
+                <div class="workpoints-arrow">→</div>
+                <div class="workpoints-result">${cat.workpoints.toLocaleString()} workpoints</div>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <div class="workpoints-section">
+            <div class="workpoints-header">Workpoints</div>
+            <div class="workpoints-description">All the workable seats across the office across space categories (individual, collaboration, focus, etc).</div>
+
+            <div class="workpoints-table">
+                <div class="workpoints-table-header">
+                    <div class="workpoints-category"></div>
+                    <div class="workpoints-seats">Seats</div>
+                    <div class="workpoints-arrow"></div>
+                    <div class="workpoints-adjustment">Adjustment</div>
+                    <div class="workpoints-arrow"></div>
+                    <div class="workpoints-result">Workpoints</div>
+                </div>
+                ${categoryRows}
+                <div class="workpoints-row workpoints-total">
+                    <div class="workpoints-category">Total</div>
+                    <div class="workpoints-seats">${wpData.totalSeats.toLocaleString()}</div>
+                    <div class="workpoints-arrow"></div>
+                    <div class="workpoints-adjustment"></div>
+                    <div class="workpoints-arrow"></div>
+                    <div class="workpoints-result">${wpData.totalWorkpoints.toLocaleString()}</div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+// Generate the Workpoint Coverage chart section
+function generateWorkpointCoverageSection(data) {
+    const wpData = extractWorkpointsData(data);
+
+    if (wpData.categories.length === 0) {
+        return '';
+    }
+
+    const planningPop = wpData.planningPopulation || 1;
+    const totalPop = wpData.totalPopulation || planningPop;
+
+    // Calculate coverage percentages and max for scaling
+    const categoriesWithCoverage = wpData.categories.map(cat => ({
+        ...cat,
+        planningCoverage: Math.round((cat.workpoints / planningPop) * 100),
+        totalCoverage: Math.round((cat.workpoints / totalPop) * 100)
+    }));
+
+    // Combined totals
+    const combinedPlanningCoverage = Math.round((wpData.totalWorkpoints / planningPop) * 100);
+    const combinedTotalCoverage = Math.round((wpData.totalWorkpoints / totalPop) * 100);
+
+    // Determine max coverage for chart scaling (use combined as reference, cap at reasonable max)
+    const maxCoverage = Math.max(combinedPlanningCoverage, 100);
+    const chartMax = Math.ceil(maxCoverage / 50) * 50; // Round up to nearest 50
+
+    // Calculate reference line positions
+    const planningLinePos = (100 / chartMax) * 100; // Position at 100% of planning pop
+    const totalLinePos = (totalPop / planningPop) * (100 / chartMax) * 100; // Position relative to total pop
+
+    // Generate category bars
+    const categoryBars = categoriesWithCoverage.map(cat => {
+        const barWidth = (cat.planningCoverage / chartMax) * 100;
+        return `
+            <div class="coverage-bar-row">
+                <div class="coverage-bar-label">${cat.name}</div>
+                <div class="coverage-bar-container">
+                    <div class="coverage-bar" style="width: ${Math.min(barWidth, 100)}%; background-color: ${cat.color};"></div>
+                    <span class="coverage-bar-value">${cat.planningCoverage}% | ${cat.totalCoverage}%</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    // Combined bar - build dynamic gradient from actual categories
+    const combinedBarWidth = (combinedPlanningCoverage / chartMax) * 100;
+
+    // Build gradient stops based on category proportions
+    let gradientStops = [];
+    let currentPercent = 0;
+    const totalWps = wpData.totalWorkpoints || 1;
+
+    categoriesWithCoverage.forEach(cat => {
+        const proportion = (cat.workpoints / totalWps) * 100;
+        gradientStops.push(`${cat.color} ${currentPercent}%`);
+        currentPercent += proportion;
+        gradientStops.push(`${cat.color} ${currentPercent}%`);
+    });
+
+    const combinedGradient = gradientStops.length > 0
+        ? `linear-gradient(90deg, ${gradientStops.join(', ')})`
+        : '#888';
+
+    return `
+        <div class="coverage-section">
+            <div class="coverage-header">Workpoint Coverage</div>
+            <div class="coverage-subtext">% of planning population covered by workpoint category | % of total population covered by workpoint</div>
+
+            <div class="coverage-chart">
+                <div class="coverage-bars-wrapper">
+                    ${categoryBars}
+
+                    <div class="coverage-divider"></div>
+
+                    <div class="coverage-bar-row combined">
+                        <div class="coverage-bar-label">Combined</div>
+                        <div class="coverage-bar-container">
+                            <div class="coverage-bar" style="width: ${Math.min(combinedBarWidth, 100)}%; background: ${combinedGradient};"></div>
+                            <span class="coverage-bar-value">${combinedPlanningCoverage}% | ${combinedTotalCoverage}%</span>
+                        </div>
+                    </div>
+
+                    <!-- Reference lines positioned relative to bar area -->
+                    <div class="coverage-reference-lines">
+                        <div class="coverage-reference-line planning" style="left: ${Math.min(planningLinePos, 100)}%;">
+                            <div class="reference-line-label">
+                                <span>Planning</span>
+                                <span>Population</span>
+                                <span class="reference-line-value">${planningPop.toLocaleString()}</span>
+                            </div>
+                        </div>
+                        <div class="coverage-reference-line total" style="left: ${Math.min(totalLinePos, 100)}%;">
+                            <div class="reference-line-label">
+                                <span>Total</span>
+                                <span>Population</span>
+                                <span class="reference-line-value">${totalPop.toLocaleString()}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     `;

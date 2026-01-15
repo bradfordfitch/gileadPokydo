@@ -20786,6 +20786,9 @@ app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.chec
 
   console.log('KPIs for analysis tab:', JSON.stringify(kpis, null, 2));
 
+  // Convert workpoints Map to object for JSON serialization
+  const workpointsObj = scenario.workpoints ? Object.fromEntries(scenario.workpoints) : {};
+
   res.json({
     scenarioName: scenario.name,
     unitOfMeasurement: project.unitOfMeasurement,
@@ -20804,7 +20807,10 @@ app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.chec
     dynamicHeadcount: scenario.dynamicHeadcount,
     scenarioId: scenario._id,
     projectId: project._id,
-    kpis
+    kpis,
+    workpoints: workpointsObj,
+    totalWorkpoints: scenario.totalWorkpoints || 0,
+    categoryColors: scenario.categoryColors || {}
   });
 }));
 
