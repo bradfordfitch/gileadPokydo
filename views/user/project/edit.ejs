@@ -147,7 +147,7 @@
         id="addressLine1"
         placeholder="1234 Main St"
         maxlength="60"
-        value="<%= project.location.addressLine1 %>"
+        value="<%= project.location && project.location.addressLine1 ? project.location.addressLine1 : '' %>"
           />
       <div class="invalid-feedback">Please provide an address.</div>
     </div>
@@ -161,7 +161,7 @@
         name="project[location][addressLine2]"
         id="addressLine2"
         maxlength="60"
-        value="<%= project.location.addressLine2 %>"
+        value="<%= project.location && project.location.addressLine2 ? project.location.addressLine2 : '' %>"
         placeholder="Suite, floor, etc." />
     </div>
 
@@ -174,7 +174,7 @@
         name="project[location][city]"
         id="city"
         maxlength="60"
-        value="<%= project.location.city %>"
+        value="<%= project.location && project.location.city ? project.location.city : '' %>"
           />
       <div class="invalid-feedback">Please provide a valid city.</div>
     </div>
@@ -182,7 +182,7 @@
     <!-- State Dropdown -->
     <div class="col-md-4 mt-4">
       <label for="state" class="form-label">State/Province</label>
-      <input type="text" maxlength="60" class="form-control noSpecialCharacter" id="state" name="project[location][state]" value="<%= project.location.state && project.location.state.length > 0 ? project.location.state : '' %>" list="stateList" />
+      <input type="text" maxlength="60" class="form-control noSpecialCharacter" id="state" name="project[location][state]" value="<%= project.location && project.location.state && project.location.state.length > 0 ? project.location.state : '' %>" list="stateList" />
       <datalist id="stateList">
           <option value="Alabama">
           <option value="Alabama">
@@ -247,7 +247,7 @@
         name="project[location][zip]"
         id="zip"
         maxlength="10"
-        value="<%= project.location.zip %>"
+        value="<%= project.location && project.location.zip ? project.location.zip : '' %>"
           />
       <div class="invalid-feedback">Please provide a valid zip.</div>
     </div>
@@ -261,7 +261,7 @@
         name="project[location][country]"
         id="country"
         maxlength="60"
-        value="<%= project.location.country %>"
+        value="<%= project.location && project.location.country ? project.location.country : '' %>"
           />
       <div class="invalid-feedback">Please provide a valid country.</div>
     </div>

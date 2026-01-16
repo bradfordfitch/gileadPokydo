@@ -1460,7 +1460,7 @@ main.sidebar-hidden .sidebar-toggle {
 
 .category-table-header .space-value {
     flex: 1;
-    text-align: right;
+    text-align: center;
 }
 
 .subcategory-label {
@@ -1491,7 +1491,7 @@ main.sidebar-hidden .sidebar-toggle {
 
 .space-value {
     flex: 1;
-    text-align: right;
+    text-align: center;
     color: #666;
 }
 
