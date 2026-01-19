@@ -20810,7 +20810,8 @@ app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.chec
     kpis,
     workpoints: workpointsObj,
     totalWorkpoints: scenario.totalWorkpoints || 0,
-    categoryColors: scenario.categoryColors || {}
+    categoryColors: scenario.categoryColors || {},
+    planningShowUpRate: scenario.designAssumptions?.planningShowUpRate || 60
   });
 }));
 

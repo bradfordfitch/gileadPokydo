@@ -3190,6 +3190,14 @@ function generateAnalysisTabHTML(data, projectId) {
                         <li class="analysis-nav-item" data-section="workpoints">Workpoints</li>
                     </ul>
                 </div>
+                <div class="analysis-nav-section" data-nav-section="stress-tests">
+                    <div class="analysis-nav-title">Stress Tests</div>
+                    <ul class="analysis-nav-items">
+                        <div class="analysis-nav-dot" style="display: none;"></div>
+                        <li class="analysis-nav-item" data-section="individual-work">Individual Work</li>
+                        <li class="analysis-nav-item" data-section="meeting-demand">Meeting Demand</li>
+                    </ul>
+                </div>
                 <div class="analysis-nav-section" data-nav-section="report-card">
                     <div class="analysis-nav-title">Report Card</div>
                     <ul class="analysis-nav-items">
@@ -3198,15 +3206,6 @@ function generateAnalysisTabHTML(data, projectId) {
                         <li class="analysis-nav-item" data-section="focus">Focus</li>
                         <li class="analysis-nav-item" data-section="collaboration">Collaboration</li>
                         <li class="analysis-nav-item" data-section="activity-based">Activity Based Working</li>
-                    </ul>
-                </div>
-                <div class="analysis-nav-section" data-nav-section="stress-tests">
-                    <div class="analysis-nav-title">Stress Tests</div>
-                    <ul class="analysis-nav-items">
-                        <div class="analysis-nav-dot" style="display: none;"></div>
-                        <li class="analysis-nav-item" data-section="daily-occupancy">Daily Occupancy</li>
-                        <li class="analysis-nav-item" data-section="meeting-peaks">Meeting Peaks</li>
-                        <li class="analysis-nav-item" data-section="headcount-growth">Headcount Growth</li>
                     </ul>
                 </div>
                 <div class="analysis-nav-section" data-nav-section="financials">
@@ -3231,6 +3230,12 @@ function generateAnalysisTabHTML(data, projectId) {
                 <section id="workpoints" class="analysis-section">
                     ${generateWorkpointsSummarySection(data)}
                     ${generateWorkpointCoverageSection(data)}
+                </section>
+                <section id="individual-work" class="analysis-section">
+                    ${generateIndividualWorkStressTestSection(data)}
+                </section>
+                <section id="meeting-demand" class="analysis-section">
+                    ${generateMeetingDemandStressTestSection(data)}
                 </section>
             </div>
         </div>
@@ -3753,6 +3758,94 @@ function extractWorkpointsData(data) {
     };
 }
 
+// ========================================
+// STRESS TEST DATA EXTRACTION
+// ========================================
+
+// Extract all data needed for stress test sections
+function extractStressTestData(data) {
+    const { workpoints, programHelper, planningPopulation, dynamicHeadcount,
+            flow, planningShowUpRate, categoryColors } = data;
+
+    const population = flow === 'Headcount' ? (planningPopulation || 0) : (dynamicHeadcount || 0);
+    const showUpRate = planningShowUpRate || 60;
+
+    // Build category seats map for individual work stress test (excluding Collaboration)
+    const categorySeats = {};
+    if (workpoints) {
+        Object.entries(workpoints).forEach(([name, catData]) => {
+            if (catData.totalSeats > 0) {
+                categorySeats[name] = {
+                    seats: catData.totalSeats,
+                    efficiency: catData.efficiency || 100,
+                    workpoints: Math.round(catData.totalSeats * (catData.efficiency || 100) / 100),
+                    color: (categoryColors && categoryColors[name]) || DEFAULT_CATEGORY_COLORS[name] || '#888888'
+                };
+            }
+        });
+    }
+
+    // Extract meeting rooms by size category (only Enclosed collaboration spaces)
+    // XS = 2 seats (1-on-1), Small = 3-5, Medium = 6-8, Large = 9+
+    const meetingRoomsBySize = { xs: [], small: [], medium: [], large: [] };
+    if (programHelper) {
+        programHelper.forEach(category => {
+            if (category.categoryName === 'Collaboration') {
+                const allSpaces = [...(category.noSubcategory || [])];
+                if (category.subcategories) {
+                    Object.values(category.subcategories).forEach(sub => allSpaces.push(...sub));
+                }
+
+                // Filter only Enclosed spaces (meeting rooms) and sort by seat count
+                const enclosedSpaces = allSpaces
+                    .filter(space => space.openEnclosed === 'Enclosed')
+                    .sort((a, b) => (a.seats || 0) - (b.seats || 0));
+
+                enclosedSpaces.forEach(space => {
+                    const seats = space.seats || 0;
+                    const qty = space.finalQty || space.qty?.initialQty || 0;
+                    if (qty > 0) {
+                        const roomData = {
+                            name: space.fullName || space.name || 'Meeting Room',
+                            seats,
+                            qty
+                        };
+
+                        // Categorize by size: XS (2), Small (3-5), Medium (6-8), Large (9+)
+                        if (seats <= 2) meetingRoomsBySize.xs.push(roomData);
+                        else if (seats <= 5) meetingRoomsBySize.small.push(roomData);
+                        else if (seats <= 8) meetingRoomsBySize.medium.push(roomData);
+                        else meetingRoomsBySize.large.push(roomData);
+                    }
+                });
+            }
+        });
+    }
+
+    // Calculate totals per size category
+    const meetingTotals = {
+        xs: { rooms: 0, seats: 0 },
+        small: { rooms: 0, seats: 0 },
+        medium: { rooms: 0, seats: 0 },
+        large: { rooms: 0, seats: 0 }
+    };
+    Object.entries(meetingRoomsBySize).forEach(([size, rooms]) => {
+        rooms.forEach(r => {
+            meetingTotals[size].rooms += r.qty;
+            meetingTotals[size].seats += r.seats * r.qty;
+        });
+    });
+
+    return {
+        population,
+        showUpRate,
+        categorySeats,
+        meetingRoomsBySize,
+        meetingTotals,
+        totalMeetingRooms: meetingTotals.small.rooms + meetingTotals.medium.rooms + meetingTotals.large.rooms
+    };
+}
+
 // Generate the Workpoints Summary section
 function generateWorkpointsSummarySection(data) {
     const wpData = extractWorkpointsData(data);
@@ -3914,6 +4007,331 @@ function generateWorkpointCoverageSection(data) {
     `;
 }
 
+// ========================================
+// STRESS TEST SECTIONS
+// ========================================
+
+// Generate the Individual Work Stress Test section
+function generateIndividualWorkStressTestSection(data) {
+    const stressData = extractStressTestData(data);
+
+    // Filter categories with seats (exclude Collaboration for individual work)
+    const availableCategories = Object.entries(stressData.categorySeats)
+        .filter(([name, _]) => name !== 'Collaboration')
+        .map(([name, catData]) => ({ name, ...catData }));
+
+    if (availableCategories.length === 0) {
+        return `
+            <div class="stress-test-section individual-work">
+                <div class="stress-test-header">
+                    <span class="header-pill individual">Individual Work Stress Test</span>
+                </div>
+                <div class="stress-test-empty">No individual workpoint data available for this scenario.</div>
+            </div>
+        `;
+    }
+
+    // Default order: Individual, Focus, Specialty, Amenity
+    const defaultOrder = ['Individual', 'Focus', 'Specialty', 'Amenity'];
+    const orderedCategories = [];
+    defaultOrder.forEach(name => {
+        const cat = availableCategories.find(c => c.name === name);
+        if (cat) orderedCategories.push(cat);
+    });
+    // Add any categories not in default order
+    availableCategories.forEach(cat => {
+        if (!orderedCategories.find(c => c.name === cat.name)) {
+            orderedCategories.push(cat);
+        }
+    });
+
+    const totalCapacity = orderedCategories.reduce((sum, c) => sum + c.seats, 0);
+    const population = stressData.population;
+    const showUpRate = stressData.showUpRate;
+
+    // Generate priority list items (compact layout)
+    const priorityItems = orderedCategories.map(cat => `
+        <div class="priority-item" data-category="${cat.name}" data-seats="${cat.seats}" data-color="${cat.color}">
+            <span class="drag-handle"><i class="bi bi-grip-vertical"></i></span>
+            <input type="checkbox" class="category-checkbox" checked>
+            <span class="category-dot" style="background: ${cat.color}"></span>
+            <span class="category-name">${cat.name}</span>
+            <span class="category-seats">${cat.seats.toLocaleString()}</span>
+        </div>
+    `).join('');
+
+    return `
+        <div class="stress-test-section individual-work compact"
+             data-population="${population}"
+             data-show-up-rate="${showUpRate}"
+             data-total-capacity="${totalCapacity}">
+            <div class="stress-test-header">
+                <span class="header-pill individual">Individual Work Stress Test</span>
+                <button class="reset-defaults-btn" type="button">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                </button>
+            </div>
+
+            <div class="stress-test-controls compact-controls">
+                <div class="controls-row">
+                    <div class="control-group slider-group">
+                        <label class="control-label">
+                            Office Show-Up Rate: <span class="attendance-value">${showUpRate}%</span>
+                            <span class="attendance-people">→ ${Math.round(population * showUpRate / 100).toLocaleString()} people</span>
+                        </label>
+                        <div class="slider-row">
+                            <span class="slider-label-left">% of population</span>
+                            <input type="range" class="form-range attendance-slider"
+                                   min="50" max="100" step="5" value="${showUpRate}">
+                            <label class="growth-toggle">
+                                <input type="checkbox" class="growth-checkbox">
+                                Test Growth
+                            </label>
+                        </div>
+                    </div>
+                    <div class="control-group priority-group">
+                        <label class="control-label">Category Priority <span class="priority-hint">(drag to reorder)</span></label>
+                        <div class="category-priority-list compact" id="individualWorkPriorityList">
+                            ${priorityItems}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stress-test-chart compact">
+                <div class="capacity-bar-container">
+                    <div class="capacity-bar" id="individualWorkCapacityBar">
+                        <!-- Filled dynamically by JS -->
+                    </div>
+                    <div class="demand-marker" id="individualWorkDemandMarker">
+                        <div class="marker-line"></div>
+                        <div class="marker-label">People needing workpoints</div>
+                    </div>
+                </div>
+                <div class="capacity-legend" id="individualWorkLegend">
+                    <!-- Filled dynamically by JS -->
+                </div>
+            </div>
+
+            <div class="stress-test-summary compact" id="individualWorkSummary">
+                <!-- Filled dynamically by JS -->
+            </div>
+        </div>
+    `;
+}
+
+// Generate the Meeting Demand Stress Test section
+function generateMeetingDemandStressTestSection(data) {
+    const stressData = extractStressTestData(data);
+    const { meetingTotals, population, showUpRate, totalMeetingRooms } = stressData;
+
+    if (totalMeetingRooms === 0) {
+        return `
+            <div class="stress-test-section meeting-demand">
+                <div class="stress-test-header">
+                    <span class="header-pill collaboration">Meeting Demand Stress Test</span>
+                </div>
+                <div class="stress-test-empty">No meeting room data available for this scenario.</div>
+            </div>
+        `;
+    }
+
+    // Generate hour buttons with default collaboration rates (% of in-office people collaborating)
+    const defaultCollabRates = { 9: 20, 10: 30, 11: 35, 12: 15, 13: 25, 14: 35, 15: 30, 16: 20, 17: 10 };
+    const peopleInOffice = Math.round(population * showUpRate / 100);
+    const hours = ['9am', '10am', '11am', '12pm', '1pm', '2pm', '3pm', '4pm', '5pm'];
+    const hourButtons = hours.map((hour, i) => {
+        const hourNum = i + 9;
+        const collabRate = defaultCollabRates[hourNum];
+        const peopleCollaborating = Math.round(peopleInOffice * collabRate / 100);
+        return `
+            <div class="hour-btn-wrapper">
+                <button class="hour-btn ${i === 2 ? 'active' : ''}" data-hour="${hourNum}">${hour}</button>
+                <span class="hour-collab-rate">${collabRate}%</span>
+                <span class="hour-people-count">${peopleCollaborating} people</span>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <div class="stress-test-section meeting-demand"
+             data-population="${population}"
+             data-show-up-rate="${showUpRate}"
+             data-meeting-totals='${JSON.stringify(meetingTotals)}'>
+            <div class="stress-test-header">
+                <span class="header-pill collaboration">Meeting Demand Stress Test</span>
+                <button class="reset-defaults-btn" type="button">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                </button>
+            </div>
+
+            <div class="stress-test-controls">
+                <div class="control-group">
+                    <label class="control-label">
+                        Office Show-Up Rate: <span class="attendance-value">${showUpRate}%</span>
+                        <span class="attendance-people">→ ${Math.round(population * showUpRate / 100).toLocaleString()} people in office</span>
+                    </label>
+                    <div class="slider-row">
+                        <input type="range" class="form-range attendance-slider"
+                               min="50" max="100" step="5" value="${showUpRate}">
+                        <label class="growth-toggle">
+                            <input type="checkbox" class="growth-checkbox">
+                            Test Growth (to 150%)
+                        </label>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label class="control-label">Meeting Size Distribution <span class="distribution-hint">(must sum to 100%)</span></label>
+                    <div class="distribution-row">
+                        <div class="distribution-input">
+                            <label>1-on-1 (2)</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control dist-xs" value="25" min="0" max="100">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="distribution-input">
+                            <label>Small (3-5)</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control dist-small" value="35" min="0" max="100">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="distribution-input">
+                            <label>Medium (6-8)</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control dist-medium" value="30" min="0" max="100">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="distribution-input">
+                            <label>Large (9+)</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control dist-large" value="10" min="0" max="100">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <span class="distribution-total">= 100%</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hour-selector">
+                <div class="hour-selector-header">
+                    <label class="control-label">% of In-Office People Collaborating</label>
+                    <span class="hour-selector-hint">Select hour to analyze</span>
+                </div>
+                <div class="hour-buttons" id="meetingHourButtons">
+                    ${hourButtons}
+                </div>
+                <div class="hour-factors-collapse">
+                    <button class="btn btn-link btn-sm hour-factors-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#hourFactorsCollapse">
+                        <i class="bi bi-chevron-down"></i> Edit hourly rates
+                    </button>
+                    <div class="collapse" id="hourFactorsCollapse">
+                        <div class="hour-factors-row">
+                            <div class="hour-factor-input" data-hour="9">
+                                <label>9am</label>
+                                <input type="number" class="form-control hour-factor" value="20" min="0" max="100">
+                            </div>
+                            <div class="hour-factor-input" data-hour="10">
+                                <label>10am</label>
+                                <input type="number" class="form-control hour-factor" value="30" min="0" max="100">
+                            </div>
+                            <div class="hour-factor-input" data-hour="11">
+                                <label>11am</label>
+                                <input type="number" class="form-control hour-factor" value="35" min="0" max="100">
+                            </div>
+                            <div class="hour-factor-input" data-hour="12">
+                                <label>12pm</label>
+                                <input type="number" class="form-control hour-factor" value="15" min="0" max="100">
+                            </div>
+                            <div class="hour-factor-input" data-hour="13">
+                                <label>1pm</label>
+                                <input type="number" class="form-control hour-factor" value="25" min="0" max="100">
+                            </div>
+                            <div class="hour-factor-input" data-hour="14">
+                                <label>2pm</label>
+                                <input type="number" class="form-control hour-factor" value="35" min="0" max="100">
+                            </div>
+                            <div class="hour-factor-input" data-hour="15">
+                                <label>3pm</label>
+                                <input type="number" class="form-control hour-factor" value="30" min="0" max="100">
+                            </div>
+                            <div class="hour-factor-input" data-hour="16">
+                                <label>4pm</label>
+                                <input type="number" class="form-control hour-factor" value="20" min="0" max="100">
+                            </div>
+                            <div class="hour-factor-input" data-hour="17">
+                                <label>5pm</label>
+                                <input type="number" class="form-control hour-factor" value="10" min="0" max="100">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stress-test-chart meeting-chart">
+                <div class="meeting-bars-container" id="meetingBarsContainer">
+                    <div class="meeting-bar-group" data-size="xs">
+                        <div class="bar-label">1-on-1</div>
+                        <div class="bar-wrapper">
+                            <div class="bar-fill"></div>
+                            <div class="bar-overflow"></div>
+                            <div class="supply-line"></div>
+                        </div>
+                        <div class="bar-stats">
+                            <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.xs?.rooms || 0}</span> available
+                        </div>
+                    </div>
+                    <div class="meeting-bar-group" data-size="small">
+                        <div class="bar-label">Small</div>
+                        <div class="bar-wrapper">
+                            <div class="bar-fill"></div>
+                            <div class="bar-overflow"></div>
+                            <div class="supply-line"></div>
+                        </div>
+                        <div class="bar-stats">
+                            <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.small?.rooms || 0}</span> available
+                        </div>
+                    </div>
+                    <div class="meeting-bar-group" data-size="medium">
+                        <div class="bar-label">Medium</div>
+                        <div class="bar-wrapper">
+                            <div class="bar-fill"></div>
+                            <div class="bar-overflow"></div>
+                            <div class="supply-line"></div>
+                        </div>
+                        <div class="bar-stats">
+                            <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.medium?.rooms || 0}</span> available
+                        </div>
+                    </div>
+                    <div class="meeting-bar-group" data-size="large">
+                        <div class="bar-label">Large</div>
+                        <div class="bar-wrapper">
+                            <div class="bar-fill"></div>
+                            <div class="bar-overflow"></div>
+                            <div class="supply-line"></div>
+                        </div>
+                        <div class="bar-stats">
+                            <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.large?.rooms || 0}</span> available
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stress-test-summary" id="meetingDemandSummary">
+                <!-- Filled dynamically by JS -->
+            </div>
+
+            <div class="peak-hours-summary" id="peakHoursSummary">
+                <!-- Filled dynamically by JS -->
+            </div>
+        </div>
+    `;
+}
+
 // Initialize modal components after content is loaded
 function initializeProgramModalComponents(scenarioData) {
     // Initialize collapse toggle behavior
@@ -4024,6 +4442,10 @@ function initializeAnalysisComponents() {
 
     // Initialize scrollspy for analysis nav
     initializeAnalysisScrollspy();
+
+    // Initialize stress test sections
+    initializeIndividualWorkStressTest();
+    initializeMeetingDemandStressTest();
 }
 
 // Initialize scrollspy functionality for analysis navigation
@@ -4044,13 +4466,12 @@ function initializeAnalysisScrollspy() {
         'individual-seats': 'seating-strategy',
         'collaboration-seats': 'seating-strategy',
         'workpoints': 'seating-strategy',
+        'individual-work': 'stress-tests',
+        'meeting-demand': 'stress-tests',
         'space-efficiency': 'report-card',
         'focus': 'report-card',
         'collaboration': 'report-card',
         'activity-based': 'report-card',
-        'daily-occupancy': 'stress-tests',
-        'meeting-peaks': 'stress-tests',
-        'headcount-growth': 'stress-tests',
         'lease-cost': 'financials',
         'fit-outs': 'financials',
         'persona': 'financials'
@@ -4199,6 +4620,628 @@ function initializeAnalysisScrollspy() {
                 handleScroll();
             }, 50);
         });
+    }
+}
+
+// ========================================
+// STRESS TEST INITIALIZERS
+// ========================================
+
+// Initialize the Individual Work Stress Test interactive elements
+function initializeIndividualWorkStressTest() {
+    const section = document.querySelector('.stress-test-section.individual-work');
+    if (!section || section.querySelector('.stress-test-empty')) return;
+
+    const population = parseInt(section.dataset.population) || 0;
+    const defaultShowUpRate = parseInt(section.dataset.showUpRate) || 60;
+
+    const attendanceSlider = section.querySelector('.attendance-slider');
+    const attendanceValue = section.querySelector('.attendance-value');
+    const attendancePeople = section.querySelector('.attendance-people');
+    const growthCheckbox = section.querySelector('.growth-checkbox');
+    const priorityList = section.querySelector('.category-priority-list');
+    const resetBtn = section.querySelector('.reset-defaults-btn');
+
+    if (!attendanceSlider || !priorityList) return;
+
+    // Initialize Sortable for priority list (drag to reorder)
+    if (typeof Sortable !== 'undefined') {
+        new Sortable(priorityList, {
+            animation: 150,
+            handle: '.drag-handle',
+            ghostClass: 'priority-item-ghost',
+            onEnd: () => updateIndividualWorkChart()
+        });
+    }
+
+    // Attendance slider event
+    attendanceSlider.addEventListener('input', function() {
+        const rate = parseInt(this.value);
+        attendanceValue.textContent = rate + '%';
+        attendancePeople.textContent = '→ ' + Math.round(population * rate / 100).toLocaleString() + ' people';
+        updateIndividualWorkChart();
+    });
+
+    // Growth checkbox - extends slider range
+    growthCheckbox.addEventListener('change', function() {
+        attendanceSlider.max = this.checked ? 150 : 100;
+        if (!this.checked && parseInt(attendanceSlider.value) > 100) {
+            attendanceSlider.value = 100;
+            attendanceValue.textContent = '100%';
+            attendancePeople.textContent = '→ ' + population.toLocaleString() + ' people';
+        }
+        updateIndividualWorkChart();
+    });
+
+    // Category checkboxes
+    priorityList.querySelectorAll('.category-checkbox').forEach(cb => {
+        cb.addEventListener('change', () => updateIndividualWorkChart());
+    });
+
+    // Reset button
+    resetBtn.addEventListener('click', function() {
+        attendanceSlider.value = defaultShowUpRate;
+        attendanceSlider.max = 100;
+        growthCheckbox.checked = false;
+        attendanceValue.textContent = defaultShowUpRate + '%';
+        attendancePeople.textContent = '→ ' + Math.round(population * defaultShowUpRate / 100).toLocaleString() + ' people';
+
+        // Reset checkboxes to checked
+        priorityList.querySelectorAll('.category-checkbox').forEach(cb => {
+            cb.checked = true;
+        });
+
+        // Reset order to default (Individual, Focus, Specialty, Amenity)
+        const defaultOrder = ['Individual', 'Focus', 'Specialty', 'Amenity'];
+        const items = [...priorityList.querySelectorAll('.priority-item')];
+        defaultOrder.forEach(name => {
+            const item = items.find(i => i.dataset.category === name);
+            if (item) priorityList.appendChild(item);
+        });
+        // Append any remaining items not in default order
+        items.forEach(item => {
+            if (!defaultOrder.includes(item.dataset.category)) {
+                priorityList.appendChild(item);
+            }
+        });
+
+        updateIndividualWorkChart();
+    });
+
+    // Initial render
+    updateIndividualWorkChart();
+}
+
+// Update the Individual Work chart based on current inputs
+function updateIndividualWorkChart() {
+    const section = document.querySelector('.stress-test-section.individual-work');
+    if (!section || section.querySelector('.stress-test-empty')) return;
+
+    const population = parseInt(section.dataset.population) || 0;
+    const attendanceSlider = section.querySelector('.attendance-slider');
+    const attendanceValue = section.querySelector('.attendance-value');
+    const attendancePeople = section.querySelector('.attendance-people');
+    const priorityList = section.querySelector('.category-priority-list');
+    const barContainer = document.getElementById('individualWorkCapacityBar');
+    const demandMarker = document.getElementById('individualWorkDemandMarker');
+    const legend = document.getElementById('individualWorkLegend');
+    const summary = document.getElementById('individualWorkSummary');
+
+    if (!attendanceSlider || !barContainer) return;
+
+    const attendanceRate = parseInt(attendanceSlider.value) / 100;
+    const peopleNeedingWorkpoints = Math.round(population * attendanceRate);
+
+    // Ensure header shows consistent values with chart
+    if (attendanceValue) {
+        attendanceValue.textContent = parseInt(attendanceSlider.value) + '%';
+    }
+    if (attendancePeople) {
+        attendancePeople.textContent = '→ ' + peopleNeedingWorkpoints.toLocaleString() + ' people';
+    }
+
+    // Get enabled categories in current order
+    const enabledCategories = [];
+    priorityList.querySelectorAll('.priority-item').forEach(item => {
+        const checkbox = item.querySelector('.category-checkbox');
+        if (checkbox && checkbox.checked) {
+            enabledCategories.push({
+                name: item.dataset.category,
+                seats: parseInt(item.dataset.seats) || 0,
+                color: item.dataset.color || '#888'
+            });
+        }
+    });
+
+    const totalCapacity = enabledCategories.reduce((sum, c) => sum + c.seats, 0);
+    const maxValue = Math.max(totalCapacity, peopleNeedingWorkpoints, 1) * 1.1; // 10% padding
+
+    // Build stacked bar
+    let barHTML = '';
+    let legendHTML = '';
+    let primaryCapacity = 0;
+
+    enabledCategories.forEach((cat, i) => {
+        const widthPercent = (cat.seats / maxValue) * 100;
+        const isPrimary = i === 0;
+        const patternClass = isPrimary ? '' : 'hatched';
+
+        barHTML += `
+            <div class="capacity-segment ${patternClass}"
+                 style="width: ${widthPercent}%; background-color: ${cat.color};"
+                 title="${cat.name}: ${cat.seats.toLocaleString()} seats">
+                ${widthPercent > 10 ? cat.name : ''}
+            </div>
+        `;
+
+        if (isPrimary) primaryCapacity = cat.seats;
+
+        legendHTML += `
+            <div class="legend-item">
+                <span class="legend-dot ${patternClass}" style="background-color: ${cat.color}"></span>
+                <span>${cat.name}: ${cat.seats.toLocaleString()}</span>
+            </div>
+        `;
+    });
+
+    barContainer.innerHTML = barHTML;
+    legend.innerHTML = legendHTML;
+
+    // Position demand marker
+    const markerPosition = Math.min((peopleNeedingWorkpoints / maxValue) * 100, 98);
+    demandMarker.style.left = markerPosition + '%';
+    demandMarker.querySelector('.marker-label').textContent =
+        peopleNeedingWorkpoints.toLocaleString() + ' people needing workpoints';
+
+    // Calculate status
+    const surplus = totalCapacity - peopleNeedingWorkpoints;
+
+    // Calculate at what attendance capacity is reached
+    const capacityReachedAt = totalCapacity > 0 && population > 0
+        ? Math.round((totalCapacity / population) * 100)
+        : 100;
+
+    let status, statusClass;
+    if (peopleNeedingWorkpoints <= primaryCapacity) {
+        status = 'Comfortable Surplus';
+        statusClass = 'status-green';
+    } else if (peopleNeedingWorkpoints <= totalCapacity) {
+        status = 'Using Fallback Spaces';
+        statusClass = 'status-yellow';
+    } else {
+        status = 'Workpoint Shortage';
+        statusClass = 'status-red';
+    }
+
+    summary.innerHTML = `
+        <div class="summary-card ${statusClass}">
+            <div class="summary-status">${status}</div>
+            <div class="summary-stats">
+                <div class="stat">
+                    <span class="stat-value">${surplus >= 0 ? '+' : ''}${surplus.toLocaleString()}</span>
+                    <span class="stat-label">${surplus >= 0 ? 'Surplus Workpoints' : 'Workpoint Shortage'}</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">${capacityReachedAt}%</span>
+                    <span class="stat-label">Capacity Reached At</span>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+// Initialize the Meeting Demand Stress Test interactive elements
+function initializeMeetingDemandStressTest() {
+    const section = document.querySelector('.stress-test-section.meeting-demand');
+    if (!section || section.querySelector('.stress-test-empty')) return;
+
+    const population = parseInt(section.dataset.population) || 0;
+    const defaultShowUpRate = parseInt(section.dataset.showUpRate) || 60;
+    const meetingTotals = JSON.parse(section.dataset.meetingTotals || '{}');
+
+    const attendanceSlider = section.querySelector('.attendance-slider');
+    const attendanceValue = section.querySelector('.attendance-value');
+    const attendancePeople = section.querySelector('.attendance-people');
+    const growthCheckbox = section.querySelector('.growth-checkbox');
+    const distInputs = {
+        xs: section.querySelector('.dist-xs'),
+        small: section.querySelector('.dist-small'),
+        medium: section.querySelector('.dist-medium'),
+        large: section.querySelector('.dist-large')
+    };
+    const distTotal = section.querySelector('.distribution-total');
+    const hourButtons = section.querySelectorAll('.hour-btn');
+    const resetBtn = section.querySelector('.reset-defaults-btn');
+
+    if (!attendanceSlider) return;
+
+    // Hour button clicks
+    hourButtons.forEach(btn => {
+        btn.addEventListener('click', function() {
+            hourButtons.forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            updateMeetingDemandChart();
+        });
+    });
+
+    // Attendance slider
+    attendanceSlider.addEventListener('input', function() {
+        const rate = parseInt(this.value);
+        attendanceValue.textContent = rate + '%';
+        attendancePeople.textContent = '→ ' + Math.round(population * rate / 100).toLocaleString() + ' people in office';
+        updateMeetingDemandChart();
+        updateHourButtonColors();
+    });
+
+    // Growth checkbox
+    growthCheckbox.addEventListener('change', function() {
+        attendanceSlider.max = this.checked ? 150 : 100;
+        if (!this.checked && parseInt(attendanceSlider.value) > 100) {
+            attendanceSlider.value = 100;
+            attendanceValue.textContent = '100%';
+            attendancePeople.textContent = '→ ' + population.toLocaleString() + ' people in office';
+        }
+        updateMeetingDemandChart();
+        updateHourButtonColors();
+    });
+
+    // Distribution inputs - enforce sum = 100
+    Object.values(distInputs).forEach(input => {
+        if (input) {
+            input.addEventListener('input', function() {
+                const sum = parseInt(distInputs.xs?.value || 0) +
+                            parseInt(distInputs.small?.value || 0) +
+                            parseInt(distInputs.medium?.value || 0) +
+                            parseInt(distInputs.large?.value || 0);
+                distTotal.textContent = '= ' + sum + '%';
+                distTotal.classList.toggle('invalid', sum !== 100);
+                if (sum === 100) {
+                    updateMeetingDemandChart();
+                    updateHourButtonColors();
+                }
+            });
+        }
+    });
+
+    // Hour factor inputs (hourly collaboration rates: % of in-office people in meetings)
+    const hourFactorInputs = section.querySelectorAll('.hour-factor');
+    const defaultCollabRates = { 9: 20, 10: 30, 11: 35, 12: 15, 13: 25, 14: 35, 15: 30, 16: 20, 17: 10 };
+
+    hourFactorInputs.forEach(input => {
+        input.addEventListener('input', function() {
+            // Validate: must be 0-100
+            let val = parseInt(this.value) || 0;
+            if (val < 0) val = 0;
+            if (val > 100) val = 100;
+            this.value = val;
+
+            // Update the rate and people count labels under the hour button
+            const hour = this.closest('.hour-factor-input').dataset.hour;
+            const wrapper = section.querySelector(`.hour-btn-wrapper .hour-btn[data-hour="${hour}"]`)
+                ?.closest('.hour-btn-wrapper');
+            if (wrapper) {
+                const rateLabel = wrapper.querySelector('.hour-collab-rate');
+                const countLabel = wrapper.querySelector('.hour-people-count');
+                const peopleInOffice = Math.round(population * (parseInt(attendanceSlider.value) || 60) / 100);
+                const peopleCollaborating = Math.round(peopleInOffice * val / 100);
+                if (rateLabel) rateLabel.textContent = val + '%';
+                if (countLabel) countLabel.textContent = peopleCollaborating + ' people';
+            }
+
+            updateMeetingDemandChart();
+            updateHourButtonColors();
+        });
+    });
+
+    // Reset button
+    resetBtn.addEventListener('click', function() {
+        attendanceSlider.value = defaultShowUpRate;
+        attendanceSlider.max = 100;
+        growthCheckbox.checked = false;
+        attendanceValue.textContent = defaultShowUpRate + '%';
+        attendancePeople.textContent = '→ ' + Math.round(population * defaultShowUpRate / 100).toLocaleString() + ' people in office';
+        if (distInputs.xs) distInputs.xs.value = 25;
+        if (distInputs.small) distInputs.small.value = 35;
+        if (distInputs.medium) distInputs.medium.value = 30;
+        if (distInputs.large) distInputs.large.value = 10;
+        distTotal.textContent = '= 100%';
+        distTotal.classList.remove('invalid');
+
+        // Reset hourly collaboration rates to defaults
+        const peopleInOffice = Math.round(population * defaultShowUpRate / 100);
+        hourFactorInputs.forEach(input => {
+            const hour = input.closest('.hour-factor-input').dataset.hour;
+            const defaultVal = defaultCollabRates[hour] || 25;
+            input.value = defaultVal;
+
+            const wrapper = section.querySelector(`.hour-btn-wrapper .hour-btn[data-hour="${hour}"]`)
+                ?.closest('.hour-btn-wrapper');
+            if (wrapper) {
+                const rateLabel = wrapper.querySelector('.hour-collab-rate');
+                const countLabel = wrapper.querySelector('.hour-people-count');
+                const peopleCollaborating = Math.round(peopleInOffice * defaultVal / 100);
+                if (rateLabel) rateLabel.textContent = defaultVal + '%';
+                if (countLabel) countLabel.textContent = peopleCollaborating + ' people';
+            }
+        });
+
+        // Reset to 11am selected (peak hour)
+        hourButtons.forEach((btn, i) => {
+            btn.classList.toggle('active', i === 2);
+        });
+
+        updateMeetingDemandChart();
+        updateHourButtonColors();
+    });
+
+    // Initial render
+    updateMeetingDemandChart();
+    updateHourButtonColors();
+}
+
+// Update the Meeting Demand chart based on current inputs
+function updateMeetingDemandChart() {
+    const section = document.querySelector('.stress-test-section.meeting-demand');
+    if (!section || section.querySelector('.stress-test-empty')) return;
+
+    const population = parseInt(section.dataset.population) || 0;
+    const meetingTotals = JSON.parse(section.dataset.meetingTotals || '{}');
+
+    const attendanceSlider = section.querySelector('.attendance-slider');
+    const attendanceValue = section.querySelector('.attendance-value');
+    const attendancePeople = section.querySelector('.attendance-people');
+    const attendanceRate = parseInt(attendanceSlider?.value || 60) / 100;
+    const peopleInOffice = Math.round(population * attendanceRate);
+
+    // Ensure header shows consistent values
+    if (attendanceValue) {
+        attendanceValue.textContent = parseInt(attendanceSlider?.value || 60) + '%';
+    }
+    if (attendancePeople) {
+        attendancePeople.textContent = '→ ' + peopleInOffice.toLocaleString() + ' people in office';
+    }
+    const distribution = {
+        xs: parseInt(section.querySelector('.dist-xs')?.value || 25) / 100,
+        small: parseInt(section.querySelector('.dist-small')?.value || 35) / 100,
+        medium: parseInt(section.querySelector('.dist-medium')?.value || 30) / 100,
+        large: parseInt(section.querySelector('.dist-large')?.value || 10) / 100
+    };
+
+    const activeHourBtn = section.querySelector('.hour-btn.active');
+    const activeHour = parseInt(activeHourBtn?.dataset.hour || 11);
+
+    // Get hourly collaboration rates from UI (direct % of in-office people)
+    const hourlyRates = getHourlyCollabRatesFromUI(section);
+    const collabRate = (hourlyRates[activeHour] || 25) / 100;
+
+    // Average meeting sizes by category (xs = 2 person 1-on-1, small = 3-5, medium = 6-8, large = 9+)
+    const avgMeetingSize = { xs: 2, small: 4, medium: 7, large: 12 };
+
+    // Calculate people collaborating this hour (direct rate, no multiplier)
+    const peopleCollaborating = Math.round(peopleInOffice * collabRate);
+
+    // Calculate demand per size category
+    const demand = {};
+    const supply = {};
+
+    ['xs', 'small', 'medium', 'large'].forEach(size => {
+        const peopleMeetingThisSize = peopleCollaborating * distribution[size];
+        demand[size] = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
+        supply[size] = meetingTotals[size]?.rooms || 0;
+    });
+
+    // Update bars
+    const container = document.getElementById('meetingBarsContainer');
+    if (!container) return;
+
+    ['xs', 'small', 'medium', 'large'].forEach(size => {
+        const group = container.querySelector(`[data-size="${size}"]`);
+        if (!group) return;
+
+        const fill = group.querySelector('.bar-fill');
+        const overflow = group.querySelector('.bar-overflow');
+        const supplyLine = group.querySelector('.supply-line');
+        const demandCount = group.querySelector('.demand-count');
+
+        // Scale each bar relative to its own max (demand or supply), not global max
+        // This shows the relationship clearly for each room size
+        const barMax = Math.max(demand[size], supply[size], 1);
+        const demandHeight = (Math.min(demand[size], supply[size]) / barMax) * 100;
+        const overflowHeight = demand[size] > supply[size]
+            ? ((demand[size] - supply[size]) / barMax) * 100
+            : 0;
+        const supplyLinePos = (supply[size] / barMax) * 100;
+
+        fill.style.height = demandHeight + '%';
+        overflow.style.height = overflowHeight + '%';
+        overflow.style.bottom = demandHeight + '%';
+        supplyLine.style.bottom = supplyLinePos + '%';
+        demandCount.textContent = demand[size];
+
+        group.classList.toggle('shortage', demand[size] > supply[size]);
+        group.classList.toggle('adequate', demand[size] <= supply[size]);
+    });
+
+    // Update summary
+    const summary = document.getElementById('meetingDemandSummary');
+    const totalDemand = demand.xs + demand.small + demand.medium + demand.large;
+    const totalSupply = supply.xs + supply.small + supply.medium + supply.large;
+    const hasShortage = demand.xs > supply.xs || demand.small > supply.small || demand.medium > supply.medium || demand.large > supply.large;
+    const diff = totalSupply - totalDemand;
+
+    const hourName = activeHourBtn?.textContent || '10am';
+
+    summary.innerHTML = `
+        <div class="summary-card ${hasShortage ? 'status-red' : 'status-green'}">
+            <div class="summary-status">${hasShortage ? 'Room Shortage at ' + hourName : 'Adequate Capacity at ' + hourName}</div>
+            <div class="summary-stats">
+                <div class="stat">
+                    <span class="stat-value">${totalDemand}</span>
+                    <span class="stat-label">Rooms Needed</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">${totalSupply}</span>
+                    <span class="stat-label">Rooms Available</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">${diff >= 0 ? '+' : ''}${diff}</span>
+                    <span class="stat-label">${diff >= 0 ? 'Surplus' : 'Shortage'}</span>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // Update peak hours summary
+    updatePeakHoursSummary();
+}
+
+// Helper to get hourly collaboration rates from UI (% of in-office people collaborating at each hour)
+function getHourlyCollabRatesFromUI(section) {
+    // Default rates: % of in-office people in meetings at each hour
+    const defaultRates = { 9: 20, 10: 30, 11: 35, 12: 15, 13: 25, 14: 35, 15: 30, 16: 20, 17: 10 };
+    const rates = {};
+
+    for (let hour = 9; hour <= 17; hour++) {
+        const input = section.querySelector(`.hour-factor-input[data-hour="${hour}"] .hour-factor`);
+        if (input) {
+            const val = parseInt(input.value);
+            rates[hour] = (!isNaN(val) && val >= 0 && val <= 100) ? val : defaultRates[hour];
+        } else {
+            rates[hour] = defaultRates[hour];
+        }
+    }
+
+    return rates;
+}
+
+// Update hour button colors and people counts based on capacity status
+function updateHourButtonColors() {
+    const section = document.querySelector('.stress-test-section.meeting-demand');
+    if (!section || section.querySelector('.stress-test-empty')) return;
+
+    const population = parseInt(section.dataset.population) || 0;
+    const meetingTotals = JSON.parse(section.dataset.meetingTotals || '{}');
+    const attendanceRate = parseInt(section.querySelector('.attendance-slider')?.value || 60) / 100;
+    const distribution = {
+        xs: parseInt(section.querySelector('.dist-xs')?.value || 25) / 100,
+        small: parseInt(section.querySelector('.dist-small')?.value || 35) / 100,
+        medium: parseInt(section.querySelector('.dist-medium')?.value || 30) / 100,
+        large: parseInt(section.querySelector('.dist-large')?.value || 10) / 100
+    };
+
+    const hourlyRates = getHourlyCollabRatesFromUI(section);
+    // Average meeting sizes by category (xs = 2 person 1-on-1, small = 3-5, medium = 6-8, large = 9+)
+    const avgMeetingSize = { xs: 2, small: 4, medium: 7, large: 12 };
+    const peopleInOffice = Math.round(population * attendanceRate);
+
+    section.querySelectorAll('.hour-btn').forEach(btn => {
+        const hour = parseInt(btn.dataset.hour);
+        const collabRate = (hourlyRates[hour] || 25) / 100;
+        const peopleCollaborating = Math.round(peopleInOffice * collabRate);
+
+        // Update the people count label below this hour button
+        const wrapper = btn.closest('.hour-btn-wrapper');
+        if (wrapper) {
+            const rateLabel = wrapper.querySelector('.hour-collab-rate');
+            const countLabel = wrapper.querySelector('.hour-people-count');
+            if (rateLabel) rateLabel.textContent = Math.round(collabRate * 100) + '%';
+            if (countLabel) countLabel.textContent = peopleCollaborating + ' people';
+        }
+
+        let hasShortage = false;
+        let utilizationHigh = false;
+
+        ['xs', 'small', 'medium', 'large'].forEach(size => {
+            const peopleMeetingThisSize = peopleCollaborating * distribution[size];
+            const roomsNeeded = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
+            const roomsAvailable = meetingTotals[size]?.rooms || 0;
+
+            if (roomsNeeded > roomsAvailable) hasShortage = true;
+            if (roomsAvailable > 0 && roomsNeeded / roomsAvailable > 0.8) utilizationHigh = true;
+        });
+
+        btn.classList.remove('status-green', 'status-yellow', 'status-red');
+        if (hasShortage) {
+            btn.classList.add('status-red');
+        } else if (utilizationHigh) {
+            btn.classList.add('status-yellow');
+        } else {
+            btn.classList.add('status-green');
+        }
+    });
+}
+
+// Update the peak hours summary message
+function updatePeakHoursSummary() {
+    const section = document.querySelector('.stress-test-section.meeting-demand');
+    if (!section || section.querySelector('.stress-test-empty')) return;
+
+    const peakSummary = document.getElementById('peakHoursSummary');
+    if (!peakSummary) return;
+
+    const population = parseInt(section.dataset.population) || 0;
+    const meetingTotals = JSON.parse(section.dataset.meetingTotals || '{}');
+    const attendanceRate = parseInt(section.querySelector('.attendance-slider')?.value || 60) / 100;
+    const distribution = {
+        xs: parseInt(section.querySelector('.dist-xs')?.value || 25) / 100,
+        small: parseInt(section.querySelector('.dist-small')?.value || 35) / 100,
+        medium: parseInt(section.querySelector('.dist-medium')?.value || 30) / 100,
+        large: parseInt(section.querySelector('.dist-large')?.value || 10) / 100
+    };
+
+    const hourlyRates = getHourlyCollabRatesFromUI(section);
+    const hourNames = {
+        9: '9am', 10: '10am', 11: '11am', 12: '12pm', 13: '1pm', 14: '2pm', 15: '3pm', 16: '4pm', 17: '5pm'
+    };
+    const sizeNames = { xs: '1-on-1', small: 'small', medium: 'medium', large: 'large' };
+    // Average meeting sizes by category (xs = 2 person 1-on-1, small = 3-5, medium = 6-8, large = 9+)
+    const avgMeetingSize = { xs: 2, small: 4, medium: 7, large: 12 };
+
+    // Find peak stress hours and max shortage
+    const peakHours = [];
+    let maxShortage = 0;
+    let maxShortageSize = '';
+    const peopleInOffice = Math.round(population * attendanceRate);
+
+    Object.entries(hourlyRates).forEach(([hour, rate]) => {
+        const collabRate = rate / 100;
+        const peopleCollaborating = Math.round(peopleInOffice * collabRate);
+
+        let hourHasShortage = false;
+        ['xs', 'small', 'medium', 'large'].forEach(size => {
+            const peopleMeetingThisSize = peopleCollaborating * distribution[size];
+            const roomsNeeded = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
+            const roomsAvailable = meetingTotals[size]?.rooms || 0;
+            const shortage = roomsNeeded - roomsAvailable;
+
+            if (shortage > 0) {
+                hourHasShortage = true;
+                if (shortage > maxShortage) {
+                    maxShortage = shortage;
+                    maxShortageSize = sizeNames[size];
+                }
+            }
+        });
+
+        if (hourHasShortage) {
+            peakHours.push(hourNames[hour]);
+        }
+    });
+
+    if (peakHours.length === 0) {
+        peakSummary.innerHTML = `
+            <div class="peak-summary status-green">
+                <i class="bi bi-check-circle"></i>
+                No room shortages predicted at any hour
+            </div>
+        `;
+    } else {
+        peakSummary.innerHTML = `
+            <div class="peak-summary status-red">
+                <i class="bi bi-exclamation-triangle"></i>
+                Peak stress at ${peakHours.join(' and ')} — ${maxShortageSize} room shortage of ${maxShortage}
+            </div>
+        `;
     }
 }
 
