@@ -3473,7 +3473,7 @@ function generateDeskSharingSection(data) {
             title: 'Low / None',
             range: '1.0 - 1.1',
             summary: 'Traditional assigned seating for most or all staff',
-            details: 'Little to no sharing. Most firms typically can handle this level of sharing, even more traditional in-office cultures. Each employee has their own dedicated workspace.'
+            details: 'Little to no sharing. Most firms typically can handle this level of sharing, even more traditional in-office cultures. Each employee either has their own dedicated workspace or has relatively easy access to a seat.'
         },
         moderate: {
             title: 'Moderate',
@@ -3553,17 +3553,19 @@ function generateCollaborationSeatsSection(data) {
     const collabData = extractCollaborationData(data);
 
     // Generate inner cards for a category
-    const generateInnerCards = (spaces) => {
+    const generateInnerCards = (spaces, unitType = 'room') => {
         if (spaces.length === 0) {
             return '<div class="collab-inner-card"><div class="collab-space-name">No spaces</div></div>';
         }
+        const singular = unitType;
+        const plural = unitType + 's';
         return spaces.map(space => `
             <div class="collab-inner-card-wrapper" style="text-align: center;">
                 <div class="collab-inner-card">
                     <div class="collab-space-name">${space.name}</div>
                     <div class="collab-space-seats">${space.seats} seats</div>
                 </div>
-                <div class="collab-space-qty">${space.qty} ${space.qty === 1 ? 'room' : 'rooms'}</div>
+                <div class="collab-space-qty">${space.qty} ${space.qty === 1 ? singular : plural}</div>
             </div>
         `).join('');
     };
@@ -3577,16 +3579,16 @@ function generateCollaborationSeatsSection(data) {
                         <div class="collab-card-header">Meeting Rooms</div>
                         <div class="collab-card-count">${collabData.meetingCount} Rooms</div>
                         <div class="collab-inner-cards">
-                            ${generateInnerCards(collabData.meetingRooms)}
+                            ${generateInnerCards(collabData.meetingRooms, 'room')}
                         </div>
                         <div class="collab-arrow"><i class="bi bi-arrow-down-circle"></i></div>
                         <div class="collab-total-seats">${collabData.meetingSeats.toLocaleString()} Seats</div>
                     </div>
                     <div class="collab-card open-collab">
                         <div class="collab-card-header">Open Collaboration</div>
-                        <div class="collab-card-count">${collabData.openCount} Settings</div>
+                        <div class="collab-card-count">${collabData.openCount} Spaces</div>
                         <div class="collab-inner-cards">
-                            ${generateInnerCards(collabData.openCollab)}
+                            ${generateInnerCards(collabData.openCollab, 'space')}
                         </div>
                         <div class="collab-arrow"><i class="bi bi-arrow-down-circle"></i></div>
                         <div class="collab-total-seats">${collabData.openSeats.toLocaleString()} Seats</div>
@@ -3720,9 +3722,13 @@ const DEFAULT_CATEGORY_COLORS = {
 
 // Extract workpoints data from the API response
 function extractWorkpointsData(data) {
-    const { workpoints, totalWorkpoints, planningPopulation, dynamicHeadcount, flow, categoryColors } = data;
+    const { workpoints, totalWorkpoints, planningPopulation, dynamicHeadcount, flow, categoryColors, planningShowUpRate } = data;
 
-    const population = flow === 'Headcount' ? (planningPopulation || 0) : (dynamicHeadcount || 0);
+    // API's planningPopulation is the total headcount
+    const totalPop = flow === 'Headcount' ? (planningPopulation || 0) : (dynamicHeadcount || 0);
+    const showUpRate = planningShowUpRate || 60;
+    // Planning population is expected in office (total × show up rate)
+    const planningPop = Math.round(totalPop * (showUpRate / 100));
 
     // Convert workpoints object to array with calculated values
     const categories = [];
@@ -3760,8 +3766,9 @@ function extractWorkpointsData(data) {
         categories,
         totalSeats,
         totalWorkpoints: totalWps,
-        planningPopulation: population,
-        totalPopulation: Math.round(population * 1.38) // Approximate total population (can be adjusted)
+        planningPopulation: planningPop,
+        totalPopulation: totalPop,
+        showUpRate: showUpRate
     };
 }
 
@@ -3940,6 +3947,8 @@ function generateWorkpointCoverageSection(data) {
 
     const planningPop = wpData.planningPopulation || 1;
     const totalPop = wpData.totalPopulation || planningPop;
+    const showUpRate = wpData.showUpRate || 60;
+    const showPlanningLine = showUpRate < 100; // Hide planning line if 100% show up rate
 
     // Calculate coverage percentages and max for scaling
     const categoriesWithCoverage = wpData.categories.map(cat => ({
@@ -3963,12 +3972,15 @@ function generateWorkpointCoverageSection(data) {
     // Generate category bars
     const categoryBars = categoriesWithCoverage.map(cat => {
         const barWidth = (cat.planningCoverage / chartMax) * 100;
+        const coverageText = showPlanningLine
+            ? `${cat.planningCoverage}% | ${cat.totalCoverage}%`
+            : `${cat.totalCoverage}%`;
         return `
             <div class="coverage-bar-row">
                 <div class="coverage-bar-label">${cat.name}</div>
                 <div class="coverage-bar-container">
                     <div class="coverage-bar" style="width: ${Math.min(barWidth, 100)}%; background-color: ${cat.color};"></div>
-                    <span class="coverage-bar-value">${cat.planningCoverage}% | ${cat.totalCoverage}%</span>
+                    <span class="coverage-bar-value">${coverageText}</span>
                 </div>
             </div>
         `;
@@ -3993,10 +4005,17 @@ function generateWorkpointCoverageSection(data) {
         ? `linear-gradient(90deg, ${gradientStops.join(', ')})`
         : '#888';
 
+    const subtextContent = showPlanningLine
+        ? '% of planning population covered by workpoint category | % of total population covered by workpoint'
+        : '% of population covered by workpoint category';
+    const combinedCoverageText = showPlanningLine
+        ? `${combinedPlanningCoverage}% | ${combinedTotalCoverage}%`
+        : `${combinedTotalCoverage}%`;
+
     return `
         <div class="coverage-section">
             <div class="coverage-header">Workpoint Coverage</div>
-            <div class="coverage-subtext">% of planning population covered by workpoint category | % of total population covered by workpoint</div>
+            <div class="coverage-subtext">${subtextContent}</div>
 
             <div class="coverage-chart">
                 <div class="coverage-bars-wrapper">
@@ -4008,12 +4027,13 @@ function generateWorkpointCoverageSection(data) {
                         <div class="coverage-bar-label">Combined</div>
                         <div class="coverage-bar-container">
                             <div class="coverage-bar" style="width: ${Math.min(combinedBarWidth, 100)}%; background: ${combinedGradient};"></div>
-                            <span class="coverage-bar-value">${combinedPlanningCoverage}% | ${combinedTotalCoverage}%</span>
+                            <span class="coverage-bar-value">${combinedCoverageText}</span>
                         </div>
                     </div>
 
                     <!-- Reference lines positioned relative to bar area -->
                     <div class="coverage-reference-lines">
+                        ${showPlanningLine ? `
                         <div class="coverage-reference-line planning" style="left: ${Math.min(planningLinePos, 100)}%;">
                             <div class="reference-line-label">
                                 <span>Planning</span>
@@ -4021,6 +4041,7 @@ function generateWorkpointCoverageSection(data) {
                                 <span class="reference-line-value">${planningPop.toLocaleString()}</span>
                             </div>
                         </div>
+                        ` : ''}
                         <div class="coverage-reference-line total" style="left: ${Math.min(totalLinePos, 100)}%;">
                             <div class="reference-line-label">
                                 <span>Total</span>

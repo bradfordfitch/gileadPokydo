@@ -1792,11 +1792,11 @@ main.sidebar-hidden .sidebar-toggle {
 }
 
 .individual-card.workstations {
-    background: #B8D4E8;
+    background: #BBDEFB;
 }
 
 .individual-card.offices {
-    background: #7FBBD8;
+    background: #90CAF9;
 }
 
 .individual-card-accent {
@@ -1805,11 +1805,11 @@ main.sidebar-hidden .sidebar-toggle {
 }
 
 .individual-card.workstations .individual-card-accent {
-    background: #5BA4C9;
+    background: #64B5F6;
 }
 
 .individual-card.offices .individual-card-accent {
-    background: #3A8BBC;
+    background: #1565C0;
 }
 
 .individual-card-content {
@@ -1866,30 +1866,30 @@ main.sidebar-hidden .sidebar-toggle {
 }
 
 .stacked-bar-segment.assigned-ws {
-    background: #5BA4C9;
+    background: #64B5F6;
 }
 
 .stacked-bar-segment.shared-ws {
     background: repeating-linear-gradient(
         45deg,
-        #5BA4C9,
-        #5BA4C9 4px,
-        #B8D4E8 4px,
-        #B8D4E8 8px
+        #64B5F6,
+        #64B5F6 4px,
+        #BBDEFB 4px,
+        #BBDEFB 8px
     );
 }
 
 .stacked-bar-segment.assigned-off {
-    background: #3A8BBC;
+    background: #1565C0;
 }
 
 .stacked-bar-segment.shared-off {
     background: repeating-linear-gradient(
         45deg,
-        #3A8BBC,
-        #3A8BBC 4px,
-        #7FBBD8 4px,
-        #7FBBD8 8px
+        #1565C0,
+        #1565C0 4px,
+        #5C9BD1 4px,
+        #5C9BD1 8px
     );
 }
 
@@ -1917,30 +1917,30 @@ main.sidebar-hidden .sidebar-toggle {
 }
 
 .legend-color.assigned-ws {
-    background: #5BA4C9;
+    background: #64B5F6;
 }
 
 .legend-color.shared-ws {
     background: repeating-linear-gradient(
         45deg,
-        #5BA4C9,
-        #5BA4C9 2px,
-        #B8D4E8 2px,
-        #B8D4E8 4px
+        #64B5F6,
+        #64B5F6 2px,
+        #BBDEFB 2px,
+        #BBDEFB 4px
     );
 }
 
 .legend-color.assigned-off {
-    background: #3A8BBC;
+    background: #1565C0;
 }
 
 .legend-color.shared-off {
     background: repeating-linear-gradient(
         45deg,
-        #3A8BBC,
-        #3A8BBC 2px,
-        #7FBBD8 2px,
-        #7FBBD8 4px
+        #1565C0,
+        #1565C0 2px,
+        #5C9BD1 2px,
+        #5C9BD1 4px
     );
 }
 
