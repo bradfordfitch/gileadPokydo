@@ -3209,12 +3209,14 @@ main.sidebar-hidden .sidebar-toggle {
 .distribution-input {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 4px;
 }
 
 .distribution-input label {
     font-size: 0.8rem;
     color: #666;
+    text-align: center;
 }
 
 .distribution-input .input-group {
@@ -3239,6 +3241,14 @@ main.sidebar-hidden .sidebar-toggle {
 
 .distribution-total.invalid {
     color: #C62828;
+}
+
+.distribution-indicator {
+    font-size: 0.7rem;
+    color: #888;
+    margin-top: 2px;
+    white-space: nowrap;
+    text-align: center;
 }
 
 /* Hour Selector */
@@ -3271,21 +3281,21 @@ main.sidebar-hidden .sidebar-toggle {
 }
 
 .hour-btn.active {
-    border-color: #3A8BBC;
-    background: #3A8BBC;
-    color: white;
+    font-weight: 600;
+    transform: scale(1.15);
+    border-width: 5px;
 }
 
-.hour-btn.status-green:not(.active) {
+.hour-btn.status-green {
     border-color: #2E7D32;
 }
 
-.hour-btn.status-yellow:not(.active) {
+.hour-btn.status-yellow {
     border-color: #F8CF63;
     background: rgba(248, 207, 99, 0.1);
 }
 
-.hour-btn.status-red:not(.active) {
+.hour-btn.status-red {
     border-color: #C62828;
     background: rgba(198, 40, 40, 0.08);
 }
@@ -3324,59 +3334,97 @@ main.sidebar-hidden .sidebar-toggle {
     white-space: nowrap;
 }
 
+/* Bolder and bigger labels for selected hour */
+.hour-btn-wrapper:has(.hour-btn.active) .hour-collab-rate {
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.hour-btn-wrapper:has(.hour-btn.active) .hour-people-count {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #555;
+}
+
 /* Hour Factors Collapse */
 .hour-factors-collapse {
-    margin-top: 12px;
+    margin-top: 4px;
 }
 
 .hour-factors-toggle {
-    padding: 0;
-    font-size: 0.8rem;
-    color: #666;
-    text-decoration: none;
+    padding: 2px 8px;
+    font-size: 0.75rem;
 }
 
-.hour-factors-toggle:hover {
-    color: #333;
-    text-decoration: none;
-}
-
-.hour-factors-toggle i {
+.hour-factors-toggle i,
+.hour-factors-chevron {
     transition: transform 0.2s ease;
+    font-size: 0.65rem;
 }
 
 .hour-factors-toggle[aria-expanded="true"] i {
     transform: rotate(180deg);
 }
 
+.hour-rate-presets {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+
+.hour-preset-btn {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+}
+
+.hour-preset-btn.active {
+    pointer-events: none;
+}
+
 .hour-factors-row {
     display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 12px;
-    padding: 12px;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 4px;
     background: #f8f9fa;
-    border-radius: 8px;
+    border-radius: 6px;
+    justify-content: flex-start;
+    overflow-x: auto;
 }
 
 .hour-factor-input {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
+    min-width: 0;
 }
 
 .hour-factor-input label {
-    font-size: 0.75rem;
+    font-size: 0.65rem;
     color: #666;
     font-weight: 500;
 }
 
+.hour-factor-input .input-group {
+    width: 52px;
+}
+
 .hour-factor-input .form-control {
-    width: 50px;
+    width: 32px;
     text-align: center;
-    padding: 4px;
-    font-size: 0.8rem;
+    padding: 2px 4px;
+    font-size: 0.7rem;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.hour-factor-input .input-group-text {
+    padding: 2px 3px;
+    font-size: 0.6rem;
+    background: #e9ecef;
 }
 
 /* Meeting Bars */
@@ -3602,6 +3650,18 @@ main.sidebar-hidden .sidebar-toggle {
     font-size: 0.8rem;
     color: #666;
     text-align: center;
+}
+
+.meeting-bar-group .absorption-note {
+    font-size: 0.65rem;
+    color: #1976D2;
+    text-align: center;
+    min-height: 14px;
+    font-style: italic;
+}
+
+.meeting-bar-group .absorption-note.visible {
+    opacity: 1;
 }
 
 .meeting-bar-group .demand-count {
@@ -4211,10 +4271,17 @@ main.sidebar-hidden .sidebar-toggle {
         flex-direction: row;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
     }
 
     .distribution-input .input-group {
         width: 90px;
+    }
+
+    .distribution-indicator {
+        width: 100%;
+        text-align: right;
+        font-size: 0.65rem;
     }
 
     .hour-buttons {
@@ -4256,6 +4323,10 @@ main.sidebar-hidden .sidebar-toggle {
 
     .meeting-bar-group .bar-stats {
         font-size: 0.65rem;
+    }
+
+    .meeting-bar-group .absorption-note {
+        font-size: 0.55rem;
     }
 
     .meeting-chart-legend {

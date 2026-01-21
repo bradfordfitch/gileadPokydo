@@ -4318,93 +4318,131 @@ function generateMeetingDemandStressTestSection(data) {
 
                 ${openCollabToggle}
 
+                <div class="control-group hour-selector-group">
+                    <div class="hour-selector-header">
+                        <label class="control-label">% of In-Office People Collaborating</label>
+                        <span class="hour-selector-hint">Select hour to analyze</span>
+                    </div>
+                    <div class="hour-buttons" id="meetingHourButtons">
+                        ${hourButtons}
+                    </div>
+                    <div class="hour-factors-collapse">
+                        <button class="btn btn-outline-secondary btn-sm hour-factors-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#hourFactorsCollapse">
+                            <i class="bi bi-chevron-down hour-factors-chevron"></i> Edit hourly rates
+                        </button>
+                        <div class="collapse" id="hourFactorsCollapse">
+                            <div class="hour-rate-presets">
+                                <button class="btn btn-secondary btn-sm hour-preset-btn active" data-preset="moderate">Moderate</button>
+                                <button class="btn btn-outline-secondary btn-sm hour-preset-btn" data-preset="half">Half</button>
+                                <button class="btn btn-outline-secondary btn-sm hour-preset-btn" data-preset="high">High</button>
+                                <button class="btn btn-outline-secondary btn-sm hour-preset-btn" data-preset="extreme">Extreme</button>
+                                <button class="btn btn-outline-secondary btn-sm hour-preset-btn" data-preset="full">Full</button>
+                            </div>
+                            <div class="hour-factors-row">
+                                <div class="hour-factor-input" data-hour="9">
+                                    <label>9am</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control hour-factor" value="20" min="0" max="100">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="hour-factor-input" data-hour="10">
+                                    <label>10am</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control hour-factor" value="30" min="0" max="100">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="hour-factor-input" data-hour="11">
+                                    <label>11am</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control hour-factor" value="35" min="0" max="100">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="hour-factor-input" data-hour="12">
+                                    <label>12pm</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control hour-factor" value="15" min="0" max="100">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="hour-factor-input" data-hour="13">
+                                    <label>1pm</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control hour-factor" value="25" min="0" max="100">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="hour-factor-input" data-hour="14">
+                                    <label>2pm</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control hour-factor" value="35" min="0" max="100">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="hour-factor-input" data-hour="15">
+                                    <label>3pm</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control hour-factor" value="30" min="0" max="100">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="hour-factor-input" data-hour="16">
+                                    <label>4pm</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control hour-factor" value="20" min="0" max="100">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="hour-factor-input" data-hour="17">
+                                    <label>5pm</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control hour-factor" value="10" min="0" max="100">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="control-group">
                     <label class="control-label">Meeting Size Distribution <span class="distribution-hint">(must sum to 100%)</span></label>
                     <div class="distribution-row">
-                        <div class="distribution-input">
+                        <div class="distribution-input" data-size="xs">
                             <label>1-on-1 (2)</label>
                             <div class="input-group">
                                 <input type="number" class="form-control dist-xs" value="25" min="0" max="100">
                                 <span class="input-group-text">%</span>
                             </div>
+                            <span class="distribution-indicator"></span>
                         </div>
-                        <div class="distribution-input">
+                        <div class="distribution-input" data-size="small">
                             <label>Small (3-5)</label>
                             <div class="input-group">
                                 <input type="number" class="form-control dist-small" value="35" min="0" max="100">
                                 <span class="input-group-text">%</span>
                             </div>
+                            <span class="distribution-indicator"></span>
                         </div>
-                        <div class="distribution-input">
+                        <div class="distribution-input" data-size="medium">
                             <label>Medium (6-8)</label>
                             <div class="input-group">
                                 <input type="number" class="form-control dist-medium" value="30" min="0" max="100">
                                 <span class="input-group-text">%</span>
                             </div>
+                            <span class="distribution-indicator"></span>
                         </div>
-                        <div class="distribution-input">
+                        <div class="distribution-input" data-size="large">
                             <label>Large (9+)</label>
                             <div class="input-group">
                                 <input type="number" class="form-control dist-large" value="10" min="0" max="100">
                                 <span class="input-group-text">%</span>
                             </div>
+                            <span class="distribution-indicator"></span>
                         </div>
                         <span class="distribution-total">= 100%</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="hour-selector">
-                <div class="hour-selector-header">
-                    <label class="control-label">% of In-Office People Collaborating</label>
-                    <span class="hour-selector-hint">Select hour to analyze</span>
-                </div>
-                <div class="hour-buttons" id="meetingHourButtons">
-                    ${hourButtons}
-                </div>
-                <div class="hour-factors-collapse">
-                    <button class="btn btn-link btn-sm hour-factors-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#hourFactorsCollapse">
-                        <i class="bi bi-chevron-down"></i> Edit hourly rates
-                    </button>
-                    <div class="collapse" id="hourFactorsCollapse">
-                        <div class="hour-factors-row">
-                            <div class="hour-factor-input" data-hour="9">
-                                <label>9am</label>
-                                <input type="number" class="form-control hour-factor" value="20" min="0" max="100">
-                            </div>
-                            <div class="hour-factor-input" data-hour="10">
-                                <label>10am</label>
-                                <input type="number" class="form-control hour-factor" value="30" min="0" max="100">
-                            </div>
-                            <div class="hour-factor-input" data-hour="11">
-                                <label>11am</label>
-                                <input type="number" class="form-control hour-factor" value="35" min="0" max="100">
-                            </div>
-                            <div class="hour-factor-input" data-hour="12">
-                                <label>12pm</label>
-                                <input type="number" class="form-control hour-factor" value="15" min="0" max="100">
-                            </div>
-                            <div class="hour-factor-input" data-hour="13">
-                                <label>1pm</label>
-                                <input type="number" class="form-control hour-factor" value="25" min="0" max="100">
-                            </div>
-                            <div class="hour-factor-input" data-hour="14">
-                                <label>2pm</label>
-                                <input type="number" class="form-control hour-factor" value="35" min="0" max="100">
-                            </div>
-                            <div class="hour-factor-input" data-hour="15">
-                                <label>3pm</label>
-                                <input type="number" class="form-control hour-factor" value="30" min="0" max="100">
-                            </div>
-                            <div class="hour-factor-input" data-hour="16">
-                                <label>4pm</label>
-                                <input type="number" class="form-control hour-factor" value="20" min="0" max="100">
-                            </div>
-                            <div class="hour-factor-input" data-hour="17">
-                                <label>5pm</label>
-                                <input type="number" class="form-control hour-factor" value="10" min="0" max="100">
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -4439,6 +4477,7 @@ function generateMeetingDemandStressTestSection(data) {
                             <div class="bar-stats">
                                 <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.xs?.rooms || 0}</span> available
                             </div>
+                            <div class="absorption-note"></div>
                         </div>
                         <div class="meeting-bar-group" data-size="small">
                             <div class="bar-label">Small</div>
@@ -4456,6 +4495,7 @@ function generateMeetingDemandStressTestSection(data) {
                             <div class="bar-stats">
                                 <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.small?.rooms || 0}</span> available
                             </div>
+                            <div class="absorption-note"></div>
                         </div>
                         <div class="meeting-bar-group" data-size="medium">
                             <div class="bar-label">Medium</div>
@@ -4473,6 +4513,7 @@ function generateMeetingDemandStressTestSection(data) {
                             <div class="bar-stats">
                                 <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.medium?.rooms || 0}</span> available
                             </div>
+                            <div class="absorption-note"></div>
                         </div>
                         <div class="meeting-bar-group" data-size="large">
                             <div class="bar-label">Large</div>
@@ -4490,6 +4531,7 @@ function generateMeetingDemandStressTestSection(data) {
                             <div class="bar-stats">
                                 <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.large?.rooms || 0}</span> available
                             </div>
+                            <div class="absorption-note"></div>
                         </div>
                     </div>
                 </div>
@@ -4833,7 +4875,6 @@ function initializeIndividualWorkStressTest() {
     if (!section || section.querySelector('.stress-test-empty')) return;
 
     const population = parseInt(section.dataset.population) || 0;
-    const defaultShowUpRate = parseInt(section.dataset.showUpRate) || 60;
 
     const attendanceSlider = section.querySelector('.attendance-slider');
     const attendanceValue = section.querySelector('.attendance-value');
@@ -4843,6 +4884,9 @@ function initializeIndividualWorkStressTest() {
     const resetBtn = section.querySelector('.reset-defaults-btn');
 
     if (!attendanceSlider || !priorityList) return;
+
+    // Capture the actual initial slider value for reset (in case it differs from data attribute)
+    const initialShowUpRate = parseInt(attendanceSlider.value) || parseInt(section.dataset.showUpRate) || 60;
 
     // Initialize Sortable for priority list (drag to reorder)
     if (typeof Sortable !== 'undefined') {
@@ -4880,11 +4924,11 @@ function initializeIndividualWorkStressTest() {
 
     // Reset button
     resetBtn.addEventListener('click', function() {
-        attendanceSlider.value = defaultShowUpRate;
+        attendanceSlider.value = initialShowUpRate;
         attendanceSlider.max = 100;
         growthCheckbox.checked = false;
-        attendanceValue.textContent = defaultShowUpRate + '%';
-        attendancePeople.textContent = '→ ' + Math.round(population * defaultShowUpRate / 100).toLocaleString() + ' people';
+        attendanceValue.textContent = initialShowUpRate + '%';
+        attendancePeople.textContent = '→ ' + Math.round(population * initialShowUpRate / 100).toLocaleString() + ' people';
 
         // Reset checkboxes to checked
         priorityList.querySelectorAll('.category-checkbox').forEach(cb => {
@@ -5036,7 +5080,6 @@ function initializeMeetingDemandStressTest() {
     if (!section || section.querySelector('.stress-test-empty')) return;
 
     const population = parseInt(section.dataset.population) || 0;
-    const defaultShowUpRate = parseInt(section.dataset.showUpRate) || 60;
     const meetingTotals = JSON.parse(section.dataset.meetingTotals || '{}');
 
     const attendanceSlider = section.querySelector('.attendance-slider');
@@ -5055,12 +5098,16 @@ function initializeMeetingDemandStressTest() {
 
     if (!attendanceSlider) return;
 
+    // Capture the actual initial slider value for reset (in case it differs from data attribute)
+    const initialShowUpRate = parseInt(attendanceSlider.value) || parseInt(section.dataset.showUpRate) || 60;
+
     // Hour button clicks
     hourButtons.forEach(btn => {
         btn.addEventListener('click', function() {
             hourButtons.forEach(b => b.classList.remove('active'));
             this.classList.add('active');
             updateMeetingDemandChart();
+            updateDistributionIndicators();
         });
     });
 
@@ -5071,6 +5118,7 @@ function initializeMeetingDemandStressTest() {
         attendancePeople.textContent = '→ ' + Math.round(population * rate / 100).toLocaleString() + ' people in office';
         updateMeetingDemandChart();
         updateHourButtonColors();
+        updateDistributionIndicators();
     });
 
     // Growth checkbox
@@ -5083,6 +5131,7 @@ function initializeMeetingDemandStressTest() {
         }
         updateMeetingDemandChart();
         updateHourButtonColors();
+        updateDistributionIndicators();
     });
 
     // Open collab checkbox
@@ -5094,7 +5143,7 @@ function initializeMeetingDemandStressTest() {
         });
     }
 
-    // Distribution inputs - enforce sum = 100
+    // Distribution inputs - show sum validation, always update chart
     Object.values(distInputs).forEach(input => {
         if (input) {
             input.addEventListener('input', function() {
@@ -5104,10 +5153,10 @@ function initializeMeetingDemandStressTest() {
                             parseInt(distInputs.large?.value || 0);
                 distTotal.textContent = '= ' + sum + '%';
                 distTotal.classList.toggle('invalid', sum !== 100);
-                if (sum === 100) {
-                    updateMeetingDemandChart();
-                    updateHourButtonColors();
-                }
+                // Always update chart to show real-time changes
+                updateMeetingDemandChart();
+                updateHourButtonColors();
+                updateDistributionIndicators();
             });
         }
     });
@@ -5116,6 +5165,62 @@ function initializeMeetingDemandStressTest() {
     const hourFactorInputs = section.querySelectorAll('.hour-factor');
     const defaultCollabRates = { 9: 20, 10: 30, 11: 35, 12: 15, 13: 25, 14: 35, 15: 30, 16: 20, 17: 10 };
 
+    // Hourly rate presets
+    const hourlyPresets = {
+        moderate: { 9: 20, 10: 30, 11: 35, 12: 15, 13: 25, 14: 35, 15: 30, 16: 20, 17: 10 },
+        half: { 9: 30, 10: 45, 11: 50, 12: 20, 13: 35, 14: 50, 15: 45, 16: 30, 17: 15 },
+        high: { 9: 40, 10: 55, 11: 65, 12: 30, 13: 45, 14: 65, 15: 55, 16: 40, 17: 20 },
+        extreme: { 9: 50, 10: 70, 11: 80, 12: 40, 13: 55, 14: 80, 15: 70, 16: 50, 17: 25 },
+        full: { 9: 100, 10: 100, 11: 100, 12: 100, 13: 100, 14: 100, 15: 100, 16: 100, 17: 100 }
+    };
+
+    // Apply a preset to the hourly rate inputs
+    function applyHourlyPreset(presetName) {
+        const preset = hourlyPresets[presetName];
+        if (!preset) return;
+
+        const peopleInOffice = Math.round(population * (parseInt(attendanceSlider.value) || 60) / 100);
+
+        hourFactorInputs.forEach(input => {
+            const hour = input.closest('.hour-factor-input').dataset.hour;
+            const val = preset[hour] || 25;
+            input.value = val;
+
+            // Update the rate and people count labels under the hour button
+            const wrapper = section.querySelector(`.hour-btn-wrapper .hour-btn[data-hour="${hour}"]`)
+                ?.closest('.hour-btn-wrapper');
+            if (wrapper) {
+                const rateLabel = wrapper.querySelector('.hour-collab-rate');
+                const countLabel = wrapper.querySelector('.hour-people-count');
+                const peopleCollaborating = Math.round(peopleInOffice * val / 100);
+                if (rateLabel) rateLabel.textContent = val + '%';
+                if (countLabel) countLabel.textContent = peopleCollaborating + ' people';
+            }
+        });
+
+        // Update preset button states
+        section.querySelectorAll('.hour-preset-btn').forEach(btn => {
+            if (btn.dataset.preset === presetName) {
+                btn.classList.remove('btn-outline-secondary');
+                btn.classList.add('btn-secondary', 'active');
+            } else {
+                btn.classList.remove('btn-secondary', 'active');
+                btn.classList.add('btn-outline-secondary');
+            }
+        });
+
+        updateMeetingDemandChart();
+        updateHourButtonColors();
+        updateDistributionIndicators();
+    }
+
+    // Preset button click handlers
+    section.querySelectorAll('.hour-preset-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            applyHourlyPreset(this.dataset.preset);
+        });
+    });
+
     hourFactorInputs.forEach(input => {
         input.addEventListener('input', function() {
             // Validate: must be 0-100
@@ -5123,6 +5228,12 @@ function initializeMeetingDemandStressTest() {
             if (val < 0) val = 0;
             if (val > 100) val = 100;
             this.value = val;
+
+            // Deselect all preset buttons (user is now using custom values)
+            section.querySelectorAll('.hour-preset-btn').forEach(btn => {
+                btn.classList.remove('btn-secondary', 'active');
+                btn.classList.add('btn-outline-secondary');
+            });
 
             // Update the rate and people count labels under the hour button
             const hour = this.closest('.hour-factor-input').dataset.hour;
@@ -5139,16 +5250,17 @@ function initializeMeetingDemandStressTest() {
 
             updateMeetingDemandChart();
             updateHourButtonColors();
+            updateDistributionIndicators();
         });
     });
 
     // Reset button
     resetBtn.addEventListener('click', function() {
-        attendanceSlider.value = defaultShowUpRate;
+        attendanceSlider.value = initialShowUpRate;
         attendanceSlider.max = 100;
         growthCheckbox.checked = false;
-        attendanceValue.textContent = defaultShowUpRate + '%';
-        attendancePeople.textContent = '→ ' + Math.round(population * defaultShowUpRate / 100).toLocaleString() + ' people in office';
+        attendanceValue.textContent = initialShowUpRate + '%';
+        attendancePeople.textContent = '→ ' + Math.round(population * initialShowUpRate / 100).toLocaleString() + ' people in office';
         if (distInputs.xs) distInputs.xs.value = 25;
         if (distInputs.small) distInputs.small.value = 35;
         if (distInputs.medium) distInputs.medium.value = 30;
@@ -5156,23 +5268,8 @@ function initializeMeetingDemandStressTest() {
         distTotal.textContent = '= 100%';
         distTotal.classList.remove('invalid');
 
-        // Reset hourly collaboration rates to defaults
-        const peopleInOffice = Math.round(population * defaultShowUpRate / 100);
-        hourFactorInputs.forEach(input => {
-            const hour = input.closest('.hour-factor-input').dataset.hour;
-            const defaultVal = defaultCollabRates[hour] || 25;
-            input.value = defaultVal;
-
-            const wrapper = section.querySelector(`.hour-btn-wrapper .hour-btn[data-hour="${hour}"]`)
-                ?.closest('.hour-btn-wrapper');
-            if (wrapper) {
-                const rateLabel = wrapper.querySelector('.hour-collab-rate');
-                const countLabel = wrapper.querySelector('.hour-people-count');
-                const peopleCollaborating = Math.round(peopleInOffice * defaultVal / 100);
-                if (rateLabel) rateLabel.textContent = defaultVal + '%';
-                if (countLabel) countLabel.textContent = peopleCollaborating + ' people';
-            }
-        });
+        // Reset hourly collaboration rates to defaults (using applyHourlyPreset to also reset button states)
+        applyHourlyPreset('moderate');
 
         // Reset to 11am selected (peak hour)
         hourButtons.forEach((btn, i) => {
@@ -5187,11 +5284,26 @@ function initializeMeetingDemandStressTest() {
 
         updateMeetingDemandChart();
         updateHourButtonColors();
+        updateDistributionIndicators();
     });
 
     // Initial render
     updateMeetingDemandChart();
     updateHourButtonColors();
+    updateDistributionIndicators();
+
+    // Chevron rotation for hour factors collapse
+    const hourFactorsCollapse = document.getElementById('hourFactorsCollapse');
+    if (hourFactorsCollapse) {
+        hourFactorsCollapse.addEventListener('show.bs.collapse', function() {
+            const chevron = section.querySelector('.hour-factors-chevron');
+            if (chevron) chevron.style.transform = 'rotate(180deg)';
+        });
+        hourFactorsCollapse.addEventListener('hide.bs.collapse', function() {
+            const chevron = section.querySelector('.hour-factors-chevron');
+            if (chevron) chevron.style.transform = 'rotate(0deg)';
+        });
+    }
 }
 
 // Update the Meeting Demand chart based on current inputs
@@ -5241,25 +5353,62 @@ function updateMeetingDemandChart() {
     const hourlyRates = getHourlyCollabRatesFromUI(section);
     const collabRate = (hourlyRates[activeHour] || 25) / 100;
 
-    // Average meeting sizes by category (xs = 2 person 1-on-1, small = 3-5, medium = 6-8, large = 9+)
-    const avgMeetingSize = { xs: 2, small: 4, medium: 7, large: 12 };
+    // High-end meeting sizes by category (xs = 2 person 1-on-1, small = 3-5, medium = 6-8, large = 9+)
+    const avgMeetingSize = { xs: 2, small: 5, medium: 8, large: 12 };
 
     // Calculate people collaborating this hour (direct rate, no multiplier)
     const peopleCollaborating = Math.round(peopleInOffice * collabRate);
 
-    // Calculate demand and supply per size category
-    const demand = {};
+    // Calculate base demand and supply per size category
+    const baseDemand = {};
     const supplyRooms = {};
     const supplyOpenCollab = {};
     const totalSupply = {};
 
     ['xs', 'small', 'medium', 'large'].forEach(size => {
         const peopleMeetingThisSize = peopleCollaborating * distribution[size];
-        demand[size] = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
+        baseDemand[size] = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
         supplyRooms[size] = meetingTotals[size]?.rooms || 0;
         supplyOpenCollab[size] = includeOpenCollab ? (openCollabTotals[size]?.spaces || 0) : 0;
         totalSupply[size] = supplyRooms[size] + supplyOpenCollab[size];
     });
+
+    // Apply upward cascade - unmet demand from smaller sizes flows to larger sizes
+    const sizes = ['xs', 'small', 'medium', 'large'];
+    const sizeLabels = { xs: '1-on-1', small: 'small', medium: 'medium', large: 'large' };
+    const effectiveDemand = { xs: 0, small: 0, medium: 0, large: 0 };
+    const effectiveShortage = { xs: 0, small: 0, medium: 0, large: 0 }; // For visual display (effective demand - supply)
+    const receivedFrom = { xs: null, small: null, medium: null, large: null }; // Track overflow received from smaller sizes
+    let cascadedOverflow = 0;
+    let cascadeSourceSize = null; // Which size the overflow came from
+
+    for (let i = 0; i < sizes.length; i++) {
+        const size = sizes[i];
+
+        // Track what this size received from smaller sizes (whether absorbed or not)
+        if (cascadedOverflow > 0 && cascadeSourceSize) {
+            receivedFrom[size] = { from: cascadeSourceSize, count: cascadedOverflow };
+        }
+
+        effectiveDemand[size] = baseDemand[size] + cascadedOverflow;
+
+        // Effective shortage: effective demand (including cascade) minus supply
+        // This is what gets shown as the red overflow bar
+        const totalUnmet = Math.max(0, effectiveDemand[size] - totalSupply[size]);
+        effectiveShortage[size] = totalUnmet;
+
+        // Cascade unmet to next larger size
+        if (totalUnmet > 0) {
+            cascadeSourceSize = size; // This size is the source of the overflow
+        }
+        cascadedOverflow = totalUnmet;
+    }
+
+    // Final unaccommodated demand (after all cascade attempts)
+    const finalUnaccommodated = cascadedOverflow;
+
+    // For compatibility with existing code, use effectiveDemand as "demand"
+    const demand = effectiveDemand;
 
     // Find global max for consistent Y-axis scaling
     let globalMax = 1;
@@ -5353,11 +5502,12 @@ function updateMeetingDemandChart() {
             roomFill.style.height = Math.min(fillPercent, 100) + '%';
         }
         if (roomOverflow) {
-            // Overflow shows unmet demand above the bar
-            // Use pixels since overflow is relative to bar-wrapper, not chart area
-            if (unmetDemand > 0) {
-                const overflowHeightPx = (unmetDemand / axisMax) * chartHeightPx;
-                roomOverflow.style.height = overflowHeightPx + 'px';
+            // Overflow shows EFFECTIVE shortage (effective demand - supply)
+            // This includes both this size's own shortage and any unabsorbed cascade from smaller sizes
+            if (effectiveShortage[size] > 0) {
+                const overflowHeightPx = (effectiveShortage[size] / axisMax) * chartHeightPx;
+                // Ensure minimum visible height of 4px when there's a shortage
+                roomOverflow.style.height = Math.max(overflowHeightPx, 4) + 'px';
                 roomOverflow.style.bottom = '100%'; // Stack on top of the bar
             } else {
                 roomOverflow.style.height = '0px';
@@ -5373,14 +5523,29 @@ function updateMeetingDemandChart() {
             collabFill.style.height = Math.min(fillPercent, 100) + '%';
         }
 
-        // Update stats - format: "X needed / Y available" or "X needed / Y (rooms+open) available"
-        if (demandCount) demandCount.textContent = demand[size];
+        // Update stats - format: "X needed / Y available" - show EFFECTIVE demand (includes absorbed overflow)
+        if (demandCount) demandCount.textContent = effectiveDemand[size];
         if (supplyCount) {
             const totalSpaces = supplyRooms[size] + (includeOpenCollab ? supplyOpenCollab[size] : 0);
             if (includeOpenCollab && supplyOpenCollab[size] > 0) {
                 supplyCount.textContent = `${totalSpaces} (${supplyRooms[size]}+${supplyOpenCollab[size]})`;
             } else {
                 supplyCount.textContent = supplyRooms[size];
+            }
+        }
+
+        // Update absorption note if this size received overflow from smaller sizes
+        const absorptionNote = group.querySelector('.absorption-note');
+        if (absorptionNote) {
+            if (receivedFrom[size]) {
+                const fromLabel = sizeLabels[receivedFrom[size].from];
+                // Show as "absorbed" if no shortage remains, otherwise just "from"
+                const verb = effectiveShortage[size] === 0 ? 'absorbed from' : 'from';
+                absorptionNote.textContent = `+${receivedFrom[size].count} ${verb} ${fromLabel}`;
+                absorptionNote.classList.add('visible');
+            } else {
+                absorptionNote.textContent = '';
+                absorptionNote.classList.remove('visible');
             }
         }
 
@@ -5391,17 +5556,17 @@ function updateMeetingDemandChart() {
             barContainer.classList.toggle('single-bar', !showingOpenCollab);
         }
 
-        // Track status
-        if (unmetDemand > 0) {
+        // Track status - use effectiveShortage to show which sizes have unmet demand
+        if (effectiveShortage[size] > 0) {
             hasShortage = true;
-            const sizeLabels = { xs: '1-on-1', small: 'Small', medium: 'Medium', large: 'Large' };
-            shortageDetails.push({ size: sizeLabels[size], shortage: unmetDemand });
+            const sizeLabelMap = { xs: '1-on-1', small: 'Small', medium: 'Medium', large: 'Large' };
+            shortageDetails.push({ size: sizeLabelMap[size], shortage: effectiveShortage[size] });
         }
         if (demandMetByCollab > 0) needsOpenCollab = true;
 
-        // Update group status classes
+        // Update group status classes - use effectiveShortage for visual indicator
         group.classList.remove('shortage', 'adequate', 'needs-open-collab');
-        if (unmetDemand > 0) {
+        if (effectiveShortage[size] > 0) {
             group.classList.add('shortage');
         } else if (demandMetByCollab > 0) {
             group.classList.add('needs-open-collab');
@@ -5412,19 +5577,28 @@ function updateMeetingDemandChart() {
 
     // Update summary
     const summary = document.getElementById('meetingDemandSummary');
-    const totalDemandSum = demand.xs + demand.small + demand.medium + demand.large;
+    // Use baseDemand totals for "Spaces Needed" (what each size actually needs)
+    const totalBaseDemandSum = baseDemand.xs + baseDemand.small + baseDemand.medium + baseDemand.large;
     const totalRoomsSum = supplyRooms.xs + supplyRooms.small + supplyRooms.medium + supplyRooms.large;
     const totalCollabSum = includeOpenCollab ? (supplyOpenCollab.xs + supplyOpenCollab.small + supplyOpenCollab.medium + supplyOpenCollab.large) : 0;
     const totalSupplySum = totalRoomsSum + totalCollabSum;
-    const diff = totalSupplySum - totalDemandSum;
+    const diff = totalSupplySum - totalBaseDemandSum;
 
     const hourName = activeHourBtn?.textContent || '11am';
 
-    // Determine status: red (shortage), yellow (relies on open collab), green (adequate with rooms only)
+    // Determine status:
+    // - Red: finalUnaccommodated > 0 (true shortage even after cascade)
+    // - Yellow (with warning): hasShortage but finalUnaccommodated = 0 (some sizes have shortages but larger rooms absorb)
+    // - Yellow: relies on open collab
+    // - Green: adequate
     let statusClass, statusText;
-    if (hasShortage) {
+    if (finalUnaccommodated > 0) {
         statusClass = 'status-red';
         statusText = 'Space Shortage at ' + hourName;
+    } else if (hasShortage) {
+        // Some sizes have shortages but larger rooms absorbed them
+        statusClass = 'status-yellow';
+        statusText = 'Absorbed by Larger Rooms at ' + hourName;
     } else if (needsOpenCollab) {
         statusClass = 'status-yellow';
         statusText = 'Adequate with Open Collab at ' + hourName;
@@ -5454,12 +5628,11 @@ function updateMeetingDemandChart() {
         }
     });
 
-    // Third stat: show shortage detail if any, otherwise show surplus
+    // Third stat: show actual shortage (after cascade) if any, otherwise show surplus
     let thirdStatValue, thirdStatLabel;
-    if (hasShortage) {
-        const totalShortage = shortageDetails.reduce((sum, d) => sum + d.shortage, 0);
-        thirdStatValue = `-${totalShortage}`;
-        thirdStatLabel = 'Shortage';
+    if (finalUnaccommodated > 0) {
+        thirdStatValue = `-${finalUnaccommodated}`;
+        thirdStatLabel = 'Net Shortage';
     } else if (diff > 0) {
         thirdStatValue = `+${diff}`;
         thirdStatLabel = 'Surplus';
@@ -5474,7 +5647,7 @@ function updateMeetingDemandChart() {
             ${shortageMessage}
             <div class="summary-stats">
                 <div class="stat">
-                    <span class="stat-value">${totalDemandSum}</span>
+                    <span class="stat-value">${totalBaseDemandSum}</span>
                     <span class="stat-label">Spaces Needed</span>
                 </div>
                 <div class="stat">
@@ -5488,6 +5661,44 @@ function updateMeetingDemandChart() {
             </div>
         </div>
     `;
+}
+
+// Update distribution indicators showing people and meeting counts for each size
+function updateDistributionIndicators() {
+    const section = document.querySelector('.stress-test-section.meeting-demand');
+    if (!section || section.querySelector('.stress-test-empty')) return;
+
+    const population = parseInt(section.dataset.population) || 0;
+    const attendanceRate = parseInt(section.querySelector('.attendance-slider')?.value || 60) / 100;
+    const peopleInOffice = Math.round(population * attendanceRate);
+
+    // Get the selected hour's collaboration rate
+    const activeHourBtn = section.querySelector('.hour-btn.active');
+    const activeHour = parseInt(activeHourBtn?.dataset.hour || 11);
+    const hourlyRates = getHourlyCollabRatesFromUI(section);
+    const collabRate = (hourlyRates[activeHour] || 25) / 100;
+    const peopleCollaborating = Math.round(peopleInOffice * collabRate);
+
+    // High-end meeting sizes by category
+    const avgMeetingSize = { xs: 2, small: 5, medium: 8, large: 12 };
+
+    const distribution = {
+        xs: parseInt(section.querySelector('.dist-xs')?.value || 25) / 100,
+        small: parseInt(section.querySelector('.dist-small')?.value || 35) / 100,
+        medium: parseInt(section.querySelector('.dist-medium')?.value || 30) / 100,
+        large: parseInt(section.querySelector('.dist-large')?.value || 10) / 100
+    };
+
+    // Update each indicator
+    ['xs', 'small', 'medium', 'large'].forEach(size => {
+        const wrapper = section.querySelector(`.distribution-input[data-size="${size}"]`);
+        const indicator = wrapper?.querySelector('.distribution-indicator');
+        if (indicator) {
+            const people = Math.round(peopleCollaborating * distribution[size]);
+            const meetings = Math.ceil(people / avgMeetingSize[size]);
+            indicator.textContent = `${people} ppl → ${meetings} mtgs`;
+        }
+    });
 }
 
 // Helper to get hourly collaboration rates from UI (% of in-office people collaborating at each hour)
@@ -5527,8 +5738,8 @@ function updateHourButtonColors() {
     };
 
     const hourlyRates = getHourlyCollabRatesFromUI(section);
-    // Average meeting sizes by category (xs = 2 person 1-on-1, small = 3-5, medium = 6-8, large = 9+)
-    const avgMeetingSize = { xs: 2, small: 4, medium: 7, large: 12 };
+    // High-end meeting sizes by category (xs = 2 person 1-on-1, small = 3-5, medium = 6-8, large = 9+)
+    const avgMeetingSize = { xs: 2, small: 5, medium: 8, large: 12 };
     const peopleInOffice = Math.round(population * attendanceRate);
 
     section.querySelectorAll('.hour-btn').forEach(btn => {
@@ -5545,24 +5756,42 @@ function updateHourButtonColors() {
             if (countLabel) countLabel.textContent = peopleCollaborating + ' people';
         }
 
-        let hasShortage = false;
-        let utilizationHigh = false;
+        // Calculate demand and supply with upward cascade logic
+        const sizes = ['xs', 'small', 'medium', 'large'];
+        const baseDemand = {};
+        const totalAvailable = {};
+        let totalUtilization = 0;
+        let totalCapacity = 0;
 
-        ['xs', 'small', 'medium', 'large'].forEach(size => {
+        sizes.forEach(size => {
             const peopleMeetingThisSize = peopleCollaborating * distribution[size];
-            const roomsNeeded = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
+            baseDemand[size] = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
             const roomsAvailable = meetingTotals[size]?.rooms || 0;
             const openCollabAvailable = includeOpenCollab ? (openCollabTotals[size]?.spaces || 0) : 0;
-            const totalAvailable = roomsAvailable + openCollabAvailable;
-
-            if (roomsNeeded > totalAvailable) hasShortage = true;
-            if (totalAvailable > 0 && roomsNeeded / totalAvailable > 0.8) utilizationHigh = true;
+            totalAvailable[size] = roomsAvailable + openCollabAvailable;
+            totalUtilization += baseDemand[size];
+            totalCapacity += totalAvailable[size];
         });
 
+        // Apply upward cascade to find true shortage
+        let cascadedOverflow = 0;
+        let hasOriginalShortage = false;
+        for (let i = 0; i < sizes.length; i++) {
+            const size = sizes[i];
+            const effectiveDemand = baseDemand[size] + cascadedOverflow;
+            if (baseDemand[size] > totalAvailable[size]) hasOriginalShortage = true;
+            cascadedOverflow = Math.max(0, effectiveDemand - totalAvailable[size]);
+        }
+        const finalUnaccommodated = cascadedOverflow;
+
+        const utilizationHigh = totalCapacity > 0 && totalUtilization / totalCapacity > 0.8;
+
         btn.classList.remove('status-green', 'status-yellow', 'status-red');
-        if (hasShortage) {
+        if (finalUnaccommodated > 0) {
+            // True shortage even after cascade
             btn.classList.add('status-red');
-        } else if (utilizationHigh) {
+        } else if (hasOriginalShortage || utilizationHigh) {
+            // Some sizes had shortages (absorbed by larger) or high utilization
             btn.classList.add('status-yellow');
         } else {
             btn.classList.add('status-green');
@@ -5595,8 +5824,8 @@ function updatePeakHoursSummary() {
         9: '9am', 10: '10am', 11: '11am', 12: '12pm', 13: '1pm', 14: '2pm', 15: '3pm', 16: '4pm', 17: '5pm'
     };
     const sizeNames = { xs: '1-on-1', small: 'small', medium: 'medium', large: 'large' };
-    // Average meeting sizes by category (xs = 2 person 1-on-1, small = 3-5, medium = 6-8, large = 9+)
-    const avgMeetingSize = { xs: 2, small: 4, medium: 7, large: 12 };
+    // High-end meeting sizes by category (xs = 2 person 1-on-1, small = 3-5, medium = 6-8, large = 9+)
+    const avgMeetingSize = { xs: 2, small: 5, medium: 8, large: 12 };
 
     // Find peak stress hours and max shortage
     const peakHours = [];
