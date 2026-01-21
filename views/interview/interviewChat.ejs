@@ -99,14 +99,40 @@
 
 <!-- Program Modal -->
 <div class="modal fade" id="programModal" tabindex="-1" aria-labelledby="programModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header" style="background-color: #2aa3cf; color: white;">
-        <h5 class="modal-title" id="programModalTitle">Space Program</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+  <div class="modal-dialog modal-dialog-centered program-modal-dialog">
+    <div class="modal-content program-modal-content">
+      <!-- Custom Close Button -->
+      <button type="button" class="program-modal-close" data-bs-dismiss="modal" aria-label="Close">
+        <i class="bi bi-x-lg"></i>
+      </button>
+
+      <!-- Nav Pills -->
+      <div class="program-modal-nav-container">
+        <a class="btn btn-outline-secondary btn-sm legacy-program-btn" id="legacyProgramBtn" href="#">
+          <i class="bi bi-box-arrow-up-right me-1"></i>Open in Full Page
+        </a>
+        <ul class="nav nav-pills program-nav-pills" id="programTabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="program-tab" data-bs-toggle="tab" data-bs-target="#programContent" type="button" role="tab" aria-controls="programContent" aria-selected="true">Space Program</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="analysis-tab" data-bs-toggle="tab" data-bs-target="#analysisContent" type="button" role="tab" aria-controls="analysisContent" aria-selected="false">Analysis</button>
+          </li>
+        </ul>
       </div>
-      <div class="modal-body" id="programModalBody">
-        <!-- Program content will be loaded here -->
+
+      <!-- Tab Content -->
+      <div class="tab-content program-tab-content" id="programTabContent">
+        <div class="tab-pane fade show active" id="programContent" role="tabpanel" aria-labelledby="program-tab">
+          <div id="programModalBody">
+            <!-- Program content will be loaded here -->
+          </div>
+        </div>
+        <div class="tab-pane fade" id="analysisContent" role="tabpanel" aria-labelledby="analysis-tab">
+          <div id="analysisModalBody">
+            <!-- Analysis content will be loaded here -->
+          </div>
+        </div>
       </div>
     </div>
   </div>

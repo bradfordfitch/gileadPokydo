@@ -3,7 +3,8 @@
     "allow": [
       "Bash(node --check:*)",
       "Bash(ls:*)",
-      "Bash(grep:*)"
+      "Bash(grep:*)",
+      "Bash(npx stylelint:*)"
     ],
     "deny": [],
     "ask": []

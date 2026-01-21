@@ -19811,9 +19811,12 @@ app.put("/poky/chats/:chatId/updateChatAccess", isLoggedIn, deviceUtils.checkDev
     userIds.push(creatorId);
   }
 
-  // Update chat's users array
-  chat.users = userIds;
-  await chat.save();
+  // Update chat's users array using selective update to avoid full document validation
+  // (legacy documents may have invalid enum values for industry, etc.)
+  await Interview.updateOne(
+    { _id: chatId },
+    { $set: { users: userIds } }
+  );
 
   // If chat has associated project, grant project access to new users
   if (chat.project) {
@@ -20427,58 +20430,54 @@ app.post("/poky/chats/:chatId/generateProgram", isLoggedIn, deviceUtils.checkDev
   console.log("Flow: ", result.scenario.flow);
   console.log("Headcount: ", headcount);
 
-  const artifactHTML = `<div class="program-artifact" style="
-      background: linear-gradient(135deg, #2aa3cf 0%, #84d9f8 100%);
-      border-radius: 12px;
-      padding: 20px;
-      margin: 20px 0;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-      color: white;
-  ">
-      <h4 style="margin: 0 0 15px 0; font-weight: 600;">
-          <i class="bi bi-check-circle-fill" style="margin-right: 8px;"></i>
+  const artifactHTML = `<div class="program-artifact"
+       data-project-id="${result.project._id}"
+       data-scenario-id="${result.scenario._id}"
+       data-net-area="${netArea}"
+       data-usable-area="${usableArea}"
+       data-rentable-area="${rentableArea}">
+      <h4 class="program-card-header">
+          <i class="bi bi-check-circle-fill"></i>
           Your Space Program is Ready!
       </h4>
-      <div style="
-          background: rgba(255,252,244,0.2);
-          border-radius: 8px;
-          padding: 15px;
-          margin: 15px 0;
-          backdrop-filter: blur(10px);
-      ">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
-              <div>
-                  <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Planning Headcount</div>
-                  <div data-artifact-headcount style="font-size: 24px; font-weight: 700; margin-top: 4px;">${headcount}</div>
-              </div>
-              <div>
-                  <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Rentable Area</div>
-                  <div data-artifact-rentable style="font-size: 24px; font-weight: 700; margin-top: 4px;">${rentableArea} SF</div>
-              </div>
+      <div class="program-card-metrics">
+          <div class="metric-item">
+              <i class="bi bi-person-fill"></i>
+              <span class="metric-value" data-artifact-headcount>${headcount}</span>
+              <span class="metric-label">people</span>
           </div>
-          <div style="font-size: 13px; opacity: 0.85; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.3);">
-              <strong>Net:</strong> <span data-artifact-net>${netArea}</span> SF &nbsp;|&nbsp; <strong>Usable:</strong> <span data-artifact-usable>${usableArea}</span> SF
+          <div class="metric-divider"></div>
+          <div class="metric-item">
+              <i class="bi bi-rulers"></i>
+              <span class="metric-value" data-artifact-area>${usableArea}</span>
+              <select class="area-unit-select" data-artifact-id="${result.scenario._id}">
+                  <option value="nsf">NSF</option>
+                  <option value="usf" selected>USF</option>
+                  <option value="rsf">RSF</option>
+              </select>
+              <i class="bi bi-question-circle area-help-icon"
+                 data-bs-toggle="tooltip"
+                 data-bs-placement="top"
+                 data-bs-html="true"
+                 title="<strong>NSF</strong>: Net Square Feet - actual space footprint<br><strong>USF</strong>: Usable Square Feet - includes circulation<br><strong>RSF</strong>: Rentable Square Feet - includes loss factor"></i>
           </div>
       </div>
-      <button
-          class="view-program-btn"
-          data-project-id="${result.project._id}"
-          data-scenario-id="${result.scenario._id}"
-          style="
-              background: #fffcf4;
-              color: #2aa3cf;
-              border: none;
-              border-radius: 6px;
-              padding: 12px 24px;
-              font-weight: 600;
-              cursor: pointer;
-              width: 100%;
-              font-size: 15px;
-              transition: transform 0.2s, box-shadow 0.2s;
-          "
-      >
-          <i class="bi bi-eye" style="margin-right: 8px;"></i>View Full Program
-      </button>
+      <div class="program-card-buttons">
+          <button class="program-btn space-program-btn"
+                  data-project-id="${result.project._id}"
+                  data-scenario-id="${result.scenario._id}"
+                  data-tab="program">
+              <i class="bi bi-building"></i>
+              Space Program
+          </button>
+          <button class="program-btn analysis-btn"
+                  data-project-id="${result.project._id}"
+                  data-scenario-id="${result.scenario._id}"
+                  data-tab="analysis">
+              <i class="bi bi-bar-chart-line"></i>
+              Analysis
+          </button>
+      </div>
   </div>`;
 
   // Save the artifact HTML to chat history
@@ -20945,24 +20944,95 @@ app.get('/api/retrieveScenarioProgram/:scenarioId', isLoggedIn, deviceUtils.chec
 
   const project = await projects.findProjectByScenarioId(scenarioId);
 
-  res.json({ 
+  // Calculate KPIs for analysis tab
+  let planningPopulation = 0;
+  let sharingPopulation = 0;
+
+  if (scenario.flow === 'Headcount') {
+    planningPopulation = scenario.planningPopulation || 0;
+    if (scenario.departments) {
+      scenario.departments.forEach(department => sharingPopulation += (department.sharingPopulation || 0));
+    }
+  } else {
+    planningPopulation = scenario.dynamicHeadcount || 0;
+    const assignedSeats = (scenario.summaryStats?.workstations?.assigned || 0) + (scenario.summaryStats?.offices?.assigned || 0);
+    sharingPopulation = planningPopulation - assignedSeats;
+  }
+
+  // Calculate total RSF from spaces
+  let totalRSF = scenario.totalArea?.rentable || 0;
+
+  // Build kpis object (matches retrieveGuestProgram structure)
+  const summaryStats = scenario.summaryStats || {
+    workstations: { all: 0, assigned: 0, shared: 0 },
+    offices: { all: 0, assigned: 0, shared: 0 },
+    meetingRooms: { settings: 0, seats: 0 },
+    openCollabs: { settings: 0, seats: 0 }
+  };
+
+  const totalIndividualSeats = (summaryStats.workstations?.all || 0) + (summaryStats.offices?.all || 0);
+  const totalSharedSeats = (summaryStats.workstations?.shared || 0) + (summaryStats.offices?.shared || 0);
+
+  const kpis = {
+    designFactors: {
+      openCirculation: scenario.designAssumptions?.openCirculation || 0,
+      enclosedCirculation: scenario.designAssumptions?.enclosedCirculation || 0,
+      lossFactor: scenario.designAssumptions?.lossFactor || 0
+    },
+    efficiency: {
+      population: planningPopulation,
+      individualSeats: totalIndividualSeats,
+      sharingRatioEntirePopulation: totalIndividualSeats > 0 ? Math.round(planningPopulation / totalIndividualSeats * 100) / 100 : 1.0,
+      rsfPerEmployee: planningPopulation > 0 ? Math.round(totalRSF / planningPopulation) : 0,
+      rsfPerSeat: totalIndividualSeats > 0 ? Math.round(totalRSF / totalIndividualSeats) : 0,
+      sharingRatioSharingPopulation: totalSharedSeats > 0 ? Math.round(sharingPopulation / totalSharedSeats * 100) / 100 : 1.0
+    },
+    individualSeats: {
+      assignedWorkstations: summaryStats.workstations?.assigned || 0,
+      assignedOffices: summaryStats.offices?.assigned || 0,
+      assignedSeats: (summaryStats.workstations?.assigned || 0) + (summaryStats.offices?.assigned || 0),
+      sharedWorkstations: summaryStats.workstations?.shared || 0,
+      sharedOffices: summaryStats.offices?.shared || 0,
+      sharedSeats: (summaryStats.workstations?.shared || 0) + (summaryStats.offices?.shared || 0)
+    },
+    collaborationSeats: {
+      meetingRooms: summaryStats.meetingRooms?.settings || 0,
+      meetingRoomSeats: summaryStats.meetingRooms?.seats || 0,
+      collaborationRatioEnclosed: totalIndividualSeats > 0 ? Math.round((summaryStats.meetingRooms?.seats || 0) / totalIndividualSeats * 100) / 100 : 0,
+      openCollab: summaryStats.openCollabs?.settings || 0,
+      openCollabSeats: summaryStats.openCollabs?.seats || 0,
+      collaborationRatioAll: totalIndividualSeats > 0 ? Math.round(((summaryStats.meetingRooms?.seats || 0) + (summaryStats.openCollabs?.seats || 0)) / totalIndividualSeats * 100) / 100 : 0
+    }
+  };
+
+  console.log('KPIs for analysis tab:', JSON.stringify(kpis, null, 2));
+
+  // Convert workpoints Map to object for JSON serialization
+  const workpointsObj = scenario.workpoints ? Object.fromEntries(scenario.workpoints) : {};
+
+  res.json({
     scenarioName: scenario.name,
     unitOfMeasurement: project.unitOfMeasurement,
     shortNetUnitOfMeasurement: project.shortNetUnitOfMeasurement,
     shortUsableUnitOfMeasurement: project.shortUsableUnitOfMeasurement,
     shortRentableUnitOfMeasurement: project.shortRentableUnitOfMeasurement,
     flow,
-    programHelper, 
-    workstations, 
-    offices, 
-    combinedWorkstations, 
+    programHelper,
+    workstations,
+    offices,
+    combinedWorkstations,
     combinedOffices,
     ...designAssumptions,
     totalArea: scenario.totalArea,
     planningPopulation: scenario.planningPopulation,
     dynamicHeadcount: scenario.dynamicHeadcount,
     scenarioId: scenario._id,
-    projectId: project._id
+    projectId: project._id,
+    kpis,
+    workpoints: workpointsObj,
+    totalWorkpoints: scenario.totalWorkpoints || 0,
+    categoryColors: scenario.categoryColors || {},
+    planningShowUpRate: scenario.designAssumptions?.planningShowUpRate || 60
   });
 }));
 
