@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const hasAuth0Secret = ssoDataEl.dataset.hasAuth0Secret === 'true';
     const hasAzureSecret = ssoDataEl.dataset.hasAzureSecret === 'true';
     const hasGoogleSecret = ssoDataEl.dataset.hasGoogleSecret === 'true';
+    const hasOktaSecret = ssoDataEl.dataset.hasOktaSecret === 'true';
 
     // Initial values for change detection
     const initialValues = {
@@ -26,7 +27,11 @@ document.addEventListener('DOMContentLoaded', function() {
         azureClientId: ssoDataEl.dataset.azureClientId || '',
         // Google
         googleClientId: ssoDataEl.dataset.googleClientId || '',
-        googleHdDomain: ssoDataEl.dataset.googleHdDomain || ''
+        googleHdDomain: ssoDataEl.dataset.googleHdDomain || '',
+        // Okta
+        oktaDomain: ssoDataEl.dataset.oktaDomain || '',
+        oktaClientId: ssoDataEl.dataset.oktaClientId || '',
+        oktaAuthServerId: ssoDataEl.dataset.oktaAuthServerId || ''
     };
 
     // DOM Elements
@@ -35,6 +40,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const auth0ConfigSection = document.getElementById('auth0ConfigSection');
     const azureConfigSection = document.getElementById('azureConfigSection');
     const googleConfigSection = document.getElementById('googleConfigSection');
+    const oktaConfigSection = document.getElementById('oktaConfigSection');
     const ssoActionButtons = document.getElementById('ssoActionButtons');
     const testSSOConnectionBtn = document.getElementById('testSSOConnection');
     const saveSSOConfigBtn = document.getElementById('saveSSOConfig');
@@ -59,6 +65,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (auth0ConfigSection) auth0ConfigSection.style.display = 'none';
         if (azureConfigSection) azureConfigSection.style.display = 'none';
         if (googleConfigSection) googleConfigSection.style.display = 'none';
+        if (oktaConfigSection) oktaConfigSection.style.display = 'none';
 
         // Show the relevant section
         if (provider === 'password' && passwordConfigSection) {
@@ -75,6 +82,9 @@ document.addEventListener('DOMContentLoaded', function() {
             if (testSSOConnectionBtn) testSSOConnectionBtn.style.display = 'inline-block';
         } else if (provider === 'google' && googleConfigSection) {
             googleConfigSection.style.display = 'block';
+            if (testSSOConnectionBtn) testSSOConnectionBtn.style.display = 'inline-block';
+        } else if (provider === 'okta' && oktaConfigSection) {
+            oktaConfigSection.style.display = 'block';
             if (testSSOConnectionBtn) testSSOConnectionBtn.style.display = 'inline-block';
         }
 
@@ -127,6 +137,16 @@ document.addEventListener('DOMContentLoaded', function() {
             if (clientId !== initialValues.googleClientId) return true;
             if (hdDomain !== initialValues.googleHdDomain) return true;
             if (clientSecret) return true; // Any new secret is a change
+        } else if (selectedProvider === 'okta') {
+            const domain = document.getElementById('oktaDomain')?.value?.trim() || '';
+            const clientId = document.getElementById('oktaClientId')?.value?.trim() || '';
+            const clientSecret = document.getElementById('oktaClientSecret')?.value?.trim() || '';
+            const authServerId = document.getElementById('oktaAuthServerId')?.value?.trim() || '';
+
+            if (domain !== initialValues.oktaDomain) return true;
+            if (clientId !== initialValues.oktaClientId) return true;
+            if (authServerId !== initialValues.oktaAuthServerId) return true;
+            if (clientSecret) return true; // Any new secret is a change
         }
 
         return false;
@@ -159,6 +179,12 @@ document.addEventListener('DOMContentLoaded', function() {
             const clientSecret = document.getElementById('googleClientSecret')?.value?.trim();
             const hasValidSecret = clientSecret || (currentProvider === 'google' && hasGoogleSecret);
             return clientId && hasValidSecret;
+        } else if (selectedProvider === 'okta') {
+            const domain = document.getElementById('oktaDomain')?.value?.trim();
+            const clientId = document.getElementById('oktaClientId')?.value?.trim();
+            const clientSecret = document.getElementById('oktaClientSecret')?.value?.trim();
+            const hasValidSecret = clientSecret || (currentProvider === 'okta' && hasOktaSecret);
+            return domain && clientId && hasValidSecret;
         }
 
         return false;
@@ -205,6 +231,12 @@ document.addEventListener('DOMContentLoaded', function() {
             const secret = document.getElementById('googleClientSecret')?.value?.trim();
             config.googleClientSecret = secret || (hasGoogleSecret ? '***********' : '');
             config.googleHdDomain = document.getElementById('googleHdDomain')?.value?.trim();
+        } else if (provider === 'okta') {
+            config.oktaDomain = document.getElementById('oktaDomain')?.value?.trim();
+            config.oktaClientId = document.getElementById('oktaClientId')?.value?.trim();
+            const secret = document.getElementById('oktaClientSecret')?.value?.trim();
+            config.oktaClientSecret = secret || (hasOktaSecret ? '***********' : '');
+            config.oktaAuthServerId = document.getElementById('oktaAuthServerId')?.value?.trim();
         }
 
         return { provider, config };
@@ -322,6 +354,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const googleHdDomain = document.getElementById('googleHdDomain');
     if (googleHdDomain) {
         googleHdDomain.addEventListener('input', updateButtonStates);
+    }
+
+    // Okta auth server ID field (optional, so also needs listener)
+    const oktaAuthServerId = document.getElementById('oktaAuthServerId');
+    if (oktaAuthServerId) {
+        oktaAuthServerId.addEventListener('input', updateButtonStates);
     }
 
     // Password policy toggle

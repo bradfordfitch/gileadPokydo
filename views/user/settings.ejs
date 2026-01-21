@@ -99,6 +99,9 @@ const ssoConfig = (user.account && user.account.sso && user.account.sso.config) 
 
                         <input type="radio" class="btn-check" name="ssoProvider" id="providerGoogle" value="google" <%= ssoProvider === 'google' ? 'checked' : '' %>>
                         <label class="btn btn-outline-primary" for="providerGoogle">Google</label>
+
+                        <input type="radio" class="btn-check" name="ssoProvider" id="providerOkta" value="okta" <%= ssoProvider === 'okta' ? 'checked' : '' %>>
+                        <label class="btn btn-outline-primary" for="providerOkta">Okta</label>
                     </div>
                 </div>
 
@@ -238,6 +241,44 @@ const ssoConfig = (user.account && user.account.sso && user.account.sso.config) 
                                        placeholder="yourcompany.com"
                                        value="<%= ssoConfig.googleHdDomain || '' %>">
                                 <div class="form-text">Restrict login to users from this Google Workspace domain</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Okta Configuration Section -->
+                <div id="oktaConfigSection" class="config-section" style="<%= ssoProvider !== 'okta' ? 'display: none;' : '' %>">
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h5 class="mb-0">Okta Configuration</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label for="oktaDomain" class="form-label">Okta Domain <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control sso-field" id="oktaDomain"
+                                       placeholder="yourcompany.okta.com"
+                                       value="<%= ssoConfig.oktaDomain || '' %>">
+                                <div class="form-text">Your Okta domain (e.g., yourcompany.okta.com or yourcompany.oktapreview.com)</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="oktaClientId" class="form-label">Client ID <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control sso-field" id="oktaClientId"
+                                       placeholder="Enter your Okta Client ID"
+                                       value="<%= ssoConfig.oktaClientId || '' %>">
+                            </div>
+                            <div class="mb-3">
+                                <label for="oktaClientSecret" class="form-label">Client Secret <span class="text-danger">*</span></label>
+                                <input type="password" class="form-control sso-field" id="oktaClientSecret"
+                                       placeholder="<%= ssoConfig.oktaClientSecret ? '***********' : 'Enter client secret' %>"
+                                       value="">
+                                <div class="form-text"><%= ssoConfig.oktaClientSecret ? 'A secret is already saved. Enter a new value to replace it.' : '' %></div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="oktaAuthServerId" class="form-label">Authorization Server ID (Optional)</label>
+                                <input type="text" class="form-control" id="oktaAuthServerId"
+                                       placeholder="default"
+                                       value="<%= ssoConfig.oktaAuthServerId || '' %>">
+                                <div class="form-text">Leave blank to use "default". Use a custom ID for custom authorization servers.</div>
                             </div>
                         </div>
                     </div>
@@ -397,6 +438,7 @@ const ssoConfig = (user.account && user.account.sso && user.account.sso.config) 
      data-has-auth0-secret="<%= ssoConfig.auth0ClientSecret ? 'true' : 'false' %>"
      data-has-azure-secret="<%= ssoConfig.azureClientSecret ? 'true' : 'false' %>"
      data-has-google-secret="<%= ssoConfig.googleClientSecret ? 'true' : 'false' %>"
+     data-has-okta-secret="<%= ssoConfig.oktaClientSecret ? 'true' : 'false' %>"
      data-password-policy-enabled="<%= (!user.account.passwordPolicy || user.account.passwordPolicy.enabled !== false) ? 'true' : 'false' %>"
      data-password-policy-expiration="<%= (user.account.passwordPolicy && user.account.passwordPolicy.expirationDays) ? user.account.passwordPolicy.expirationDays : 90 %>"
      data-auth0-domain="<%= ssoConfig.auth0Domain || '' %>"
@@ -405,6 +447,9 @@ const ssoConfig = (user.account && user.account.sso && user.account.sso.config) 
      data-azure-client-id="<%= ssoConfig.azureClientId || '' %>"
      data-google-client-id="<%= ssoConfig.googleClientId || '' %>"
      data-google-hd-domain="<%= ssoConfig.googleHdDomain || '' %>"
+     data-okta-domain="<%= ssoConfig.oktaDomain || '' %>"
+     data-okta-client-id="<%= ssoConfig.oktaClientId || '' %>"
+     data-okta-auth-server-id="<%= ssoConfig.oktaAuthServerId || '' %>"
      style="display: none;"></div>
 
 <script src="/js/preventDoubleClick.js"></script>

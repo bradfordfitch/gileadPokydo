@@ -197,7 +197,7 @@ module.exports.attributeSchema = Joi.object({
 });
 
 module.exports.ssoConfigSchema = Joi.object({
-    provider: Joi.string().required().valid("password", "auth0", "azure", "google").escapeHTML(),
+    provider: Joi.string().required().valid("password", "auth0", "azure", "google", "okta").escapeHTML(),
     config: Joi.object({
         // Auth0 fields
         auth0Domain: Joi.string().when('...provider', {
@@ -243,6 +243,23 @@ module.exports.ssoConfigSchema = Joi.object({
             otherwise: Joi.optional().allow('', null)
         }),
         googleHdDomain: Joi.string().optional().allow('', null).escapeHTML(),
+        // Okta fields
+        oktaDomain: Joi.string().when('...provider', {
+            is: 'okta',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }).escapeHTML(),
+        oktaClientId: Joi.string().when('...provider', {
+            is: 'okta',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }).escapeHTML(),
+        oktaClientSecret: Joi.string().when('...provider', {
+            is: 'okta',
+            then: Joi.required(),
+            otherwise: Joi.optional().allow('', null)
+        }),
+        oktaAuthServerId: Joi.string().optional().allow('', null).escapeHTML(),
         // Password policy fields (for password provider)
         passwordPolicyEnabled: Joi.string().optional().valid('true', 'false'),
         passwordPolicyExpiration: Joi.string().optional().valid('90', '180', '365')

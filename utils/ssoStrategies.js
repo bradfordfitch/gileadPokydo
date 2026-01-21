@@ -157,6 +157,54 @@ function registerGoogleStrategy(company, baseUrl) {
 }
 
 /**
+ * Register Okta OIDC strategy for a specific company
+ */
+function registerOktaStrategy(company, baseUrl) {
+    const strategyName = getStrategyName('okta', company._id);
+    const config = company.sso.config;
+
+    // Decrypt the client secret
+    const clientSecret = decrypt(config.oktaClientSecret);
+
+    // Use custom auth server ID or default
+    const authServerId = config.oktaAuthServerId || 'default';
+
+    const strategy = new OpenIDConnectStrategy({
+        issuer: `https://${config.oktaDomain}/oauth2/${authServerId}`,
+        authorizationURL: `https://${config.oktaDomain}/oauth2/${authServerId}/v1/authorize`,
+        tokenURL: `https://${config.oktaDomain}/oauth2/${authServerId}/v1/token`,
+        userInfoURL: `https://${config.oktaDomain}/oauth2/${authServerId}/v1/userinfo`,
+        clientID: config.oktaClientId,
+        clientSecret: clientSecret,
+        callbackURL: `${baseUrl}/auth/okta/callback`,
+        scope: ['openid', 'profile', 'email'],
+        passReqToCallback: true
+    }, (req, issuer, profile, done) => {
+        // Return profile info for processing in callback route
+        // Okta profile structure: profile.id is the sub, email in profile.emails or profile._json.email
+        const email = (profile.emails && profile.emails[0] ? profile.emails[0].value : null) ||
+                      (profile._json ? profile._json.email : null);
+        return done(null, {
+            provider: 'okta',
+            providerId: profile.id,
+            email: email,
+            displayName: profile.displayName || profile._json?.name,
+            companyId: company._id.toString()
+        });
+    });
+
+    // Unregister existing strategy if present, then register new one
+    try {
+        passport.unuse(strategyName);
+    } catch (e) {
+        // Strategy doesn't exist yet, that's fine
+    }
+    passport.use(strategyName, strategy);
+
+    return strategyName;
+}
+
+/**
  * Register the appropriate SSO strategy for a company
  */
 function registerSSOStrategy(company, baseUrl) {
@@ -169,6 +217,8 @@ function registerSSOStrategy(company, baseUrl) {
             return registerAzureStrategy(company, baseUrl);
         case 'google':
             return registerGoogleStrategy(company, baseUrl);
+        case 'okta':
+            return registerOktaStrategy(company, baseUrl);
         default:
             return null;
     }
@@ -192,6 +242,7 @@ module.exports = {
     registerAuth0Strategy,
     registerAzureStrategy,
     registerGoogleStrategy,
+    registerOktaStrategy,
     registerSSOStrategy,
     unregisterSSOStrategy
 };

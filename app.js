@@ -2086,6 +2086,177 @@ app.get('/auth/google/callback', catchAsync(async (req, res, next) => {
   })(req, res, next);
 }));
 
+// SSO Initiation: Okta
+app.get('/auth/okta', catchAsync(async (req, res, next) => {
+  const { companyId, email } = req.query;
+
+  if (!companyId) {
+    req.flash('error', 'Invalid SSO request');
+    return res.redirect('/login');
+  }
+
+  const company = await Company.findById(companyId);
+  if (!company || !company.sso || company.sso.provider !== 'okta') {
+    req.flash('error', 'SSO is not configured for this company');
+    return res.redirect('/login');
+  }
+
+  req.session.ssoCompanyId = companyId;
+  req.session.ssoEmail = email;
+
+  const baseUrl = ssoStrategies.getBaseUrl(req);
+  const strategyName = ssoStrategies.registerOktaStrategy(company, baseUrl);
+
+  passport.authenticate(strategyName, {
+    scope: ['openid', 'profile', 'email']
+  })(req, res, next);
+}));
+
+// SSO Callback: Okta
+app.get('/auth/okta/callback', catchAsync(async (req, res, next) => {
+  const companyId = req.session.ssoCompanyId;
+
+  if (!companyId) {
+    req.flash('error', 'Invalid SSO session');
+    return res.redirect('/login');
+  }
+
+  const company = await Company.findById(companyId);
+  if (!company) {
+    req.flash('error', 'Company not found');
+    return res.redirect('/login');
+  }
+
+  const baseUrl = ssoStrategies.getBaseUrl(req);
+  const strategyName = ssoStrategies.registerOktaStrategy(company, baseUrl);
+
+  passport.authenticate(strategyName, async (err, profile, info) => {
+    if (err || !profile) {
+      console.error('Okta SSO error:', err || info);
+      req.flash('error', 'SSO authentication failed');
+      return res.redirect('/login');
+    }
+
+    const user = await User.findOne({ email: profile.email.toLowerCase() }).populate('account');
+
+    if (!user) {
+      req.flash('error', 'No account found with this email. Please contact your administrator.');
+      return res.redirect('/login');
+    }
+
+    if (user.account._id.toString() !== companyId) {
+      req.flash('error', 'Account mismatch. Please contact your administrator.');
+      return res.redirect('/login');
+    }
+
+    if (!user.ssoProfile || !user.ssoProfile.providerId) {
+      user.ssoProfile = {
+        provider: 'okta',
+        providerId: profile.providerId,
+        linkedAt: new Date()
+      };
+
+      const linkLog = new UserLog({
+        user: user._id,
+        action: 'sso_link',
+        details: 'Okta account linked'
+      });
+      await linkLog.save();
+    }
+
+    user.ssoProfile.lastSSOLogin = new Date();
+    await user.save();
+
+    // Device management
+    let deviceToken = req.cookies.deviceToken;
+    let isNewDevice = false;
+    let deviceName = 'Unknown Device';
+
+    if (deviceToken) {
+      const existingDevice = user.devices.find(d => d.deviceToken === deviceToken);
+      if (!existingDevice) {
+        isNewDevice = true;
+        deviceToken = null;
+      } else {
+        deviceName = existingDevice.customName || existingDevice.deviceName;
+      }
+    } else {
+      isNewDevice = true;
+    }
+
+    if (isNewDevice) {
+      if (deviceUtils.isDeviceLimitReached(user)) {
+        req.session.pendingLogin = {
+          userId: user._id.toString(),
+          ssoLogin: true,
+          message: 'You have reached the maximum number of devices (3). Please remove a device to continue.',
+          devices: user.devices.map(d => ({
+            deviceName: d.customName || d.deviceName,
+            lastActivity: d.lastActivity,
+            isActive: d.isActive
+          })),
+          newDeviceData: {
+            deviceToken: deviceUtils.generateDeviceToken(),
+            deviceFingerprint: deviceUtils.generateDeviceFingerprint(req),
+            deviceName: deviceUtils.generateDeviceName(req.headers['user-agent']),
+            customName: null,
+            lastActivity: new Date(),
+            isActive: false,
+            registeredAt: new Date(),
+            userAgent: req.headers['user-agent'] || ''
+          }
+        };
+        return res.redirect('/login?showDeviceLimit=true');
+      }
+
+      deviceToken = deviceUtils.generateDeviceToken();
+      const deviceFingerprint = deviceUtils.generateDeviceFingerprint(req);
+      deviceName = deviceUtils.generateDeviceName(req.headers['user-agent']);
+
+      user.devices.push({
+        deviceToken,
+        deviceFingerprint,
+        deviceName,
+        customName: null,
+        lastActivity: new Date(),
+        isActive: true,
+        registeredAt: new Date(),
+        userAgent: req.headers['user-agent'] || ''
+      });
+    }
+
+    await deviceUtils.setActiveDevice(user, deviceToken);
+    await user.save();
+
+    const oneYear = 365 * 24 * 60 * 60 * 1000;
+    res.cookie('deviceToken', deviceToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: oneYear,
+      sameSite: 'lax'
+    });
+
+    const userLog = new UserLog({
+      user: user._id,
+      action: 'sso_login',
+      details: `Okta SSO login: ${deviceName}`
+    });
+    await userLog.save();
+
+    delete req.session.ssoCompanyId;
+    delete req.session.ssoEmail;
+
+    req.logIn(user, (err) => {
+      if (err) {
+        console.error('Session login error:', err);
+        req.flash('error', 'Login failed');
+        return res.redirect('/login');
+      }
+      res.redirect('/user/projects');
+    });
+  })(req, res, next);
+}));
+
 // ==========================================
 // END SSO AUTHENTICATION ROUTES
 // ==========================================
@@ -3104,6 +3275,20 @@ app.put("/user/settings/sso", isLoggedIn, deviceUtils.checkDevice, isOwner, catc
                 }
                 // For Google, we can't fully validate client credentials without OAuth flow,
                 // but we at least know Google's servers are reachable
+            } else if (provider === 'okta') {
+                // Test Okta by fetching OpenID configuration
+                const authServerId = config.oktaAuthServerId || 'default';
+                const openidUrl = `https://${config.oktaDomain}/oauth2/${authServerId}/.well-known/openid-configuration`;
+                const response = await fetch(openidUrl, { method: 'GET', timeout: 10000 });
+                if (!response.ok) {
+                    req.flash('error', `Okta connection failed: Unable to reach Okta domain. Please verify your domain is correct.`);
+                    return res.redirect('/user/settings');
+                }
+                const openidConfig = await response.json();
+                if (!openidConfig.authorization_endpoint) {
+                    req.flash('error', `Okta connection failed: Invalid OpenID configuration returned.`);
+                    return res.redirect('/user/settings');
+                }
             }
         } catch (fetchError) {
             console.error('SSO connection test failed:', fetchError);
@@ -3146,6 +3331,10 @@ app.put("/user/settings/sso", isLoggedIn, deviceUtils.checkDevice, isOwner, catc
         account.sso.config.googleClientId = null;
         account.sso.config.googleClientSecret = null;
         account.sso.config.googleHdDomain = null;
+        account.sso.config.oktaDomain = null;
+        account.sso.config.oktaClientId = null;
+        account.sso.config.oktaClientSecret = null;
+        account.sso.config.oktaAuthServerId = null;
     } else if (provider === 'azure') {
         account.sso.config.azureTenantId = config.azureTenantId;
         account.sso.config.azureClientId = config.azureClientId;
@@ -3159,6 +3348,10 @@ app.put("/user/settings/sso", isLoggedIn, deviceUtils.checkDevice, isOwner, catc
         account.sso.config.googleClientId = null;
         account.sso.config.googleClientSecret = null;
         account.sso.config.googleHdDomain = null;
+        account.sso.config.oktaDomain = null;
+        account.sso.config.oktaClientId = null;
+        account.sso.config.oktaClientSecret = null;
+        account.sso.config.oktaAuthServerId = null;
     } else if (provider === 'google') {
         account.sso.config.googleClientId = config.googleClientId;
         if (config.googleClientSecret && !config.googleClientSecret.startsWith('***')) {
@@ -3172,6 +3365,27 @@ app.put("/user/settings/sso", isLoggedIn, deviceUtils.checkDevice, isOwner, catc
         account.sso.config.azureTenantId = null;
         account.sso.config.azureClientId = null;
         account.sso.config.azureClientSecret = null;
+        account.sso.config.oktaDomain = null;
+        account.sso.config.oktaClientId = null;
+        account.sso.config.oktaClientSecret = null;
+        account.sso.config.oktaAuthServerId = null;
+    } else if (provider === 'okta') {
+        account.sso.config.oktaDomain = config.oktaDomain;
+        account.sso.config.oktaClientId = config.oktaClientId;
+        if (config.oktaClientSecret && !config.oktaClientSecret.startsWith('***')) {
+            account.sso.config.oktaClientSecret = encrypt(config.oktaClientSecret);
+        }
+        account.sso.config.oktaAuthServerId = config.oktaAuthServerId || null;
+        // Clear other provider configs
+        account.sso.config.auth0Domain = null;
+        account.sso.config.auth0ClientId = null;
+        account.sso.config.auth0ClientSecret = null;
+        account.sso.config.azureTenantId = null;
+        account.sso.config.azureClientId = null;
+        account.sso.config.azureClientSecret = null;
+        account.sso.config.googleClientId = null;
+        account.sso.config.googleClientSecret = null;
+        account.sso.config.googleHdDomain = null;
     } else {
         // Password - clear all SSO configs
         account.sso.config = {};
@@ -3244,6 +3458,14 @@ app.post("/user/settings/sso/test", isLoggedIn, deviceUtils.checkDevice, isOwner
     } else if (provider === 'google') {
         if (!config.googleClientId || !config.googleClientSecret) {
             return res.json({ success: false, message: 'Missing required Google configuration fields.' });
+        }
+    } else if (provider === 'okta') {
+        if (!config.oktaDomain || !config.oktaClientId || !config.oktaClientSecret) {
+            return res.json({ success: false, message: 'Missing required Okta configuration fields.' });
+        }
+        // Validate domain format (Okta domains: *.okta.com, *.oktapreview.com, or custom domains)
+        if (!config.oktaDomain.match(/^[a-zA-Z0-9-]+\.okta\.com$|^[a-zA-Z0-9-]+\.oktapreview\.com$|^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$/)) {
+            return res.json({ success: false, message: 'Invalid Okta domain format. Expected: yourcompany.okta.com or yourcompany.oktapreview.com' });
         }
     }
 

@@ -104,7 +104,7 @@
             },
             provider: {
                 type: String,
-                enum: ["password", "auth0", "azure", "google"],
+                enum: ["password", "auth0", "azure", "google", "okta"],
                 default: "password"
             },
             config: {
@@ -119,7 +119,12 @@
                 // Google OAuth
                 googleClientId: String,
                 googleClientSecret: String,
-                googleHdDomain: String
+                googleHdDomain: String,
+                // Okta OIDC
+                oktaDomain: String,
+                oktaClientId: String,
+                oktaClientSecret: String,
+                oktaAuthServerId: String
             },
             lastModified: Date,
             modifiedBy: {
@@ -207,7 +212,7 @@
         ssoProfile: {
             provider: {
                 type: String,
-                enum: ["auth0", "azure", "google"]
+                enum: ["auth0", "azure", "google", "okta"]
             },
             providerId: String,
             linkedAt: Date,
