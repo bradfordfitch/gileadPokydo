@@ -2528,6 +2528,13 @@ async function viewProgramModal(projectId, scenarioId, activeTab = 'program') {
         // Store scenario data for chart updates
         window.currentProgramScenarioData = scenarioData;
 
+        // Set legacy program button href based on flow (check both cases)
+        const legacyBtn = document.getElementById('legacyProgramBtn');
+        if (legacyBtn) {
+            const flow = (scenarioData.flow || '').toLowerCase() === 'area' ? 'area' : 'headcount';
+            legacyBtn.href = `/user/projects/${projectId}/scenarios/${scenarioId}/${flow}/program`;
+        }
+
         // Populate both tabs
         programBody.innerHTML = generateProgramTabHTML(scenarioData, projectId);
         analysisBody.innerHTML = generateAnalysisTabHTML(scenarioData, projectId);
@@ -3181,10 +3188,13 @@ function generateAnalysisTabHTML(data, projectId) {
     return `
         <div class="analysis-layout">
             <nav class="analysis-nav">
+                <div class="analysis-nav-dot-global" id="analysisNavDot"></div>
+                <button class="nav-collapse-btn" id="navCollapseBtn" title="Collapse navigation">
+                    <i class="bi bi-layout-sidebar-inset"></i>
+                </button>
                 <div class="analysis-nav-section active" data-nav-section="seating-strategy">
                     <div class="analysis-nav-title">Seating Strategy</div>
                     <ul class="analysis-nav-items">
-                        <div class="analysis-nav-dot"></div>
                         <li class="analysis-nav-item active" data-section="individual-seats">Individual Seats</li>
                         <li class="analysis-nav-item" data-section="collaboration-seats">Collaboration Seats</li>
                         <li class="analysis-nav-item" data-section="workpoints">Workpoints</li>
@@ -3193,25 +3203,22 @@ function generateAnalysisTabHTML(data, projectId) {
                 <div class="analysis-nav-section" data-nav-section="stress-tests">
                     <div class="analysis-nav-title">Stress Tests</div>
                     <ul class="analysis-nav-items">
-                        <div class="analysis-nav-dot" style="display: none;"></div>
                         <li class="analysis-nav-item" data-section="individual-work">Individual Work</li>
                         <li class="analysis-nav-item" data-section="meeting-demand">Meeting Demand</li>
                     </ul>
                 </div>
-                <div class="analysis-nav-section" data-nav-section="report-card">
+                <div class="analysis-nav-section d-none" data-nav-section="report-card">
                     <div class="analysis-nav-title">Report Card</div>
                     <ul class="analysis-nav-items">
-                        <div class="analysis-nav-dot" style="display: none;"></div>
                         <li class="analysis-nav-item" data-section="space-efficiency">Space Efficiency</li>
                         <li class="analysis-nav-item" data-section="focus">Focus</li>
                         <li class="analysis-nav-item" data-section="collaboration">Collaboration</li>
                         <li class="analysis-nav-item" data-section="activity-based">Activity Based Working</li>
                     </ul>
                 </div>
-                <div class="analysis-nav-section" data-nav-section="financials">
+                <div class="analysis-nav-section d-none" data-nav-section="financials">
                     <div class="analysis-nav-title">Financials</div>
                     <ul class="analysis-nav-items">
-                        <div class="analysis-nav-dot" style="display: none;"></div>
                         <li class="analysis-nav-item" data-section="lease-cost">Lease Cost</li>
                         <li class="analysis-nav-item" data-section="fit-outs">Fit Outs</li>
                         <li class="analysis-nav-item" data-section="persona">Persona</li>
@@ -3788,6 +3795,8 @@ function extractStressTestData(data) {
     // Extract meeting rooms by size category (only Enclosed collaboration spaces)
     // XS = 2 seats (1-on-1), Small = 3-5, Medium = 6-8, Large = 9+
     const meetingRoomsBySize = { xs: [], small: [], medium: [], large: [] };
+    const openCollabBySize = { xs: [], small: [], medium: [], large: [] };
+
     if (programHelper) {
         programHelper.forEach(category => {
             if (category.categoryName === 'Collaboration') {
@@ -3796,33 +3805,32 @@ function extractStressTestData(data) {
                     Object.values(category.subcategories).forEach(sub => allSpaces.push(...sub));
                 }
 
-                // Filter only Enclosed spaces (meeting rooms) and sort by seat count
-                const enclosedSpaces = allSpaces
-                    .filter(space => space.openEnclosed === 'Enclosed')
-                    .sort((a, b) => (a.seats || 0) - (b.seats || 0));
+                // Sort all spaces by seat count
+                const sortedSpaces = allSpaces.sort((a, b) => (a.seats || 0) - (b.seats || 0));
 
-                enclosedSpaces.forEach(space => {
+                sortedSpaces.forEach(space => {
                     const seats = space.seats || 0;
                     const qty = space.finalQty || space.qty?.initialQty || 0;
                     if (qty > 0) {
-                        const roomData = {
-                            name: space.fullName || space.name || 'Meeting Room',
+                        const spaceData = {
+                            name: space.fullName || space.name || 'Space',
                             seats,
                             qty
                         };
 
                         // Categorize by size: XS (2), Small (3-5), Medium (6-8), Large (9+)
-                        if (seats <= 2) meetingRoomsBySize.xs.push(roomData);
-                        else if (seats <= 5) meetingRoomsBySize.small.push(roomData);
-                        else if (seats <= 8) meetingRoomsBySize.medium.push(roomData);
-                        else meetingRoomsBySize.large.push(roomData);
+                        const targetArray = space.openEnclosed === 'Enclosed' ? meetingRoomsBySize : openCollabBySize;
+                        if (seats <= 2) targetArray.xs.push(spaceData);
+                        else if (seats <= 5) targetArray.small.push(spaceData);
+                        else if (seats <= 8) targetArray.medium.push(spaceData);
+                        else targetArray.large.push(spaceData);
                     }
                 });
             }
         });
     }
 
-    // Calculate totals per size category
+    // Calculate totals per size category for meeting rooms
     const meetingTotals = {
         xs: { rooms: 0, seats: 0 },
         small: { rooms: 0, seats: 0 },
@@ -3836,13 +3844,33 @@ function extractStressTestData(data) {
         });
     });
 
+    // Calculate totals per size category for open collab
+    const openCollabTotals = {
+        xs: { spaces: 0, seats: 0 },
+        small: { spaces: 0, seats: 0 },
+        medium: { spaces: 0, seats: 0 },
+        large: { spaces: 0, seats: 0 }
+    };
+    Object.entries(openCollabBySize).forEach(([size, spaces]) => {
+        spaces.forEach(s => {
+            openCollabTotals[size].spaces += s.qty;
+            openCollabTotals[size].seats += s.seats * s.qty;
+        });
+    });
+
+    const totalOpenCollab = openCollabTotals.xs.spaces + openCollabTotals.small.spaces +
+                            openCollabTotals.medium.spaces + openCollabTotals.large.spaces;
+
     return {
         population,
         showUpRate,
         categorySeats,
         meetingRoomsBySize,
         meetingTotals,
-        totalMeetingRooms: meetingTotals.small.rooms + meetingTotals.medium.rooms + meetingTotals.large.rooms
+        openCollabBySize,
+        openCollabTotals,
+        totalOpenCollab,
+        totalMeetingRooms: meetingTotals.xs.rooms + meetingTotals.small.rooms + meetingTotals.medium.rooms + meetingTotals.large.rooms
     };
 }
 
@@ -4123,15 +4151,15 @@ function generateIndividualWorkStressTestSection(data) {
 // Generate the Meeting Demand Stress Test section
 function generateMeetingDemandStressTestSection(data) {
     const stressData = extractStressTestData(data);
-    const { meetingTotals, population, showUpRate, totalMeetingRooms } = stressData;
+    const { meetingTotals, openCollabTotals, totalOpenCollab, population, showUpRate, totalMeetingRooms } = stressData;
 
-    if (totalMeetingRooms === 0) {
+    if (totalMeetingRooms === 0 && totalOpenCollab === 0) {
         return `
             <div class="stress-test-section meeting-demand">
                 <div class="stress-test-header">
                     <span class="header-pill collaboration">Meeting Demand Stress Test</span>
                 </div>
-                <div class="stress-test-empty">No meeting room data available for this scenario.</div>
+                <div class="stress-test-empty">No collaboration space data available for this scenario.</div>
             </div>
         `;
     }
@@ -4153,11 +4181,32 @@ function generateMeetingDemandStressTestSection(data) {
         `;
     }).join('');
 
+    // Open collab toggle - only shown if there is open collab
+    const openCollabToggle = totalOpenCollab > 0 ? `
+        <div class="control-group open-collab-toggle-group">
+            <label class="open-collab-toggle">
+                <input type="checkbox" class="open-collab-checkbox" checked>
+                <span class="toggle-label">Include Open Collaboration</span>
+                <span class="toggle-count">(${totalOpenCollab} spaces)</span>
+            </label>
+        </div>
+    ` : '';
+
+    // Check if there's any open collab for each size
+    const hasOpenCollab = {
+        xs: openCollabTotals.xs.spaces > 0,
+        small: openCollabTotals.small.spaces > 0,
+        medium: openCollabTotals.medium.spaces > 0,
+        large: openCollabTotals.large.spaces > 0
+    };
+
     return `
         <div class="stress-test-section meeting-demand"
              data-population="${population}"
              data-show-up-rate="${showUpRate}"
-             data-meeting-totals='${JSON.stringify(meetingTotals)}'>
+             data-meeting-totals='${JSON.stringify(meetingTotals)}'
+             data-open-collab-totals='${JSON.stringify(openCollabTotals)}'
+             data-has-open-collab="${totalOpenCollab > 0}">
             <div class="stress-test-header">
                 <span class="header-pill collaboration">Meeting Demand Stress Test</span>
                 <button class="reset-defaults-btn" type="button">
@@ -4180,6 +4229,8 @@ function generateMeetingDemandStressTestSection(data) {
                         </label>
                     </div>
                 </div>
+
+                ${openCollabToggle}
 
                 <div class="control-group">
                     <label class="control-label">Meeting Size Distribution <span class="distribution-hint">(must sum to 100%)</span></label>
@@ -4273,59 +4324,92 @@ function generateMeetingDemandStressTestSection(data) {
             </div>
 
             <div class="stress-test-chart meeting-chart">
-                <div class="meeting-bars-container" id="meetingBarsContainer">
-                    <div class="meeting-bar-group" data-size="xs">
-                        <div class="bar-label">1-on-1</div>
-                        <div class="bar-wrapper">
-                            <div class="bar-fill"></div>
-                            <div class="bar-overflow"></div>
-                            <div class="supply-line"></div>
-                        </div>
-                        <div class="bar-stats">
-                            <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.xs?.rooms || 0}</span> available
-                        </div>
+                <div class="meeting-chart-legend">
+                    <span class="legend-item"><span class="legend-color meeting-room"></span>Meeting Rooms</span>
+                    <span class="legend-item open-collab-legend ${totalOpenCollab === 0 ? 'd-none' : ''}"><span class="legend-color open-collab"></span>Open Collab</span>
+                    <span class="legend-item"><span class="legend-color demand-overflow"></span>Shortage</span>
+                </div>
+                <div class="meeting-bars-wrapper">
+                    <div class="meeting-y-axis" id="meetingYAxis">
+                        <!-- Y-axis labels filled dynamically -->
                     </div>
-                    <div class="meeting-bar-group" data-size="small">
-                        <div class="bar-label">Small</div>
-                        <div class="bar-wrapper">
-                            <div class="bar-fill"></div>
-                            <div class="bar-overflow"></div>
-                            <div class="supply-line"></div>
+                    <div class="meeting-bars-container" id="meetingBarsContainer">
+                        <div class="meeting-gridlines" id="meetingGridlines">
+                            <!-- Gridlines filled dynamically -->
                         </div>
-                        <div class="bar-stats">
-                            <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.small?.rooms || 0}</span> available
+                        <div class="meeting-bar-group" data-size="xs">
+                            <div class="bar-label">1-on-1</div>
+                            <div class="bar-group-container">
+                                <div class="bar-wrapper meeting-room-bar">
+                                    <div class="bar-fill"></div>
+                                    <div class="bar-overflow"></div>
+                                    <div class="supply-line"></div>
+                                </div>
+                                <div class="bar-wrapper open-collab-bar ${!hasOpenCollab.xs ? 'd-none' : ''}">
+                                    <div class="bar-fill"></div>
+                                    <div class="supply-line"></div>
+                                </div>
+                            </div>
+                            <div class="bar-stats">
+                                <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.xs?.rooms || 0}</span> available
+                            </div>
                         </div>
-                    </div>
-                    <div class="meeting-bar-group" data-size="medium">
-                        <div class="bar-label">Medium</div>
-                        <div class="bar-wrapper">
-                            <div class="bar-fill"></div>
-                            <div class="bar-overflow"></div>
-                            <div class="supply-line"></div>
+                        <div class="meeting-bar-group" data-size="small">
+                            <div class="bar-label">Small</div>
+                            <div class="bar-group-container">
+                                <div class="bar-wrapper meeting-room-bar">
+                                    <div class="bar-fill"></div>
+                                    <div class="bar-overflow"></div>
+                                    <div class="supply-line"></div>
+                                </div>
+                                <div class="bar-wrapper open-collab-bar ${!hasOpenCollab.small ? 'd-none' : ''}">
+                                    <div class="bar-fill"></div>
+                                    <div class="supply-line"></div>
+                                </div>
+                            </div>
+                            <div class="bar-stats">
+                                <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.small?.rooms || 0}</span> available
+                            </div>
                         </div>
-                        <div class="bar-stats">
-                            <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.medium?.rooms || 0}</span> available
+                        <div class="meeting-bar-group" data-size="medium">
+                            <div class="bar-label">Medium</div>
+                            <div class="bar-group-container">
+                                <div class="bar-wrapper meeting-room-bar">
+                                    <div class="bar-fill"></div>
+                                    <div class="bar-overflow"></div>
+                                    <div class="supply-line"></div>
+                                </div>
+                                <div class="bar-wrapper open-collab-bar ${!hasOpenCollab.medium ? 'd-none' : ''}">
+                                    <div class="bar-fill"></div>
+                                    <div class="supply-line"></div>
+                                </div>
+                            </div>
+                            <div class="bar-stats">
+                                <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.medium?.rooms || 0}</span> available
+                            </div>
                         </div>
-                    </div>
-                    <div class="meeting-bar-group" data-size="large">
-                        <div class="bar-label">Large</div>
-                        <div class="bar-wrapper">
-                            <div class="bar-fill"></div>
-                            <div class="bar-overflow"></div>
-                            <div class="supply-line"></div>
-                        </div>
-                        <div class="bar-stats">
-                            <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.large?.rooms || 0}</span> available
+                        <div class="meeting-bar-group" data-size="large">
+                            <div class="bar-label">Large</div>
+                            <div class="bar-group-container">
+                                <div class="bar-wrapper meeting-room-bar">
+                                    <div class="bar-fill"></div>
+                                    <div class="bar-overflow"></div>
+                                    <div class="supply-line"></div>
+                                </div>
+                                <div class="bar-wrapper open-collab-bar ${!hasOpenCollab.large ? 'd-none' : ''}">
+                                    <div class="bar-fill"></div>
+                                    <div class="supply-line"></div>
+                                </div>
+                            </div>
+                            <div class="bar-stats">
+                                <span class="demand-count">0</span> needed / <span class="supply-count">${meetingTotals.large?.rooms || 0}</span> available
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
             <div class="stress-test-summary" id="meetingDemandSummary">
-                <!-- Filled dynamically by JS -->
-            </div>
-
-            <div class="peak-hours-summary" id="peakHoursSummary">
                 <!-- Filled dynamically by JS -->
             </div>
         </div>
@@ -4477,18 +4561,20 @@ function initializeAnalysisScrollspy() {
         'persona': 'financials'
     };
 
-    // Update active state and move orange dot
+    // Get the global dot element
+    const globalDot = document.getElementById('analysisNavDot');
+
+    // Flag to prevent scroll handler during programmatic scroll
+    let isScrollingProgrammatically = false;
+    let scrollTimeout = null;
+
+    // Update active state and move orange dot with smooth animation
     function updateActiveState(sectionId) {
         // Remove active from all nav items
         navItems.forEach(item => item.classList.remove('active'));
 
         // Remove active from all nav sections
         navSections.forEach(section => section.classList.remove('active'));
-
-        // Hide all dots
-        analysisNav.querySelectorAll('.analysis-nav-dot').forEach(dot => {
-            dot.style.display = 'none';
-        });
 
         // Find the nav item for this section
         const activeNavItem = analysisNav.querySelector(`[data-section="${sectionId}"]`);
@@ -4503,27 +4589,25 @@ function initializeAnalysisScrollspy() {
             const parentSection = analysisNav.querySelector(`[data-nav-section="${parentSectionName}"]`);
             if (parentSection) {
                 parentSection.classList.add('active');
-
-                // Show and position the dot in this section
-                const dot = parentSection.querySelector('.analysis-nav-dot');
-                if (dot) {
-                    dot.style.display = 'block';
-
-                    // Calculate dot position relative to nav-items container
-                    const navItemsList = parentSection.querySelector('.analysis-nav-items');
-                    const itemRect = activeNavItem.getBoundingClientRect();
-                    const listRect = navItemsList.getBoundingClientRect();
-
-                    // Position dot at the vertical center of the active item
-                    const dotTop = itemRect.top - listRect.top + (itemRect.height / 2) - 10; // -10 to center the 20px dot
-                    dot.style.top = `${dotTop}px`;
-                }
             }
+        }
+
+        // Position the global dot relative to the entire nav
+        if (globalDot) {
+            const navRect = analysisNav.getBoundingClientRect();
+            const itemRect = activeNavItem.getBoundingClientRect();
+
+            // Calculate dot position relative to the nav container
+            const dotTop = itemRect.top - navRect.top + (itemRect.height / 2) - 10; // -10 to center the 20px dot
+            globalDot.style.top = `${dotTop}px`;
         }
     }
 
     // Handle scroll to detect which section is in view
     function handleScroll() {
+        // Skip scroll handling during programmatic scroll to prevent dot jumping
+        if (isScrollingProgrammatically) return;
+
         const containerRect = scrollContainer.getBoundingClientRect();
         const middleY = containerRect.top + (containerRect.height / 2);
 
@@ -4566,19 +4650,31 @@ function initializeAnalysisScrollspy() {
     // Add scroll listener to the analysis content container
     scrollContainer.addEventListener('scroll', handleScroll);
 
+    // Helper to handle programmatic scroll with click
+    function scrollToSection(sectionId) {
+        const targetSection = document.getElementById(sectionId);
+        if (!targetSection) return;
+
+        // Set flag to prevent scroll handler from interfering
+        isScrollingProgrammatically = true;
+
+        // Update active state immediately for responsiveness
+        updateActiveState(sectionId);
+
+        // Scroll the section to the top of the modal body
+        targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        // Clear the flag after scroll animation completes
+        clearTimeout(scrollTimeout);
+        scrollTimeout = setTimeout(() => {
+            isScrollingProgrammatically = false;
+        }, 600); // Slightly longer than typical smooth scroll duration
+    }
+
     // Click handler for nav items - scroll section to top
     navItems.forEach(item => {
         item.addEventListener('click', () => {
-            const sectionId = item.dataset.section;
-            const targetSection = document.getElementById(sectionId);
-
-            if (targetSection) {
-                // Scroll the section to the top of the modal body
-                targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-                // Update active state immediately for responsiveness
-                updateActiveState(sectionId);
-            }
+            scrollToSection(item.dataset.section);
         });
     });
 
@@ -4590,13 +4686,7 @@ function initializeAnalysisScrollspy() {
             title.addEventListener('click', () => {
                 const firstItem = section.querySelector('.analysis-nav-item');
                 if (firstItem) {
-                    const sectionId = firstItem.dataset.section;
-                    const targetSection = document.getElementById(sectionId);
-
-                    if (targetSection) {
-                        targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        updateActiveState(sectionId);
-                    }
+                    scrollToSection(firstItem.dataset.section);
                 }
             });
         }
@@ -4619,6 +4709,30 @@ function initializeAnalysisScrollspy() {
                 // Also trigger a scroll check in case they scrolled before
                 handleScroll();
             }, 50);
+        });
+    }
+
+    // Collapsible sidebar functionality
+    const collapseBtn = document.getElementById('navCollapseBtn');
+    const analysisLayout = document.querySelector('.analysis-layout');
+
+    if (collapseBtn && analysisLayout) {
+        collapseBtn.addEventListener('click', () => {
+            analysisLayout.classList.toggle('nav-collapsed');
+
+            // Update button title
+            if (analysisLayout.classList.contains('nav-collapsed')) {
+                collapseBtn.title = 'Expand navigation';
+            } else {
+                collapseBtn.title = 'Collapse navigation';
+                // Reposition dot when expanding
+                setTimeout(() => {
+                    const activeItem = analysisNav.querySelector('.analysis-nav-item.active');
+                    if (activeItem) {
+                        updateActiveState(activeItem.dataset.section);
+                    }
+                }, 300);
+            }
         });
     }
 }
@@ -4885,6 +4999,15 @@ function initializeMeetingDemandStressTest() {
         updateHourButtonColors();
     });
 
+    // Open collab checkbox
+    const openCollabCheckbox = section.querySelector('.open-collab-checkbox');
+    if (openCollabCheckbox) {
+        openCollabCheckbox.addEventListener('change', function() {
+            updateMeetingDemandChart();
+            updateHourButtonColors();
+        });
+    }
+
     // Distribution inputs - enforce sum = 100
     Object.values(distInputs).forEach(input => {
         if (input) {
@@ -4970,6 +5093,12 @@ function initializeMeetingDemandStressTest() {
             btn.classList.toggle('active', i === 2);
         });
 
+        // Reset open collab checkbox to checked (if exists)
+        const openCollabCheckbox = section.querySelector('.open-collab-checkbox');
+        if (openCollabCheckbox) {
+            openCollabCheckbox.checked = true;
+        }
+
         updateMeetingDemandChart();
         updateHourButtonColors();
     });
@@ -4986,6 +5115,18 @@ function updateMeetingDemandChart() {
 
     const population = parseInt(section.dataset.population) || 0;
     const meetingTotals = JSON.parse(section.dataset.meetingTotals || '{}');
+    const openCollabTotals = JSON.parse(section.dataset.openCollabTotals || '{}');
+    const hasOpenCollabData = section.dataset.hasOpenCollab === 'true';
+
+    // Check if open collab toggle is on
+    const openCollabCheckbox = section.querySelector('.open-collab-checkbox');
+    const includeOpenCollab = hasOpenCollabData && openCollabCheckbox?.checked;
+
+    // Update legend visibility
+    const openCollabLegend = section.querySelector('.open-collab-legend');
+    if (openCollabLegend) {
+        openCollabLegend.classList.toggle('d-none', !includeOpenCollab);
+    }
 
     const attendanceSlider = section.querySelector('.attendance-slider');
     const attendanceValue = section.querySelector('.attendance-value');
@@ -5020,79 +5161,247 @@ function updateMeetingDemandChart() {
     // Calculate people collaborating this hour (direct rate, no multiplier)
     const peopleCollaborating = Math.round(peopleInOffice * collabRate);
 
-    // Calculate demand per size category
+    // Calculate demand and supply per size category
     const demand = {};
-    const supply = {};
+    const supplyRooms = {};
+    const supplyOpenCollab = {};
+    const totalSupply = {};
 
     ['xs', 'small', 'medium', 'large'].forEach(size => {
         const peopleMeetingThisSize = peopleCollaborating * distribution[size];
         demand[size] = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
-        supply[size] = meetingTotals[size]?.rooms || 0;
+        supplyRooms[size] = meetingTotals[size]?.rooms || 0;
+        supplyOpenCollab[size] = includeOpenCollab ? (openCollabTotals[size]?.spaces || 0) : 0;
+        totalSupply[size] = supplyRooms[size] + supplyOpenCollab[size];
     });
+
+    // Find global max for consistent Y-axis scaling
+    let globalMax = 1;
+    ['xs', 'small', 'medium', 'large'].forEach(size => {
+        globalMax = Math.max(globalMax, demand[size], totalSupply[size]);
+    });
+
+    // Calculate nice axis max with round number intervals
+    // Choose interval: 1, 2, 5, 10, 20, 25, 50, etc.
+    let interval = 1;
+    if (globalMax > 5) interval = 2;
+    if (globalMax > 10) interval = 5;
+    if (globalMax > 25) interval = 10;
+    if (globalMax > 50) interval = 20;
+    if (globalMax > 100) interval = 25;
+    if (globalMax > 200) interval = 50;
+
+    const axisMax = Math.ceil(globalMax / interval) * interval;
+    const steps = axisMax / interval;
+
+    // Update Y-axis labels and gridlines
+    const yAxis = document.getElementById('meetingYAxis');
+    const gridlines = document.getElementById('meetingGridlines');
+
+    if (yAxis && gridlines) {
+        let yAxisHTML = '';
+        let gridlinesHTML = '';
+
+        // Generate labels and gridlines at each interval (including 0)
+        for (let i = 0; i <= steps; i++) {
+            const value = i * interval;
+            const percent = (value / axisMax) * 100;
+            yAxisHTML += `<div class="y-axis-label" style="bottom: ${percent}%;">${value}</div>`;
+            // Add gridline at every level including 0
+            gridlinesHTML += `<div class="gridline" style="bottom: ${percent}%;"></div>`;
+        }
+        yAxis.innerHTML = yAxisHTML;
+        gridlines.innerHTML = gridlinesHTML;
+    }
 
     // Update bars
     const container = document.getElementById('meetingBarsContainer');
     if (!container) return;
 
+    let needsOpenCollab = false; // Track if any size relies on open collab
+    let hasShortage = false;
+    const shortageDetails = []; // Track which sizes have shortages
+
+    const chartHeightPx = 166; // Fixed chart height in pixels
+
     ['xs', 'small', 'medium', 'large'].forEach(size => {
         const group = container.querySelector(`[data-size="${size}"]`);
         if (!group) return;
 
-        const fill = group.querySelector('.bar-fill');
-        const overflow = group.querySelector('.bar-overflow');
-        const supplyLine = group.querySelector('.supply-line');
+        // Meeting room bar
+        const roomBar = group.querySelector('.meeting-room-bar');
+        const roomFill = roomBar?.querySelector('.bar-fill');
+        const roomOverflow = roomBar?.querySelector('.bar-overflow');
+
+        // Open collab bar
+        const collabBar = group.querySelector('.open-collab-bar');
+        const collabFill = collabBar?.querySelector('.bar-fill');
+
+        // Show/hide open collab bar
+        if (collabBar) {
+            const hasCollabForSize = (openCollabTotals[size]?.spaces || 0) > 0;
+            collabBar.classList.toggle('d-none', !includeOpenCollab || !hasCollabForSize);
+        }
+
         const demandCount = group.querySelector('.demand-count');
+        const supplyCount = group.querySelector('.supply-count');
 
-        // Scale each bar relative to its own max (demand or supply), not global max
-        // This shows the relationship clearly for each room size
-        const barMax = Math.max(demand[size], supply[size], 1);
-        const demandHeight = (Math.min(demand[size], supply[size]) / barMax) * 100;
-        const overflowHeight = demand[size] > supply[size]
-            ? ((demand[size] - supply[size]) / barMax) * 100
-            : 0;
-        const supplyLinePos = (supply[size] / barMax) * 100;
+        // Calculate how much demand is met by rooms vs open collab
+        const demandMetByRooms = Math.min(demand[size], supplyRooms[size]);
+        const remainingDemand = Math.max(0, demand[size] - supplyRooms[size]);
+        const demandMetByCollab = includeOpenCollab ? Math.min(remainingDemand, supplyOpenCollab[size]) : 0;
+        const unmetDemand = demand[size] - demandMetByRooms - demandMetByCollab;
 
-        fill.style.height = demandHeight + '%';
-        overflow.style.height = overflowHeight + '%';
-        overflow.style.bottom = demandHeight + '%';
-        supplyLine.style.bottom = supplyLinePos + '%';
-        demandCount.textContent = demand[size];
+        // Bar height represents SUPPLY (scaled to axisMax)
+        // Fill height represents DEMAND (as percentage of that bar's supply)
+        const roomSupplyHeight = (supplyRooms[size] / axisMax) * 100;
+        const collabSupplyHeight = (supplyOpenCollab[size] / axisMax) * 100;
 
-        group.classList.toggle('shortage', demand[size] > supply[size]);
-        group.classList.toggle('adequate', demand[size] <= supply[size]);
+        // Update meeting room bar - height = supply, fill = demand met
+        if (roomBar) {
+            roomBar.style.height = roomSupplyHeight + '%';
+        }
+        if (roomFill) {
+            // Fill as percentage of this bar's supply (not axisMax)
+            const fillPercent = supplyRooms[size] > 0 ? (demandMetByRooms / supplyRooms[size]) * 100 : 0;
+            roomFill.style.height = Math.min(fillPercent, 100) + '%';
+        }
+        if (roomOverflow) {
+            // Overflow shows unmet demand above the bar
+            // Use pixels since overflow is relative to bar-wrapper, not chart area
+            if (unmetDemand > 0) {
+                const overflowHeightPx = (unmetDemand / axisMax) * chartHeightPx;
+                roomOverflow.style.height = overflowHeightPx + 'px';
+                roomOverflow.style.bottom = '100%'; // Stack on top of the bar
+            } else {
+                roomOverflow.style.height = '0px';
+            }
+        }
+
+        // Update open collab bar - height = supply, fill = demand met by collab
+        if (collabBar && includeOpenCollab) {
+            collabBar.style.height = collabSupplyHeight + '%';
+        }
+        if (collabFill && includeOpenCollab) {
+            const fillPercent = supplyOpenCollab[size] > 0 ? (demandMetByCollab / supplyOpenCollab[size]) * 100 : 0;
+            collabFill.style.height = Math.min(fillPercent, 100) + '%';
+        }
+
+        // Update stats - format: "X needed / Y available" or "X needed / Y (rooms+open) available"
+        if (demandCount) demandCount.textContent = demand[size];
+        if (supplyCount) {
+            const totalSpaces = supplyRooms[size] + (includeOpenCollab ? supplyOpenCollab[size] : 0);
+            if (includeOpenCollab && supplyOpenCollab[size] > 0) {
+                supplyCount.textContent = `${totalSpaces} (${supplyRooms[size]}+${supplyOpenCollab[size]})`;
+            } else {
+                supplyCount.textContent = supplyRooms[size];
+            }
+        }
+
+        // Toggle bar container styling based on whether open collab bar is shown
+        const barContainer = group.querySelector('.bar-group-container');
+        if (barContainer) {
+            const showingOpenCollab = includeOpenCollab && supplyOpenCollab[size] > 0;
+            barContainer.classList.toggle('single-bar', !showingOpenCollab);
+        }
+
+        // Track status
+        if (unmetDemand > 0) {
+            hasShortage = true;
+            const sizeLabels = { xs: '1-on-1', small: 'Small', medium: 'Medium', large: 'Large' };
+            shortageDetails.push({ size: sizeLabels[size], shortage: unmetDemand });
+        }
+        if (demandMetByCollab > 0) needsOpenCollab = true;
+
+        // Update group status classes
+        group.classList.remove('shortage', 'adequate', 'needs-open-collab');
+        if (unmetDemand > 0) {
+            group.classList.add('shortage');
+        } else if (demandMetByCollab > 0) {
+            group.classList.add('needs-open-collab');
+        } else {
+            group.classList.add('adequate');
+        }
     });
 
     // Update summary
     const summary = document.getElementById('meetingDemandSummary');
-    const totalDemand = demand.xs + demand.small + demand.medium + demand.large;
-    const totalSupply = supply.xs + supply.small + supply.medium + supply.large;
-    const hasShortage = demand.xs > supply.xs || demand.small > supply.small || demand.medium > supply.medium || demand.large > supply.large;
-    const diff = totalSupply - totalDemand;
+    const totalDemandSum = demand.xs + demand.small + demand.medium + demand.large;
+    const totalRoomsSum = supplyRooms.xs + supplyRooms.small + supplyRooms.medium + supplyRooms.large;
+    const totalCollabSum = includeOpenCollab ? (supplyOpenCollab.xs + supplyOpenCollab.small + supplyOpenCollab.medium + supplyOpenCollab.large) : 0;
+    const totalSupplySum = totalRoomsSum + totalCollabSum;
+    const diff = totalSupplySum - totalDemandSum;
 
-    const hourName = activeHourBtn?.textContent || '10am';
+    const hourName = activeHourBtn?.textContent || '11am';
+
+    // Determine status: red (shortage), yellow (relies on open collab), green (adequate with rooms only)
+    let statusClass, statusText;
+    if (hasShortage) {
+        statusClass = 'status-red';
+        statusText = 'Space Shortage at ' + hourName;
+    } else if (needsOpenCollab) {
+        statusClass = 'status-yellow';
+        statusText = 'Adequate with Open Collab at ' + hourName;
+    } else {
+        statusClass = 'status-green';
+        statusText = 'Adequate Capacity at ' + hourName;
+    }
+
+    const supplyLabel = includeOpenCollab && totalCollabSum > 0
+        ? `${totalRoomsSum} rooms + ${totalCollabSum} open`
+        : `${totalRoomsSum} rooms`;
+
+    // Build shortage detail message if there are shortages
+    let shortageMessage = '';
+    if (shortageDetails.length > 0) {
+        const shortageList = shortageDetails.map(d => `${d.size}: -${d.shortage}`).join(', ');
+        shortageMessage = `<div class="summary-shortage-detail">${shortageList}</div>`;
+    }
+
+    // Calculate surplus by size (unused rooms that don't offset shortages in other sizes)
+    const surplusBySize = [];
+    ['xs', 'small', 'medium', 'large'].forEach(size => {
+        const sizeLabels = { xs: '1-on-1', small: 'Small', medium: 'Medium', large: 'Large' };
+        const surplus = totalSupply[size] - demand[size];
+        if (surplus > 0) {
+            surplusBySize.push({ size: sizeLabels[size], surplus });
+        }
+    });
+
+    // Third stat: show shortage detail if any, otherwise show surplus
+    let thirdStatValue, thirdStatLabel;
+    if (hasShortage) {
+        const totalShortage = shortageDetails.reduce((sum, d) => sum + d.shortage, 0);
+        thirdStatValue = `-${totalShortage}`;
+        thirdStatLabel = 'Shortage';
+    } else if (diff > 0) {
+        thirdStatValue = `+${diff}`;
+        thirdStatLabel = 'Surplus';
+    } else {
+        thirdStatValue = '0';
+        thirdStatLabel = 'Balanced';
+    }
 
     summary.innerHTML = `
-        <div class="summary-card ${hasShortage ? 'status-red' : 'status-green'}">
-            <div class="summary-status">${hasShortage ? 'Room Shortage at ' + hourName : 'Adequate Capacity at ' + hourName}</div>
+        <div class="summary-card ${statusClass}">
+            <div class="summary-status">${statusText}</div>
+            ${shortageMessage}
             <div class="summary-stats">
                 <div class="stat">
-                    <span class="stat-value">${totalDemand}</span>
-                    <span class="stat-label">Rooms Needed</span>
+                    <span class="stat-value">${totalDemandSum}</span>
+                    <span class="stat-label">Spaces Needed</span>
                 </div>
                 <div class="stat">
-                    <span class="stat-value">${totalSupply}</span>
-                    <span class="stat-label">Rooms Available</span>
+                    <span class="stat-value">${totalSupplySum}</span>
+                    <span class="stat-label">${supplyLabel}</span>
                 </div>
                 <div class="stat">
-                    <span class="stat-value">${diff >= 0 ? '+' : ''}${diff}</span>
-                    <span class="stat-label">${diff >= 0 ? 'Surplus' : 'Shortage'}</span>
+                    <span class="stat-value">${thirdStatValue}</span>
+                    <span class="stat-label">${thirdStatLabel}</span>
                 </div>
             </div>
         </div>
     `;
-
-    // Update peak hours summary
-    updatePeakHoursSummary();
 }
 
 // Helper to get hourly collaboration rates from UI (% of in-office people collaborating at each hour)
@@ -5121,6 +5430,8 @@ function updateHourButtonColors() {
 
     const population = parseInt(section.dataset.population) || 0;
     const meetingTotals = JSON.parse(section.dataset.meetingTotals || '{}');
+    const openCollabTotals = JSON.parse(section.dataset.openCollabTotals || '{}');
+    const includeOpenCollab = section.querySelector('.include-open-collab')?.checked || false;
     const attendanceRate = parseInt(section.querySelector('.attendance-slider')?.value || 60) / 100;
     const distribution = {
         xs: parseInt(section.querySelector('.dist-xs')?.value || 25) / 100,
@@ -5155,9 +5466,11 @@ function updateHourButtonColors() {
             const peopleMeetingThisSize = peopleCollaborating * distribution[size];
             const roomsNeeded = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
             const roomsAvailable = meetingTotals[size]?.rooms || 0;
+            const openCollabAvailable = includeOpenCollab ? (openCollabTotals[size]?.spaces || 0) : 0;
+            const totalAvailable = roomsAvailable + openCollabAvailable;
 
-            if (roomsNeeded > roomsAvailable) hasShortage = true;
-            if (roomsAvailable > 0 && roomsNeeded / roomsAvailable > 0.8) utilizationHigh = true;
+            if (roomsNeeded > totalAvailable) hasShortage = true;
+            if (totalAvailable > 0 && roomsNeeded / totalAvailable > 0.8) utilizationHigh = true;
         });
 
         btn.classList.remove('status-green', 'status-yellow', 'status-red');
@@ -5181,6 +5494,8 @@ function updatePeakHoursSummary() {
 
     const population = parseInt(section.dataset.population) || 0;
     const meetingTotals = JSON.parse(section.dataset.meetingTotals || '{}');
+    const openCollabTotals = JSON.parse(section.dataset.openCollabTotals || '{}');
+    const includeOpenCollab = section.querySelector('.include-open-collab')?.checked || false;
     const attendanceRate = parseInt(section.querySelector('.attendance-slider')?.value || 60) / 100;
     const distribution = {
         xs: parseInt(section.querySelector('.dist-xs')?.value || 25) / 100,
@@ -5212,7 +5527,9 @@ function updatePeakHoursSummary() {
             const peopleMeetingThisSize = peopleCollaborating * distribution[size];
             const roomsNeeded = Math.ceil(peopleMeetingThisSize / avgMeetingSize[size]);
             const roomsAvailable = meetingTotals[size]?.rooms || 0;
-            const shortage = roomsNeeded - roomsAvailable;
+            const openCollabAvailable = includeOpenCollab ? (openCollabTotals[size]?.spaces || 0) : 0;
+            const totalAvailable = roomsAvailable + openCollabAvailable;
+            const shortage = roomsNeeded - totalAvailable;
 
             if (shortage > 0) {
                 hourHasShortage = true;
