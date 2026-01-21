@@ -20208,58 +20208,54 @@ app.post("/poky/chats/:chatId/generateProgram", isLoggedIn, deviceUtils.checkDev
   console.log("Flow: ", result.scenario.flow);
   console.log("Headcount: ", headcount);
 
-  const artifactHTML = `<div class="program-artifact" style="
-      background: linear-gradient(135deg, #2aa3cf 0%, #84d9f8 100%);
-      border-radius: 12px;
-      padding: 20px;
-      margin: 20px 0;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-      color: white;
-  ">
-      <h4 style="margin: 0 0 15px 0; font-weight: 600;">
-          <i class="bi bi-check-circle-fill" style="margin-right: 8px;"></i>
+  const artifactHTML = `<div class="program-artifact"
+       data-project-id="${result.project._id}"
+       data-scenario-id="${result.scenario._id}"
+       data-net-area="${netArea}"
+       data-usable-area="${usableArea}"
+       data-rentable-area="${rentableArea}">
+      <h4 class="program-card-header">
+          <i class="bi bi-check-circle-fill"></i>
           Your Space Program is Ready!
       </h4>
-      <div style="
-          background: rgba(255,252,244,0.2);
-          border-radius: 8px;
-          padding: 15px;
-          margin: 15px 0;
-          backdrop-filter: blur(10px);
-      ">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
-              <div>
-                  <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Planning Headcount</div>
-                  <div data-artifact-headcount style="font-size: 24px; font-weight: 700; margin-top: 4px;">${headcount}</div>
-              </div>
-              <div>
-                  <div style="font-size: 12px; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px;">Rentable Area</div>
-                  <div data-artifact-rentable style="font-size: 24px; font-weight: 700; margin-top: 4px;">${rentableArea} SF</div>
-              </div>
+      <div class="program-card-metrics">
+          <div class="metric-item">
+              <i class="bi bi-person-fill"></i>
+              <span class="metric-value" data-artifact-headcount>${headcount}</span>
+              <span class="metric-label">people</span>
           </div>
-          <div style="font-size: 13px; opacity: 0.85; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.3);">
-              <strong>Net:</strong> <span data-artifact-net>${netArea}</span> SF &nbsp;|&nbsp; <strong>Usable:</strong> <span data-artifact-usable>${usableArea}</span> SF
+          <div class="metric-divider"></div>
+          <div class="metric-item">
+              <i class="bi bi-rulers"></i>
+              <span class="metric-value" data-artifact-area>${usableArea}</span>
+              <select class="area-unit-select" data-artifact-id="${result.scenario._id}">
+                  <option value="nsf">NSF</option>
+                  <option value="usf" selected>USF</option>
+                  <option value="rsf">RSF</option>
+              </select>
+              <i class="bi bi-question-circle area-help-icon"
+                 data-bs-toggle="tooltip"
+                 data-bs-placement="top"
+                 data-bs-html="true"
+                 title="<strong>NSF</strong>: Net Square Feet - actual space footprint<br><strong>USF</strong>: Usable Square Feet - includes circulation<br><strong>RSF</strong>: Rentable Square Feet - includes loss factor"></i>
           </div>
       </div>
-      <button
-          class="view-program-btn"
-          data-project-id="${result.project._id}"
-          data-scenario-id="${result.scenario._id}"
-          style="
-              background: #fffcf4;
-              color: #2aa3cf;
-              border: none;
-              border-radius: 6px;
-              padding: 12px 24px;
-              font-weight: 600;
-              cursor: pointer;
-              width: 100%;
-              font-size: 15px;
-              transition: transform 0.2s, box-shadow 0.2s;
-          "
-      >
-          <i class="bi bi-eye" style="margin-right: 8px;"></i>View Full Program
-      </button>
+      <div class="program-card-buttons">
+          <button class="program-btn space-program-btn"
+                  data-project-id="${result.project._id}"
+                  data-scenario-id="${result.scenario._id}"
+                  data-tab="program">
+              <i class="bi bi-building"></i>
+              Space Program
+          </button>
+          <button class="program-btn analysis-btn"
+                  data-project-id="${result.project._id}"
+                  data-scenario-id="${result.scenario._id}"
+                  data-tab="analysis">
+              <i class="bi bi-bar-chart-line"></i>
+              Analysis
+          </button>
+      </div>
   </div>`;
 
   // Save the artifact HTML to chat history

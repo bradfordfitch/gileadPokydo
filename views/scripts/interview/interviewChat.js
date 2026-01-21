@@ -244,6 +244,71 @@ function addAIMessageInstant(text, questionId = null) {
         previousLatest.classList.remove('latest-ai-message');
     }
 
+    // Check if this message contains an old-format program artifact
+    // Old format has .view-program-btn, new format has .space-program-btn
+    let processedText = text;
+    if (text.includes('view-program-btn') && !text.includes('space-program-btn')) {
+        // Extract projectId and scenarioId from the old format
+        const projectIdMatch = text.match(/data-project-id=["']([^"']+)["']/);
+        const scenarioIdMatch = text.match(/data-scenario-id=["']([^"']+)["']/);
+
+        if (projectIdMatch && scenarioIdMatch) {
+            const projectId = projectIdMatch[1];
+            const scenarioId = scenarioIdMatch[1];
+
+            // Replace old artifact with new format skeleton (values will be filled by updateArtifactsWithCurrentData)
+            processedText = `<div class="program-artifact"
+                 data-project-id="${projectId}"
+                 data-scenario-id="${scenarioId}"
+                 data-net-area="..."
+                 data-usable-area="..."
+                 data-rentable-area="...">
+                <h4 class="program-card-header">
+                    <i class="bi bi-check-circle-fill"></i>
+                    Your Space Program is Ready!
+                </h4>
+                <div class="program-card-metrics">
+                    <div class="metric-item">
+                        <i class="bi bi-person-fill"></i>
+                        <span class="metric-value" data-artifact-headcount>...</span>
+                        <span class="metric-label">people</span>
+                    </div>
+                    <div class="metric-divider"></div>
+                    <div class="metric-item">
+                        <i class="bi bi-rulers"></i>
+                        <span class="metric-value" data-artifact-area>...</span>
+                        <select class="area-unit-select" data-artifact-id="${scenarioId}">
+                            <option value="nsf">NSF</option>
+                            <option value="usf" selected>USF</option>
+                            <option value="rsf">RSF</option>
+                        </select>
+                        <i class="bi bi-question-circle area-help-icon"
+                           data-bs-toggle="tooltip"
+                           data-bs-placement="top"
+                           data-bs-html="true"
+                           title="<strong>NSF</strong>: Net Square Feet - actual space footprint<br><strong>USF</strong>: Usable Square Feet - includes circulation<br><strong>RSF</strong>: Rentable Square Feet - includes loss factor"></i>
+                    </div>
+                </div>
+                <div class="program-card-buttons">
+                    <button class="program-btn space-program-btn"
+                            data-project-id="${projectId}"
+                            data-scenario-id="${scenarioId}"
+                            data-tab="program">
+                        <i class="bi bi-building"></i>
+                        Space Program
+                    </button>
+                    <button class="program-btn analysis-btn"
+                            data-project-id="${projectId}"
+                            data-scenario-id="${scenarioId}"
+                            data-tab="analysis">
+                        <i class="bi bi-bar-chart-line"></i>
+                        Analysis
+                    </button>
+                </div>
+            </div>`;
+        }
+    }
+
     const messageDiv = document.createElement('div');
     messageDiv.className = 'aiMessage latest-ai-message';
     if (questionId) {
@@ -251,7 +316,7 @@ function addAIMessageInstant(text, questionId = null) {
     }
     messageDiv.innerHTML = `
         <div class="ai-content">
-            <p>${text}</p>
+            <p>${processedText}</p>
             <div class="feedback-buttons">
                 <i class="bi bi-hand-thumbs-up feedback-icon" data-feedback-type="positive" title="Good response"></i>
                 <i class="bi bi-hand-thumbs-down feedback-icon" data-feedback-type="negative" title="Bad response"></i>
