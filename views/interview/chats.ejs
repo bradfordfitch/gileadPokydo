@@ -179,27 +179,6 @@
                 </div>
             </div>
 
-            <!-- Force Chat Checkout Modal -->
-            <div class="modal fade" id="forceChatCheckoutModal" tabindex="-1" aria-labelledby="forceChatCheckoutModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="forceChatCheckoutModalLabel">Chat In Use</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                        </div>
-                        <div class="modal-body">
-                            <p id="forceChatCheckoutMessage"></p>
-                        </div>
-                        <div class="modal-footer">
-                            <form id="forceChatCheckoutForm" method="POST">
-                                <button type="submit" class="btn btn-primary">Yes, take over</button>
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
         <% } else { %>
             <div class="col-12">
                 <div class="card" style="background-color: #fffff9;">
@@ -216,6 +195,27 @@
                 </div>
             </div>
         <% } %>
+    </div>
+
+    <!-- Force Chat Checkout Modal -->
+    <div class="modal fade" id="forceChatCheckoutModal" tabindex="-1" aria-labelledby="forceChatCheckoutModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="forceChatCheckoutModalLabel">Chat In Use</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="forceChatCheckoutMessage"></p>
+                </div>
+                <div class="modal-footer">
+                    <form id="forceChatCheckoutForm" method="POST">
+                        <button type="submit" class="btn btn-primary">Yes, take over</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Pagination -->

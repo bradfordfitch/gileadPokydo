@@ -19589,9 +19589,12 @@ app.put("/poky/chats/:chatId/updateChatAccess", isLoggedIn, deviceUtils.checkDev
     userIds.push(creatorId);
   }
 
-  // Update chat's users array
-  chat.users = userIds;
-  await chat.save();
+  // Update chat's users array using selective update to avoid full document validation
+  // (legacy documents may have invalid enum values for industry, etc.)
+  await Interview.updateOne(
+    { _id: chatId },
+    { $set: { users: userIds } }
+  );
 
   // If chat has associated project, grant project access to new users
   if (chat.project) {

@@ -344,9 +344,10 @@ module.exports.chatCheckout = catchAsync(async (req, res, next) => {
     // Check if the chat is currently checked out by another user
     if (chat.currentUserId && chat.currentUserId.toString() !== req.user._id.toString() && chat.dueDate > now) {
       const currentUser = await User.findById(chat.currentUserId);
+      const userName = currentUser ? currentUser.fullName : 'Another user';
       req.flash('forceChatCheckoutModal', {
         userId: chat.currentUserId,
-        userName: currentUser.fullName,
+        userName: userName,
         chatId: chat._id
       });
       console.log("User mismatch redirecting...");
@@ -354,18 +355,20 @@ module.exports.chatCheckout = catchAsync(async (req, res, next) => {
     }
 
     // Update chat with current user and new due date
-    chat.currentUserId = req.user._id.toString();
     const dueDate = new Date(now.getTime() + 30 * 60 * 1000); // 30 minutes from now
-    chat.dueDate = dueDate;
 
     console.log("Setting checkout:");
     console.log("  Current time:", now);
     console.log("  Due date (30 min from now):", dueDate);
     console.log("  Milliseconds added:", 30 * 60 * 1000);
 
-    await chat.save();
+    // Use selective update to avoid full document validation (legacy documents may have invalid enum values)
+    await Interview.updateOne(
+      { _id: chatId },
+      { $set: { currentUserId: req.user._id.toString(), dueDate: dueDate } }
+    );
 
-    console.log("After save - chat.dueDate:", chat.dueDate);
+    console.log("After update - dueDate:", dueDate);
 
     next();
   } catch (error) {
