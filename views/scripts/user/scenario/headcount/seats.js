@@ -4,8 +4,8 @@ const scenarioId = document.getElementById("data").getAttribute("data-scenario-i
 const pageId = "headcountSeats";
 
 // Breadcrumb Stuff
-const projectName = document.getElementById("data").getAttribute("projectName");
-const scenarioName = document.getElementById("data").getAttribute("scenarioName");
+const projectName = document.getElementById("data").getAttribute("data-project-name");
+const scenarioName = document.getElementById("data").getAttribute("data-scenario-name");
 const projectUrl = `/user/projects/${projectId}`
 // const scenarioUrl = `/user/projects/${projectId}/scenarios/${scenarioId}`
 const headcountUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`
@@ -1152,5 +1152,1072 @@ document.addEventListener('DOMContentLoaded', () => {
         new bootstrap.Tab(tab).show(); // Using Bootstrap's Tab component
       }
     });
+  }
+});
+
+// ========================================
+// SEATS BY GROUP INTEGRATION
+// ========================================
+
+// Parse data from EJS
+const dataEl = document.getElementById('data');
+let sbgDepartments = [];
+let sbgDefaultSeating = {};
+let sbgSummaryStats = {};
+
+try {
+  sbgDepartments = JSON.parse(dataEl.getAttribute('data-departments') || '[]');
+  sbgDefaultSeating = JSON.parse(dataEl.getAttribute('data-default-seating') || '{}');
+  sbgSummaryStats = JSON.parse(dataEl.getAttribute('data-summary-stats') || '{}');
+} catch (e) {
+  console.error('Error parsing departments data:', e);
+}
+
+// State
+let sbgCurrentFilter = 'all';
+let sbgCurrentSort = 'alpha-asc';
+let sbgDirectEntryMode = false;
+let sbgSlidePanel = {
+  isOpen: false,
+  currentDeptId: null,
+  currentDeptName: null,
+  originalValues: null
+};
+
+// DOM Elements for seatsByGroup modal
+const sbgGridView = document.getElementById('sbgGridView');
+const sbgSlidePanelEl = document.getElementById('sbgSlidePanel');
+const sbgDepartmentsGrid = document.getElementById('sbgDepartmentsGrid');
+const customizeSeatsByGroupModal = document.getElementById('customizeSeatsByGroupModal');
+
+// ==================== UTILITY FUNCTIONS ====================
+
+function escapeHtml(text) {
+  if (!text) return '';
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function groupDepartmentsByName(depts) {
+  const map = new Map();
+  depts.forEach(d => {
+    if (!map.has(d.name)) {
+      map.set(d.name, {
+        name: d.name,
+        roles: [],
+        totalHeadcount: 0,
+        hasCustom: false,
+        hasDefault: false
+      });
+    }
+    const group = map.get(d.name);
+    group.roles.push(d);
+    group.totalHeadcount += d.planningHeadcount || 0;
+    if (d.individualWorkSeating?.useDefault === false) {
+      group.hasCustom = true;
+    } else {
+      group.hasDefault = true;
+    }
+  });
+  return Array.from(map.values());
+}
+
+function filterGroups(groups) {
+  if (sbgCurrentFilter === 'all') return groups;
+  if (sbgCurrentFilter === 'default') return groups.filter(g => g.hasDefault);
+  if (sbgCurrentFilter === 'custom') return groups.filter(g => g.hasCustom);
+  return groups;
+}
+
+function sortGroups(groups) {
+  return [...groups].sort((a, b) => {
+    switch (sbgCurrentSort) {
+      case 'alpha-asc': return a.name.localeCompare(b.name);
+      case 'alpha-desc': return b.name.localeCompare(a.name);
+      case 'hc-desc': return b.totalHeadcount - a.totalHeadcount;
+      case 'hc-asc': return a.totalHeadcount - b.totalHeadcount;
+      default: return 0;
+    }
+  });
+}
+
+function getSeatingOneLiner(dept) {
+  const pct = dept.individualWorkSeating?.percentAssigned ?? 100;
+  const dsr = dept.individualWorkSeating?.dsr ?? 1;
+  if (pct === 100) return '100% Assigned';
+  if (pct === 0) return `100% Sharing @ ${dsr.toFixed(2)}:1`;
+  return `${pct}% Asgn | ${100 - pct}% Sharing @ ${dsr.toFixed(2)}:1`;
+}
+
+function getTotalSeats(dept) {
+  const s = dept.seats || {};
+  return (s.workstations?.assigned || 0) + (s.workstations?.shared || 0) +
+         (s.offices?.assigned || 0) + (s.offices?.shared || 0);
+}
+
+// ==================== RENDER DEPARTMENT CARDS ====================
+
+function updateFilterCounts() {
+  const totalCount = sbgDepartments.length;
+  const defaultCount = sbgDepartments.filter(d => d.individualWorkSeating?.useDefault !== false).length;
+  const customCount = totalCount - defaultCount;
+
+  const allCountEl = document.getElementById('sbgFilterCountAll');
+  const defaultCountEl = document.getElementById('sbgFilterCountDefault');
+  const customCountEl = document.getElementById('sbgFilterCountCustom');
+
+  if (allCountEl) allCountEl.textContent = totalCount;
+  if (defaultCountEl) defaultCountEl.textContent = defaultCount;
+  if (customCountEl) customCountEl.textContent = customCount;
+}
+
+function sbgRenderGrid() {
+  if (!sbgDepartmentsGrid) return;
+
+  // Update filter counts
+  updateFilterCounts();
+
+  const groups = sortGroups(filterGroups(groupDepartmentsByName(sbgDepartments)));
+
+  if (groups.length === 0) {
+    sbgDepartmentsGrid.innerHTML = '<div class="text-center text-muted py-5">No departments match the current filter.</div>';
+    return;
+  }
+
+  sbgDepartmentsGrid.innerHTML = groups.map(group => {
+    if (group.roles.length === 1) {
+      return createSingleRoleCard(group.roles[0]);
+    } else {
+      return createMultiRoleCard(group);
+    }
+  }).join('');
+
+  // Add click handlers for single-role cards
+  document.querySelectorAll('.sbg-card.single-role').forEach(card => {
+    card.addEventListener('click', (e) => {
+      e.stopPropagation(); // Prevent bubbling to grid which would close the panel
+      const deptId = card.getAttribute('data-dept-id');
+      const deptName = card.getAttribute('data-dept-name');
+      openDepartmentSlidePanel(deptId, deptName);
+    });
+  });
+
+  // Add click handlers for multi-role edit buttons
+  document.querySelectorAll('.sbg-role-edit-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const deptId = btn.getAttribute('data-dept-id');
+      const deptName = btn.getAttribute('data-dept-name');
+      openDepartmentSlidePanel(deptId, deptName);
+    });
+  });
+}
+
+function createSingleRoleCard(dept) {
+  const isCustom = dept.individualWorkSeating?.useDefault === false;
+  const totalSeats = getTotalSeats(dept);
+  const oneLiner = getSeatingOneLiner(dept);
+  const displayName = dept.role ? `${dept.name} (${dept.role})` : dept.name;
+
+  return `
+    <div class="sbg-card single-role" data-dept-id="${dept._id}" data-dept-name="${escapeHtml(displayName)}">
+      <div class="sbg-card-header">
+        <div>
+          <h6 class="sbg-card-name">${escapeHtml(dept.name)}</h6>
+          ${dept.role ? `<span class="sbg-card-hc">${escapeHtml(dept.role)}</span>` : ''}
+        </div>
+        <span class="sbg-card-status ${isCustom ? 'custom' : 'default'}">${isCustom ? 'Custom' : 'Default'}</span>
+      </div>
+      <div class="sbg-card-body">
+        <span class="badge bg-primary">${dept.planningHeadcount || 0} HC</span>
+        <div class="sbg-card-seats">
+          <div class="sbg-card-seat-item">
+            <span class="sbg-card-seat-value">${totalSeats}</span>
+            <span class="sbg-card-seat-label">Total</span>
+          </div>
+          <div class="sbg-card-seat-item">
+            <span class="sbg-card-seat-value">${(dept.seats?.workstations?.assigned || 0) + (dept.seats?.workstations?.shared || 0)}</span>
+            <span class="sbg-card-seat-label">Wks</span>
+          </div>
+          <div class="sbg-card-seat-item">
+            <span class="sbg-card-seat-value">${(dept.seats?.offices?.assigned || 0) + (dept.seats?.offices?.shared || 0)}</span>
+            <span class="sbg-card-seat-label">Off</span>
+          </div>
+        </div>
+      </div>
+      <div class="sbg-card-oneliner">${oneLiner}</div>
+    </div>
+  `;
+}
+
+function createMultiRoleCard(group) {
+  const rolesHtml = group.roles.slice(0, 2).map(dept => {
+    const isCustom = dept.individualWorkSeating?.useDefault === false;
+    const displayName = dept.role ? `${dept.name} (${dept.role})` : `${dept.name} (General)`;
+    return `
+      <div class="sbg-role-row">
+        <div>
+          <span class="sbg-role-name">${escapeHtml(dept.role || '(General)')}</span>
+          <span class="badge bg-secondary ms-2">${dept.planningHeadcount || 0}</span>
+          <span class="sbg-card-status ${isCustom ? 'custom' : 'default'} ms-2">${isCustom ? 'Cust' : 'Def'}</span>
+        </div>
+        <button class="sbg-role-edit-btn" data-dept-id="${dept._id}" data-dept-name="${escapeHtml(displayName)}">Edit</button>
+      </div>
+    `;
+  }).join('');
+
+  const moreCount = group.roles.length - 2;
+  const moreHtml = moreCount > 0 ? `
+    <span class="sbg-expand-toggle" data-bs-toggle="collapse" data-bs-target="#more-${group.name.replace(/\s/g, '-')}">
+      +${moreCount} more
+    </span>
+    <div class="collapse" id="more-${group.name.replace(/\s/g, '-')}">
+      ${group.roles.slice(2).map(dept => {
+        const isCustom = dept.individualWorkSeating?.useDefault === false;
+        const displayName = dept.role ? `${dept.name} (${dept.role})` : `${dept.name} (General)`;
+        return `
+          <div class="sbg-role-row">
+            <div>
+              <span class="sbg-role-name">${escapeHtml(dept.role || '(General)')}</span>
+              <span class="badge bg-secondary ms-2">${dept.planningHeadcount || 0}</span>
+              <span class="sbg-card-status ${isCustom ? 'custom' : 'default'} ms-2">${isCustom ? 'Cust' : 'Def'}</span>
+            </div>
+            <button class="sbg-role-edit-btn" data-dept-id="${dept._id}" data-dept-name="${escapeHtml(displayName)}">Edit</button>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  ` : '';
+
+  return `
+    <div class="sbg-card multi-role">
+      <div class="sbg-card-header">
+        <div>
+          <h6 class="sbg-card-name">${escapeHtml(group.name)}</h6>
+          <span class="sbg-card-hc">${group.roles.length} roles | ${group.totalHeadcount} total HC</span>
+        </div>
+      </div>
+      <div class="sbg-card-body flex-column align-items-stretch">
+        ${rolesHtml}
+        ${moreHtml}
+      </div>
+    </div>
+  `;
+}
+
+// ==================== SLIDE PANEL ====================
+
+function openDepartmentSlidePanel(deptId, deptName) {
+  sbgSlidePanel.currentDeptId = deptId;
+  sbgSlidePanel.currentDeptName = deptName;
+
+  // Find department data
+  const dept = sbgDepartments.find(d => d._id === deptId);
+  if (!dept) {
+    console.error('Department not found:', deptId);
+    return;
+  }
+
+  // Store original values for undo
+  sbgSlidePanel.originalValues = JSON.parse(JSON.stringify(dept));
+
+  // Populate panel - basic fields
+  document.getElementById('sbgPanelDeptName').textContent = deptName;
+  document.getElementById('sbgPlanningHeadcount').value = dept.planningHeadcount || 0;
+  document.getElementById('sbgPercentAssigned').value = dept.individualWorkSeating?.percentAssigned ?? 100;
+  document.getElementById('sbgDsr').value = dept.individualWorkSeating?.dsr ?? 1;
+
+  // Populate office/workstation percentage inputs
+  const pctAssignedOffices = dept.individualWorkSeating?.assignedPercentEnclosed ?? sbgDefaultSeating?.assignedPercentEnclosed ?? 0;
+  const pctSharedOffices = dept.individualWorkSeating?.sharedPercentEnclosed ?? sbgDefaultSeating?.sharedPercentEnclosed ?? 0;
+
+  document.getElementById('sbgPercentAssignedOffices').value = pctAssignedOffices;
+  document.getElementById('sbgPercentAssignedWorkstations').value = 100 - pctAssignedOffices;
+  document.getElementById('sbgPercentSharedOffices').value = pctSharedOffices;
+  document.getElementById('sbgPercentSharedWorkstations').value = 100 - pctSharedOffices;
+
+  // Populate direct entry (manual) inputs from seat data
+  document.getElementById('sbgAssignedOfficeInput').value = dept.seats?.offices?.assigned || 0;
+  document.getElementById('sbgAssignedWksInput').value = dept.seats?.workstations?.assigned || 0;
+  document.getElementById('sbgSharedOfficeInput').value = dept.seats?.offices?.shared || 0;
+  document.getElementById('sbgSharedWksInput').value = dept.seats?.workstations?.shared || 0;
+
+  // Populate space dropdowns
+  populateSpaceDropdowns(dept);
+
+  // Calculate and display values
+  updateSlidePanelCalculations();
+
+  // Reset save button state
+  const saveBtn = document.getElementById('sbgSaveDeptBtn');
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Save';
+  }
+
+  // Open panel
+  sbgSlidePanelEl.classList.add('open');
+  sbgGridView.classList.add('dimmed');
+  document.getElementById('sbgModalBody')?.classList.add('panel-open');
+  sbgSlidePanel.isOpen = true;
+}
+
+function closeDepartmentSlidePanel() {
+  sbgSlidePanelEl.classList.remove('open');
+  sbgGridView.classList.remove('dimmed');
+  document.getElementById('sbgModalBody')?.classList.remove('panel-open');
+  sbgSlidePanel.isOpen = false;
+  sbgSlidePanel.currentDeptId = null;
+  sbgSlidePanel.currentDeptName = null;
+  sbgSlidePanel.originalValues = null;
+}
+
+function populateSpaceDropdowns(dept) {
+  const officeSelect = document.getElementById('sbgDefaultOffice');
+  const wksSelect = document.getElementById('sbgDefaultWorkstation');
+
+  // Clone options from templates
+  const officeTemplate = document.getElementById('officeOptions');
+  const wksTemplate = document.getElementById('workstationOptions');
+
+  if (officeTemplate && wksTemplate) {
+    officeSelect.innerHTML = officeTemplate.innerHTML;
+    wksSelect.innerHTML = wksTemplate.innerHTML;
+  }
+
+  // Set selected values
+  const selectedOffice = dept.individualWorkSeating?.defaultOffice?._id || dept.individualWorkSeating?.defaultOffice;
+  const selectedWks = dept.individualWorkSeating?.defaultWorkstation?._id || dept.individualWorkSeating?.defaultWorkstation;
+
+  if (selectedOffice) officeSelect.value = selectedOffice;
+  if (selectedWks) wksSelect.value = selectedWks;
+}
+
+// Visual feedback - flash green with black text (class-based for colored column readability)
+function sbgFlashGreen(element) {
+  if (!element) return;
+  element.classList.add('sbg-flash-green');
+  setTimeout(() => {
+    element.classList.remove('sbg-flash-green');
+  }, 2000);
+}
+
+function updateSlidePanelCalculations(flashElements = false) {
+  const hc = parseInt(document.getElementById('sbgPlanningHeadcount').value) || 0;
+  const pctAssigned = parseInt(document.getElementById('sbgPercentAssigned').value) || 0;
+  const dsr = parseFloat(document.getElementById('sbgDsr').value) || 1;
+
+  const assignedPop = Math.round(hc * pctAssigned / 100);
+  const sharingPop = hc - assignedPop;
+  const totalSharedSeats = sharingPop > 0 ? Math.round(sharingPop / dsr) : 0;
+
+  // Update population displays
+  document.getElementById('sbgAssignedPop').textContent = assignedPop;
+  document.getElementById('sbgSharingPop').textContent = sharingPop;
+  document.getElementById('sbgTotalAssignedDisplay').textContent = assignedPop;
+  document.getElementById('sbgTotalSharedDisplay').textContent = totalSharedSeats;
+
+  // Get office percentages
+  const pctAssignedOffices = parseInt(document.getElementById('sbgPercentAssignedOffices')?.value) || 0;
+  const pctSharedOffices = parseInt(document.getElementById('sbgPercentSharedOffices')?.value) || 0;
+
+  // Calculate seat counts
+  const assignedOffices = Math.round(assignedPop * pctAssignedOffices / 100);
+  const assignedWks = assignedPop - assignedOffices;
+  const sharedOffices = Math.round(totalSharedSeats * pctSharedOffices / 100);
+  const sharedWks = totalSharedSeats - sharedOffices;
+
+  // Update percent mode displays (spans)
+  document.getElementById('sbgAssignedOfficeCount').textContent = `= ${assignedOffices}`;
+  document.getElementById('sbgAssignedWksCount').textContent = `= ${assignedWks}`;
+  document.getElementById('sbgSharedOfficeCount').textContent = `= ${sharedOffices}`;
+  document.getElementById('sbgSharedWksCount').textContent = `= ${sharedWks}`;
+
+  // Update direct entry (manual) inputs
+  document.getElementById('sbgAssignedOfficeInput').value = assignedOffices;
+  document.getElementById('sbgAssignedWksInput').value = assignedWks;
+  document.getElementById('sbgSharedOfficeInput').value = sharedOffices;
+  document.getElementById('sbgSharedWksInput').value = sharedWks;
+
+  // Update totals
+  document.getElementById('sbgTotalOffices').textContent = assignedOffices + sharedOffices;
+  document.getElementById('sbgTotalWorkstations').textContent = assignedWks + sharedWks;
+  document.getElementById('sbgTotalSeatsPanel').textContent = assignedPop + totalSharedSeats;
+
+  // Show/hide DSR row based on percent assigned
+  const dsrRow = document.getElementById('sbgDsrRow');
+  if (dsrRow) {
+    dsrRow.style.display = pctAssigned >= 100 ? 'none' : 'block';
+  }
+
+  // Flash elements if requested
+  if (flashElements) {
+    sbgFlashGreen(document.getElementById('sbgTotalAssignedDisplay')?.parentElement);
+    sbgFlashGreen(document.getElementById('sbgTotalSharedDisplay')?.parentElement);
+    sbgFlashGreen(document.getElementById('sbgAssignedOfficeCount'));
+    sbgFlashGreen(document.getElementById('sbgAssignedWksCount'));
+    sbgFlashGreen(document.getElementById('sbgSharedOfficeCount'));
+    sbgFlashGreen(document.getElementById('sbgSharedWksCount'));
+    sbgFlashGreen(document.getElementById('sbgTotalOffices'));
+    sbgFlashGreen(document.getElementById('sbgTotalWorkstations'));
+    sbgFlashGreen(document.getElementById('sbgTotalSeatsPanel'));
+  }
+}
+
+// Balance functions - auto-update workstation % when office % changes
+function sbgBalanceAssignedOfficeToWks() {
+  const pctOffices = parseInt(document.getElementById('sbgPercentAssignedOffices')?.value) || 0;
+  const wksInput = document.getElementById('sbgPercentAssignedWorkstations');
+  if (wksInput) {
+    wksInput.value = 100 - pctOffices;
+    sbgFlashGreen(wksInput);
+  }
+  updateSlidePanelCalculations(true);
+}
+
+function sbgBalanceAssignedWksToOffice() {
+  const pctWks = parseInt(document.getElementById('sbgPercentAssignedWorkstations')?.value) || 0;
+  const officeInput = document.getElementById('sbgPercentAssignedOffices');
+  if (officeInput) {
+    officeInput.value = 100 - pctWks;
+    sbgFlashGreen(officeInput);
+  }
+  updateSlidePanelCalculations(true);
+}
+
+function sbgBalanceSharedOfficeToWks() {
+  const pctOffices = parseInt(document.getElementById('sbgPercentSharedOffices')?.value) || 0;
+  const wksInput = document.getElementById('sbgPercentSharedWorkstations');
+  if (wksInput) {
+    wksInput.value = 100 - pctOffices;
+    sbgFlashGreen(wksInput);
+  }
+  updateSlidePanelCalculations(true);
+}
+
+function sbgBalanceSharedWksToOffice() {
+  const pctWks = parseInt(document.getElementById('sbgPercentSharedWorkstations')?.value) || 0;
+  const officeInput = document.getElementById('sbgPercentSharedOffices');
+  if (officeInput) {
+    officeInput.value = 100 - pctWks;
+    sbgFlashGreen(officeInput);
+  }
+  updateSlidePanelCalculations(true);
+}
+
+// ==================== SAVE/API FUNCTIONS ====================
+
+// Create PUT object from current form values (matches seatsByGroup.js createPutObjects)
+function createPutObjectsFromPanel() {
+  const pctAssigned = Number(document.getElementById('sbgPercentAssigned').value) || 0;
+  return {
+    planningHeadcount: document.getElementById('sbgPlanningHeadcount').value,
+    defaultWorkstation: document.getElementById('sbgDefaultWorkstation').value,
+    defaultOffice: document.getElementById('sbgDefaultOffice').value,
+    individualWorkSeating: {
+      useDefault: false,
+      dsr: Number(document.getElementById('sbgDsr').value) || 1,
+      percentAssigned: pctAssigned,
+      assignedPercentEnclosed: Number(document.getElementById('sbgPercentAssignedOffices').value) || 0,
+      sharedPercentEnclosed: Number(document.getElementById('sbgPercentSharedOffices').value) || 0,
+      defaultWorkstation: '',
+      defaultOffice: ''
+    },
+    seats: {
+      workstations: {
+        assigned: Number(document.getElementById('sbgAssignedWksInput').value) || 0,
+        shared: Number(document.getElementById('sbgSharedWksInput').value) || 0,
+        total: (Number(document.getElementById('sbgAssignedWksInput').value) || 0) + (Number(document.getElementById('sbgSharedWksInput').value) || 0)
+      },
+      offices: {
+        assigned: Number(document.getElementById('sbgAssignedOfficeInput').value) || 0,
+        shared: Number(document.getElementById('sbgSharedOfficeInput').value) || 0,
+        total: (Number(document.getElementById('sbgAssignedOfficeInput').value) || 0) + (Number(document.getElementById('sbgSharedOfficeInput').value) || 0)
+      }
+    }
+  };
+}
+
+// API call to update department (matches seatsByGroup.js updateDepartment)
+async function updateDepartmentApi(id, data) {
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/customizeDepartment/${id}`;
+  const response = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest'
+    },
+    body: JSON.stringify({ data })
+  });
+  if (!response.ok) {
+    throw new Error('Failed to update department');
+  }
+  return response.json();
+}
+
+// API call to fetch updated department data (matches seatsByGroup.js refreshDepartmentData)
+async function refreshDepartmentDataApi(departmentId) {
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/departments/${departmentId}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  });
+  if (!response.ok) throw new Error('Failed to fetch department');
+  return response.json();
+}
+
+// Update local department data (matches seatsByGroup.js updateLocalDepartment)
+function updateLocalDepartment(deptId, updatedDept) {
+  const idx = sbgDepartments.findIndex(d => d._id === deptId);
+  if (idx !== -1) {
+    sbgDepartments[idx] = {
+      _id: updatedDept._id || deptId,
+      name: updatedDept.name,
+      role: updatedDept.role,
+      planningHeadcount: updatedDept.planningHeadcount,
+      individualWorkSeating: {
+        useDefault: updatedDept.individualWorkSeating.useDefault,
+        dsr: updatedDept.individualWorkSeating.dsr,
+        percentAssigned: updatedDept.individualWorkSeating.percentAssigned,
+        assignedPercentEnclosed: updatedDept.individualWorkSeating.assignedPercentEnclosed,
+        sharedPercentEnclosed: updatedDept.individualWorkSeating.sharedPercentEnclosed,
+        defaultWorkstation: updatedDept.individualWorkSeating.defaultWorkstation,
+        defaultOffice: updatedDept.individualWorkSeating.defaultOffice
+      },
+      seats: updatedDept.seats
+    };
+  }
+}
+
+// Save department (matches seatsByGroup.js saveDepartment flow)
+async function saveDepartmentFromPanel() {
+  const deptId = sbgSlidePanel.currentDeptId;
+  if (!deptId) return;
+
+  // Set save button to loading state
+  const saveBtn = document.getElementById('sbgSaveDeptBtn');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...';
+  }
+
+  // Store the data before closing the panel
+  const data = createPutObjectsFromPanel();
+
+  // Close panel first (like seatsByGroup.js does)
+  closeDepartmentSlidePanel();
+
+  // Add saving state to the card
+  const card = sbgGridView.querySelector(`[data-dept-id="${deptId}"]`);
+  if (card) {
+    card.classList.add('sbg-card-saving');
+  }
+
+  // Show loading alert
+  showAlert('Updating department...', 'primary', true);
+
+  try {
+    // Save to server
+    await updateDepartmentApi(deptId, data);
+
+    // Refresh seat totals (don't let this fail the whole operation)
+    try {
+      await refreshSeatTotals();
+    } catch (e) {
+      console.warn('Failed to refresh seat totals:', e);
+    }
+
+    // Fetch updated department data and update local state
+    try {
+      const updated = await refreshDepartmentDataApi(deptId);
+      updateLocalDepartment(deptId, updated);
+    } catch (e) {
+      console.warn('Failed to refresh department data:', e);
+      // Fallback: update local state with the data we sent
+      const idx = sbgDepartments.findIndex(d => d._id === deptId);
+      if (idx !== -1) {
+        sbgDepartments[idx] = {
+          ...sbgDepartments[idx],
+          planningHeadcount: Number(data.planningHeadcount) || 0,
+          individualWorkSeating: {
+            ...sbgDepartments[idx].individualWorkSeating,
+            useDefault: false,
+            dsr: data.individualWorkSeating.dsr,
+            percentAssigned: data.individualWorkSeating.percentAssigned,
+            assignedPercentEnclosed: data.individualWorkSeating.assignedPercentEnclosed,
+            sharedPercentEnclosed: data.individualWorkSeating.sharedPercentEnclosed
+          },
+          seats: data.seats
+        };
+      }
+    }
+
+    sbgRenderGrid();
+    showAlert('Department updated', 'success');
+  } catch (err) {
+    console.error('Error saving department:', err);
+    sbgRenderGrid(); // Re-render to clear saving state
+    showAlert('Error saving department', 'danger');
+  }
+}
+
+// API call to reset department to default (matches seatsByGroup.js backToDefaultApi)
+async function backToDefaultApi(id) {
+  const url = `/user/projects/${projectId}/scenarios/${scenarioId}/backToDefault/${id}`;
+  const response = await fetch(url, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  });
+  if (!response.ok) {
+    throw new Error('Failed to reset department');
+  }
+  return response.json();
+}
+
+// Reset department to default (matches seatsByGroup.js handleBackToDefault)
+async function resetDepartmentToDefault() {
+  const deptId = sbgSlidePanel.currentDeptId;
+  if (!deptId) return;
+
+  // Close panel first
+  closeDepartmentSlidePanel();
+
+  // Add saving state to the card
+  const card = sbgGridView.querySelector(`[data-dept-id="${deptId}"]`);
+  if (card) {
+    card.classList.add('sbg-card-saving');
+  }
+
+  // Show loading alert
+  showAlert('Resetting to default...', 'primary', true);
+
+  try {
+    // Reset on server
+    await backToDefaultApi(deptId);
+
+    // Refresh seat totals (don't let this fail the whole operation)
+    try {
+      await refreshSeatTotals();
+    } catch (e) {
+      console.warn('Failed to refresh seat totals:', e);
+    }
+
+    // Fetch updated department data and update local state
+    try {
+      const updated = await refreshDepartmentDataApi(deptId);
+      updateLocalDepartment(deptId, updated);
+    } catch (e) {
+      console.warn('Failed to refresh department data:', e);
+      // Fallback: update local state to show default
+      const idx = sbgDepartments.findIndex(d => d._id === deptId);
+      if (idx !== -1) {
+        sbgDepartments[idx].individualWorkSeating.useDefault = true;
+        sbgDepartments[idx].individualWorkSeating.percentAssigned = sbgDefaultSeating?.percentAssigned ?? 100;
+        sbgDepartments[idx].individualWorkSeating.dsr = sbgDefaultSeating?.dsr ?? 1;
+      }
+    }
+
+    sbgRenderGrid();
+    showAlert('Department reset to default', 'success');
+  } catch (err) {
+    console.error('Error resetting department:', err);
+    sbgRenderGrid(); // Re-render to clear saving state
+    showAlert('Error resetting department', 'danger');
+  }
+}
+
+async function refreshSeatTotals() {
+  try {
+    const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/getSeatInfo`);
+    const data = await response.json();
+
+    if (data.success && data.seats) {
+      const seats = data.seats;
+
+      // Update main page totals
+      // Backend structure: seats.assigned.workstations, seats.shared.workstations, etc.
+      if (assignedWks) assignedWks.textContent = seats.assigned?.workstations || 0;
+      if (assignedOff) assignedOff.textContent = seats.assigned?.offices || 0;
+      if (sharedWks) sharedWks.textContent = seats.shared?.workstations || 0;
+      if (sharedOff) sharedOff.textContent = seats.shared?.offices || 0;
+
+      const totalAssigned = seats.assigned?.total || 0;
+      const totalShared = seats.shared?.total || 0;
+
+      if (assignedSeats) assignedSeats.textContent = totalAssigned;
+      if (sharedSeats) sharedSeats.textContent = totalShared;
+      if (totalSeats) totalSeats.textContent = totalAssigned + totalShared;
+
+      // Update modal totals
+      const sbgTotalEl = document.getElementById('sbgTotalSeats');
+      const sbgAssignedEl = document.getElementById('sbgAssignedSeats');
+      const sbgSharedEl = document.getElementById('sbgSharedSeats');
+
+      if (sbgTotalEl) sbgTotalEl.textContent = totalAssigned + totalShared;
+      if (sbgAssignedEl) sbgAssignedEl.textContent = totalAssigned;
+      if (sbgSharedEl) sbgSharedEl.textContent = totalShared;
+
+      // Update summary section
+      updateSummarySection();
+    }
+  } catch (err) {
+    console.error('Error refreshing seat totals:', err);
+  }
+}
+
+function updateSummarySection() {
+  const totalGroups = sbgDepartments.length;
+  const defaultGroups = sbgDepartments.filter(d => d.individualWorkSeating?.useDefault !== false).length;
+
+  const container = document.getElementById('groupsUsingDefaultContainer');
+  if (container) {
+    let html = '';
+    if (defaultGroups === totalGroups) {
+      html = `<span class="badge bg-success fs-6">All ${totalGroups} groups are using default seating assumptions</span>`;
+    } else if (defaultGroups === 0) {
+      html = `<span class="badge bg-warning text-dark fs-6">All ${totalGroups} groups are using custom seating assumptions</span>`;
+    } else {
+      html = `<span class="badge bg-info text-dark fs-6">${defaultGroups} of ${totalGroups} groups using default assumptions</span>`;
+    }
+    container.innerHTML = html;
+  }
+}
+
+// ==================== EDIT DEFAULT ASSUMPTIONS MODAL ====================
+
+function initEditDefaultAssumptionsModal() {
+  const modal = document.getElementById('editDefaultAssumptionsModal');
+  if (!modal) return;
+
+  // Allocation method toggle
+  document.querySelectorAll('input[name="modalIndividualAllocation"]').forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      const isAdvanced = e.target.value === 'Advanced';
+      document.getElementById('modalStandardSection')?.classList.toggle('d-none', isAdvanced);
+      document.getElementById('modalOfficeMixSection')?.classList.toggle('d-none', isAdvanced);
+      document.getElementById('modalAdvancedSection')?.classList.toggle('d-none', !isAdvanced);
+    });
+  });
+
+  // Percent assigned input
+  const pctInput = document.getElementById('modalPercentAssigned');
+  if (pctInput) {
+    pctInput.addEventListener('input', () => {
+      updateModalDsrVisibility();
+    });
+  }
+
+  // DSR input
+  const dsrInput = document.getElementById('modalDsr');
+  if (dsrInput) {
+    dsrInput.addEventListener('input', () => {
+      document.getElementById('modalDsrValue').textContent = dsrInput.value;
+    });
+  }
+
+  // Save button
+  document.getElementById('saveDefaultAssumptionsBtn')?.addEventListener('click', saveDefaultAssumptions);
+}
+
+function updateModalDsrVisibility() {
+  const pctAssigned = parseInt(document.getElementById('modalPercentAssigned')?.value) || 0;
+  const dsrSection = document.getElementById('modalDsrSection');
+  const sharingSection = document.getElementById('modalSharingPopulationSection');
+
+  if (dsrSection) {
+    const inputs = dsrSection.querySelectorAll('input');
+    inputs.forEach(input => input.disabled = pctAssigned >= 100);
+  }
+  if (sharingSection) {
+    const inputs = sharingSection.querySelectorAll('input');
+    inputs.forEach(input => input.disabled = pctAssigned >= 100);
+  }
+}
+
+async function saveDefaultAssumptions() {
+  const individualAllocation = document.querySelector('input[name="modalIndividualAllocation"]:checked')?.value || 'Standard';
+  const percentAssigned = parseInt(document.getElementById('modalPercentAssigned')?.value) || 0;
+  const dsr = parseFloat(document.getElementById('modalDsr')?.value) || 1;
+  const assignedPercentEnclosed = parseInt(document.getElementById('modalAssignedPercentEnclosed')?.value) || 0;
+  const sharedPercentEnclosed = parseInt(document.getElementById('modalSharedPercentEnclosed')?.value) || 0;
+  const defaultWorkstation = document.getElementById('modalDefaultWorkstation')?.value;
+  const defaultOffice = document.getElementById('modalDefaultOffice')?.value;
+
+  const payload = {
+    defaultSeating: {
+      percentAssigned,
+      dsr,
+      assignedPercentEnclosed,
+      sharedPercentEnclosed
+    },
+    defaultWorkstation,
+    defaultOffice,
+    individualAllocation
+  };
+
+  try {
+    const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats/ajax`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+
+    if (data.success) {
+      showAlert('Default assumptions updated!', 'success');
+
+      // Close modal
+      bootstrap.Modal.getInstance(document.getElementById('editDefaultAssumptionsModal'))?.hide();
+
+      // Refresh the page to update all displays
+      window.location.reload();
+    } else {
+      showAlert(data.message || 'Error updating default assumptions', 'danger');
+    }
+  } catch (err) {
+    console.error('Error saving default assumptions:', err);
+    showAlert('Error saving default assumptions', 'danger');
+  }
+}
+
+// ==================== RAPID FILL ====================
+
+function populateRapidFillTable() {
+  const tbody = document.getElementById('rapidFillTableBody');
+  if (!tbody) return;
+
+  const sortedDepts = [...sbgDepartments].sort((a, b) => {
+    const nameCompare = a.name.localeCompare(b.name);
+    if (nameCompare !== 0) return nameCompare;
+    return (a.role || '').localeCompare(b.role || '');
+  });
+
+  const officeOptions = document.getElementById('officeOptions')?.innerHTML || '';
+  const wksOptions = document.getElementById('workstationOptions')?.innerHTML || '';
+
+  tbody.innerHTML = sortedDepts.map(dept => {
+    const displayName = dept.role ? `${dept.name} (${dept.role})` : dept.name;
+    const selectedOffice = dept.individualWorkSeating?.defaultOffice?._id || dept.individualWorkSeating?.defaultOffice || '';
+    const selectedWks = dept.individualWorkSeating?.defaultWorkstation?._id || dept.individualWorkSeating?.defaultWorkstation || '';
+
+    return `
+      <tr data-dept-id="${dept._id}">
+        <td>${escapeHtml(displayName)}</td>
+        <td><input type="number" class="form-control form-control-sm rf-hc" value="${dept.planningHeadcount || 0}" min="0"></td>
+        <td><select class="form-select form-select-sm rf-office">${officeOptions}</select></td>
+        <td><input type="number" class="form-control form-control-sm rf-asgn-off" value="${dept.seats?.offices?.assigned || 0}" min="0"></td>
+        <td><input type="number" class="form-control form-control-sm rf-shrd-off" value="${dept.seats?.offices?.shared || 0}" min="0"></td>
+        <td><select class="form-select form-select-sm rf-wks">${wksOptions}</select></td>
+        <td><input type="number" class="form-control form-control-sm rf-asgn-wks" value="${dept.seats?.workstations?.assigned || 0}" min="0"></td>
+        <td><input type="number" class="form-control form-control-sm rf-shrd-wks" value="${dept.seats?.workstations?.shared || 0}" min="0"></td>
+        <td class="rf-total">${getTotalSeats(dept)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  // Set selected values for dropdowns
+  sortedDepts.forEach((dept, index) => {
+    const row = tbody.children[index];
+    const selectedOffice = dept.individualWorkSeating?.defaultOffice?._id || dept.individualWorkSeating?.defaultOffice;
+    const selectedWks = dept.individualWorkSeating?.defaultWorkstation?._id || dept.individualWorkSeating?.defaultWorkstation;
+
+    if (selectedOffice) row.querySelector('.rf-office').value = selectedOffice;
+    if (selectedWks) row.querySelector('.rf-wks').value = selectedWks;
+  });
+
+  // Add input listeners for total calculation
+  tbody.querySelectorAll('input[type="number"]').forEach(input => {
+    input.addEventListener('input', () => {
+      const row = input.closest('tr');
+      updateRapidFillRowTotal(row);
+    });
+  });
+}
+
+function updateRapidFillRowTotal(row) {
+  const asgnOff = parseInt(row.querySelector('.rf-asgn-off').value) || 0;
+  const shrdOff = parseInt(row.querySelector('.rf-shrd-off').value) || 0;
+  const asgnWks = parseInt(row.querySelector('.rf-asgn-wks').value) || 0;
+  const shrdWks = parseInt(row.querySelector('.rf-shrd-wks').value) || 0;
+  row.querySelector('.rf-total').textContent = asgnOff + shrdOff + asgnWks + shrdWks;
+}
+
+async function saveRapidFill() {
+  const tbody = document.getElementById('rapidFillTableBody');
+  if (!tbody) return;
+
+  const updates = [];
+  tbody.querySelectorAll('tr').forEach(row => {
+    const deptId = row.getAttribute('data-dept-id');
+    updates.push({
+      departmentId: deptId,
+      planningHeadcount: parseInt(row.querySelector('.rf-hc').value) || 0,
+      defaultOffice: row.querySelector('.rf-office').value,
+      defaultWorkstation: row.querySelector('.rf-wks').value,
+      seats: {
+        offices: {
+          assigned: parseInt(row.querySelector('.rf-asgn-off').value) || 0,
+          shared: parseInt(row.querySelector('.rf-shrd-off').value) || 0
+        },
+        workstations: {
+          assigned: parseInt(row.querySelector('.rf-asgn-wks').value) || 0,
+          shared: parseInt(row.querySelector('.rf-shrd-wks').value) || 0
+        }
+      }
+    });
+  });
+
+  try {
+    const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/bulkCustomizeDepartments`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ departments: updates })
+    });
+
+    const data = await response.json();
+
+    if (data.success) {
+      showAlert('All departments updated!', 'success');
+
+      // Close modal
+      bootstrap.Modal.getInstance(document.getElementById('rapidFillModal'))?.hide();
+
+      // Refresh the page
+      window.location.reload();
+    } else {
+      showAlert(data.message || 'Error updating departments', 'danger');
+    }
+  } catch (err) {
+    console.error('Error saving rapid fill:', err);
+    showAlert('Error saving departments', 'danger');
+  }
+}
+
+// ==================== EVENT LISTENERS ====================
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Initialize Edit Default Assumptions Modal
+  initEditDefaultAssumptionsModal();
+
+  // Initialize Customize Seats by Group Modal
+  if (customizeSeatsByGroupModal) {
+    customizeSeatsByGroupModal.addEventListener('shown.bs.modal', () => {
+      sbgRenderGrid();
+    });
+  }
+
+  // Filter pills
+  document.querySelectorAll('#sbgFilterPills .sbg-filter-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('#sbgFilterPills .sbg-filter-pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      sbgCurrentFilter = pill.getAttribute('data-filter');
+      sbgRenderGrid();
+    });
+  });
+
+  // Sort select
+  document.getElementById('sbgSortSelect')?.addEventListener('change', (e) => {
+    sbgCurrentSort = e.target.value;
+    sbgRenderGrid();
+  });
+
+  // Slide panel back button
+  document.getElementById('sbgPanelBackBtn')?.addEventListener('click', closeDepartmentSlidePanel);
+  document.getElementById('sbgCancelBtn')?.addEventListener('click', closeDepartmentSlidePanel);
+
+  // Click anywhere in modal body (except slide panel) to close slide panel
+  const sbgModalBody = document.getElementById('sbgModalBody');
+  sbgModalBody?.addEventListener('click', (e) => {
+    // Only close if panel is open and click is not inside the slide panel or a card
+    if (sbgSlidePanel.isOpen) {
+      const clickedSlidePanel = e.target.closest('#sbgSlidePanel');
+      const clickedCard = e.target.closest('.sbg-card');
+      if (!clickedSlidePanel && !clickedCard) {
+        closeDepartmentSlidePanel();
+      }
+    }
+  });
+
+  // Slide panel form inputs - basic fields that trigger full cascade with flash
+  ['sbgPlanningHeadcount', 'sbgPercentAssigned', 'sbgDsr'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', () => updateSlidePanelCalculations(true));
+  });
+
+  // Percentage composition inputs - use balance functions for auto-update
+  document.getElementById('sbgPercentAssignedOffices')?.addEventListener('input', sbgBalanceAssignedOfficeToWks);
+  document.getElementById('sbgPercentAssignedWorkstations')?.addEventListener('input', sbgBalanceAssignedWksToOffice);
+  document.getElementById('sbgPercentSharedOffices')?.addEventListener('input', sbgBalanceSharedOfficeToWks);
+  document.getElementById('sbgPercentSharedWorkstations')?.addEventListener('input', sbgBalanceSharedWksToOffice);
+
+  // Headcount +/- buttons
+  document.getElementById('sbgHcPlus')?.addEventListener('click', () => {
+    const input = document.getElementById('sbgPlanningHeadcount');
+    input.value = parseInt(input.value || 0) + 1;
+    sbgFlashGreen(input);
+    updateSlidePanelCalculations(true);
+  });
+  document.getElementById('sbgHcMinus')?.addEventListener('click', () => {
+    const input = document.getElementById('sbgPlanningHeadcount');
+    input.value = Math.max(0, parseInt(input.value || 0) - 1);
+    sbgFlashGreen(input);
+    updateSlidePanelCalculations(true);
+  });
+
+  // Presets
+  document.getElementById('sbgPresetFullyAssigned')?.addEventListener('click', () => {
+    document.getElementById('sbgPercentAssigned').value = 100;
+    sbgFlashGreen(document.getElementById('sbgPercentAssigned'));
+    updateSlidePanelCalculations(true);
+  });
+  document.getElementById('sbgPresetAllSharing')?.addEventListener('click', () => {
+    document.getElementById('sbgPercentAssigned').value = 0;
+    sbgFlashGreen(document.getElementById('sbgPercentAssigned'));
+    updateSlidePanelCalculations(true);
+  });
+
+  // Mode toggle (By % / Manual)
+  document.querySelectorAll('#sbgModeToggle .btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#sbgModeToggle .btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const mode = btn.getAttribute('data-mode');
+      sbgDirectEntryMode = mode === 'direct';
+
+      document.querySelectorAll('#sbgSlidePanel .sbg-percent-mode').forEach(el => {
+        el.style.display = sbgDirectEntryMode ? 'none' : 'block';
+      });
+      document.querySelectorAll('#sbgSlidePanel .sbg-direct-mode').forEach(el => {
+        el.style.display = sbgDirectEntryMode ? 'block' : 'none';
+      });
+    });
+  });
+
+  // Save/Reset buttons
+  document.getElementById('sbgSaveDeptBtn')?.addEventListener('click', saveDepartmentFromPanel);
+  document.getElementById('sbgResetToDefaultBtn')?.addEventListener('click', resetDepartmentToDefault);
+  document.getElementById('sbgUndoChangesBtn')?.addEventListener('click', () => {
+    if (sbgSlidePanel.originalValues && sbgSlidePanel.currentDeptId) {
+      openDepartmentSlidePanel(sbgSlidePanel.currentDeptId, sbgSlidePanel.currentDeptName);
+    }
+  });
+
+  // Rapid Fill
+  document.getElementById('rapidFillModal')?.addEventListener('shown.bs.modal', populateRapidFillTable);
+  document.getElementById('saveRapidFillBtn')?.addEventListener('click', saveRapidFill);
+
+  // Initialize percent inputs for slide panel
+  const defaultPctAssignedOffices = sbgDefaultSeating?.assignedPercentEnclosed || 0;
+  const defaultPctSharedOffices = sbgDefaultSeating?.sharedPercentEnclosed || 0;
+  if (document.getElementById('sbgPercentAssignedOffices')) {
+    document.getElementById('sbgPercentAssignedOffices').value = defaultPctAssignedOffices;
+  }
+  if (document.getElementById('sbgPercentSharedOffices')) {
+    document.getElementById('sbgPercentSharedOffices').value = defaultPctSharedOffices;
   }
 });
