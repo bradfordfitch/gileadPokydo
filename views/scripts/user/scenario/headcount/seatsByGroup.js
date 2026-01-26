@@ -1044,6 +1044,158 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 
+// ===== RAPID FILL MODAL =====
+const rapidFillModalElement = document.getElementById("rapidFillModal");
+const rapidFillModal = new bootstrap.Modal(rapidFillModalElement);
+const rapidFillTableBody = document.getElementById("rapidFillTableBody");
+const rapidFillButton = document.getElementById("rapidFillButton");
+const rapidFillSaveButton = document.getElementById("rapidFillSaveButton");
+
+function populateRapidFillTable() {
+  const officeOptionsHtml = document.getElementById("officeOptions").innerHTML;
+  const workstationOptionsHtml = document.getElementById("workstationOptions").innerHTML;
+
+  const sorted = [...departments].sort((a, b) => {
+    const nameComp = a.name.localeCompare(b.name);
+    if (nameComp !== 0) return nameComp;
+    return (a.role || '').localeCompare(b.role || '');
+  });
+
+  rapidFillTableBody.innerHTML = '';
+
+  for (const dept of sorted) {
+    const tr = document.createElement('tr');
+    tr.setAttribute('data-department-id', dept._id);
+
+    const officeId = dept.individualWorkSeating.defaultOffice?._id || dept.individualWorkSeating.defaultOffice || '';
+    const workstationId = dept.individualWorkSeating.defaultWorkstation?._id || dept.individualWorkSeating.defaultWorkstation || '';
+
+    const asgnOff = dept.seats.offices.assigned || 0;
+    const sharedOff = dept.seats.offices.shared || 0;
+    const asgnWks = dept.seats.workstations.assigned || 0;
+    const sharedWks = dept.seats.workstations.shared || 0;
+    const total = asgnOff + sharedOff + asgnWks + sharedWks;
+
+    const rolePart = dept.role ? `<span class="sbg-rapid-dept-role">${escapeHtml(dept.role)}</span>` : '';
+
+    tr.innerHTML = `
+      <td><span class="sbg-rapid-dept-name">${escapeHtml(dept.name)}</span>${rolePart}</td>
+      <td><input type="number" class="rapid-hc" min="0" step="1" value="${dept.planningHeadcount}"></td>
+      <td><select class="rapid-office-type">${officeOptionsHtml}</select></td>
+      <td><input type="number" class="rapid-asgn-off" min="0" step="1" value="${asgnOff}"></td>
+      <td><input type="number" class="rapid-shared-off" min="0" step="1" value="${sharedOff}"></td>
+      <td><select class="rapid-wks-type">${workstationOptionsHtml}</select></td>
+      <td><input type="number" class="rapid-asgn-wks" min="0" step="1" value="${asgnWks}"></td>
+      <td><input type="number" class="rapid-shared-wks" min="0" step="1" value="${sharedWks}"></td>
+      <td><span class="sbg-rapid-total">${total}</span></td>
+    `;
+
+    rapidFillTableBody.appendChild(tr);
+
+    // Set selected office
+    const officeSelect = tr.querySelector('.rapid-office-type');
+    if (officeId) {
+      for (const opt of officeSelect.options) {
+        opt.selected = (opt.value === officeId);
+      }
+    }
+
+    // Set selected workstation
+    const wksSelect = tr.querySelector('.rapid-wks-type');
+    if (workstationId) {
+      for (const opt of wksSelect.options) {
+        opt.selected = (opt.value === workstationId);
+      }
+    }
+  }
+}
+
+function recalcRapidRowTotal(tr) {
+  const asgnOff = Number(tr.querySelector('.rapid-asgn-off').value) || 0;
+  const sharedOff = Number(tr.querySelector('.rapid-shared-off').value) || 0;
+  const asgnWks = Number(tr.querySelector('.rapid-asgn-wks').value) || 0;
+  const sharedWks = Number(tr.querySelector('.rapid-shared-wks').value) || 0;
+  tr.querySelector('.sbg-rapid-total').textContent = asgnOff + sharedOff + asgnWks + sharedWks;
+}
+
+// Event delegation for live total updates
+if (rapidFillTableBody) {
+  rapidFillTableBody.addEventListener('input', (e) => {
+    if (e.target.matches('input[type="number"]')) {
+      const tr = e.target.closest('tr');
+      if (tr) recalcRapidRowTotal(tr);
+    }
+  });
+}
+
+async function saveRapidFill() {
+  const rows = rapidFillTableBody.querySelectorAll('tr[data-department-id]');
+  const deptUpdates = [];
+
+  for (const row of rows) {
+    const id = row.getAttribute('data-department-id');
+    const planningHeadcountVal = Number(row.querySelector('.rapid-hc').value) || 0;
+    const defaultOfficeVal = row.querySelector('.rapid-office-type').value;
+    const defaultWorkstationVal = row.querySelector('.rapid-wks-type').value;
+    const asgnOff = Number(row.querySelector('.rapid-asgn-off').value) || 0;
+    const sharedOff = Number(row.querySelector('.rapid-shared-off').value) || 0;
+    const asgnWks = Number(row.querySelector('.rapid-asgn-wks').value) || 0;
+    const sharedWks = Number(row.querySelector('.rapid-shared-wks').value) || 0;
+
+    deptUpdates.push({
+      _id: id,
+      planningHeadcount: planningHeadcountVal,
+      defaultOffice: defaultOfficeVal,
+      defaultWorkstation: defaultWorkstationVal,
+      seats: {
+        offices: { assigned: asgnOff, shared: sharedOff },
+        workstations: { assigned: asgnWks, shared: sharedWks }
+      }
+    });
+  }
+
+  rapidFillModal.hide();
+  showAlert('Saving all departments...', 'primary', true);
+
+  try {
+    const url = `/user/projects/${projectId}/scenarios/${scenarioId}/bulkCustomizeDepartments`;
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({ departments: deptUpdates })
+    });
+
+    if (!response.ok) throw new Error('Failed to bulk update departments');
+
+    // Refresh each department's local data
+    for (const dept of deptUpdates) {
+      const updated = await refreshDepartmentData(dept._id);
+      updateLocalDepartment(dept._id, updated);
+    }
+
+    await updateSeatTotals();
+    renderGrid();
+    showAlert('All departments updated', 'success');
+  } catch (e) {
+    showAlert('Error saving departments', 'danger');
+  }
+}
+
+if (rapidFillButton) {
+  rapidFillButton.addEventListener('click', () => {
+    populateRapidFillTable();
+    rapidFillModal.show();
+  });
+}
+
+if (rapidFillSaveButton) {
+  rapidFillSaveButton.addEventListener('click', saveRapidFill);
+}
+
+
 // ===== VIDEO HELP =====
 const helpButton = document.getElementById('helpButton');
 if (helpButton) {

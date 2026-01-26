@@ -257,6 +257,48 @@
   </div>
 </div>
 
+<!-- Rapid Fill Modal -->
+<div class="modal fade" id="rapidFillModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable sbg-rapid-fill-dialog">
+    <div class="modal-content sbg-modal-content">
+      <div class="sbg-modal-header">
+        <h5 class="sbg-modal-title"><i class="bi bi-lightning-charge-fill me-2"></i>Rapid Fill</h5>
+        <button type="button" class="sbg-modal-close" data-bs-dismiss="modal" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <div class="modal-body sbg-modal-body" style="padding: 12px 16px;">
+        <div class="sbg-rapid-table-wrapper">
+          <table class="table table-sm sbg-rapid-table">
+            <thead>
+              <tr>
+                <th>Department</th>
+                <th>HC</th>
+                <th>Office Type</th>
+                <th>Asgn Off</th>
+                <th>Shared Off</th>
+                <th>Wks Type</th>
+                <th>Asgn Wks</th>
+                <th>Shared Wks</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="rapidFillTableBody">
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="sbg-modal-footer">
+        <div class="sbg-footer-left"></div>
+        <div class="sbg-footer-right">
+          <button type="button" class="sbg-btn-cancel" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="sbg-btn-save" id="rapidFillSaveButton">Save All</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Poky Assistant Modal -->
 <div class="modal fade" id="pokyAssistantModal" tabindex="-1" aria-labelledby="Poky AI Assistant" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
@@ -347,6 +389,9 @@
       <button type="button" class="sbg-filter-pill" data-filter="default">Default</button>
       <button type="button" class="sbg-filter-pill" data-filter="custom">Custom</button>
     </div>
+    <button type="button" class="sbg-rapid-fill-btn" id="rapidFillButton">
+      <i class="bi bi-lightning-charge-fill"></i>
+    </button>
     <div class="sbg-sort-control">
       <select class="form-select form-select-sm sbg-sort-select" id="sortSelect">
         <option value="alpha-asc">A - Z</option>
@@ -1311,6 +1356,115 @@
     background-color: #adf095 !important;
     color: #333 !important;
     transition: background-color 0.3s, color 0.3s;
+  }
+
+  /* ========================================
+     RAPID FILL BUTTON & MODAL
+     ======================================== */
+
+  .sbg-rapid-fill-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #F8CF63;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+    flex-shrink: 0;
+    font-size: 1rem;
+    color: #333;
+  }
+
+  .sbg-rapid-fill-btn:hover {
+    transform: scale(1.1);
+    background: #f5c342;
+  }
+
+  .sbg-rapid-fill-dialog {
+    max-width: 95vw;
+    width: 95vw;
+  }
+
+  .sbg-rapid-table-wrapper {
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+
+  .sbg-rapid-table {
+    font-size: 0.8rem;
+    margin-bottom: 0;
+  }
+
+  .sbg-rapid-table thead {
+    position: sticky;
+    top: 0;
+    background: #fffcf4;
+    z-index: 1;
+  }
+
+  .sbg-rapid-table thead th {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: #555;
+    padding: 8px 6px;
+    border-bottom: 2px solid #dee2e6;
+    white-space: nowrap;
+  }
+
+  .sbg-rapid-table tbody tr {
+    transition: background 0.1s;
+  }
+
+  .sbg-rapid-table tbody tr:hover {
+    background: #f8fafb;
+  }
+
+  .sbg-rapid-table td {
+    padding: 6px;
+    vertical-align: middle;
+  }
+
+  .sbg-rapid-table .sbg-rapid-dept-name {
+    font-weight: 500;
+    font-size: 0.82rem;
+    color: #333;
+  }
+
+  .sbg-rapid-table .sbg-rapid-dept-role {
+    font-size: 0.7rem;
+    font-style: italic;
+    color: #888;
+    display: block;
+  }
+
+  .sbg-rapid-table input[type="number"] {
+    width: 60px;
+    padding: 4px 6px;
+    font-size: 0.8rem;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    text-align: center;
+  }
+
+  .sbg-rapid-table select {
+    width: 160px;
+    padding: 4px 6px;
+    font-size: 0.78rem;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+  }
+
+  .sbg-rapid-table .sbg-rapid-total {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: #333;
+    text-align: center;
+    min-width: 40px;
   }
 
   /* ========================================

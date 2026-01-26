@@ -5883,6 +5883,77 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:de
   res.json({ status: "success" });
 }));
 
+app.put("/user/projects/:projectId/scenarios/:scenarioId/bulkCustomizeDepartments", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  const { scenarioId } = req.params;
+  const { departments: deptUpdates } = req.body;
+
+  let scenario = await Scenario.findById(scenarioId).populate("departments");
+
+  for (const update of deptUpdates) {
+    const department = await Department.findById(update._id);
+    if (!department) continue;
+
+    const planningHC = Number(update.planningHeadcount) || 0;
+    const asgnOff = Number(update.seats.offices.assigned) || 0;
+    const sharedOff = Number(update.seats.offices.shared) || 0;
+    const asgnWks = Number(update.seats.workstations.assigned) || 0;
+    const sharedWks = Number(update.seats.workstations.shared) || 0;
+
+    const totalAssigned = asgnOff + asgnWks;
+    const totalShared = sharedOff + sharedWks;
+
+    // Back-solve percentages from seat counts
+    const percentAssigned = planningHC > 0 ? Math.min(Math.round(totalAssigned / planningHC * 100), 100) : 0;
+    const assignedPercentEnclosed = totalAssigned > 0 ? Math.round(asgnOff / totalAssigned * 100) : 0;
+    const sharedPercentEnclosed = totalShared > 0 ? Math.round(sharedOff / totalShared * 100) : 0;
+
+    // Back-solve DSR
+    const assignedPop = planningHC > 0 ? Math.round(planningHC * percentAssigned / 100) : 0;
+    const sharingPop = planningHC - assignedPop;
+    let dsr = 1;
+    if (sharingPop > 0 && totalShared > 0) {
+      dsr = Math.max(1, Math.round((sharingPop / totalShared) * 100) / 100);
+    }
+
+    // Resolve space objects
+    const workstation = scenario.spaces.id(update.defaultWorkstation);
+    const office = scenario.spaces.id(update.defaultOffice);
+
+    department.planningHeadcount = planningHC;
+    department.individualWorkSeating = {
+      useDefault: false,
+      dsr: dsr,
+      percentAssigned: percentAssigned,
+      assignedPercentEnclosed: assignedPercentEnclosed,
+      sharedPercentEnclosed: sharedPercentEnclosed,
+      defaultWorkstation: workstation || department.individualWorkSeating.defaultWorkstation,
+      defaultOffice: office || department.individualWorkSeating.defaultOffice
+    };
+    department.seats = {
+      workstations: {
+        assigned: asgnWks,
+        shared: sharedWks,
+        total: asgnWks + sharedWks
+      },
+      offices: {
+        assigned: asgnOff,
+        shared: sharedOff,
+        total: asgnOff + sharedOff
+      }
+    };
+
+    await department.save();
+  }
+
+  scenario = await Scenario.findById(scenarioId).populate('departments');
+  departments.setupDepartmentSeats(scenario.departments, scenario);
+  await scenario.save();
+
+  await calculator.calcProgramFromSeats(scenarioId);
+
+  res.json({ status: "success" });
+}));
+
 app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departmentId", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
   const { scenarioId, departmentId } = req.params;
     
