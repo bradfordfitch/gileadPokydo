@@ -116,50 +116,12 @@ function endOperation() {
   operationInProgress = false;
 }
 
-// Breadcrumb Stuff
-const projectName = document.getElementById("data").getAttribute("projectName");
-const scenarioName = document.getElementById("data").getAttribute("scenarioName");
-const projectUrl = `/user/projects/${projectId}`
-const scenarioUrl = `/user/projects/${projectId}/scenarios/${scenarioId}`
-const headcountUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`
-const seatsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`
-const assumptionsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`
-const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`
-
-// Update Sidebar
 document.addEventListener('DOMContentLoaded', () => {
-  let projectNameSpan = document.getElementById("projectName");
-  let scemarioNameSpan = document.getElementById("scenarioName");
-  
-  projectNameSpan.innerText = projectName.slice(0,12)
-  if (projectName.length > 12) {
-    projectNameSpan.innerHTML += '...'
+  if (needMoreInfo === 'true') {
+    // console.log(spacesThatNeedMoreInfo)
+    prepareModal()
+    myModal.show()
   }
-  scemarioNameSpan.innerText = scenarioName.slice(0,10);
-  if (scenarioName.length > 10) {
-    scemarioNameSpan.innerHTML += '...'
-  }
-
-  document.getElementById("crumbProjectName").href = projectUrl
-  document.getElementById("crumbScenarioName").href = scenarioUrl
-  document.getElementById("crumbHeadcount").href = headcountUrl
-  document.getElementById("crumbSeatAllocation").href = seatsUrl
-  document.getElementById("crumbDesignAssumptions").href = assumptionsUrl
-  document.getElementById("crumbProgram").href = programUrl
-})
-
-  document.addEventListener('DOMContentLoaded', () => {
-    if (needMoreInfo === 'true') {
-      // console.log(spacesThatNeedMoreInfo)
-      prepareModal()
-      myModal.show()
-    }
-
-  document.getElementById("crumbDesignAssumptions").classList.add("fw-bolder")
-
-  document.querySelectorAll(".breadcrumb").forEach(crumb => {
-    crumb.classList.remove('d-none')
-  })
 })
 
 // Fancy Nav Stuff

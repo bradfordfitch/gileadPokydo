@@ -3,8 +3,6 @@ const dataEl = document.getElementById("data");
 const projectId = dataEl.getAttribute("data-project-id");
 const scenarioId = dataEl.getAttribute("data-scenario-id");
 const advancedSeating = dataEl.getAttribute("data-advanced-seating");
-const projectName = dataEl.getAttribute("data-project-name");
-const scenarioName = dataEl.getAttribute("data-scenario-name");
 
 let departments = JSON.parse(dataEl.getAttribute("data-departments"));
 
@@ -41,13 +39,6 @@ const saveDepartmentButton = document.getElementById("saveDepartmentButton");
 const backToDefaultButton = document.getElementById("backToDefaultButton");
 
 const pageId = "headcountSeatsByGroup";
-
-// Breadcrumb URLs
-const projectUrl = `/user/projects/${projectId}`;
-const headcountUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
-const seatsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`;
-const assumptionsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`;
-const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`;
 
 
 // ===== GROUPING LOGIC =====
@@ -878,32 +869,6 @@ const showAlert = (message, type, isLoading = false, dismiss = false) => {
 
 // ===== EVENT LISTENERS =====
 document.addEventListener("DOMContentLoaded", () => {
-  // Breadcrumbs
-  const projectNameSpan = document.getElementById("projectName");
-  const scenarioNameSpan = document.getElementById("scenarioName");
-  if (projectNameSpan) {
-    projectNameSpan.innerText = projectName.slice(0, 12) + (projectName.length > 12 ? '...' : '');
-  }
-  if (scenarioNameSpan) {
-    scenarioNameSpan.innerText = scenarioName.slice(0, 10) + (scenarioName.length > 10 ? '...' : '');
-  }
-
-  const crumbProject = document.getElementById("crumbProjectName");
-  const crumbHeadcount = document.getElementById("crumbHeadcount");
-  const crumbSeatAllocation = document.getElementById("crumbSeatAllocation");
-  const crumbDesignAssumptions = document.getElementById("crumbDesignAssumptions");
-  const crumbProgram = document.getElementById("crumbProgram");
-
-  if (crumbProject) crumbProject.href = projectUrl;
-  if (crumbHeadcount) crumbHeadcount.href = headcountUrl;
-  if (crumbSeatAllocation) crumbSeatAllocation.href = seatsUrl;
-  if (crumbDesignAssumptions) crumbDesignAssumptions.href = assumptionsUrl;
-  if (crumbProgram) crumbProgram.href = programUrl;
-
-  document.querySelectorAll(".breadcrumb").forEach(crumb => {
-    crumb.classList.remove('d-none');
-  });
-
   // Render the grid
   renderGrid();
 

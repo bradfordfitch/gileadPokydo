@@ -3,17 +3,6 @@ const scenarioId = document.getElementById("data").getAttribute("data-scenario-i
 
 const pageId = "headcountSeats";
 
-// Breadcrumb Stuff
-const projectName = document.getElementById("data").getAttribute("data-project-name");
-const scenarioName = document.getElementById("data").getAttribute("data-scenario-name");
-const projectUrl = `/user/projects/${projectId}`
-// const scenarioUrl = `/user/projects/${projectId}/scenarios/${scenarioId}`
-const headcountUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`
-const seatsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`
-const assumptionsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`
-const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`
-
-
 const assignedWks = document.getElementById("assignedWks");
 const assignedOff = document.getElementById("assignedOff");
 const assignedSeats = document.getElementById("assignedSeats");
@@ -399,33 +388,6 @@ function handleFormChange(event) {
 
 
 
-// Update Sidebar
-document.addEventListener('DOMContentLoaded', () => {
-  let projectNameSpan = document.getElementById("projectName");
-  let scemarioNameSpan = document.getElementById("scenarioName");
-  
-  projectNameSpan.innerText = projectName.slice(0,12)
-  if (projectName.length > 12) {
-    projectNameSpan.innerHTML += '...'
-  }
-  scemarioNameSpan.innerText = scenarioName.slice(0,10);
-  if (scenarioName.length > 10) {
-    scemarioNameSpan.innerHTML += '...'
-  }
-
-  document.getElementById("crumbProjectName").href = projectUrl
-//   document.getElementById("crumbScenarioName").href = scenarioUrl
-  document.getElementById("crumbHeadcount").href = headcountUrl
-  document.getElementById("crumbSeatAllocation").href = seatsUrl
-  document.getElementById("crumbDesignAssumptions").href = assumptionsUrl
-  document.getElementById("crumbProgram").href = programUrl
-
-  document.getElementById("crumbSeatAllocation").classList.add("fw-bolder")
-
-  document.querySelectorAll(".breadcrumb").forEach(crumb => {
-    crumb.classList.remove('d-none')
-  })
-})
 
 
 
@@ -2471,41 +2433,3 @@ async function submitAddDepartment() {
   }
 }
 
-// ==================== Floating Navigation ==================== //
-(function initFloatingNav() {
-  const collapsedNav = document.getElementById('floatingNavCollapsed');
-  const expandedNav = document.getElementById('floatingNavExpanded');
-  const navToggleBtn = document.getElementById('navToggleBtn');
-  const navHideBtn = document.getElementById('navHideBtn');
-  const navHideBtnMobile = document.getElementById('navHideBtnMobile');
-
-  if (!collapsedNav || !expandedNav || !navToggleBtn) return;
-
-  // Toggle to expanded view
-  navToggleBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    collapsedNav.classList.add('hidden');
-    expandedNav.classList.add('visible');
-  });
-
-  // Hide (collapse) the navigation - shared function
-  function collapseNav(e) {
-    e.stopPropagation();
-    expandedNav.classList.remove('visible');
-    collapsedNav.classList.remove('hidden');
-  }
-
-  // Add hide listeners to both buttons
-  if (navHideBtn) navHideBtn.addEventListener('click', collapseNav);
-  if (navHideBtnMobile) navHideBtnMobile.addEventListener('click', collapseNav);
-
-  // Close expanded nav when clicking outside
-  document.addEventListener('click', (e) => {
-    if (expandedNav.classList.contains('visible') &&
-        !expandedNav.contains(e.target) &&
-        !collapsedNav.contains(e.target)) {
-      expandedNav.classList.remove('visible');
-      collapsedNav.classList.remove('hidden');
-    }
-  });
-})();

@@ -11,16 +11,6 @@ let navButtonsAlreadyVisible = false;
 
 const pageId = "headcountSetup"
 
-// Breadcrumb Stuff
-const projectName = document.getElementById("data").getAttribute("projectName");
-const scenarioName = document.getElementById("data").getAttribute("scenarioName");
-const projectUrl = `/user/projects/${projectId}`
-// const scenarioUrl = `/user/projects/${projectId}/scenarios/${scenarioId}`
-const headcountUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`
-const seatsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`
-const assumptionsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`
-const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`
-
 // Create Bootstrap modal instance
 const pokyAssistantModal = new bootstrap.Modal(document.getElementById('pokyAssistantModal'));
 
@@ -79,32 +69,6 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 });
 
-// Update Sidebar
-document.addEventListener('DOMContentLoaded', () => {
-  let projectNameSpan = document.getElementById("projectName");
-  let scemarioNameSpan = document.getElementById("scenarioName");
-  
-  projectNameSpan.innerText = projectName.slice(0,12)
-  if (projectName.length > 12) {
-    projectNameSpan.innerHTML += '...'
-  }
-  scemarioNameSpan.innerText = scenarioName.slice(0,10);
-  if (scenarioName.length > 10) {
-    scemarioNameSpan.innerHTML += '...'
-  }
-
-  document.getElementById("crumbProjectName").href = projectUrl
-  document.getElementById("crumbHeadcount").href = headcountUrl
-  document.getElementById("crumbSeatAllocation").href = seatsUrl
-  document.getElementById("crumbDesignAssumptions").href = assumptionsUrl
-  document.getElementById("crumbProgram").href = programUrl
-
-  document.getElementById("crumbHeadcount").classList.add("fw-bolder")
-
-  document.querySelectorAll(".breadcrumb").forEach(crumb => {
-    crumb.classList.remove('d-none')
-  })
-})
 
 
 // Update the planning population header text
@@ -124,22 +88,12 @@ function updateGrowthRateUnit() {
 }
 
 const youMayContinue = (planningPopulation) => {
-    // console.log("Nav Buttons Already Visible: ", navButtonsAlreadyVisible)
+    // Show the floating nav action buttons when user has entered headcount
     if (planningPopulation > 0 && !navButtonsAlreadyVisible) {
-        const seatAllocationButton = document.createElement('div');
-        seatAllocationButton.className = 'col';
-        seatAllocationButton.innerHTML = `
-        <a class="btn btn-primary d-flex justify-content-center text-center" href="/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats">Continue to Seat Allocation</a>
-        `
-        bottomNavigation.appendChild(seatAllocationButton)
-
-        const skipToProgramButton = document.createElement('div');
-        skipToProgramButton.className = 'col';
-        skipToProgramButton.innerHTML = `
-            <a class="btn btn-success d-flex justify-content-center text-center" href="/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program">Skip to View Program</a>
-        `
-        bottomNavigation.appendChild(skipToProgramButton);
-
+        // Use the floating nav's showActionButtons function if available
+        if (window.floatingNav && window.floatingNav.showActionButtons) {
+            window.floatingNav.showActionButtons();
+        }
         navButtonsAlreadyVisible = true;
     }
 }

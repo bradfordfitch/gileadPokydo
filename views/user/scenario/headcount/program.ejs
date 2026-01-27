@@ -9,15 +9,15 @@
 <div 
   id="data" 
   style="display: none;" 
-  data-project-id="<%= projectId %>" 
-  data-scenario-id="<%= scenarioId %>" 
+  data-project-id="<%= projectId %>"
+  data-scenario-id="<%= scenarioId %>"
+  data-project-name="<%= projectName %>"
+  data-scenario-name="<%= scenarioName %>"
   data-category-totals="<%- JSON.stringify(categoryTotals).replace(/"/g, '&quot;') %>"
   planningPopulation="<%= planningPopulation %>"
   needMoreInfo="<%= needMoreInfo %>"
   spacesThatNeedMoreInfo="<%= JSON.stringify(spacesThatNeedMoreInfo) %>"
   missingCollaborationData="<%= missingCollaborationData %>"
-  projectName = "<%= projectName %>"
-  scenarioName = "<%= scenarioName %>"
   categoryColors="<%= JSON.stringify(categoryColors) %>"
   totalRentable="<%= totalRentable %>"
   totalUsable="<%= totalUsable %>"
@@ -1628,6 +1628,7 @@
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="/js/customCharts.js"></script>
 <script src="/scripts/user/scenario/headcount/program.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>  
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/user/scenario/floatingNav.js"></script>
 

@@ -41,11 +41,11 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
   style="display: none;" 
   usingSpecialtyAllocation="<%= usingSpecialtyAllocation %>"
   specialtyAllocationSpaces="<%= JSON.stringify(specialtyAllocationSpaces) %>"
-  data-project-id="<%= projectId %>" 
-  data-scenario-id="<%= scenarioId %>" 
+  data-project-id="<%= projectId %>"
+  data-scenario-id="<%= scenarioId %>"
+  data-project-name="<%= projectName %>"
+  data-scenario-name="<%= scenarioName %>"
   categoryColors="<%= JSON.stringify(categoryColors) %>"
-  projectName="<%= projectName %>"
-  scenarioName="<%= scenarioName %>"
   unitOfMeasurement="<%= unitOfMeasurement %>"
   areaPerFloor="<%= areaPerFloor %>"
   numFloors = "<%= numFloors %>"
@@ -1725,10 +1725,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
           
         </div>
         
-  </div>
-  <a class="btn btn-success d-grid mt-3 mx-2 mb-5" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area/program"><span class="text-center">View Program</span></a>  
-
-  
+  </div> 
     
 </div>
 
@@ -1840,6 +1837,7 @@ numOpenCollabsOn =  spaces.filter(space => space.category === "Collaboration" &&
 <script src="/scripts/user/scenario/area/workpoints.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/js/preventNegativeNumber.js"></script>
+<script src="/scripts/user/scenario/floatingNav.js"></script>
 
 
 

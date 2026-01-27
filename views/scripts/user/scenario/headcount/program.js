@@ -1,5 +1,7 @@
 const projectId = document.getElementById("data").getAttribute("data-project-id");
 const scenarioId = document.getElementById("data").getAttribute("data-scenario-id");
+const projectName = document.getElementById("data").getAttribute("data-project-name");
+const scenarioName = document.getElementById("data").getAttribute("data-scenario-name");
 const planningPopulation = Number(document.getElementById("data").getAttribute("planningPopulation"));
 const missingCollaborationData = document.getElementById("data").getAttribute("missingCollaborationData");
 const totalRentable = document.getElementById("data").getAttribute("totalRentable");
@@ -400,42 +402,6 @@ const saveTotalCost = async (totalCost) => {
 
 
 
-// Breadcrumb Stuff
-const projectName = document.getElementById("data").getAttribute("projectName");
-const scenarioName = document.getElementById("data").getAttribute("scenarioName");
-const projectUrl = `/user/projects/${projectId}`
-const headcountUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount`
-const seatsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats`
-const assumptionsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/assumptions`
-const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/program`
-
-// Update Sidebar
-document.addEventListener('DOMContentLoaded', () => {
-  let projectNameSpan = document.getElementById("projectName");
-  let scemarioNameSpan = document.getElementById("scenarioName");
-  
-  projectNameSpan.innerText = projectName.slice(0,12)
-  if (projectName.length > 12) {
-    projectNameSpan.innerHTML += '...'
-  }
-  scemarioNameSpan.innerText = scenarioName.slice(0,10);
-  if (scenarioName.length > 10) {
-    scemarioNameSpan.innerHTML += '...'
-  }
-
-  document.getElementById("crumbProjectName").href = projectUrl
-//   document.getElementById("crumbScenarioName").href = scenarioUrl
-  document.getElementById("crumbHeadcount").href = headcountUrl
-  document.getElementById("crumbSeatAllocation").href = seatsUrl
-  document.getElementById("crumbDesignAssumptions").href = assumptionsUrl
-  document.getElementById("crumbProgram").href = programUrl
-
-  document.getElementById("crumbProgram").classList.add("fw-bolder")
-
-  document.querySelectorAll(".breadcrumb").forEach(crumb => {
-    crumb.classList.remove('d-none')
-  })
-})
 
 // Fancy Nav Stuff
 document.addEventListener('DOMContentLoaded', function () {
