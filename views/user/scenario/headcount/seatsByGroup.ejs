@@ -384,22 +384,30 @@
 
   <!-- Controls Bar -->
   <div class="sbg-controls-bar">
-    <div class="sbg-filter-pills" id="filterPills">
-      <button type="button" class="sbg-filter-pill active" data-filter="all">All</button>
-      <button type="button" class="sbg-filter-pill" data-filter="default">Default</button>
-      <button type="button" class="sbg-filter-pill" data-filter="custom">Custom</button>
+    <div class="sbg-controls-left">
+      <div class="sbg-control-group">
+        <span class="sbg-control-label">Filter Departments by:</span>
+        <div class="sbg-filter-pills" id="filterPills">
+          <button type="button" class="sbg-filter-pill active" data-filter="all">All</button>
+          <button type="button" class="sbg-filter-pill" data-filter="default">Default</button>
+          <button type="button" class="sbg-filter-pill" data-filter="custom">Custom</button>
+        </div>
+      </div>
+      <div class="sbg-control-group">
+        <span class="sbg-control-label">Sort by:</span>
+        <div class="sbg-sort-control">
+          <select class="form-select form-select-sm sbg-sort-select" id="sortSelect">
+            <option value="alpha-asc">A - Z</option>
+            <option value="alpha-desc">Z - A</option>
+            <option value="hc-desc">Largest First</option>
+            <option value="hc-asc">Smallest First</option>
+          </select>
+        </div>
+      </div>
     </div>
     <button type="button" class="sbg-rapid-fill-btn" id="rapidFillButton">
       <i class="bi bi-lightning-charge-fill"></i>
     </button>
-    <div class="sbg-sort-control">
-      <select class="form-select form-select-sm sbg-sort-select" id="sortSelect">
-        <option value="alpha-asc">A - Z</option>
-        <option value="alpha-desc">Z - A</option>
-        <option value="hc-desc">Largest First</option>
-        <option value="hc-asc">Smallest First</option>
-      </select>
-    </div>
   </div>
 
   <!-- Department Cards Grid -->
@@ -499,10 +507,31 @@
   .sbg-controls-bar {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-end;
     margin-bottom: 20px;
     flex-wrap: wrap;
     gap: 12px;
+  }
+
+  .sbg-controls-left {
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .sbg-control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .sbg-control-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
   }
 
   .sbg-filter-pills {
@@ -1483,10 +1512,15 @@
     }
     .sbg-controls-bar {
       flex-direction: column;
-      align-items: stretch;
+      align-items: center;
     }
-    .sbg-filter-pills {
-      align-self: center;
+    .sbg-controls-left {
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .sbg-control-group {
+      align-items: center;
     }
     .sbg-modal-footer {
       flex-direction: column;

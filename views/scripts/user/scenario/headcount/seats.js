@@ -571,6 +571,34 @@ function updateRangeInput(rangeId, value) {
 
 
 
+  // Inject CSS for alert progress animation (only once)
+  if (!document.getElementById('alertProgressStyles')) {
+    const style = document.createElement('style');
+    style.id = 'alertProgressStyles';
+    style.textContent = `
+      .alert-with-progress {
+        position: relative;
+        overflow: hidden;
+      }
+      .alert-with-progress::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        width: 0%;
+        background: rgba(0, 0, 0, 0.1);
+        animation: alertProgress 3s linear forwards;
+        pointer-events: none;
+      }
+      @keyframes alertProgress {
+        from { width: 0%; }
+        to { width: 100%; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   const showAlert = (message, type, isLoading = false) => {
     const alertPlaceholder = document.getElementById('alertPlaceholder');
     const alert = document.createElement('div');
@@ -578,18 +606,21 @@ function updateRangeInput(rangeId, value) {
     alert.role = 'alert';
     if (isLoading) {
         message += ` <div class="spinner-border spinner-border-sm" role="status"></div>`;
+    } else {
+        // Add progress animation class for auto-dismissing alerts
+        alert.classList.add('alert-with-progress');
     }
     alert.innerHTML = `
         ${message}
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     `;
-  
+
     // Clear previous alerts
     while (alertPlaceholder.firstChild) {
         alertPlaceholder.removeChild(alertPlaceholder.firstChild);
     }
     alertPlaceholder.appendChild(alert);
-  
+
     if (!isLoading) {
         setTimeout(() => {
             alert.remove();
@@ -1898,11 +1929,11 @@ function updateSummarySection() {
   if (container) {
     let html = '';
     if (defaultGroups === totalGroups) {
-      html = `<span class="badge bg-success fs-6">All ${totalGroups} groups are using default seating assumptions</span>`;
+      html = `<span class="badge fs-6" style="background-color: #6FC1E1 !important; color: #000 !important;">All ${totalGroups} groups are using default seating assumptions</span>`;
     } else if (defaultGroups === 0) {
       html = `<span class="badge bg-warning text-dark fs-6">All ${totalGroups} groups are using custom seating assumptions</span>`;
     } else {
-      html = `<span class="badge bg-info text-dark fs-6">${defaultGroups} of ${totalGroups} groups using default assumptions</span>`;
+      html = `<span class="badge fs-6" style="background-color: #6FC1E1 !important; color: #000 !important;">${defaultGroups} of ${totalGroups} groups using default assumptions</span>`;
     }
     container.innerHTML = html;
   }
@@ -1913,6 +1944,11 @@ function updateSummarySection() {
 function initEditDefaultAssumptionsModal() {
   const modal = document.getElementById('editDefaultAssumptionsModal');
   if (!modal) return;
+
+  // Set initial visibility when modal opens
+  modal.addEventListener('shown.bs.modal', () => {
+    updateModalDsrVisibility();
+  });
 
   // Allocation method toggle
   document.querySelectorAll('input[name="modalIndividualAllocation"]').forEach(radio => {
@@ -1948,25 +1984,78 @@ function updateModalDsrVisibility() {
   const pctAssigned = parseInt(document.getElementById('modalPercentAssigned')?.value) || 0;
   const dsrSection = document.getElementById('modalDsrSection');
   const sharingSection = document.getElementById('modalSharingPopulationSection');
+  const assignedSection = document.getElementById('modalAssignedPopulationSection');
+  const shouldHideSharing = pctAssigned >= 100;
+  const shouldHideAssigned = pctAssigned <= 0;
 
   if (dsrSection) {
-    const inputs = dsrSection.querySelectorAll('input');
-    inputs.forEach(input => input.disabled = pctAssigned >= 100);
+    dsrSection.classList.toggle('d-none', shouldHideSharing);
   }
   if (sharingSection) {
-    const inputs = sharingSection.querySelectorAll('input');
-    inputs.forEach(input => input.disabled = pctAssigned >= 100);
+    sharingSection.classList.toggle('d-none', shouldHideSharing);
+  }
+  if (assignedSection) {
+    assignedSection.classList.toggle('d-none', shouldHideAssigned);
   }
 }
 
 async function saveDefaultAssumptions() {
+  const saveBtn = document.getElementById('saveDefaultAssumptionsBtn');
+  const originalBtnContent = saveBtn.innerHTML;
+
+  // Get form values
   const individualAllocation = document.querySelector('input[name="modalIndividualAllocation"]:checked')?.value || 'Standard';
-  const percentAssigned = parseInt(document.getElementById('modalPercentAssigned')?.value) || 0;
-  const dsr = parseFloat(document.getElementById('modalDsr')?.value) || 1;
-  const assignedPercentEnclosed = parseInt(document.getElementById('modalAssignedPercentEnclosed')?.value) || 0;
-  const sharedPercentEnclosed = parseInt(document.getElementById('modalSharedPercentEnclosed')?.value) || 0;
+  const percentAssignedInput = document.getElementById('modalPercentAssigned');
+  const dsrInput = document.getElementById('modalDsr');
+  const assignedPercentEnclosedInput = document.getElementById('modalAssignedPercentEnclosed');
+  const sharedPercentEnclosedInput = document.getElementById('modalSharedPercentEnclosed');
   const defaultWorkstation = document.getElementById('modalDefaultWorkstation')?.value;
   const defaultOffice = document.getElementById('modalDefaultOffice')?.value;
+
+  // Validate required fields
+  const errors = [];
+
+  if (percentAssignedInput?.value === '') {
+    errors.push('% Assigned is required');
+    percentAssignedInput.classList.add('is-invalid');
+  } else {
+    percentAssignedInput?.classList.remove('is-invalid');
+  }
+
+  const percentAssigned = parseInt(percentAssignedInput?.value) || 0;
+
+  // Only validate DSR and sharing fields if percent assigned < 100
+  if (percentAssigned < 100) {
+    if (dsrInput?.value === '') {
+      errors.push('Desk Sharing Ratio is required');
+      dsrInput.classList.add('is-invalid');
+    } else {
+      dsrInput?.classList.remove('is-invalid');
+    }
+
+    if (sharedPercentEnclosedInput?.value === '' && individualAllocation === 'Standard') {
+      errors.push('Sharing Population % offices is required');
+      sharedPercentEnclosedInput.classList.add('is-invalid');
+    } else {
+      sharedPercentEnclosedInput?.classList.remove('is-invalid');
+    }
+  }
+
+  if (assignedPercentEnclosedInput?.value === '' && individualAllocation === 'Standard') {
+    errors.push('Assigned Population % offices is required');
+    assignedPercentEnclosedInput.classList.add('is-invalid');
+  } else {
+    assignedPercentEnclosedInput?.classList.remove('is-invalid');
+  }
+
+  if (errors.length > 0) {
+    showAlert(errors[0], 'danger');
+    return;
+  }
+
+  const dsr = parseFloat(dsrInput?.value) || 1;
+  const assignedPercentEnclosed = parseInt(assignedPercentEnclosedInput?.value) || 0;
+  const sharedPercentEnclosed = parseInt(sharedPercentEnclosedInput?.value) || 0;
 
   const payload = {
     defaultSeating: {
@@ -1979,6 +2068,10 @@ async function saveDefaultAssumptions() {
     defaultOffice,
     individualAllocation
   };
+
+  // Disable button and show spinner
+  saveBtn.disabled = true;
+  saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving Changes';
 
   try {
     const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats/ajax`, {
@@ -1999,10 +2092,16 @@ async function saveDefaultAssumptions() {
       window.location.reload();
     } else {
       showAlert(data.message || 'Error updating default assumptions', 'danger');
+      // Re-enable button on error
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = originalBtnContent;
     }
   } catch (err) {
     console.error('Error saving default assumptions:', err);
     showAlert('Error saving default assumptions', 'danger');
+    // Re-enable button on error
+    saveBtn.disabled = false;
+    saveBtn.innerHTML = originalBtnContent;
   }
 }
 

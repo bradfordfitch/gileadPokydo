@@ -38,7 +38,7 @@
 </div>
 
 <!-- Placeholder for the alert -->
-<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1060;"></div>
 
 <div class="px-2">
   <div class="d-flex justify-content-between align-items-center">
@@ -1231,7 +1231,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
           <div class="row">
             <!-- Assigned Population -->
-            <div class="col-md-6">
+            <div class="col-md-6" id="modalAssignedPopulationSection">
               <div class="card p-3 mb-3" style="background-color: #f8f9fa;">
                 <strong>Assigned Population</strong>
                 <div class="mt-2">
@@ -1390,31 +1390,37 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
           <!-- Controls Bar -->
           <div class="sbg-controls-bar mb-3">
-            <div class="sbg-filter-pills" id="sbgFilterPills">
-              <button type="button" class="sbg-filter-pill active" data-filter="all">
-                <span>All</span>
-                <span class="sbg-filter-count" id="sbgFilterCountAll">0</span>
-              </button>
-              <button type="button" class="sbg-filter-pill" data-filter="default">
-                <span>Default</span>
-                <span class="sbg-filter-count" id="sbgFilterCountDefault">0</span>
-              </button>
-              <button type="button" class="sbg-filter-pill" data-filter="custom">
-                <span>Custom</span>
-                <span class="sbg-filter-count" id="sbgFilterCountCustom">0</span>
-              </button>
+            <div class="sbg-controls-left">
+              <div class="sbg-control-group">
+                <span class="sbg-control-label">Filter Departments by:</span>
+                <div class="sbg-filter-pills" id="sbgFilterPills">
+                  <button type="button" class="sbg-filter-pill active" data-filter="all">
+                    <span>All</span>
+                    <span class="sbg-filter-count" id="sbgFilterCountAll">0</span>
+                  </button>
+                  <button type="button" class="sbg-filter-pill" data-filter="default">
+                    <span>Default</span>
+                    <span class="sbg-filter-count" id="sbgFilterCountDefault">0</span>
+                  </button>
+                  <button type="button" class="sbg-filter-pill" data-filter="custom">
+                    <span>Custom</span>
+                    <span class="sbg-filter-count" id="sbgFilterCountCustom">0</span>
+                  </button>
+                </div>
+              </div>
+              <div class="sbg-control-group">
+                <span class="sbg-control-label">Sort by:</span>
+                <select class="form-select form-select-sm sbg-sort-select" id="sbgSortSelect">
+                  <option value="alpha-asc">A - Z</option>
+                  <option value="alpha-desc">Z - A</option>
+                  <option value="hc-desc">Largest First</option>
+                  <option value="hc-asc">Smallest First</option>
+                </select>
+              </div>
             </div>
-            <div class="d-flex align-items-center gap-2">
-              <button type="button" class="btn btn-warning btn-sm" id="sbgRapidFillButton" data-bs-toggle="modal" data-bs-target="#rapidFillModal">
-                <i class="bi bi-lightning-charge-fill me-1"></i>Rapid Fill
-              </button>
-              <select class="form-select form-select-sm" id="sbgSortSelect" style="width: auto;">
-                <option value="alpha-asc">A - Z</option>
-                <option value="alpha-desc">Z - A</option>
-                <option value="hc-desc">Largest First</option>
-                <option value="hc-asc">Smallest First</option>
-              </select>
-            </div>
+            <button type="button" class="btn btn-warning btn-sm sbg-rapid-fill-btn" id="sbgRapidFillButton" data-bs-toggle="modal" data-bs-target="#rapidFillModal">
+              <i class="bi bi-lightning-charge-fill me-1"></i>Rapid Fill
+            </button>
           </div>
 
           <!-- Department Cards Grid -->
@@ -1947,8 +1953,38 @@ Workpoint adjustments apply a percentage to each space category that reflects th
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-end;
     gap: 12px;
+  }
+
+  .sbg-controls-left {
+    display: flex;
+    align-items: stretch;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .sbg-control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .sbg-control-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .sbg-sort-select {
+    border-radius: 50rem;
+    padding: 10px 32px 10px 16px;
+    font-size: 0.85rem;
+    border: 1px solid #dee2e6;
+    min-width: 140px;
+    height: 100%;
   }
 
   /* Filter Pills */
@@ -2219,6 +2255,21 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
     .sbg-grid {
       grid-template-columns: 1fr;
+    }
+
+    .sbg-controls-bar {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .sbg-controls-left {
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sbg-control-group {
+      align-items: center;
     }
   }
 
