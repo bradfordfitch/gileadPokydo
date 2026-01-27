@@ -2470,3 +2470,42 @@ async function submitAddDepartment() {
     addBtn.innerHTML = '<i class="bi bi-plus-lg me-1"></i>Add Department';
   }
 }
+
+// ==================== Floating Navigation ==================== //
+(function initFloatingNav() {
+  const collapsedNav = document.getElementById('floatingNavCollapsed');
+  const expandedNav = document.getElementById('floatingNavExpanded');
+  const navToggleBtn = document.getElementById('navToggleBtn');
+  const navHideBtn = document.getElementById('navHideBtn');
+  const navHideBtnMobile = document.getElementById('navHideBtnMobile');
+
+  if (!collapsedNav || !expandedNav || !navToggleBtn) return;
+
+  // Toggle to expanded view
+  navToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    collapsedNav.classList.add('hidden');
+    expandedNav.classList.add('visible');
+  });
+
+  // Hide (collapse) the navigation - shared function
+  function collapseNav(e) {
+    e.stopPropagation();
+    expandedNav.classList.remove('visible');
+    collapsedNav.classList.remove('hidden');
+  }
+
+  // Add hide listeners to both buttons
+  if (navHideBtn) navHideBtn.addEventListener('click', collapseNav);
+  if (navHideBtnMobile) navHideBtnMobile.addEventListener('click', collapseNav);
+
+  // Close expanded nav when clicking outside
+  document.addEventListener('click', (e) => {
+    if (expandedNav.classList.contains('visible') &&
+        !expandedNav.contains(e.target) &&
+        !collapsedNav.contains(e.target)) {
+      expandedNav.classList.remove('visible');
+      collapsedNav.classList.remove('hidden');
+    }
+  });
+})();
