@@ -690,18 +690,18 @@ Workpoint adjustments apply a percentage to each space category that reflects th
               <div><strong>Office:</strong> <%= scenario.defaultSeating.defaultOffice ? scenario.defaultSeating.defaultOffice.fullName : 'Not set' %></div>
             </div>
 
-            <!-- Office Mix (only show if there are any offices) -->
+            <!-- Seat Mix (only show if there are any offices) -->
             <% if (scenario.defaultSeating.assignedPercentEnclosed > 0 || scenario.defaultSeating.sharedPercentEnclosed > 0) { %>
               <div class="mb-2" id="officeMixSummary">
-                <strong>Office Mix:</strong>
+                <strong>Mix:</strong>
                 <% if (scenario.defaultSeating.percentAssigned > 0) { %>
-                  <span><%= scenario.defaultSeating.assignedPercentEnclosed %>% of assigned seats are offices</span>
+                  <span>Assigned: <%= scenario.defaultSeating.assignedPercentEnclosed %>% offices, <%= 100 - scenario.defaultSeating.assignedPercentEnclosed %>% workstations</span>
                 <% } %>
                 <% if (scenario.defaultSeating.percentAssigned > 0 && scenario.defaultSeating.percentAssigned < 100) { %>
                   <span class="text-muted mx-1">|</span>
                 <% } %>
                 <% if (scenario.defaultSeating.percentAssigned < 100) { %>
-                  <span><%= scenario.defaultSeating.sharedPercentEnclosed %>% of shared seats are offices</span>
+                  <span>Shared: <%= scenario.defaultSeating.sharedPercentEnclosed %>% offices, <%= 100 - scenario.defaultSeating.sharedPercentEnclosed %>% workstations</span>
                 <% } %>
               </div>
             <% } %>
@@ -1660,6 +1660,59 @@ Workpoint adjustments apply a percentage to each space category that reflects th
   </div>
 </div>
 
+<!-- Add Department Modal -->
+<div class="modal fade" id="addDepartmentModal" tabindex="-1" aria-labelledby="addDepartmentModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content sbg-modal-content-grey">
+      <div class="sbg-modal-header">
+        <h5 class="sbg-modal-title" id="addDepartmentModalLabel">
+          <i class="bi bi-plus-circle me-2"></i>Add Department
+        </h5>
+        <button type="button" class="sbg-modal-close" data-bs-dismiss="modal" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="addDepartmentForm">
+          <div class="mb-3">
+            <label for="newDeptName" class="form-label">Department Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="newDeptName" placeholder="e.g., Engineering, Sales" maxlength="50" required>
+          </div>
+          <div class="mb-3">
+            <label for="newDeptRole" class="form-label">Title/Role <span class="text-muted">(optional)</span></label>
+            <input type="text" class="form-control" id="newDeptRole" placeholder="e.g., Manager, IC" maxlength="50">
+          </div>
+          <div class="mb-3">
+            <label for="newDeptHeadcount" class="form-label">Current Headcount <span class="text-danger">*</span></label>
+            <input type="number" class="form-control" id="newDeptHeadcount" placeholder="e.g., 25" min="1" required>
+          </div>
+          <div class="mb-3">
+            <label for="newDeptGrowthType" class="form-label">Growth Type</label>
+            <select class="form-select" id="newDeptGrowthType">
+              <option value="No Growth" selected>No Growth</option>
+              <option value="Straight-Line">Straight-Line (Year-Over-Year)</option>
+              <option value="Compounding">Compounding (Year-Over-Year)</option>
+              <option value="Manual">Manually Add</option>
+            </select>
+          </div>
+          <div class="mb-3 d-none" id="newDeptGrowthRateRow">
+            <label for="newDeptGrowthRate" class="form-label">Growth Rate</label>
+            <div class="input-group">
+              <input type="number" class="form-control" id="newDeptGrowthRate" min="0" step="0.25" value="0">
+              <span class="input-group-text" id="newDeptGrowthRateUnit">%</span>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-success" id="addDepartmentBtn">
+          <i class="bi bi-plus-lg me-1"></i>Add Department
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <style>
   /* ========================================
      SEATS BY GROUP MODAL STYLES
@@ -1691,6 +1744,24 @@ Workpoint adjustments apply a percentage to each space category that reflects th
     border: none;
     border-radius: 16px;
     overflow: hidden;
+  }
+
+  .sbg-modal-content-grey {
+    background-color: #f8f9fa;
+    border: none;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .sbg-modal-content-grey .sbg-modal-header {
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+  }
+
+  /* Dim the customize seats modal when add department modal is open */
+  #customizeSeatsByGroupModal.modal-dimmed .modal-content {
+    opacity: 0.4;
+    transition: opacity 0.2s ease;
   }
 
   .sbg-modal-header {
@@ -1945,6 +2016,34 @@ Workpoint adjustments apply a percentage to each space category that reflects th
   .sbg-card:hover {
     box-shadow: 0 4px 16px rgba(0,0,0,0.12);
     border-color: #0d6efd;
+  }
+
+  /* Add Department Card */
+  .sbg-card-add {
+    background: #f8f9fa;
+    border: 2px dashed #dee2e6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+    color: #6c757d;
+    transition: all 0.2s ease;
+  }
+
+  .sbg-card-add:hover {
+    border-color: #0d6efd;
+    color: #0d6efd;
+    background: #f0f7ff;
+  }
+
+  .sbg-card-add i {
+    font-size: 2rem;
+    margin-bottom: 8px;
+  }
+
+  .sbg-card-add span {
+    font-weight: 500;
   }
 
   .sbg-card-saving {

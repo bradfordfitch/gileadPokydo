@@ -1285,13 +1285,26 @@ function sbgRenderGrid() {
     return;
   }
 
-  sbgDepartmentsGrid.innerHTML = groups.map(group => {
+  // Render department cards
+  let cardsHtml = groups.map(group => {
     if (group.roles.length === 1) {
       return createSingleRoleCard(group.roles[0]);
     } else {
       return createMultiRoleCard(group);
     }
   }).join('');
+
+  // Add "Add Department" card at the end (only show when filter is "all")
+  if (sbgCurrentFilter === 'all') {
+    cardsHtml += `
+      <div class="sbg-card sbg-card-add" id="sbgAddDeptCard">
+        <i class="bi bi-plus-circle"></i>
+        <span>Add Department</span>
+      </div>
+    `;
+  }
+
+  sbgDepartmentsGrid.innerHTML = cardsHtml;
 
   // Add click handlers for single-role cards
   document.querySelectorAll('.sbg-card.single-role').forEach(card => {
@@ -1311,6 +1324,12 @@ function sbgRenderGrid() {
       const deptName = btn.getAttribute('data-dept-name');
       openDepartmentSlidePanel(deptId, deptName);
     });
+  });
+
+  // Add click handler for "Add Department" card
+  document.getElementById('sbgAddDeptCard')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAddDepartmentModal();
   });
 }
 
@@ -1754,6 +1773,7 @@ async function saveDepartmentFromPanel() {
     }
 
     sbgRenderGrid();
+    updateSummarySection(); // Update the "X of Y groups" badge on the main page
     showAlert('Department updated', 'success');
   } catch (err) {
     console.error('Error saving department:', err);
@@ -1822,6 +1842,7 @@ async function resetDepartmentToDefault() {
     }
 
     sbgRenderGrid();
+    updateSummarySection(); // Update the "X of Y groups" badge on the main page
     showAlert('Department reset to default', 'success');
   } catch (err) {
     console.error('Error resetting department:', err);
@@ -2220,4 +2241,133 @@ document.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('sbgPercentSharedOffices')) {
     document.getElementById('sbgPercentSharedOffices').value = defaultPctSharedOffices;
   }
+
+  // ==================== ADD DEPARTMENT MODAL ====================
+
+  const addDepartmentModal = document.getElementById('addDepartmentModal');
+  const addDepartmentModalInstance = addDepartmentModal ? new bootstrap.Modal(addDepartmentModal) : null;
+
+  // Growth type change - show/hide growth rate field
+  document.getElementById('newDeptGrowthType')?.addEventListener('change', (e) => {
+    const growthType = e.target.value;
+    const growthRateRow = document.getElementById('newDeptGrowthRateRow');
+    const growthRateUnit = document.getElementById('newDeptGrowthRateUnit');
+
+    if (growthType === 'No Growth') {
+      growthRateRow.classList.add('d-none');
+    } else {
+      growthRateRow.classList.remove('d-none');
+      // Update unit based on growth type
+      if (growthType === 'Manual') {
+        growthRateUnit.textContent = 'people';
+      } else {
+        growthRateUnit.textContent = '%';
+      }
+    }
+  });
+
+  // Add Department button click
+  document.getElementById('addDepartmentBtn')?.addEventListener('click', submitAddDepartment);
+
+  // Dim customize seats modal when add department modal opens
+  addDepartmentModal?.addEventListener('show.bs.modal', () => {
+    document.getElementById('customizeSeatsByGroupModal')?.classList.add('modal-dimmed');
+  });
+
+  // Reset form and restore customize seats modal when hidden
+  addDepartmentModal?.addEventListener('hidden.bs.modal', () => {
+    document.getElementById('addDepartmentForm').reset();
+    document.getElementById('newDeptGrowthRateRow').classList.add('d-none');
+    document.getElementById('customizeSeatsByGroupModal')?.classList.remove('modal-dimmed');
+  });
 });
+
+// ==================== ADD DEPARTMENT FUNCTIONS ====================
+
+function openAddDepartmentModal() {
+  const addDepartmentModal = document.getElementById('addDepartmentModal');
+  if (addDepartmentModal) {
+    const modal = bootstrap.Modal.getOrCreateInstance(addDepartmentModal);
+    modal.show();
+  }
+}
+
+async function submitAddDepartment() {
+  const name = document.getElementById('newDeptName').value.trim();
+  const role = document.getElementById('newDeptRole').value.trim();
+  const currentHeadcount = parseInt(document.getElementById('newDeptHeadcount').value) || 0;
+  const growthType = document.getElementById('newDeptGrowthType').value;
+  const growthRate = parseFloat(document.getElementById('newDeptGrowthRate').value) || 0;
+
+  // Validate
+  if (!name) {
+    showAlert('Please enter a department name', 'warning');
+    return;
+  }
+  if (currentHeadcount < 1) {
+    showAlert('Please enter a valid headcount', 'warning');
+    return;
+  }
+
+  // Disable button and show loading
+  const addBtn = document.getElementById('addDepartmentBtn');
+  addBtn.disabled = true;
+  addBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Adding...';
+
+  try {
+    const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount/ajax`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({
+        department: {
+          name,
+          role: role || undefined,
+          currentHeadcount,
+          growth: {
+            typeOfGrowth: growthType,
+            growthRate: growthType !== 'No Growth' ? growthRate : 0
+          }
+        }
+      })
+    });
+
+    const result = await response.json();
+
+    if (result.success && result.department) {
+      // Add to local departments array
+      sbgDepartments.push(result.department);
+
+      // Close modal
+      const addDepartmentModal = document.getElementById('addDepartmentModal');
+      const modal = bootstrap.Modal.getInstance(addDepartmentModal);
+      modal.hide();
+
+      // Re-render grid
+      sbgRenderGrid();
+
+      // Update seat totals
+      try {
+        await refreshSeatTotals();
+      } catch (e) {
+        console.warn('Failed to refresh seat totals:', e);
+      }
+
+      // Update the "X of Y groups" badge on the main page
+      updateSummarySection();
+
+      showAlert(`Department "${name}" added successfully`, 'success');
+    } else {
+      showAlert(result.error || 'Failed to add department', 'danger');
+    }
+  } catch (err) {
+    console.error('Error adding department:', err);
+    showAlert('Error adding department', 'danger');
+  } finally {
+    // Reset button
+    addBtn.disabled = false;
+    addBtn.innerHTML = '<i class="bi bi-plus-lg me-1"></i>Add Department';
+  }
+}

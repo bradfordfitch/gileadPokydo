@@ -5376,6 +5376,67 @@ app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount", upload.non
   res.redirect(`/user/projects/${projectId}/scenarios/${scenarioId}/headcount?highlighted=${newDepartment._id}`);
 }));
 
+// AJAX Version - Add Department to Scenario (returns JSON)
+app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ajax", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
+  console.log("AJAX Post route running to create department");
+  const { projectId, scenarioId } = req.params;
+  let scenario = await Scenario.findById(scenarioId).populate("departments");
+  const project = await Project.findById(projectId);
+
+  if (!project || !scenario) {
+    return res.status(404).json({ success: false, error: "Cannot find the project or scenario" });
+  }
+
+  const { department } = req.body;
+
+  // Validate required fields
+  if (!department || !department.name || !department.currentHeadcount) {
+    return res.status(400).json({ success: false, error: "Department name and current headcount are required" });
+  }
+
+  let yearRounding = false;
+  if (req.body.yearRounding) {
+    yearRounding = req.body.yearRounding === 'on' || req.body.yearRounding === true;
+  }
+
+  const { datePlanning, dateCreated } = project;
+  const timeHorizon = projects.getYearDifference(dateCreated, datePlanning);
+
+  // Set up department structure
+  department.individualWorkSeating = {};
+  department.seats = {};
+  department.seats.workstations = {};
+  department.seats.offices = {};
+
+  // Set default growth if not provided
+  if (!department.growth) {
+    department.growth = { typeOfGrowth: 'No Growth', growthRate: 0 };
+  }
+
+  department.planningHeadcount = projects.calcGrowth(department, timeHorizon, yearRounding);
+  department.plusMinus = projects.calcPlusMinus(department, timeHorizon);
+  department.individualWorkSeating.useDefault = true;
+
+  const newDepartment = new Department(department);
+  await newDepartment.save();
+
+  scenario.departments.push(newDepartment);
+  scenario.markModified("departments");
+
+  await departments.setupDepartmentSeats([newDepartment], scenario);
+  await scenario.save();
+  await calculator.calcProgramFromSeats(scenarioId);
+
+  // Fetch the updated scenario to get fresh summaryStats
+  scenario = await Scenario.findById(scenarioId);
+
+  res.json({
+    success: true,
+    department: newDepartment,
+    summaryStats: scenario.summaryStats
+  });
+}));
+
 // AI Version
 app.post("/user/projects/:projectId/scenarios/:scenarioId/headcount/ai-helper", isLoggedIn, validateObjectIds, verifyUser, catchAsync(async (req, res) => {
     const { projectId, scenarioId } = req.params;
