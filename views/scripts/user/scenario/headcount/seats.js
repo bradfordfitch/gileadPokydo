@@ -2308,21 +2308,25 @@ document.addEventListener('DOMContentLoaded', () => {
   const addDepartmentModal = document.getElementById('addDepartmentModal');
   const addDepartmentModalInstance = addDepartmentModal ? new bootstrap.Modal(addDepartmentModal) : null;
 
-  // Growth type change - show/hide growth rate field
+  // Growth type change - show/hide growth rate field and year rounding
   document.getElementById('newDeptGrowthType')?.addEventListener('change', (e) => {
     const growthType = e.target.value;
     const growthRateRow = document.getElementById('newDeptGrowthRateRow');
     const growthRateUnit = document.getElementById('newDeptGrowthRateUnit');
+    const yearRoundingRow = document.getElementById('newDeptYearRoundingRow');
 
     if (growthType === 'No Growth') {
       growthRateRow.classList.add('d-none');
+      yearRoundingRow.classList.add('d-none');
     } else {
       growthRateRow.classList.remove('d-none');
       // Update unit based on growth type
       if (growthType === 'Manual') {
         growthRateUnit.textContent = 'people';
+        yearRoundingRow.classList.add('d-none');
       } else {
         growthRateUnit.textContent = '%';
+        yearRoundingRow.classList.remove('d-none');
       }
     }
   });
@@ -2339,6 +2343,7 @@ document.addEventListener('DOMContentLoaded', () => {
   addDepartmentModal?.addEventListener('hidden.bs.modal', () => {
     document.getElementById('addDepartmentForm').reset();
     document.getElementById('newDeptGrowthRateRow').classList.add('d-none');
+    document.getElementById('newDeptYearRoundingRow').classList.add('d-none');
     document.getElementById('customizeSeatsByGroupModal')?.classList.remove('modal-dimmed');
   });
 });
@@ -2359,6 +2364,7 @@ async function submitAddDepartment() {
   const currentHeadcount = parseInt(document.getElementById('newDeptHeadcount').value) || 0;
   const growthType = document.getElementById('newDeptGrowthType').value;
   const growthRate = parseFloat(document.getElementById('newDeptGrowthRate').value) || 0;
+  const yearRounding = document.getElementById('newDeptYearRounding').checked;
 
   // Validate
   if (!name) {
@@ -2391,7 +2397,8 @@ async function submitAddDepartment() {
             typeOfGrowth: growthType,
             growthRate: growthType !== 'No Growth' ? growthRate : 0
           }
-        }
+        },
+        yearRounding
       })
     });
 
