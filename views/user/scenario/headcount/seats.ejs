@@ -1666,7 +1666,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
     <div class="modal-content sbg-modal-content-grey">
       <div class="sbg-modal-header">
         <h5 class="sbg-modal-title" id="addDepartmentModalLabel">
-          <i class="bi bi-plus-circle me-2"></i>Add Department
+          <i class="bi bi-plus-circle me-2"></i>Add Group
         </h5>
         <button type="button" class="sbg-modal-close" data-bs-dismiss="modal" aria-label="Close">
           <i class="bi bi-x-lg"></i>
@@ -1675,8 +1675,8 @@ Workpoint adjustments apply a percentage to each space category that reflects th
       <div class="modal-body">
         <form id="addDepartmentForm">
           <div class="mb-3">
-            <label for="newDeptName" class="form-label">Department Name <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="newDeptName" placeholder="e.g., Engineering, Sales" maxlength="50" required>
+            <label for="newDeptName" class="form-label">Group Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="newDeptName" placeholder="Department, Team, etc." maxlength="50" required>
           </div>
           <div class="mb-3">
             <label for="newDeptRole" class="form-label">Title/Role <span class="text-muted">(optional)</span></label>
@@ -1715,7 +1715,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-success" id="addDepartmentBtn">
-          <i class="bi bi-plus-lg me-1"></i>Add Department
+          <i class="bi bi-plus-lg me-1"></i>Add Group
         </button>
       </div>
     </div>
@@ -1769,8 +1769,8 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
   /* Dim the customize seats modal when add department modal is open */
   #customizeSeatsByGroupModal.modal-dimmed .modal-content {
-    opacity: 0.4;
-    transition: opacity 0.2s ease;
+    filter: brightness(0.4);
+    transition: filter 0.2s ease;
   }
 
   .sbg-modal-header {

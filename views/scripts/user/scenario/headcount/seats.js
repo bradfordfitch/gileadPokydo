@@ -1292,7 +1292,7 @@ function sbgRenderGrid() {
     cardsHtml += `
       <div class="sbg-card sbg-card-add" id="sbgAddDeptCard">
         <i class="bi bi-plus-circle"></i>
-        <span>Add Department</span>
+        <span>Add Group</span>
       </div>
     `;
   }
