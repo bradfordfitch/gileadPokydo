@@ -2384,6 +2384,66 @@ document.addEventListener('DOMContentLoaded', () => {
     updateSlidePanelCalculations(true);
   });
 
+  // Quick Calculate for SBG panel
+  const sbgQcInput = document.getElementById('sbgQuickCalcShowUpRate');
+  const sbgQcResult = document.getElementById('sbgQuickCalcResult');
+  const sbgQcAcceptBtn = document.getElementById('sbgQuickCalcAcceptBtn');
+  const sbgQcWarning = document.getElementById('sbgQuickCalcWarning');
+
+  if (sbgQcInput) {
+    sbgQcInput.addEventListener('input', () => {
+      const rate = parseFloat(sbgQcInput.value);
+      if (!rate || rate <= 0 || rate > 100) {
+        sbgQcResult.textContent = '—';
+        sbgQcResult.className = 'fw-bold';
+        sbgQcAcceptBtn.disabled = true;
+        sbgQcWarning.style.display = 'none';
+        return;
+      }
+      const dsr = (1 / (rate / 100)).toFixed(2);
+      sbgQcResult.textContent = dsr;
+
+      const dsrNum = parseFloat(dsr);
+      if (dsrNum > 4) {
+        sbgQcResult.className = 'fw-bold text-danger';
+        sbgQcAcceptBtn.disabled = true;
+        sbgQcWarning.style.display = '';
+        sbgQcWarning.className = 'small mb-0 mt-2 text-danger';
+        sbgQcWarning.innerHTML = '<i class="bi bi-x-circle me-1"></i>This sharing ratio exceeds the maximum allowed (4:1).';
+      } else if (dsrNum >= 2) {
+        sbgQcResult.className = 'fw-bold text-danger';
+        sbgQcAcceptBtn.disabled = false;
+        sbgQcWarning.style.display = '';
+        sbgQcWarning.className = 'small mb-0 mt-2 text-danger';
+        sbgQcWarning.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>This is a very high sharing ratio. Use sharing ratio with caution.';
+      } else if (dsrNum >= 1.2) {
+        sbgQcResult.className = 'fw-bold text-warning';
+        sbgQcAcceptBtn.disabled = false;
+        sbgQcWarning.style.display = '';
+        sbgQcWarning.className = 'small mb-0 mt-2 text-warning';
+        sbgQcWarning.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>This is a somewhat high sharing ratio. Make sure this sharing ratio is supported by attendance data.';
+      } else {
+        sbgQcResult.className = 'fw-bold text-success';
+        sbgQcAcceptBtn.disabled = false;
+        sbgQcWarning.style.display = 'none';
+      }
+    });
+
+    sbgQcAcceptBtn.addEventListener('click', () => {
+      const dsr = parseFloat(sbgQcResult.textContent);
+      if (isNaN(dsr)) return;
+
+      const dsrInput = document.getElementById('sbgDsr');
+      dsrInput.value = dsr;
+      dsrInput.dispatchEvent(new Event('input'));
+
+      sbgFlashGreen(dsrInput);
+
+      const collapse = bootstrap.Collapse.getInstance(document.getElementById('sbgQuickCalcCollapse'));
+      if (collapse) collapse.hide();
+    });
+  }
+
   // Mode toggle (By % / Manual)
   document.querySelectorAll('#sbgModeToggle .btn').forEach(btn => {
     btn.addEventListener('click', () => {

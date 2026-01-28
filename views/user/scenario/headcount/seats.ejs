@@ -1512,8 +1512,8 @@ Workpoint adjustments apply a percentage to each space category that reflects th
               </div>
             </div>
             <div class="d-flex gap-2 mb-2">
-              <button type="button" class="btn btn-outline-secondary btn-sm" id="sbgPresetFullyAssigned">Fully Assigned</button>
-              <button type="button" class="btn btn-outline-secondary btn-sm" id="sbgPresetAllSharing">All Sharing</button>
+              <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgPresetFullyAssigned">Fully Assigned</button>
+              <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgPresetAllSharing">All Sharing</button>
             </div>
             <div id="sbgDsrRow">
               <div class="d-flex align-items-center gap-2">
@@ -1521,6 +1521,36 @@ Workpoint adjustments apply a percentage to each space category that reflects th
                 <div class="input-group input-group-sm" style="width: 120px;">
                   <input type="number" step="0.01" min="1" max="5" id="sbgDsr" class="form-control text-end">
                   <span class="input-group-text">: 1</span>
+                </div>
+                <button class="btn btn-outline-secondary btn-xs" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#sbgQuickCalcCollapse"
+                        id="sbgQuickCalcBtn">
+                  <i class="bi bi-calculator me-1"></i>Quick Calculate
+                </button>
+              </div>
+              <div class="collapse mt-2" id="sbgQuickCalcCollapse">
+                <div class="card card-body py-2 px-3">
+                  <p class="text-muted small mb-2">
+                    <i class="bi bi-exclamation-triangle me-1 text-warning"></i>
+                    The planning show-up rate should come from either a peak % (80th percentile or higher)
+                    or be derived by a calculation that factors volatility. It is not advised to use an
+                    average show-up rate as a planning show-up rate.
+                  </p>
+                  <label class="form-label small fw-semibold mb-1">Planning Show-Up Rate</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="input-group" style="max-width: 140px;">
+                      <input type="number" min="0" max="100" step="1" class="form-control form-control-sm text-end"
+                             id="sbgQuickCalcShowUpRate" placeholder="e.g. 80">
+                      <span class="input-group-text input-group-text-sm">%</span>
+                    </div>
+                    <i class="bi bi-arrow-right-circle text-muted"></i>
+                    <span id="sbgQuickCalcResult" class="fw-bold">—</span>
+                    <span class="text-muted small">: 1.00</span>
+                    <button class="btn btn-outline-success btn-xs" id="sbgQuickCalcAcceptBtn" disabled>
+                      <i class="bi bi-check-lg"></i> Accept
+                    </button>
+                  </div>
+                  <p class="small mb-0 mt-2" id="sbgQuickCalcWarning" style="display: none;"></p>
                 </div>
               </div>
             </div>
