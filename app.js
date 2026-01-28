@@ -5981,6 +5981,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/bulkCustomizeDepartment
     const office = scenario.spaces.id(update.defaultOffice);
 
     department.planningHeadcount = planningHC;
+    department.currentHeadcount = planningHC;
     department.individualWorkSeating = {
       useDefault: false,
       dsr: dsr,
