@@ -1617,7 +1617,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
 <!-- Rapid Fill Modal -->
 <div class="modal fade" id="rapidFillModal" tabindex="-1" aria-labelledby="rapidFillModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-xl">
+  <div class="modal-dialog modal-dialog-centered modal-rapid-fill">
     <div class="modal-content sbg-modal-content">
       <div class="sbg-modal-header">
         <h5 class="sbg-modal-title" id="rapidFillModalLabel">
@@ -1634,24 +1634,36 @@ Workpoint adjustments apply a percentage to each space category that reflects th
             <thead class="table-light">
               <tr>
                 <th style="min-width: 180px;">Department</th>
-                <th style="width: 70px;">HC</th>
-                <th style="min-width: 140px;">Office Type</th>
-                <th style="width: 80px;">Asgn Off</th>
-                <th style="width: 80px;">Shrd Off</th>
-                <th style="min-width: 140px;">Wks Type</th>
-                <th style="width: 80px;">Asgn Wks</th>
-                <th style="width: 80px;">Shrd Wks</th>
-                <th style="width: 70px;">Total</th>
+                <th style="min-width: 70px;">HC</th>
+                <th style="min-width: 180px;">Office Type</th>
+                <th style="min-width: 80px;">Asgn Off</th>
+                <th style="min-width: 80px;">Shrd Off</th>
+                <th style="min-width: 180px;">Wks Type</th>
+                <th style="min-width: 80px;">Asgn Wks</th>
+                <th style="min-width: 80px;">Shrd Wks</th>
+                <th style="min-width: 90px;">Total Seats</th>
               </tr>
             </thead>
             <tbody id="rapidFillTableBody">
               <!-- Rows rendered by JavaScript -->
             </tbody>
+            <tfoot id="rapidFillTableFoot">
+              <tr class="rapid-fill-totals-row">
+                <td><strong>Totals</strong></td>
+                <td><strong id="rapidTotalHC">0</strong></td>
+                <td></td>
+                <td><strong id="rapidTotalAsgnOff">0</strong></td>
+                <td><strong id="rapidTotalShrdOff">0</strong></td>
+                <td></td>
+                <td><strong id="rapidTotalAsgnWks">0</strong></td>
+                <td><strong id="rapidTotalShrdWks">0</strong></td>
+                <td><strong id="rapidTotalSeats">0</strong></td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
         <button type="button" class="btn btn-success" id="saveRapidFillBtn">
           <i class="bi bi-check-lg me-1"></i>Save All
         </button>
@@ -2338,6 +2350,97 @@ Workpoint adjustments apply a percentage to each space category that reflects th
   /* Target all children elements within the row to ensure text color inheritance */
   .workpointCategoryRow :not(.input-group, .input-group *) {
     color: inherit !important;
+  }
+
+  /* ========================================
+     RAPID FILL MODAL STYLES
+     ======================================== */
+
+  /* Custom wider modal for Rapid Fill */
+  .modal-rapid-fill {
+    max-width: 1500px;
+    width: 95%;
+  }
+
+  @media (max-width: 1600px) {
+    .modal-rapid-fill {
+      max-width: 95%;
+    }
+  }
+
+  /* Style the table to match the cream modal background */
+  #rapidFillModal .table {
+    background-color: transparent;
+    margin-bottom: 0;
+  }
+
+  #rapidFillModal .table thead th {
+    background-color: rgba(0, 0, 0, 0.05);
+    border-color: rgba(0, 0, 0, 0.1);
+    font-weight: 600;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  #rapidFillModal .table tbody td {
+    background-color: rgba(255, 255, 255, 0.5);
+    border-color: rgba(0, 0, 0, 0.08);
+    vertical-align: middle;
+  }
+
+  #rapidFillModal .table tbody tr:hover td {
+    background-color: rgba(255, 255, 255, 0.8);
+  }
+
+  /* Ensure dropdown columns have enough width */
+  #rapidFillModal .table th:nth-child(3),
+  #rapidFillModal .table td:nth-child(3),
+  #rapidFillModal .table th:nth-child(6),
+  #rapidFillModal .table td:nth-child(6) {
+    min-width: 180px;
+  }
+
+  /* Center numeric columns: HC(2), Asgn Off(4), Shrd Off(5), Asgn Wks(7), Shrd Wks(8), Total(9) */
+  #rapidFillModal .table th:nth-child(2),
+  #rapidFillModal .table td:nth-child(2),
+  #rapidFillModal .table th:nth-child(4),
+  #rapidFillModal .table td:nth-child(4),
+  #rapidFillModal .table th:nth-child(5),
+  #rapidFillModal .table td:nth-child(5),
+  #rapidFillModal .table th:nth-child(7),
+  #rapidFillModal .table td:nth-child(7),
+  #rapidFillModal .table th:nth-child(8),
+  #rapidFillModal .table td:nth-child(8),
+  #rapidFillModal .table th:nth-child(9),
+  #rapidFillModal .table td:nth-child(9) {
+    text-align: center;
+  }
+
+  /* Ensure inputs in centered columns are also centered */
+  #rapidFillModal .table td:nth-child(2) input,
+  #rapidFillModal .table td:nth-child(4) input,
+  #rapidFillModal .table td:nth-child(5) input,
+  #rapidFillModal .table td:nth-child(7) input,
+  #rapidFillModal .table td:nth-child(8) input {
+    text-align: center;
+  }
+
+  /* Hide number input spinners for cleaner alignment */
+  #rapidFillModal .table input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  #rapidFillModal .table input[type="number"]::-webkit-outer-spin-button,
+  #rapidFillModal .table input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* Totals row styling */
+  #rapidFillModal .rapid-fill-totals-row td {
+    border-top: 2px solid #333;
+    background-color: rgba(0, 0, 0, 0.03);
   }
 
 </style>

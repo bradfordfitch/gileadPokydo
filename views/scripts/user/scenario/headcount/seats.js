@@ -2117,8 +2117,12 @@ function populateRapidFillTable() {
     input.addEventListener('input', () => {
       const row = input.closest('tr');
       updateRapidFillRowTotal(row);
+      updateRapidFillColumnTotals();
     });
   });
+
+  // Calculate initial column totals
+  updateRapidFillColumnTotals();
 }
 
 function updateRapidFillRowTotal(row) {
@@ -2127,6 +2131,40 @@ function updateRapidFillRowTotal(row) {
   const asgnWks = parseInt(row.querySelector('.rf-asgn-wks').value) || 0;
   const shrdWks = parseInt(row.querySelector('.rf-shrd-wks').value) || 0;
   row.querySelector('.rf-total').textContent = asgnOff + shrdOff + asgnWks + shrdWks;
+}
+
+function updateRapidFillColumnTotals() {
+  const tbody = document.getElementById('rapidFillTableBody');
+  if (!tbody) return;
+
+  let totalHC = 0, totalAsgnOff = 0, totalShrdOff = 0, totalAsgnWks = 0, totalShrdWks = 0, totalSeats = 0;
+
+  tbody.querySelectorAll('tr').forEach(row => {
+    const hc = parseInt(row.querySelector('.rf-hc')?.value) || 0;
+    const asgnOff = parseInt(row.querySelector('.rf-asgn-off')?.value) || 0;
+    const shrdOff = parseInt(row.querySelector('.rf-shrd-off')?.value) || 0;
+    const asgnWks = parseInt(row.querySelector('.rf-asgn-wks')?.value) || 0;
+    const shrdWks = parseInt(row.querySelector('.rf-shrd-wks')?.value) || 0;
+
+    totalHC += hc;
+    totalAsgnOff += asgnOff;
+    totalShrdOff += shrdOff;
+    totalAsgnWks += asgnWks;
+    totalShrdWks += shrdWks;
+    totalSeats += asgnOff + shrdOff + asgnWks + shrdWks;
+  });
+
+  const setTotal = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+
+  setTotal('rapidTotalHC', totalHC);
+  setTotal('rapidTotalAsgnOff', totalAsgnOff);
+  setTotal('rapidTotalShrdOff', totalShrdOff);
+  setTotal('rapidTotalAsgnWks', totalAsgnWks);
+  setTotal('rapidTotalShrdWks', totalShrdWks);
+  setTotal('rapidTotalSeats', totalSeats);
 }
 
 async function saveRapidFill() {
