@@ -1,5 +1,14 @@
 <% layout('layouts/boilerplate') %>
 
+<style>
+  .btn-xs {
+    padding: 0.15rem 0.4rem;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    border-radius: 0.2rem;
+  }
+</style>
+
 <!-- Hidden Div to store data for JS -->
 <div
   id="data"
@@ -1191,6 +1200,40 @@ Workpoint adjustments apply a percentage to each space category that reflects th
         <div class="mb-3" id="modalDsrSection">
           <h6 class="fw-bold">Level of Sharing</h6>
           <p class="text-muted mb-2">Specify a Desk Sharing Ratio (DSR)</p>
+
+          <!-- Quick Calculate button -->
+          <button class="btn btn-outline-secondary btn-xs mb-2" type="button"
+                  data-bs-toggle="collapse" data-bs-target="#quickCalcCollapse"
+                  id="quickCalcBtn">
+            <i class="bi bi-calculator me-1"></i>Quick Calculate
+          </button>
+
+          <!-- Collapse section -->
+          <div class="collapse mb-3" id="quickCalcCollapse">
+            <div class="card card-body py-2 px-3">
+              <p class="text-muted small mb-2">
+                <i class="bi bi-exclamation-triangle me-1 text-warning"></i>
+                The planning show-up rate should come from either a peak % (80th percentile or higher)
+                or be derived by a calculation that factors volatility. It is not advised to use an
+                average show-up rate as a planning show-up rate.
+              </p>
+              <label class="form-label small fw-semibold mb-1">Planning Show-Up Rate</label>
+              <div class="d-flex align-items-center gap-2">
+                <div class="input-group" style="max-width: 140px;">
+                  <input type="number" min="0" max="100" step="1" class="form-control form-control-sm text-end"
+                         id="quickCalcShowUpRate" placeholder="e.g. 80">
+                  <span class="input-group-text input-group-text-sm">%</span>
+                </div>
+                <i class="bi bi-arrow-right-circle text-muted"></i>
+                <span id="quickCalcResult" class="fw-bold">—</span>
+                <span class="text-muted small">: 1.00</span>
+                <button class="btn btn-outline-success btn-xs" id="quickCalcAcceptBtn" disabled>
+                  <i class="bi bi-check-lg"></i> Accept
+                </button>
+              </div>
+              <p class="small mb-0 mt-2" id="quickCalcWarning" style="display: none;"></p>
+            </div>
+          </div>
           <div class="row align-items-center">
             <div class="col-md-4">
               <div class="input-group">

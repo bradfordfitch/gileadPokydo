@@ -1938,6 +1938,70 @@ function initEditDefaultAssumptionsModal() {
     });
   }
 
+  // Quick Calculate
+  const quickCalcInput = document.getElementById('quickCalcShowUpRate');
+  const quickCalcResult = document.getElementById('quickCalcResult');
+  const quickCalcAcceptBtn = document.getElementById('quickCalcAcceptBtn');
+  const quickCalcWarning = document.getElementById('quickCalcWarning');
+
+  if (quickCalcInput) {
+    quickCalcInput.addEventListener('input', () => {
+      const rate = parseFloat(quickCalcInput.value);
+      if (!rate || rate <= 0 || rate > 100) {
+        quickCalcResult.textContent = '—';
+        quickCalcResult.className = 'fw-bold';
+        quickCalcAcceptBtn.disabled = true;
+        quickCalcWarning.style.display = 'none';
+        return;
+      }
+      const dsr = (1 / (rate / 100)).toFixed(2);
+      quickCalcResult.textContent = dsr;
+
+      const dsrNum = parseFloat(dsr);
+      if (dsrNum > 4) {
+        quickCalcResult.className = 'fw-bold text-danger';
+        quickCalcAcceptBtn.disabled = true;
+        quickCalcWarning.style.display = '';
+        quickCalcWarning.className = 'small mb-0 mt-2 text-danger';
+        quickCalcWarning.innerHTML = '<i class="bi bi-x-circle me-1"></i>This sharing ratio exceeds the maximum allowed (4:1).';
+      } else if (dsrNum >= 2) {
+        quickCalcResult.className = 'fw-bold text-danger';
+        quickCalcAcceptBtn.disabled = false;
+        quickCalcWarning.style.display = '';
+        quickCalcWarning.className = 'small mb-0 mt-2 text-danger';
+        quickCalcWarning.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>This is a very high sharing ratio. Use sharing ratio with caution.';
+      } else if (dsrNum >= 1.2) {
+        quickCalcResult.className = 'fw-bold text-warning';
+        quickCalcAcceptBtn.disabled = false;
+        quickCalcWarning.style.display = '';
+        quickCalcWarning.className = 'small mb-0 mt-2 text-warning';
+        quickCalcWarning.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>This is a somewhat high sharing ratio. Make sure this sharing ratio is supported by attendance data.';
+      } else {
+        quickCalcResult.className = 'fw-bold text-success';
+        quickCalcAcceptBtn.disabled = false;
+        quickCalcWarning.style.display = 'none';
+      }
+    });
+
+    quickCalcAcceptBtn.addEventListener('click', () => {
+      const dsr = parseFloat(quickCalcResult.textContent);
+      if (isNaN(dsr)) return;
+
+      const dsrInput = document.getElementById('modalDsr');
+      dsrInput.value = dsr;
+      dsrInput.dispatchEvent(new Event('input')); // trigger existing listener
+
+      // Flash green
+      dsrInput.style.transition = 'background-color 0.3s';
+      dsrInput.style.backgroundColor = '#d4edda';
+      setTimeout(() => { dsrInput.style.backgroundColor = ''; }, 1500);
+
+      // Collapse the section
+      const collapse = bootstrap.Collapse.getInstance(document.getElementById('quickCalcCollapse'));
+      if (collapse) collapse.hide();
+    });
+  }
+
   // Save button
   document.getElementById('saveDefaultAssumptionsBtn')?.addEventListener('click', saveDefaultAssumptions);
 }
