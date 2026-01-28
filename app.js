@@ -6036,15 +6036,25 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departme
   department.individualWorkSeating = individualWorkSeating
   
   await department.save();
-  
+
   await scenario.save();
   scenario = await Scenario.findById(scenario).populate('departments');
 
   departments.setupDepartmentSeats(scenario.departments, scenario);
+
+  // Save all departments after setupDepartmentSeats modifies them
+  // Use bulkWrite to avoid Mongoose parallel save issues
+  const bulkOps = scenario.departments.map(dept => ({
+    updateOne: {
+      filter: { _id: dept._id },
+      update: { $set: { individualWorkSeating: dept.individualWorkSeating } }
+    }
+  }));
+  await Department.bulkWrite(bulkOps);
   await scenario.save();
 
   await calculator.calcProgramFromSeats(scenarioId);
-  
+
   res.json({ status: "success" });
 }));
 
