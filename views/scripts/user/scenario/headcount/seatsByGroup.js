@@ -1073,6 +1073,9 @@ function populateRapidFillTable() {
       }
     }
   }
+
+  // Calculate initial column totals
+  recalcRapidColumnTotals();
 }
 
 function recalcRapidRowTotal(tr) {
@@ -1083,12 +1086,40 @@ function recalcRapidRowTotal(tr) {
   tr.querySelector('.sbg-rapid-total').textContent = asgnOff + sharedOff + asgnWks + sharedWks;
 }
 
+function recalcRapidColumnTotals() {
+  const rows = rapidFillTableBody.querySelectorAll('tr[data-department-id]');
+  let totalHC = 0, totalAsgnOff = 0, totalShrdOff = 0, totalAsgnWks = 0, totalShrdWks = 0, totalSeats = 0;
+
+  for (const row of rows) {
+    const hc = Number(row.querySelector('.rapid-hc').value) || 0;
+    const asgnOff = Number(row.querySelector('.rapid-asgn-off').value) || 0;
+    const shrdOff = Number(row.querySelector('.rapid-shared-off').value) || 0;
+    const asgnWks = Number(row.querySelector('.rapid-asgn-wks').value) || 0;
+    const shrdWks = Number(row.querySelector('.rapid-shared-wks').value) || 0;
+
+    totalHC += hc;
+    totalAsgnOff += asgnOff;
+    totalShrdOff += shrdOff;
+    totalAsgnWks += asgnWks;
+    totalShrdWks += shrdWks;
+    totalSeats += asgnOff + shrdOff + asgnWks + shrdWks;
+  }
+
+  document.getElementById('rapidTotalHC').textContent = totalHC;
+  document.getElementById('rapidTotalAsgnOff').textContent = totalAsgnOff;
+  document.getElementById('rapidTotalShrdOff').textContent = totalShrdOff;
+  document.getElementById('rapidTotalAsgnWks').textContent = totalAsgnWks;
+  document.getElementById('rapidTotalShrdWks').textContent = totalShrdWks;
+  document.getElementById('rapidTotalSeats').textContent = totalSeats;
+}
+
 // Event delegation for live total updates
 if (rapidFillTableBody) {
   rapidFillTableBody.addEventListener('input', (e) => {
     if (e.target.matches('input[type="number"]')) {
       const tr = e.target.closest('tr');
       if (tr) recalcRapidRowTotal(tr);
+      recalcRapidColumnTotals();
     }
   });
 }

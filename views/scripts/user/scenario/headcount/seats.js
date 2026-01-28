@@ -2171,11 +2171,18 @@ async function saveRapidFill() {
   const tbody = document.getElementById('rapidFillTableBody');
   if (!tbody) return;
 
+  const saveBtn = document.getElementById('saveRapidFillBtn');
+  const originalBtnHtml = saveBtn.innerHTML;
+
+  // Disable button and show spinner
+  saveBtn.disabled = true;
+  saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...';
+
   const updates = [];
   tbody.querySelectorAll('tr').forEach(row => {
     const deptId = row.getAttribute('data-dept-id');
     updates.push({
-      departmentId: deptId,
+      _id: deptId,
       planningHeadcount: parseInt(row.querySelector('.rf-hc').value) || 0,
       defaultOffice: row.querySelector('.rf-office').value,
       defaultWorkstation: row.querySelector('.rf-wks').value,
@@ -2199,22 +2206,34 @@ async function saveRapidFill() {
       body: JSON.stringify({ departments: updates })
     });
 
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('Bulk update failed:', response.status, errorText);
+      throw new Error(`Server error: ${response.status}`);
+    }
+
     const data = await response.json();
 
-    if (data.success) {
-      showAlert('All departments updated!', 'success');
-
+    if (data.status === 'success') {
       // Close modal
       bootstrap.Modal.getInstance(document.getElementById('rapidFillModal'))?.hide();
 
-      // Refresh the page
+      // Show success and reload to get updated totals
+      showAlert('All departments updated!', 'success');
       window.location.reload();
     } else {
+      console.error('Bulk update response:', data);
       showAlert(data.message || 'Error updating departments', 'danger');
+      // Re-enable button
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = originalBtnHtml;
     }
   } catch (err) {
     console.error('Error saving rapid fill:', err);
-    showAlert('Error saving departments', 'danger');
+    showAlert('Error saving departments: ' + err.message, 'danger');
+    // Re-enable button
+    saveBtn.disabled = false;
+    saveBtn.innerHTML = originalBtnHtml;
   }
 }
 
