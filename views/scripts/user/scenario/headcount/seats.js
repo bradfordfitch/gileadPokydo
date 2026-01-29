@@ -2501,13 +2501,22 @@ function toggleRfSrExpanded() {
 }
 
 async function saveRapidFill() {
+  // Determine which tab is active
+  const isSharingTab = document.getElementById('rfSharingRatiosTab')?.classList.contains('active');
+
+  if (isSharingTab) {
+    return saveRapidFillSharingRatios();
+  }
+  return saveRapidFillRawSeats();
+}
+
+async function saveRapidFillRawSeats() {
   const tbody = document.getElementById('rapidFillTableBody');
   if (!tbody) return;
 
   const saveBtn = document.getElementById('saveRapidFillBtn');
   const originalBtnHtml = saveBtn.innerHTML;
 
-  // Disable button and show spinner
   saveBtn.disabled = true;
   saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...';
 
@@ -2548,25 +2557,124 @@ async function saveRapidFill() {
     const data = await response.json();
 
     if (data.status === 'success') {
-      // Close modal
       bootstrap.Modal.getInstance(document.getElementById('rapidFillModal'))?.hide();
-
-      // Show success and reload to get updated totals
       showAlert('All departments updated!', 'success');
       window.location.reload();
     } else {
       console.error('Bulk update response:', data);
       showAlert(data.message || 'Error updating departments', 'danger');
-      // Re-enable button
       saveBtn.disabled = false;
       saveBtn.innerHTML = originalBtnHtml;
     }
   } catch (err) {
     console.error('Error saving rapid fill:', err);
     showAlert('Error saving departments: ' + err.message, 'danger');
-    // Re-enable button
     saveBtn.disabled = false;
     saveBtn.innerHTML = originalBtnHtml;
+  }
+}
+
+async function saveRapidFillSharingRatios() {
+  const tbody = document.getElementById('rfSharingRatioTableBody');
+  if (!tbody) return;
+
+  const saveBtn = document.getElementById('saveRapidFillBtn');
+  const originalBtnHtml = saveBtn.innerHTML;
+
+  saveBtn.disabled = true;
+  saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...';
+
+  const updates = [];
+  tbody.querySelectorAll('tr').forEach(row => {
+    const deptId = row.getAttribute('data-dept-id');
+    updates.push({
+      _id: deptId,
+      percentAssigned: parseInt(row.querySelector('.rf-sr-pct-assigned')?.value) || 0,
+      dsr: parseFloat(row.querySelector('.rf-sr-dsr-input')?.value) || 1,
+      assignedPercentEnclosed: parseInt(row.querySelector('.rf-sr-pct-asgn-off')?.value) || 0,
+      sharedPercentEnclosed: parseInt(row.querySelector('.rf-sr-pct-shrd-off')?.value) || 0,
+      defaultOffice: row.querySelector('.rf-sr-office')?.value || '',
+      defaultWorkstation: row.querySelector('.rf-sr-wks')?.value || ''
+    });
+  });
+
+  try {
+    const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/bulkSharingRatios`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ departments: updates })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('Bulk sharing ratios update failed:', response.status, errorText);
+      throw new Error(`Server error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    if (data.status === 'success') {
+      bootstrap.Modal.getInstance(document.getElementById('rapidFillModal'))?.hide();
+      showAlert('Sharing ratios updated for all departments!', 'success');
+      window.location.reload();
+    } else {
+      console.error('Bulk sharing ratios response:', data);
+      showAlert(data.message || 'Error updating sharing ratios', 'danger');
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = originalBtnHtml;
+    }
+  } catch (err) {
+    console.error('Error saving sharing ratios:', err);
+    showAlert('Error saving sharing ratios: ' + err.message, 'danger');
+    saveBtn.disabled = false;
+    saveBtn.innerHTML = originalBtnHtml;
+  }
+}
+
+function resetAllToDefault() {
+  // Show confirmation modal instead of browser confirm
+  const confirmModal = new bootstrap.Modal(document.getElementById('resetAllConfirmModal'));
+  confirmModal.show();
+}
+
+async function executeResetAllToDefault() {
+  const confirmBtn = document.getElementById('resetAllConfirmBtn');
+  const originalBtnHtml = confirmBtn.innerHTML;
+
+  confirmBtn.disabled = true;
+  confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Resetting...';
+
+  try {
+    const response = await fetch(`/user/projects/${projectId}/scenarios/${scenarioId}/resetAllToDefault`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('Reset all failed:', response.status, errorText);
+      throw new Error(`Server error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    if (data.status === 'success') {
+      bootstrap.Modal.getInstance(document.getElementById('resetAllConfirmModal'))?.hide();
+      showAlert('All groups reset to default!', 'success');
+      window.location.reload();
+    } else {
+      showAlert(data.message || 'Error resetting departments', 'danger');
+      confirmBtn.disabled = false;
+      confirmBtn.innerHTML = originalBtnHtml;
+    }
+  } catch (err) {
+    console.error('Error resetting all:', err);
+    showAlert('Error resetting departments: ' + err.message, 'danger');
+    confirmBtn.disabled = false;
+    confirmBtn.innerHTML = originalBtnHtml;
   }
 }
 
@@ -2745,6 +2853,12 @@ document.addEventListener('DOMContentLoaded', () => {
     populateRapidFillSharingRatios();
   });
   document.getElementById('saveRapidFillBtn')?.addEventListener('click', saveRapidFill);
+  document.getElementById('sbgResetAllBtn')?.addEventListener('click', resetAllToDefault);
+  document.getElementById('resetAllConfirmBtn')?.addEventListener('click', executeResetAllToDefault);
+
+  // Initialize tooltip for Reset All button
+  const resetAllTooltipEl = document.getElementById('sbgResetAllBtn');
+  if (resetAllTooltipEl) new bootstrap.Tooltip(resetAllTooltipEl);
 
   // Rapid Fill nav hover behavior
   const rfNavLinks = document.querySelectorAll('.rf-nav-link.nav-link');
