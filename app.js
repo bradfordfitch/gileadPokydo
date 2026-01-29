@@ -6704,7 +6704,22 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/headcount/seats/ajax", 
 
   if (req.body.individualAllocation) {
     scenario.designAssumptions.individualAllocation = req.body.individualAllocation;
-  } 
+  }
+
+  // If advancedData is provided, update individual compositions
+  if (req.body.advancedData && Array.isArray(req.body.advancedData)) {
+    for (let item of req.body.advancedData) {
+      const space = scenario.spaces.id(item.spaceId);
+      if (space) {
+        if (item.type === 'assignedComposition') {
+          space.individualComposition.assignedComposition = item.value ? item.value : 0;
+        } else if (item.type === 'sharedComposition') {
+          space.individualComposition.sharedComposition = item.value ? item.value : 0;
+        }
+      }
+    }
+    scenario.markModified("spaces");
+  }
 
   await scenario.save();
 

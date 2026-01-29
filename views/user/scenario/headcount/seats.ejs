@@ -714,6 +714,23 @@ Workpoint adjustments apply a percentage to each space category that reflects th
                 <% } %>
               </div>
             <% } %>
+          <% } else if (scenario.designAssumptions.individualAllocation === 'Advanced') { %>
+            <div class="mb-2" id="advancedCompositionSummary">
+              <% if (scenario.defaultSeating.percentAssigned > 0) { %>
+                <div>
+                  <strong>Assigned Mix:</strong>
+                  <%= spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && s.individualComposition.assignedComposition > 0)
+                    .map(s => s.individualComposition.assignedComposition + '% ' + s.fullName).join(', ') || 'Not set' %>
+                </div>
+              <% } %>
+              <% if (scenario.defaultSeating.percentAssigned < 100) { %>
+                <div>
+                  <strong>Shared Mix:</strong>
+                  <%= spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && s.individualComposition.sharedComposition > 0)
+                    .map(s => s.individualComposition.sharedComposition + '% ' + s.fullName).join(', ') || 'Not set' %>
+                </div>
+              <% } %>
+            </div>
           <% } %>
 
           <!-- Action Buttons -->
@@ -1699,42 +1716,108 @@ Workpoint adjustments apply a percentage to each space category that reflects th
         </button>
       </div>
       <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
-        <p class="text-muted mb-3">Quickly edit seat counts for all departments. Changes will be saved when you click "Save All".</p>
-        <div class="table-responsive">
-          <table class="table table-sm table-bordered table-hover" id="rapidFillTable">
-            <thead class="table-light">
-              <tr>
-                <th style="min-width: 180px;">Department</th>
-                <th style="min-width: 70px;">HC</th>
-                <th style="min-width: 180px;">Office Type</th>
-                <th style="min-width: 80px;">Asgn Off</th>
-                <th style="min-width: 80px;">Shrd Off</th>
-                <th style="min-width: 180px;">Wks Type</th>
-                <th style="min-width: 80px;">Asgn Wks</th>
-                <th style="min-width: 80px;">Shrd Wks</th>
-                <th style="min-width: 90px;">Total Seats</th>
-              </tr>
-            </thead>
-            <tbody id="rapidFillTableBody">
-              <!-- Rows rendered by JavaScript -->
-            </tbody>
-            <tfoot id="rapidFillTableFoot">
-              <tr class="rapid-fill-totals-row">
-                <td><strong>Totals</strong></td>
-                <td><strong id="rapidTotalHC">0</strong></td>
-                <td></td>
-                <td><strong id="rapidTotalAsgnOff">0</strong></td>
-                <td><strong id="rapidTotalShrdOff">0</strong></td>
-                <td></td>
-                <td><strong id="rapidTotalAsgnWks">0</strong></td>
-                <td><strong id="rapidTotalShrdWks">0</strong></td>
-                <td><strong id="rapidTotalSeats">0</strong></td>
-              </tr>
-            </tfoot>
-          </table>
+        <!-- Rapid Fill Nav -->
+        <ul class="nav nav-pills nav-fill gap-2 p-1 small bg-primary rounded-5 shadow-sm mb-3" id="rapidFillNav" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="rf-nav-link nav-link active rounded-5" id="rfRawSeatsTab" data-bs-toggle="pill"
+                    data-bs-target="#rfRawSeatsPane" type="button" role="tab">
+              <i class="bi bi-grid-3x3 me-1"></i>Raw Seats
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="rf-nav-link nav-link rounded-5" id="rfSharingRatiosTab" data-bs-toggle="pill"
+                    data-bs-target="#rfSharingRatiosPane" type="button" role="tab">
+              <i class="bi bi-people me-1"></i>Sharing Ratios
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content" id="rapidFillTabContent">
+          <!-- Raw Seats Tab -->
+          <div class="tab-pane fade show active" id="rfRawSeatsPane" role="tabpanel">
+            <p class="text-muted mb-3">Quickly edit seat counts for all departments. Changes will be saved when you click "Save All".</p>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered table-hover" id="rapidFillTable">
+                <thead class="table-light">
+                  <tr>
+                    <th style="min-width: 180px;">Department</th>
+                    <th style="min-width: 70px;">HC</th>
+                    <th style="min-width: 180px;">Office Type</th>
+                    <th style="min-width: 80px;">Asgn Off</th>
+                    <th style="min-width: 80px;">Shrd Off</th>
+                    <th style="min-width: 180px;">Wks Type</th>
+                    <th style="min-width: 80px;">Asgn Wks</th>
+                    <th style="min-width: 80px;">Shrd Wks</th>
+                    <th style="min-width: 90px;">Total Seats</th>
+                  </tr>
+                </thead>
+                <tbody id="rapidFillTableBody">
+                  <!-- Rows rendered by JavaScript -->
+                </tbody>
+                <tfoot id="rapidFillTableFoot">
+                  <tr class="rapid-fill-totals-row">
+                    <td><strong>Totals</strong></td>
+                    <td><strong id="rapidTotalHC">0</strong></td>
+                    <td></td>
+                    <td><strong id="rapidTotalAsgnOff">0</strong></td>
+                    <td><strong id="rapidTotalShrdOff">0</strong></td>
+                    <td></td>
+                    <td><strong id="rapidTotalAsgnWks">0</strong></td>
+                    <td><strong id="rapidTotalShrdWks">0</strong></td>
+                    <td><strong id="rapidTotalSeats">0</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sharing Ratios Tab -->
+          <div class="tab-pane fade" id="rfSharingRatiosPane" role="tabpanel">
+            <p class="text-muted mb-3" style="font-size: 0.8rem;">Edit sharing ratios by planning show-up rate. Greyed-out rows are fully assigned (100%) and do not use desk sharing.</p>
+            <div class="d-flex align-items-start">
+              <div class="flex-grow-1" style="overflow-x: auto; min-width: 0;">
+                <table class="table table-sm table-bordered table-hover mb-0" id="rfSharingRatioTable" style="font-size: 0.78rem;">
+                  <thead class="table-light">
+                    <tr>
+                      <th class="rf-sr-sticky-dept">Department</th>
+                      <th>HC</th>
+                      <th>% Asgn</th>
+                      <th>Show-Up</th>
+                      <th>DSR</th>
+                      <!-- Expandable columns (hidden by default) -->
+                      <th class="rf-sr-expanded d-none" style="min-width: 140px;">Office Type</th>
+                      <th class="rf-sr-expanded d-none" style="min-width: 140px;">Wks Type</th>
+                      <th class="rf-sr-expanded d-none">% Off (Asgn)</th>
+                      <th class="rf-sr-expanded d-none">% Wks (Asgn)</th>
+                      <th class="rf-sr-expanded d-none">% Off (Shrd)</th>
+                      <th class="rf-sr-expanded d-none">% Wks (Shrd)</th>
+                      <!-- Seat columns always at end -->
+                      <th>Asgn</th>
+                      <th>Shrd</th>
+                      <th>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rfSharingRatioTableBody">
+                    <!-- Rows rendered by JavaScript -->
+                  </tbody>
+                </table>
+              </div>
+              <div class="d-flex flex-column align-items-center ms-2 flex-shrink-0" style="min-width: 30px; position: sticky; right: 0; align-self: center;">
+                <button type="button" class="btn btn-outline-secondary btn-xs" id="rfSrToggleExpand" title="Show more columns">
+                  <i class="bi bi-chevron-right" id="rfSrToggleIcon"></i>
+                </button>
+                <span class="small text-muted mt-1" id="rfSrToggleLabel" style="writing-mode: vertical-rl; font-size: 0.6rem;">More</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2 small text-muted" id="rfSharingLegend" style="display: none !important;">
+          <span class="d-inline-block rounded" style="width: 16px; height: 16px; background-color: #e9ecef; border: 1px solid #dee2e6;"></span>
+          Greyed-out rows are 100% assigned and do not use desk sharing.
+        </div>
+        <div></div>
         <button type="button" class="btn btn-success" id="saveRapidFillBtn">
           <i class="bi bi-check-lg me-1"></i>Save All
         </button>
@@ -2408,6 +2491,30 @@ Workpoint adjustments apply a percentage to each space category that reflects th
     color: white !important; /* Non-active text color */
   }
 
+  /* Rapid Fill nav styling */
+  .rf-nav-link.nav-link.active {
+    background-color: #f8f9fa;
+    color: #838586;
+    font-weight: bold;
+  }
+
+  .rf-nav-link.nav-link {
+    background-color: transparent;
+    color: white;
+  }
+
+  .rf-nav-link.nav-link.hover-active {
+    background-color: #f8f9fa;
+    color: #838586;
+    font-weight: bold;
+  }
+
+  .rf-nav-link.nav-link.active.rf-nav-inactive {
+    background-color: transparent !important;
+    color: white !important;
+    font-weight: normal !important;
+  }
+
   .composition-input {
     padding-left: 0px;
     padding-right: 0px;
@@ -2512,6 +2619,57 @@ Workpoint adjustments apply a percentage to each space category that reflects th
   #rapidFillModal .rapid-fill-totals-row td {
     border-top: 2px solid #333;
     background-color: rgba(0, 0, 0, 0.03);
+  }
+
+  /* Sharing Ratios tab */
+  #rfSharingRatioTable .rf-sharing-disabled td {
+    background-color: #e9ecef;
+    color: #6c757d;
+  }
+
+  #rfSharingRatioTable td,
+  #rfSharingRatioTable th {
+    vertical-align: middle;
+    white-space: nowrap;
+    padding: 0.25rem 0.4rem;
+  }
+
+  #rfSharingRatioTable .rf-sr-sticky-dept {
+    min-width: 130px;
+    max-width: 180px;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  /* Center all columns except first (Department) */
+  #rfSharingRatioTable th:not(:first-child),
+  #rfSharingRatioTable td:not(:first-child) {
+    text-align: center;
+  }
+
+  #rfSharingRatioTable input[type="number"] {
+    text-align: end;
+    font-size: 0.78rem;
+  }
+
+  #rfSharingRatioTable select {
+    font-size: 0.78rem;
+  }
+
+  #rfSharingRatioTable .input-group-text {
+    font-size: 0.72rem;
+    padding: 0.15rem 0.3rem;
+  }
+
+  #rfSharingRatioTable input[type="number"]::-webkit-outer-spin-button,
+  #rfSharingRatioTable input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  #rfSharingRatioTable .rf-sr-seats {
+    font-weight: 600;
+    font-size: 0.78rem;
   }
 
 </style>

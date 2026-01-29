@@ -2095,6 +2095,47 @@ async function saveDefaultAssumptions() {
     individualAllocation
   };
 
+  // If Advanced allocation, gather composition data and validate
+  if (individualAllocation === 'Advanced') {
+    const assignedInputs = document.querySelectorAll('.modal-advanced-assigned');
+    const sharedInputs = document.querySelectorAll('.modal-advanced-shared');
+
+    let assignedTotal = 0;
+    let sharedTotal = 0;
+    const advancedData = [];
+
+    assignedInputs.forEach(input => {
+      const val = parseInt(input.value) || 0;
+      assignedTotal += val;
+      advancedData.push({
+        spaceId: input.getAttribute('data-space-id'),
+        value: val,
+        type: 'assignedComposition'
+      });
+    });
+
+    sharedInputs.forEach(input => {
+      const val = parseInt(input.value) || 0;
+      sharedTotal += val;
+      advancedData.push({
+        spaceId: input.getAttribute('data-space-id'),
+        value: val,
+        type: 'sharedComposition'
+      });
+    });
+
+    if (percentAssigned > 0 && assignedTotal !== 100) {
+      showAlert('Assigned composition percentages must total 100%', 'danger');
+      return;
+    }
+    if (percentAssigned < 100 && sharedTotal !== 100) {
+      showAlert('Shared composition percentages must total 100%', 'danger');
+      return;
+    }
+
+    payload.advancedData = advancedData;
+  }
+
   // Disable button and show spinner
   saveBtn.disabled = true;
   saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving Changes';
@@ -2229,6 +2270,234 @@ function updateRapidFillColumnTotals() {
   setTotal('rapidTotalAsgnWks', totalAsgnWks);
   setTotal('rapidTotalShrdWks', totalShrdWks);
   setTotal('rapidTotalSeats', totalSeats);
+}
+
+function rfSrUpdateWksFromOffice(row) {
+  const asgnOff = parseInt(row.querySelector('.rf-sr-pct-asgn-off')?.value) || 0;
+  const shrdOff = parseInt(row.querySelector('.rf-sr-pct-shrd-off')?.value) || 0;
+  const asgnWks = row.querySelector('.rf-sr-pct-asgn-wks');
+  const shrdWks = row.querySelector('.rf-sr-pct-shrd-wks');
+  if (asgnWks) asgnWks.textContent = (100 - asgnOff) + '%';
+  if (shrdWks) shrdWks.textContent = (100 - shrdOff) + '%';
+}
+
+function rfSrUpdateDisabledState(row) {
+  const pct = parseInt(row.querySelector('.rf-sr-pct-assigned')?.value) || 0;
+  const isFullyAssigned = pct >= 100;
+  const isAllSharing = pct <= 0;
+
+  row.classList.toggle('rf-sharing-disabled', isFullyAssigned);
+
+  // Show-up rate & DSR: disabled when 100% assigned
+  row.querySelector('.rf-sr-showup').disabled = isFullyAssigned;
+  row.querySelector('.rf-sr-dsr-input').disabled = isFullyAssigned;
+
+  // % Off (Shrd) & shared-related: disabled when 100% assigned
+  const shrdOffInput = row.querySelector('.rf-sr-pct-shrd-off');
+  if (shrdOffInput) shrdOffInput.disabled = isFullyAssigned;
+
+  // % Off (Asgn): disabled when 0% assigned
+  const asgnOffInput = row.querySelector('.rf-sr-pct-asgn-off');
+  if (asgnOffInput) asgnOffInput.disabled = isAllSharing;
+
+  // Office/Wks type selects stay enabled
+
+  if (isFullyAssigned) {
+    row.querySelector('.rf-sr-showup').value = 100;
+    row.querySelector('.rf-sr-dsr-input').value = 1;
+  }
+
+  rfSrCalcSeats(row);
+}
+
+function rfSrCalcSeats(row) {
+  const hc = parseInt(row.getAttribute('data-hc')) || 0;
+  const pctAssigned = parseInt(row.querySelector('.rf-sr-pct-assigned')?.value) || 0;
+  const dsr = parseFloat(row.querySelector('.rf-sr-dsr-input')?.value) || 1;
+  const pctAsgnOff = parseInt(row.querySelector('.rf-sr-pct-asgn-off')?.value) || 0;
+  const pctShrdOff = parseInt(row.querySelector('.rf-sr-pct-shrd-off')?.value) || 0;
+
+  const assignedPop = Math.round(hc * pctAssigned / 100);
+  const sharingPop = hc - assignedPop;
+  const totalSharedSeats = sharingPop > 0 ? Math.round(sharingPop / dsr) : 0;
+  const totalSeats = assignedPop + totalSharedSeats;
+
+  row.querySelector('.rf-sr-asgn-seats').textContent = assignedPop;
+  row.querySelector('.rf-sr-shrd-seats').textContent = totalSharedSeats;
+  row.querySelector('.rf-sr-total-seats').textContent = totalSeats;
+}
+
+function rfSrRecalcAll() {
+  const tbody = document.getElementById('rfSharingRatioTableBody');
+  if (!tbody) return;
+  tbody.querySelectorAll('tr').forEach(row => rfSrCalcSeats(row));
+}
+
+function populateRapidFillSharingRatios() {
+  const tbody = document.getElementById('rfSharingRatioTableBody');
+  if (!tbody) return;
+
+  const sortedDepts = [...sbgDepartments].sort((a, b) => {
+    const nameCompare = a.name.localeCompare(b.name);
+    if (nameCompare !== 0) return nameCompare;
+    return (a.role || '').localeCompare(b.role || '');
+  });
+
+  const officeOptions = document.getElementById('officeOptions')?.innerHTML || '';
+  const wksOptions = document.getElementById('workstationOptions')?.innerHTML || '';
+
+  tbody.innerHTML = sortedDepts.map(dept => {
+    const displayName = dept.role ? `${dept.name} (${dept.role})` : dept.name;
+    const pctAssigned = dept.individualWorkSeating?.percentAssigned ?? 100;
+    const dsr = dept.individualWorkSeating?.dsr ?? 1;
+    const hc = dept.planningHeadcount || 0;
+    const isFullyAssigned = pctAssigned >= 100;
+    const showUpRate = dsr > 0 ? Math.round((1 / dsr) * 100) : 100;
+    const pctAsgnOff = dept.individualWorkSeating?.assignedPercentEnclosed ?? sbgDefaultSeating?.assignedPercentEnclosed ?? 0;
+    const pctShrdOff = dept.individualWorkSeating?.sharedPercentEnclosed ?? sbgDefaultSeating?.sharedPercentEnclosed ?? 0;
+
+    // Pre-calc seats
+    const assignedPop = Math.round(hc * pctAssigned / 100);
+    const sharingPop = hc - assignedPop;
+    const totalSharedSeats = sharingPop > 0 ? Math.round(sharingPop / dsr) : 0;
+
+    const rowClass = isFullyAssigned ? 'rf-sharing-disabled' : '';
+    const isAllSharing = pctAssigned <= 0;
+    const disableSharing = isFullyAssigned ? 'disabled' : '';
+    const disableAsgn = isAllSharing ? 'disabled' : '';
+
+    return `
+      <tr data-dept-id="${dept._id}" data-hc="${hc}" class="${rowClass}">
+        <td class="rf-sr-sticky-dept">${escapeHtml(displayName)}</td>
+        <td>${hc}</td>
+        <td>
+          <div class="input-group input-group-sm mx-auto" style="width: 75px;">
+            <input type="number" min="0" max="100" step="1" class="form-control form-control-sm text-end rf-sr-pct-assigned"
+                   value="${pctAssigned}">
+            <span class="input-group-text">%</span>
+          </div>
+        </td>
+        <td>
+          <div class="input-group input-group-sm mx-auto" style="width: 75px;">
+            <input type="number" min="1" max="100" step="1" class="form-control form-control-sm text-end rf-sr-showup"
+                   value="${showUpRate}" ${disableSharing}>
+            <span class="input-group-text">%</span>
+          </div>
+        </td>
+        <td>
+          <div class="input-group input-group-sm mx-auto" style="width: 85px;">
+            <input type="number" min="1" max="5" step="0.01" class="form-control form-control-sm text-end rf-sr-dsr-input"
+                   value="${dsr}" ${disableSharing}>
+            <span class="input-group-text">: 1</span>
+          </div>
+        </td>
+        <!-- Expanded columns -->
+        <td class="rf-sr-expanded d-none">
+          <select class="form-select form-select-sm rf-sr-office">${officeOptions}</select>
+        </td>
+        <td class="rf-sr-expanded d-none">
+          <select class="form-select form-select-sm rf-sr-wks">${wksOptions}</select>
+        </td>
+        <td class="rf-sr-expanded d-none">
+          <div class="input-group input-group-sm mx-auto" style="width: 72px;">
+            <input type="number" min="0" max="100" step="1" class="form-control form-control-sm text-end rf-sr-pct-asgn-off"
+                   value="${pctAsgnOff}" ${disableAsgn}>
+            <span class="input-group-text">%</span>
+          </div>
+        </td>
+        <td class="rf-sr-expanded d-none">
+          <span class="rf-sr-pct-asgn-wks small">${100 - pctAsgnOff}%</span>
+        </td>
+        <td class="rf-sr-expanded d-none">
+          <div class="input-group input-group-sm mx-auto" style="width: 72px;">
+            <input type="number" min="0" max="100" step="1" class="form-control form-control-sm text-end rf-sr-pct-shrd-off"
+                   value="${pctShrdOff}" ${disableSharing}>
+            <span class="input-group-text">%</span>
+          </div>
+        </td>
+        <td class="rf-sr-expanded d-none">
+          <span class="rf-sr-pct-shrd-wks small">${100 - pctShrdOff}%</span>
+        </td>
+        <td class="rf-sr-seats rf-sr-asgn-seats">${assignedPop}</td>
+        <td class="rf-sr-seats rf-sr-shrd-seats">${totalSharedSeats}</td>
+        <td class="rf-sr-seats rf-sr-total-seats">${assignedPop + totalSharedSeats}</td>
+      </tr>
+    `;
+  }).join('');
+
+  // Set selected dropdown values
+  sortedDepts.forEach((dept, index) => {
+    const row = tbody.children[index];
+    const selectedOffice = dept.individualWorkSeating?.defaultOffice?._id || dept.individualWorkSeating?.defaultOffice;
+    const selectedWks = dept.individualWorkSeating?.defaultWorkstation?._id || dept.individualWorkSeating?.defaultWorkstation;
+    if (selectedOffice) {
+      const offSel = row.querySelector('.rf-sr-office');
+      if (offSel) offSel.value = selectedOffice;
+    }
+    if (selectedWks) {
+      const wksSel = row.querySelector('.rf-sr-wks');
+      if (wksSel) wksSel.value = selectedWks;
+    }
+  });
+
+  // Show-up rate -> DSR
+  tbody.querySelectorAll('.rf-sr-showup').forEach(input => {
+    input.addEventListener('input', () => {
+      const row = input.closest('tr');
+      const rate = parseFloat(input.value);
+      const dsrInput = row.querySelector('.rf-sr-dsr-input');
+      if (!rate || rate <= 0 || rate > 100) {
+        dsrInput.value = '';
+        return;
+      }
+      const dsr = (1 / (rate / 100)).toFixed(2);
+      dsrInput.value = dsr;
+      rfSrCalcSeats(row);
+    });
+  });
+
+  // DSR -> Show-up rate (backsolve)
+  tbody.querySelectorAll('.rf-sr-dsr-input').forEach(input => {
+    input.addEventListener('input', () => {
+      const row = input.closest('tr');
+      const dsr = parseFloat(input.value);
+      const showUpInput = row.querySelector('.rf-sr-showup');
+      if (!dsr || dsr <= 0) {
+        showUpInput.value = '';
+        return;
+      }
+      const rate = Math.round((1 / dsr) * 100);
+      showUpInput.value = rate;
+      rfSrCalcSeats(row);
+    });
+  });
+
+  // % Assigned -> selectively disable fields + recalc
+  tbody.querySelectorAll('.rf-sr-pct-assigned').forEach(input => {
+    input.addEventListener('input', () => {
+      rfSrUpdateDisabledState(input.closest('tr'));
+    });
+  });
+
+  // % Offices (assigned/shared) -> auto-calc workstation %
+  tbody.querySelectorAll('.rf-sr-pct-asgn-off, .rf-sr-pct-shrd-off').forEach(input => {
+    input.addEventListener('input', () => {
+      rfSrUpdateWksFromOffice(input.closest('tr'));
+    });
+  });
+}
+
+// Toggle expanded columns
+let rfSrExpanded = false;
+function toggleRfSrExpanded() {
+  rfSrExpanded = !rfSrExpanded;
+  document.querySelectorAll('.rf-sr-expanded').forEach(el => {
+    el.classList.toggle('d-none', !rfSrExpanded);
+  });
+  const icon = document.getElementById('rfSrToggleIcon');
+  const label = document.getElementById('rfSrToggleLabel');
+  if (icon) icon.className = rfSrExpanded ? 'bi bi-chevron-left' : 'bi bi-chevron-right';
+  if (label) label.textContent = rfSrExpanded ? 'Show less' : 'Show more';
 }
 
 async function saveRapidFill() {
@@ -2471,8 +2740,53 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Rapid Fill
-  document.getElementById('rapidFillModal')?.addEventListener('shown.bs.modal', populateRapidFillTable);
+  document.getElementById('rapidFillModal')?.addEventListener('shown.bs.modal', () => {
+    populateRapidFillTable();
+    populateRapidFillSharingRatios();
+  });
   document.getElementById('saveRapidFillBtn')?.addEventListener('click', saveRapidFill);
+
+  // Rapid Fill nav hover behavior
+  const rfNavLinks = document.querySelectorAll('.rf-nav-link.nav-link');
+  let rfOriginalActive = document.querySelector('.rf-nav-link.nav-link.active');
+
+  rfNavLinks.forEach(link => {
+    link.addEventListener('click', function () {
+      if (link !== rfOriginalActive) {
+        rfOriginalActive.classList.remove('active', 'hover-active');
+        link.classList.add('active');
+        rfOriginalActive = document.querySelector('.rf-nav-link.nav-link.active');
+      }
+    });
+
+    link.addEventListener('mouseenter', function () {
+      if (link !== rfOriginalActive) {
+        link.classList.add('hover-active');
+        rfOriginalActive.classList.add('rf-nav-inactive');
+      }
+    });
+
+    link.addEventListener('mouseleave', function () {
+      link.classList.remove('hover-active');
+      rfOriginalActive.classList.remove('rf-nav-inactive');
+    });
+  });
+
+  document.getElementById('rapidFillNav')?.addEventListener('shown.bs.tab', () => {
+    rfOriginalActive = document.querySelector('.rf-nav-link.nav-link.active');
+  });
+
+  // Toggle sharing legend visibility based on active tab
+  const rfSharingLegend = document.getElementById('rfSharingLegend');
+  document.getElementById('rfSharingRatiosTab')?.addEventListener('shown.bs.tab', () => {
+    if (rfSharingLegend) rfSharingLegend.style.setProperty('display', 'flex', 'important');
+  });
+  document.getElementById('rfRawSeatsTab')?.addEventListener('shown.bs.tab', () => {
+    if (rfSharingLegend) rfSharingLegend.style.setProperty('display', 'none', 'important');
+  });
+
+  // Toggle expanded columns button
+  document.getElementById('rfSrToggleExpand')?.addEventListener('click', toggleRfSrExpanded);
 
   // Initialize percent inputs for slide panel
   const defaultPctAssignedOffices = sbgDefaultSeating?.assignedPercentEnclosed || 0;
