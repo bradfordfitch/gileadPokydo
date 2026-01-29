@@ -1468,10 +1468,14 @@ function openDepartmentSlidePanel(deptId, deptName) {
     saveBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Save';
   }
 
+  // Scroll modal body to top before opening panel
+  const modalBody = document.getElementById('sbgModalBody');
+  if (modalBody) modalBody.scrollTop = 0;
+
   // Open panel
   sbgSlidePanelEl.classList.add('open');
   sbgGridView.classList.add('dimmed');
-  document.getElementById('sbgModalBody')?.classList.add('panel-open');
+  modalBody?.classList.add('panel-open');
   sbgSlidePanel.isOpen = true;
 }
 

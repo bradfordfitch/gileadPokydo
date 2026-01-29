@@ -1508,38 +1508,28 @@ Workpoint adjustments apply a percentage to each space category that reflects th
           <div class="sbg-form-section">
             <div class="sbg-form-section-title">Planning Headcount</div>
             <div class="d-flex align-items-center gap-2">
-              <button type="button" class="btn btn-outline-secondary btn-sm" id="sbgHcMinus">
-                <i class="bi bi-dash"></i>
-              </button>
-              <input type="number" step="1" min="0" id="sbgPlanningHeadcount" class="form-control text-center" style="width: 100px;">
-              <button type="button" class="btn btn-outline-secondary btn-sm" id="sbgHcPlus">
-                <i class="bi bi-plus"></i>
-              </button>
-              <span class="text-muted">people</span>
+              <div class="input-group input-group-sm" style="width: 150px;">
+                <input type="number" step="1" min="0" id="sbgPlanningHeadcount" class="form-control text-end">
+                <span class="input-group-text">people</span>
+              </div>
             </div>
           </div>
 
           <!-- Section 2: Seating Assignment -->
           <div class="sbg-form-section mt-3">
             <div class="sbg-form-section-title">Seat Assignment</div>
-            <div class="row align-items-center mb-2">
-              <div class="col-5">
-                <div class="input-group input-group-sm">
-                  <input type="number" step="1" min="0" max="100" id="sbgPercentAssigned" class="form-control text-end">
-                  <span class="input-group-text">% Assigned</span>
-                </div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <div class="input-group input-group-sm" style="width: 150px;">
+                <input type="number" step="1" min="0" max="100" id="sbgPercentAssigned" class="form-control text-end">
+                <span class="input-group-text">% Assigned</span>
               </div>
-              <div class="col-7">
-                <span class="small text-muted">
-                  <i class="bi bi-arrow-right"></i>
-                  <span id="sbgAssignedPop">0</span> ppl assigned |
-                  <span id="sbgSharingPop">0</span> ppl sharing
-                </span>
-              </div>
-            </div>
-            <div class="d-flex gap-2 mb-3">
               <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgPresetFullyAssigned">Fully Assigned</button>
               <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgPresetAllSharing">All Sharing</button>
+            </div>
+            <div class="small text-muted mb-3">
+              <i class="bi bi-arrow-right-circle"></i>
+              <span id="sbgAssignedPop">0</span> ppl assigned |
+              <span id="sbgSharingPop">0</span> ppl sharing
             </div>
             <div id="sbgDsrRow">
               <div class="d-flex align-items-center gap-2">
@@ -2066,6 +2056,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
   /* When panel is open, show pointer cursor on the modal body */
   .sbg-modal-body.panel-open {
     cursor: pointer;
+    overflow-y: hidden;
   }
 
   .sbg-modal-body.panel-open #sbgSlidePanel {
