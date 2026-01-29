@@ -1524,6 +1524,22 @@ function updateSlidePanelCalculations(flashElements = false) {
   const sharingPop = hc - assignedPop;
   const totalSharedSeats = sharingPop > 0 ? Math.round(sharingPop / dsr) : 0;
 
+  // Update DSR descriptor
+  const dsrDescriptor = document.getElementById('sbgDsrDescriptor');
+  if (dsrDescriptor) {
+    if (sharingPop > 0 && dsr > 1) {
+      const exact = sharingPop / dsr;
+      const hasRemainder = exact % 1 !== 0;
+      const icon = '<i class="bi bi-arrow-right-circle"></i>';
+      dsrDescriptor.innerHTML = hasRemainder
+        ? `${icon} ${sharingPop} / ${dsr} = ~${exact.toFixed(1)} &#8594; ${totalSharedSeats} shared seats`
+        : `${icon} ${sharingPop} / ${dsr} = ${totalSharedSeats} shared seats`;
+      dsrDescriptor.style.display = '';
+    } else {
+      dsrDescriptor.style.display = 'none';
+    }
+  }
+
   // Update population displays
   document.getElementById('sbgAssignedPop').textContent = assignedPop;
   document.getElementById('sbgSharingPop').textContent = sharingPop;
@@ -2856,9 +2872,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('sbgResetAllBtn')?.addEventListener('click', resetAllToDefault);
   document.getElementById('resetAllConfirmBtn')?.addEventListener('click', executeResetAllToDefault);
 
-  // Initialize tooltip for Reset All button
+  // Initialize tooltips for Reset buttons
   const resetAllTooltipEl = document.getElementById('sbgResetAllBtn');
   if (resetAllTooltipEl) new bootstrap.Tooltip(resetAllTooltipEl);
+  const resetDeptTooltipEl = document.getElementById('sbgResetToDefaultBtn');
+  if (resetDeptTooltipEl) new bootstrap.Tooltip(resetDeptTooltipEl);
 
   // Rapid Fill nav hover behavior
   const rfNavLinks = document.querySelectorAll('.rf-nav-link.nav-link');
