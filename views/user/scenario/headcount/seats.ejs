@@ -25,7 +25,7 @@
   data-total-population="<%= scenario.planningPopulation %>"
   data-pop-using-default="<%= popUsingDefault %>"
   data-individual-allocation="<%= scenario.designAssumptions.individualAllocation %>"
-  data-departments='<%- JSON.stringify(departments.map(d => ({ _id: d._id, name: d.name, role: d.role, planningHeadcount: d.planningHeadcount, individualWorkSeating: { useDefault: d.individualWorkSeating.useDefault, dsr: d.individualWorkSeating.dsr, percentAssigned: d.individualWorkSeating.percentAssigned, assignedPercentEnclosed: d.individualWorkSeating.assignedPercentEnclosed, sharedPercentEnclosed: d.individualWorkSeating.sharedPercentEnclosed, defaultWorkstation: d.individualWorkSeating.defaultWorkstation, defaultOffice: d.individualWorkSeating.defaultOffice }, seats: d.seats }))).replace(/\x27/g, "&#39;") %>'
+  data-departments='<%- JSON.stringify(departments.map(d => ({ _id: d._id, name: d.name, role: d.role, planningHeadcount: d.planningHeadcount, individualWorkSeating: { useDefault: d.individualWorkSeating.useDefault, dsr: d.individualWorkSeating.dsr, percentAssigned: d.individualWorkSeating.percentAssigned, assignedPercentEnclosed: d.individualWorkSeating.assignedPercentEnclosed, sharedPercentEnclosed: d.individualWorkSeating.sharedPercentEnclosed, defaultWorkstation: d.individualWorkSeating.defaultWorkstation, defaultOffice: d.individualWorkSeating.defaultOffice, workstations: (d.individualWorkSeating.workstations || []).map(ws => ({ object: ws.object?._id || ws.object, assignedQty: ws.assignedQty, sharedQty: ws.sharedQty, totalQty: ws.totalQty })), offices: (d.individualWorkSeating.offices || []).map(off => ({ object: off.object?._id || off.object, assignedQty: off.assignedQty, sharedQty: off.sharedQty, totalQty: off.totalQty })), allocateByCount: d.individualWorkSeating.allocateByCount || false }, seats: d.seats }))).replace(/\x27/g, "&#39;") %>'
   data-default-seating='<%- JSON.stringify(scenario.defaultSeating).replace(/\x27/g, "&#39;") %>'
   data-summary-stats='<%- JSON.stringify(scenario.summaryStats).replace(/\x27/g, "&#39;") %>'
 ></div>
@@ -1444,7 +1444,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
           <div class="sbg-controls-bar mb-3">
             <div class="sbg-controls-left">
               <div class="sbg-control-group">
-                <span class="sbg-control-label">Filter Departments by:</span>
+                <span class="sbg-control-label">Filter Groups by:</span>
                 <div class="sbg-filter-pills" id="sbgFilterPills">
                   <button type="button" class="sbg-filter-pill active" data-filter="all">
                     <span>All</span>
@@ -1575,93 +1575,147 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
           <!-- Section 3: Seat Composition -->
           <div class="sbg-form-section mt-3">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <div class="sbg-form-section-title mb-0">Offices vs Workstations</div>
+            <div class="sbg-form-section-title mb-2">Offices &amp; Workstations</div>
+
+            <!-- Allocate by toggle -->
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="small fw-bold">Allocate by:</span>
               <div class="btn-group btn-group-sm" id="sbgModeToggle">
-                <button type="button" class="btn btn-outline-secondary active" data-mode="percent">By %</button>
-                <button type="button" class="btn btn-outline-secondary" data-mode="direct">Manual</button>
+                <button type="button" class="btn btn-outline-secondary active px-4" data-mode="percent">%</button>
+                <button type="button" class="btn btn-outline-secondary" data-mode="direct">Count</button>
               </div>
             </div>
 
-            <!-- Space Type Selects -->
-            <div class="row mb-2">
-              <div class="col-6">
-                <label class="form-label small">Office Type</label>
-                <select id="sbgDefaultOffice" class="form-select form-select-sm"></select>
-              </div>
-              <div class="col-6">
-                <label class="form-label small">Workstation Type</label>
-                <select id="sbgDefaultWorkstation" class="form-select form-select-sm"></select>
+            <!-- Mix toggle -->
+            <div class="mb-2">
+              <span class="small fw-bold d-block mb-1">Mix:</span>
+              <div class="sbg-mix-toggle" id="sbgMixToggle">
+                <button type="button" class="sbg-mix-btn active" data-mix="single">
+                  <span class="sbg-mix-btn-label">1 Standard</span>
+                  <span class="sbg-mix-btn-sub">1 workstation &amp; office</span>
+                </button>
+                <button type="button" class="sbg-mix-btn" data-mix="multiple">
+                  <span class="sbg-mix-btn-label">Multiple</span>
+                  <span class="sbg-mix-btn-sub">Multiple workstation &amp; office standards</span>
+                </button>
               </div>
             </div>
 
-            <!-- Assigned / Shared Columns -->
-            <div class="row g-2">
-              <div class="col-6">
-                <div class="sbg-col-assigned p-2 rounded">
-                  <div class="fw-bold small mb-1">
-                    <span id="sbgTotalAssignedDisplay">0</span> Assigned Seats
+            <!-- === 1 Standard Mode === -->
+            <div id="sbgSingleMode">
+              <!-- Space Type Selects -->
+              <div class="row mb-2">
+                <div class="col-6">
+                  <label class="form-label small">Office Type</label>
+                  <select id="sbgDefaultOffice" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-6">
+                  <label class="form-label small">Workstation Type</label>
+                  <select id="sbgDefaultWorkstation" class="form-select form-select-sm"></select>
+                </div>
+              </div>
+
+              <!-- Assigned / Shared Columns -->
+              <div class="row g-2">
+                <div class="col-6">
+                  <div class="sbg-col-assigned p-2 rounded">
+                    <div class="fw-bold small mb-1">
+                      <span id="sbgTotalAssignedDisplay">0</span> Assigned Seats
+                    </div>
+                    <!-- Percent Mode -->
+                    <div class="sbg-percent-mode">
+                      <div class="d-flex align-items-center gap-1 mb-1">
+                        <span class="small" style="width: 70px;">Offices</span>
+                        <input type="number" min="0" max="100" id="sbgPercentAssignedOffices" class="form-control form-control-sm text-end" style="width: 60px;">
+                        <span class="small">%</span>
+                        <span class="small text-muted" id="sbgAssignedOfficeCount">= 0</span>
+                      </div>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="small" style="width: 70px;">Wks</span>
+                        <input type="number" min="0" max="100" id="sbgPercentAssignedWorkstations" class="form-control form-control-sm text-end" style="width: 60px;">
+                        <span class="small">%</span>
+                        <span class="small text-muted" id="sbgAssignedWksCount">= 0</span>
+                      </div>
+                    </div>
+                    <!-- Direct Entry Mode -->
+                    <div class="sbg-direct-mode" style="display: none;">
+                      <div class="d-flex align-items-center gap-1 mb-1">
+                        <span class="small" style="width: 70px;">Offices</span>
+                        <input type="number" step="1" min="0" id="sbgAssignedOfficeInput" class="form-control form-control-sm text-end" style="width: 70px;">
+                      </div>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="small" style="width: 70px;">Wks</span>
+                        <input type="number" step="1" min="0" id="sbgAssignedWksInput" class="form-control form-control-sm text-end" style="width: 70px;">
+                      </div>
+                    </div>
                   </div>
-                  <!-- Percent Mode -->
-                  <div class="sbg-percent-mode">
-                    <div class="d-flex align-items-center gap-1 mb-1">
-                      <span class="small" style="width: 70px;">Offices</span>
-                      <input type="number" min="0" max="100" id="sbgPercentAssignedOffices" class="form-control form-control-sm text-end" style="width: 60px;">
-                      <span class="small">%</span>
-                      <span class="small text-muted" id="sbgAssignedOfficeCount">= 0</span>
+                </div>
+                <div class="col-6">
+                  <div class="sbg-col-shared p-2 rounded">
+                    <div class="fw-bold small mb-1">
+                      <span id="sbgTotalSharedDisplay">0</span> Shared Seats
                     </div>
-                    <div class="d-flex align-items-center gap-1">
-                      <span class="small" style="width: 70px;">Wks</span>
-                      <input type="number" min="0" max="100" id="sbgPercentAssignedWorkstations" class="form-control form-control-sm text-end" style="width: 60px;">
-                      <span class="small">%</span>
-                      <span class="small text-muted" id="sbgAssignedWksCount">= 0</span>
+                    <!-- Percent Mode -->
+                    <div class="sbg-percent-mode">
+                      <div class="d-flex align-items-center gap-1 mb-1">
+                        <span class="small" style="width: 70px;">Offices</span>
+                        <input type="number" min="0" max="100" id="sbgPercentSharedOffices" class="form-control form-control-sm text-end" style="width: 60px;">
+                        <span class="small">%</span>
+                        <span class="small text-muted" id="sbgSharedOfficeCount">= 0</span>
+                      </div>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="small" style="width: 70px;">Wks</span>
+                        <input type="number" min="0" max="100" id="sbgPercentSharedWorkstations" class="form-control form-control-sm text-end" style="width: 60px;">
+                        <span class="small">%</span>
+                        <span class="small text-muted" id="sbgSharedWksCount">= 0</span>
+                      </div>
                     </div>
-                  </div>
-                  <!-- Direct Entry Mode -->
-                  <div class="sbg-direct-mode" style="display: none;">
-                    <div class="d-flex align-items-center gap-1 mb-1">
-                      <span class="small" style="width: 70px;">Offices</span>
-                      <input type="number" step="1" min="0" id="sbgAssignedOfficeInput" class="form-control form-control-sm text-end" style="width: 70px;">
-                    </div>
-                    <div class="d-flex align-items-center gap-1">
-                      <span class="small" style="width: 70px;">Wks</span>
-                      <input type="number" step="1" min="0" id="sbgAssignedWksInput" class="form-control form-control-sm text-end" style="width: 70px;">
+                    <!-- Direct Entry Mode -->
+                    <div class="sbg-direct-mode" style="display: none;">
+                      <div class="d-flex align-items-center gap-1 mb-1">
+                        <span class="small" style="width: 70px;">Offices</span>
+                        <input type="number" step="1" min="0" id="sbgSharedOfficeInput" class="form-control form-control-sm text-end" style="width: 70px;">
+                      </div>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="small" style="width: 70px;">Wks</span>
+                        <input type="number" step="1" min="0" id="sbgSharedWksInput" class="form-control form-control-sm text-end" style="width: 70px;">
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-              <div class="col-6">
-                <div class="sbg-col-shared p-2 rounded">
-                  <div class="fw-bold small mb-1">
-                    <span id="sbgTotalSharedDisplay">0</span> Shared Seats
-                  </div>
-                  <!-- Percent Mode -->
-                  <div class="sbg-percent-mode">
-                    <div class="d-flex align-items-center gap-1 mb-1">
-                      <span class="small" style="width: 70px;">Offices</span>
-                      <input type="number" min="0" max="100" id="sbgPercentSharedOffices" class="form-control form-control-sm text-end" style="width: 60px;">
-                      <span class="small">%</span>
-                      <span class="small text-muted" id="sbgSharedOfficeCount">= 0</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-1">
-                      <span class="small" style="width: 70px;">Wks</span>
-                      <input type="number" min="0" max="100" id="sbgPercentSharedWorkstations" class="form-control form-control-sm text-end" style="width: 60px;">
-                      <span class="small">%</span>
-                      <span class="small text-muted" id="sbgSharedWksCount">= 0</span>
-                    </div>
-                  </div>
-                  <!-- Direct Entry Mode -->
-                  <div class="sbg-direct-mode" style="display: none;">
-                    <div class="d-flex align-items-center gap-1 mb-1">
-                      <span class="small" style="width: 70px;">Offices</span>
-                      <input type="number" step="1" min="0" id="sbgSharedOfficeInput" class="form-control form-control-sm text-end" style="width: 70px;">
-                    </div>
-                    <div class="d-flex align-items-center gap-1">
-                      <span class="small" style="width: 70px;">Wks</span>
-                      <input type="number" step="1" min="0" id="sbgSharedWksInput" class="form-control form-control-sm text-end" style="width: 70px;">
+            </div>
+
+            <!-- === Multiple Mode === -->
+            <div id="sbgMultipleMode" style="display: none;">
+              <!-- Assigned Seats Section -->
+              <div class="sbg-multi-section sbg-multi-section-assigned mb-2">
+                <div class="fw-bold small mb-2">Assigned Seats (<span id="sbgMultiAssignedTotal">0</span>)</div>
+                <div id="sbgMultiAssignedRows"></div>
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="sbgMultiAssignedRunningTotal"></div>
+                    <div class="text-center mt-1" id="sbgSplitEvenlyAssignedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgSplitEvenlyAssigned">Split Evenly</button>
                     </div>
                   </div>
                 </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="sbgAddAssignedRow">+ Add Standard</button>
+              </div>
+
+              <!-- Shared Seats Section -->
+              <div class="sbg-multi-section sbg-multi-section-shared mb-2">
+                <div class="fw-bold small mb-2">Shared Seats (<span id="sbgMultiSharedTotal">0</span>)</div>
+                <div id="sbgMultiSharedRows"></div>
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="sbgMultiSharedRunningTotal"></div>
+                    <div class="text-center mt-1" id="sbgSplitEvenlySharedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgSplitEvenlyShared">Split Evenly</button>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="sbgAddSharedRow">+ Add Standard</button>
               </div>
             </div>
           </div>
@@ -2007,7 +2061,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
     position: absolute;
     top: 0;
     right: 0;
-    width: 480px;
+    width: 552px;
     max-width: 100%;
     height: 100%;
     background: #fffcf4;
@@ -2118,6 +2172,141 @@ Workpoint adjustments apply a percentage to each space category that reflects th
   .sbg-col-assigned label,
   .sbg-col-shared label {
     color: white !important;
+  }
+
+  /* Mix toggle with subtext */
+  .sbg-mix-toggle {
+    display: flex;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .sbg-mix-btn {
+    flex: 1;
+    border: none;
+    background: #fff;
+    padding: 6px 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .sbg-mix-btn + .sbg-mix-btn {
+    border-left: 1px solid #dee2e6;
+  }
+
+  .sbg-mix-btn.active {
+    background: #535868;
+    color: #fff;
+  }
+
+  .sbg-mix-btn-label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.8rem;
+    line-height: 1.2;
+  }
+
+  .sbg-mix-btn-sub {
+    display: block;
+    font-size: 0.65rem;
+    opacity: 0.7;
+    line-height: 1.2;
+  }
+
+  .sbg-mix-btn:not(.active):hover {
+    background: #f0f0f0;
+  }
+
+  /* Multiple mode sections */
+  .sbg-multi-section {
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .sbg-multi-section-assigned {
+    border-color: #535868;
+  }
+
+  .sbg-multi-section-shared {
+    border-color: #6C8C80;
+  }
+
+  .sbg-multi-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .sbg-multi-row select {
+    width: 200px;
+    flex-shrink: 0;
+  }
+
+  .sbg-multi-row .sbg-input-group {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-shrink: 0;
+  }
+
+  .sbg-multi-row .sbg-input-group input {
+    width: 60px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .sbg-input-badge {
+    background: #212529;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 4px 6px;
+    border-radius: 0 4px 4px 0;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    height: 31px;
+  }
+
+  .sbg-multi-row .sbg-result-text {
+    font-size: 0.75rem;
+    color: #666;
+    white-space: nowrap;
+  }
+
+  .sbg-multi-remove-btn {
+    background: none;
+    border: none;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 2px 4px;
+    color: #666;
+    cursor: pointer;
+    opacity: 0.6;
+  }
+
+  .sbg-multi-remove-btn:hover {
+    opacity: 1;
+    color: #dc3545;
+  }
+
+  .sbg-multi-footer-inner {
+    margin-left: 206px; /* align with input column: 200px select + 6px gap */
+    width: calc(60px + 28px); /* input width + badge width */
+  }
+
+  .sbg-running-total-valid {
+    color: #198754;
+    font-weight: 600;
+  }
+
+  .sbg-running-total-invalid {
+    color: #dc3545;
+    font-weight: 600;
   }
 
   /* Flash animation for value changes */

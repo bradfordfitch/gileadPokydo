@@ -158,15 +158,99 @@ const calcIndividualSpace = async (scenario) => {
       individualSpace.totalArea.rentableArea += departmentRentable;
     };
   
+    const processMultipleDepartment = (department, individualSpace, openCirculation, enclosedCirculation, lossFactor) => {
+      // Process workstations array
+      for (const ws of department.individualWorkSeating.workstations) {
+        const workstationKey = ws.object._id.toString();
+        if (!(workstationKey in individualSpace.workstations)) {
+          individualSpace.workstations[workstationKey] = {
+            name: ws.object.fullName,
+            size: ws.object.size.size,
+            id: workstationKey,
+            qty: 0
+          };
+        }
+        individualSpace.workstations[workstationKey].qty += ws.totalQty;
+      }
+
+      // Process offices array
+      for (const off of department.individualWorkSeating.offices) {
+        const officeKey = off.object._id.toString();
+        if (!(officeKey in individualSpace.offices)) {
+          individualSpace.offices[officeKey] = {
+            name: off.object.fullName,
+            size: off.object.size.size,
+            id: officeKey,
+            qty: 0
+          };
+        }
+        individualSpace.offices[officeKey].qty += off.totalQty;
+      }
+
+      // Calculate areas
+      const netAssignedWorkstation = department.individualWorkSeating.workstations.reduce((acc, ws) => acc + (ws.assignedQty * ws.object.size.size), 0);
+      const netSharedWorkstation = department.individualWorkSeating.workstations.reduce((acc, ws) => acc + (ws.sharedQty * ws.object.size.size), 0);
+      const netAssignedOffice = department.individualWorkSeating.offices.reduce((acc, off) => acc + (off.assignedQty * off.object.size.size), 0);
+      const netSharedOffice = department.individualWorkSeating.offices.reduce((acc, off) => acc + (off.sharedQty * off.object.size.size), 0);
+
+      const usableAssignedWorkstation = getUsableIndividual({ openEnclosed: 'Open' }, netAssignedWorkstation, openCirculation, enclosedCirculation);
+      const usableSharedWorkstation = getUsableIndividual({ openEnclosed: 'Open' }, netSharedWorkstation, openCirculation, enclosedCirculation);
+      const usableAssignedOffice = getUsableIndividual({ openEnclosed: 'Enclosed' }, netAssignedOffice, openCirculation, enclosedCirculation);
+      const usableSharedOffice = getUsableIndividual({ openEnclosed: 'Enclosed' }, netSharedOffice, openCirculation, enclosedCirculation);
+
+      const rentableAssignedWorkstation = getRentableIndividual(usableAssignedWorkstation, lossFactor);
+      const rentableSharedWorkstation = getRentableIndividual(usableSharedWorkstation, lossFactor);
+      const rentableAssignedOffice = getRentableIndividual(usableAssignedOffice, lossFactor);
+      const rentableSharedOffice = getRentableIndividual(usableSharedOffice, lossFactor);
+
+      department.area.workstations.assigned.net = netAssignedWorkstation;
+      department.area.workstations.shared.net = netSharedWorkstation;
+      department.area.workstations.assigned.usable = usableAssignedWorkstation;
+      department.area.workstations.shared.usable = usableSharedWorkstation;
+      department.area.workstations.assigned.rentable = rentableAssignedWorkstation;
+      department.area.workstations.shared.rentable = rentableSharedWorkstation;
+
+      department.area.offices.assigned.net = netAssignedOffice;
+      department.area.offices.shared.net = netSharedOffice;
+      department.area.offices.assigned.usable = usableAssignedOffice;
+      department.area.offices.shared.usable = usableSharedOffice;
+      department.area.offices.assigned.rentable = rentableAssignedOffice;
+      department.area.offices.shared.rentable = rentableSharedOffice;
+
+      const departmentNet = netAssignedWorkstation + netSharedWorkstation + netAssignedOffice + netSharedOffice;
+      const departmentUsable = usableAssignedWorkstation + usableSharedWorkstation + usableAssignedOffice + usableSharedOffice;
+      const departmentRentable = rentableAssignedWorkstation + rentableSharedWorkstation + rentableAssignedOffice + rentableSharedOffice;
+
+      department.area.total.net = departmentNet;
+      department.area.total.usable = departmentUsable;
+      department.area.total.rentable = departmentRentable;
+
+      individualSpace.totalArea.netArea += departmentNet;
+      individualSpace.totalArea.usableArea += departmentUsable;
+      individualSpace.totalArea.rentableArea += departmentRentable;
+
+      individualSpace.totalQty.workstation.assigned += department.individualWorkSeating.workstations.reduce((acc, ws) => acc + ws.assignedQty, 0);
+      individualSpace.totalQty.workstation.shared += department.individualWorkSeating.workstations.reduce((acc, ws) => acc + ws.sharedQty, 0);
+      individualSpace.totalQty.workstation.all += department.individualWorkSeating.workstations.reduce((acc, ws) => acc + ws.totalQty, 0);
+      individualSpace.totalQty.office.assigned += department.individualWorkSeating.offices.reduce((acc, off) => acc + off.assignedQty, 0);
+      individualSpace.totalQty.office.shared += department.individualWorkSeating.offices.reduce((acc, off) => acc + off.sharedQty, 0);
+      individualSpace.totalQty.office.all += department.individualWorkSeating.offices.reduce((acc, off) => acc + off.totalQty, 0);
+    };
+
     for (const department of scenario.departments) {
       // console.log("*******************************");
       // console.log("Department name: ", department.name);
   
       if (individualAllocation === "Standard") {
         // console.log("Individual Allocation: Standard");
-        const workstationKey = department.individualWorkSeating.defaultWorkstation._id.toString();
-        const officeKey = department.individualWorkSeating.defaultOffice._id.toString();
-        processDepartment(department, workstationKey, officeKey);
+        if (department.individualWorkSeating.workstations.length > 0 || department.individualWorkSeating.offices.length > 0) {
+          // Multiple mode — use arrays
+          processMultipleDepartment(department, individualSpace, openCirculation, enclosedCirculation, lossFactor);
+        } else {
+          const workstationKey = department.individualWorkSeating.defaultWorkstation._id.toString();
+          const officeKey = department.individualWorkSeating.defaultOffice._id.toString();
+          processDepartment(department, workstationKey, officeKey);
+        }
       } else if (individualAllocation === "Advanced") {
         // console.log("Individual Allocation: Advanced");
         if (department.individualWorkSeating.useDefault === true) {
@@ -251,9 +335,14 @@ const calcIndividualSpace = async (scenario) => {
           individualSpace.totalQty.office.shared += department.individualWorkSeating.offices.reduce((acc, off) => acc + off.sharedQty, 0);
           individualSpace.totalQty.office.all += department.individualWorkSeating.offices.reduce((acc, off) => acc + off.totalQty, 0);
         } else {
-          const workstationKey = department.individualWorkSeating.defaultWorkstation._id.toString();
-          const officeKey = department.individualWorkSeating.defaultOffice._id.toString();
-          processDepartment(department, workstationKey, officeKey);
+          if (department.individualWorkSeating.workstations.length > 0 || department.individualWorkSeating.offices.length > 0) {
+            // Multiple mode — use arrays
+            processMultipleDepartment(department, individualSpace, openCirculation, enclosedCirculation, lossFactor);
+          } else {
+            const workstationKey = department.individualWorkSeating.defaultWorkstation._id.toString();
+            const officeKey = department.individualWorkSeating.defaultOffice._id.toString();
+            processDepartment(department, workstationKey, officeKey);
+          }
         }
       }
       await department.save();

@@ -5920,13 +5920,34 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:de
   const office = scenario.spaces.id(defaultOffice);
   req.body.data.individualWorkSeating.defaultWorkstation = workstation;
   req.body.data.individualWorkSeating.defaultOffice = office;
-  
+
+  // Handle multiple mode: map space IDs to actual space subdocs
+  const iwsData = req.body.data.individualWorkSeating;
+  if ((iwsData.workstations && iwsData.workstations.length > 0) || (iwsData.offices && iwsData.offices.length > 0)) {
+    iwsData.workstations = (iwsData.workstations || []).map(ws => ({
+      object: scenario.spaces.id(ws.object),
+      assignedQty: ws.assignedQty,
+      sharedQty: ws.sharedQty,
+      totalQty: ws.totalQty
+    })).filter(ws => ws.object != null);
+    iwsData.offices = (iwsData.offices || []).map(off => ({
+      object: scenario.spaces.id(off.object),
+      assignedQty: off.assignedQty,
+      sharedQty: off.sharedQty,
+      totalQty: off.totalQty
+    })).filter(off => off.object != null);
+  } else {
+    // Single mode: clear arrays
+    iwsData.workstations = [];
+    iwsData.offices = [];
+  }
+
   const department = await Department.findById(departmentId);
   let updatedDepartment = department;
   updatedDepartment.planningHeadcount = planningHeadcount;
   updatedDepartment.individualWorkSeating = req.body.data.individualWorkSeating;
   updatedDepartment.seats = req.body.data.seats;
-  
+
   Object.assign(department, updatedDepartment);
   await department.save();
 

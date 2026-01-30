@@ -342,6 +342,10 @@ const departmentSchema = new Schema(
       offices: {
         type: [advancedSeatsSchema],
         default: []
+      },
+      allocateByCount: {
+        type: Boolean,
+        default: false
       }
     },
     area: {
