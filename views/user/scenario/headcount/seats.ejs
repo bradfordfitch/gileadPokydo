@@ -672,11 +672,10 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
           <!-- Allocation Method -->
           <div class="mb-2">
-            <strong>
-              <%= scenario.designAssumptions.individualAllocation %> Allocation
-              <i class="fas fa-info-circle text-muted" data-bs-toggle="tooltip"
-                 title="<%= scenario.designAssumptions.individualAllocation === 'Standard' ? 'Standard Allocation: One workstation and office standard per group' : 'Advanced Allocation: Multiple workstation and office standards per group' %>"></i>
-            </strong>
+            <strong>Allocation: <%= scenario.designAssumptions.individualAllocation === 'Standard' ? '1 Standard' : 'Multiple' %></strong>
+            <div class="small text-muted">
+              <%= scenario.designAssumptions.individualAllocation === 'Standard' ? '1 workstation & 1 office standard' : 'Multiple workstation and office standards' %>
+            </div>
           </div>
 
           <!-- Assigned/Shared Split -->
