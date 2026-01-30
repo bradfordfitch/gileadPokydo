@@ -2422,23 +2422,56 @@ function initEditDefaultAssumptionsModal() {
   // Set initial visibility when modal opens
   modal.addEventListener('shown.bs.modal', () => {
     updateModalDsrVisibility();
+    // Reset multi rows so they re-initialize from current data
+    modalMultiAssignedRows = [];
+    modalMultiSharedRows = [];
+    if (document.querySelector('#modalAllocationToggle .sbg-mix-btn[data-mode="Advanced"].active')) {
+      modalInitMultiRows();
+      modalRenderMultiRows('assigned');
+      modalRenderMultiRows('shared');
+      modalUpdateMultiTotals();
+    }
   });
 
-  // Allocation method toggle
-  document.querySelectorAll('input[name="modalIndividualAllocation"]').forEach(radio => {
-    radio.addEventListener('change', (e) => {
-      const isAdvanced = e.target.value === 'Advanced';
+  // Allocation method toggle (sbg-mix-btn style)
+  document.querySelectorAll('#modalAllocationToggle .sbg-mix-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#modalAllocationToggle .sbg-mix-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const mode = btn.getAttribute('data-mode');
+      const isAdvanced = mode === 'Advanced';
       document.getElementById('modalStandardSection')?.classList.toggle('d-none', isAdvanced);
       document.getElementById('modalOfficeMixSection')?.classList.toggle('d-none', isAdvanced);
       document.getElementById('modalAdvancedSection')?.classList.toggle('d-none', !isAdvanced);
+      if (isAdvanced) {
+        modalInitMultiRows();
+        modalRenderMultiRows('assigned');
+        modalRenderMultiRows('shared');
+        modalUpdateMultiTotals();
+      }
     });
   });
+
+  // Modal multi-mode buttons
+  document.getElementById('modalAddAssignedRow')?.addEventListener('click', () => modalAddMultiRow('assigned'));
+  document.getElementById('modalAddSharedRow')?.addEventListener('click', () => modalAddMultiRow('shared'));
+  document.getElementById('modalSplitEvenlyAssigned')?.addEventListener('click', () => modalSplitEvenly('assigned'));
+  document.getElementById('modalSplitEvenlyShared')?.addEventListener('click', () => modalSplitEvenly('shared'));
+
+  // If modal opens and already in Advanced mode, initialize rows
+  if (document.querySelector('#modalAllocationToggle .sbg-mix-btn[data-mode="Advanced"].active')) {
+    modalInitMultiRows();
+    modalRenderMultiRows('assigned');
+    modalRenderMultiRows('shared');
+    modalUpdateMultiTotals();
+  }
 
   // Percent assigned input
   const pctInput = document.getElementById('modalPercentAssigned');
   if (pctInput) {
     pctInput.addEventListener('input', () => {
       updateModalDsrVisibility();
+      modalUpdateMultiTotals();
     });
   }
 
@@ -2535,6 +2568,215 @@ function updateModalDsrVisibility() {
   if (assignedSection) {
     assignedSection.classList.toggle('d-none', shouldHideAssigned);
   }
+
+  // Also toggle multi-mode sections
+  const multiAssigned = document.getElementById('modalMultiAssignedSection');
+  const multiShared = document.getElementById('modalMultiSharedSection');
+  if (multiAssigned) multiAssigned.style.display = shouldHideAssigned ? 'none' : '';
+  if (multiShared) multiShared.style.display = shouldHideSharing ? 'none' : '';
+}
+
+// ==================== MODAL MULTI-MODE STATE & FUNCTIONS ====================
+let modalMultiAssignedRows = [];
+let modalMultiSharedRows = [];
+
+function modalGetAllSpaces() {
+  const options = [];
+  const officeTemplate = document.getElementById('officeOptions');
+  const wksTemplate = document.getElementById('workstationOptions');
+  if (officeTemplate) {
+    officeTemplate.content.querySelectorAll('option').forEach(opt => {
+      options.push({ id: opt.value, name: opt.textContent.trim(), type: 'office' });
+    });
+  }
+  if (wksTemplate) {
+    wksTemplate.content.querySelectorAll('option').forEach(opt => {
+      options.push({ id: opt.value, name: opt.textContent.trim(), type: 'workstation' });
+    });
+  }
+  return options;
+}
+
+function modalGetAvailableSpaces(excludeIds) {
+  return modalGetAllSpaces().filter(s => !excludeIds.includes(s.id));
+}
+
+function modalInitMultiRows() {
+  // If rows already populated, skip
+  if (modalMultiAssignedRows.length > 0 || modalMultiSharedRows.length > 0) return;
+
+  // Try to load from saved composition data
+  const advSection = document.getElementById('modalAdvancedSection');
+  const compositionData = advSection ? JSON.parse(advSection.getAttribute('data-composition') || '[]') : [];
+  const allSpaces = modalGetAllSpaces();
+
+  const assignedFromData = compositionData.filter(c => c.assigned > 0);
+  const sharedFromData = compositionData.filter(c => c.shared > 0);
+
+  if (assignedFromData.length > 0 || sharedFromData.length > 0) {
+    // Load from saved composition
+    modalMultiAssignedRows = assignedFromData.map(c => ({ spaceId: c.id.toString(), pct: c.assigned }));
+    modalMultiSharedRows = sharedFromData.map(c => ({ spaceId: c.id.toString(), pct: c.shared }));
+  } else {
+    // Initialize from Standard mode defaults
+    const officeId = document.getElementById('modalDefaultOffice')?.value;
+    const wksId = document.getElementById('modalDefaultWorkstation')?.value;
+    const pctAssignedOffices = parseInt(document.getElementById('modalAssignedPercentEnclosed')?.value) || 0;
+    const pctSharedOffices = parseInt(document.getElementById('modalSharedPercentEnclosed')?.value) || 0;
+
+    modalMultiAssignedRows = [];
+    if (officeId) modalMultiAssignedRows.push({ spaceId: officeId, pct: pctAssignedOffices });
+    if (wksId && wksId !== officeId) modalMultiAssignedRows.push({ spaceId: wksId, pct: 100 - pctAssignedOffices });
+    if (modalMultiAssignedRows.length === 0 && allSpaces.length > 0) {
+      modalMultiAssignedRows.push({ spaceId: allSpaces[0].id, pct: 100 });
+    }
+
+    modalMultiSharedRows = [];
+    if (officeId) modalMultiSharedRows.push({ spaceId: officeId, pct: pctSharedOffices });
+    if (wksId && wksId !== officeId) modalMultiSharedRows.push({ spaceId: wksId, pct: 100 - pctSharedOffices });
+    if (modalMultiSharedRows.length === 0 && allSpaces.length > 0) {
+      modalMultiSharedRows.push({ spaceId: allSpaces[0].id, pct: 100 });
+    }
+  }
+}
+
+function modalRenderMultiRows(section) {
+  const rows = section === 'assigned' ? modalMultiAssignedRows : modalMultiSharedRows;
+  const containerId = section === 'assigned' ? 'modalMultiAssignedRows' : 'modalMultiSharedRows';
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const usedIds = rows.map(r => r.spaceId);
+
+  let html = '';
+  rows.forEach((row, idx) => {
+    const available = modalGetAvailableSpaces(usedIds.filter(id => id !== row.spaceId));
+    const offices = available.filter(s => s.type === 'office');
+    const workstations = available.filter(s => s.type === 'workstation');
+
+    html += `<div class="sbg-multi-row" data-section="${section}" data-index="${idx}">`;
+    html += `<select class="form-select form-select-sm modal-multi-space-select" data-section="${section}" data-index="${idx}">`;
+    if (offices.length > 0) {
+      html += `<optgroup label="Offices">`;
+      offices.forEach(s => {
+        html += `<option value="${s.id}"${s.id === row.spaceId ? ' selected' : ''}>${s.name}</option>`;
+      });
+      html += `</optgroup>`;
+    }
+    if (workstations.length > 0) {
+      html += `<optgroup label="Workstations">`;
+      workstations.forEach(s => {
+        html += `<option value="${s.id}"${s.id === row.spaceId ? ' selected' : ''}>${s.name}</option>`;
+      });
+      html += `</optgroup>`;
+    }
+    html += `</select>`;
+    html += `<div class="sbg-input-group">`;
+    html += `<input type="number" min="0" max="100" class="form-control form-control-sm text-end modal-multi-value-input" data-section="${section}" data-index="${idx}" value="${row.pct}">`;
+    html += `<span class="sbg-input-badge">%</span>`;
+    html += `</div>`;
+    if (rows.length > 1) {
+      html += `<span class="sbg-multi-remove-btn modal-multi-remove" data-section="${section}" data-index="${idx}" role="button" aria-label="Remove">&times;</span>`;
+    }
+    html += `</div>`;
+  });
+
+  container.innerHTML = html;
+
+  // Show/hide Split Evenly
+  const splitWrapId = section === 'assigned' ? 'modalSplitEvenlyAssignedWrap' : 'modalSplitEvenlySharedWrap';
+  const splitWrap = document.getElementById(splitWrapId);
+  if (splitWrap) splitWrap.style.display = rows.length >= 2 ? '' : 'none';
+
+  // Attach event listeners
+  container.querySelectorAll('.modal-multi-space-select').forEach(sel => {
+    sel.addEventListener('change', (e) => {
+      const s = e.target.getAttribute('data-section');
+      const i = parseInt(e.target.getAttribute('data-index'));
+      const arr = s === 'assigned' ? modalMultiAssignedRows : modalMultiSharedRows;
+      arr[i].spaceId = e.target.value;
+      modalRenderMultiRows(s);
+      modalUpdateMultiTotals();
+    });
+  });
+
+  container.querySelectorAll('.modal-multi-value-input').forEach(inp => {
+    inp.addEventListener('input', (e) => {
+      const s = e.target.getAttribute('data-section');
+      const i = parseInt(e.target.getAttribute('data-index'));
+      const arr = s === 'assigned' ? modalMultiAssignedRows : modalMultiSharedRows;
+      arr[i].pct = parseInt(e.target.value) || 0;
+      modalUpdateMultiTotals();
+    });
+  });
+
+  container.querySelectorAll('.modal-multi-remove').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const s = e.currentTarget.getAttribute('data-section');
+      const i = parseInt(e.currentTarget.getAttribute('data-index'));
+      modalRemoveMultiRow(s, i);
+    });
+  });
+}
+
+function modalAddMultiRow(section) {
+  const rows = section === 'assigned' ? modalMultiAssignedRows : modalMultiSharedRows;
+  const usedIds = rows.map(r => r.spaceId);
+  const available = modalGetAvailableSpaces(usedIds);
+  if (available.length === 0) return;
+  rows.push({ spaceId: available[0].id, pct: 0 });
+  modalRenderMultiRows(section);
+  modalUpdateMultiTotals();
+}
+
+function modalRemoveMultiRow(section, index) {
+  const rows = section === 'assigned' ? modalMultiAssignedRows : modalMultiSharedRows;
+  if (rows.length <= 1) return;
+  rows.splice(index, 1);
+  modalRenderMultiRows(section);
+  modalUpdateMultiTotals();
+}
+
+function modalUpdateMultiTotals() {
+  const pctAssigned = parseInt(document.getElementById('modalPercentAssigned')?.value) || 0;
+
+  // Assigned total
+  let assignedTotal = modalMultiAssignedRows.reduce((sum, r) => sum + r.pct, 0);
+  const assignedTotalEl = document.getElementById('modalMultiAssignedRunningTotal');
+  if (assignedTotalEl) {
+    assignedTotalEl.textContent = `Total: ${assignedTotal}%`;
+    const valid = assignedTotal === 100;
+    assignedTotalEl.className = `text-end small mt-1 ${valid ? 'sbg-running-total-valid' : 'sbg-running-total-invalid'}`;
+  }
+
+  // Shared total
+  let sharedTotal = modalMultiSharedRows.reduce((sum, r) => sum + r.pct, 0);
+  const sharedTotalEl = document.getElementById('modalMultiSharedRunningTotal');
+  if (sharedTotalEl) {
+    sharedTotalEl.textContent = `Total: ${sharedTotal}%`;
+    const valid = sharedTotal === 100;
+    sharedTotalEl.className = `text-end small mt-1 ${valid ? 'sbg-running-total-valid' : 'sbg-running-total-invalid'}`;
+  }
+
+  // Show/hide sections based on percentAssigned
+  const multiAssigned = document.getElementById('modalMultiAssignedSection');
+  const multiShared = document.getElementById('modalMultiSharedSection');
+  if (multiAssigned) multiAssigned.style.display = pctAssigned <= 0 ? 'none' : '';
+  if (multiShared) multiShared.style.display = pctAssigned >= 100 ? 'none' : '';
+}
+
+function modalSplitEvenly(section) {
+  const rows = section === 'assigned' ? modalMultiAssignedRows : modalMultiSharedRows;
+  const count = rows.length;
+  if (count < 2) return;
+  const base = Math.floor(100 / count);
+  const remainder = 100 - base * count;
+  rows.forEach((row, i) => {
+    row.pct = base + (i < remainder ? 1 : 0);
+  });
+  modalRenderMultiRows(section);
+  modalUpdateMultiTotals();
 }
 
 async function saveDefaultAssumptions() {
@@ -2542,7 +2784,7 @@ async function saveDefaultAssumptions() {
   const originalBtnContent = saveBtn.innerHTML;
 
   // Get form values
-  const individualAllocation = document.querySelector('input[name="modalIndividualAllocation"]:checked')?.value || 'Standard';
+  const individualAllocation = document.querySelector('#modalAllocationToggle .sbg-mix-btn.active')?.getAttribute('data-mode') || 'Standard';
   const percentAssignedInput = document.getElementById('modalPercentAssigned');
   const dsrInput = document.getElementById('modalDsr');
   const assignedPercentEnclosedInput = document.getElementById('modalAssignedPercentEnclosed');
@@ -2607,41 +2849,35 @@ async function saveDefaultAssumptions() {
     individualAllocation
   };
 
-  // If Advanced allocation, gather composition data and validate
+  // If Advanced (Multiple) allocation, build advancedData from modal multi rows
   if (individualAllocation === 'Advanced') {
-    const assignedInputs = document.querySelectorAll('.modal-advanced-assigned');
-    const sharedInputs = document.querySelectorAll('.modal-advanced-shared');
+    const advancedData = [];
+    const allSpaces = modalGetAllSpaces();
+    const assignedUsedIds = modalMultiAssignedRows.map(r => r.spaceId);
+    const sharedUsedIds = modalMultiSharedRows.map(r => r.spaceId);
 
     let assignedTotal = 0;
     let sharedTotal = 0;
-    const advancedData = [];
 
-    assignedInputs.forEach(input => {
-      const val = parseInt(input.value) || 0;
-      assignedTotal += val;
-      advancedData.push({
-        spaceId: input.getAttribute('data-space-id'),
-        value: val,
-        type: 'assignedComposition'
-      });
-    });
+    // For each space: if it's in the rows, use its pct; otherwise 0
+    allSpaces.forEach(space => {
+      const assignedRow = modalMultiAssignedRows.find(r => r.spaceId === space.id);
+      const assignedVal = assignedRow ? assignedRow.pct : 0;
+      assignedTotal += assignedVal;
+      advancedData.push({ spaceId: space.id, value: assignedVal, type: 'assignedComposition' });
 
-    sharedInputs.forEach(input => {
-      const val = parseInt(input.value) || 0;
-      sharedTotal += val;
-      advancedData.push({
-        spaceId: input.getAttribute('data-space-id'),
-        value: val,
-        type: 'sharedComposition'
-      });
+      const sharedRow = modalMultiSharedRows.find(r => r.spaceId === space.id);
+      const sharedVal = sharedRow ? sharedRow.pct : 0;
+      sharedTotal += sharedVal;
+      advancedData.push({ spaceId: space.id, value: sharedVal, type: 'sharedComposition' });
     });
 
     if (percentAssigned > 0 && assignedTotal !== 100) {
-      showAlert('Assigned composition percentages must total 100%', 'danger');
+      showAlert('Assigned population percentages must total 100%', 'danger');
       return;
     }
     if (percentAssigned < 100 && sharedTotal !== 100) {
-      showAlert('Shared composition percentages must total 100%', 'danger');
+      showAlert('Sharing population percentages must total 100%', 'danger');
       return;
     }
 

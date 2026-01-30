@@ -1157,15 +1157,17 @@ Workpoint adjustments apply a percentage to each space category that reflects th
         <div class="mb-3">
           <h6 class="fw-bold">Allocation Method
             <i class="fas fa-info-circle text-muted" data-bs-toggle="tooltip"
-               title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i>
+               title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Multiple'. Otherwise, the standard allocation should be adequate for your planning needs."></i>
           </h6>
-          <div class="btn-group d-flex col-md-6" role="group" id="modalAllocationMethod">
-            <input type="radio" class="btn-check" name="modalIndividualAllocation" id="modalIndividualStandard" value="Standard"
-              <%= scenario.designAssumptions.individualAllocation === "Standard" ? "checked" : "" %>>
-            <label class="btn btn-outline-secondary flex-grow-1" for="modalIndividualStandard">Standard</label>
-            <input type="radio" class="btn-check" name="modalIndividualAllocation" id="modalIndividualAdvanced" value="Advanced"
-              <%= scenario.designAssumptions.individualAllocation === "Advanced" ? "checked" : "" %>>
-            <label class="btn btn-outline-secondary flex-grow-1" for="modalIndividualAdvanced">Advanced</label>
+          <div class="sbg-mix-toggle" id="modalAllocationToggle" style="max-width: 340px;">
+            <button type="button" class="sbg-mix-btn <%= scenario.designAssumptions.individualAllocation === 'Standard' ? 'active' : '' %>" data-mode="Standard">
+              <span class="sbg-mix-btn-label">1 Standard</span>
+              <span class="sbg-mix-btn-sub">1 workstation &amp; 1 office</span>
+            </button>
+            <button type="button" class="sbg-mix-btn <%= scenario.designAssumptions.individualAllocation === 'Advanced' ? 'active' : '' %>" data-mode="Advanced">
+              <span class="sbg-mix-btn-label">Multiple</span>
+              <span class="sbg-mix-btn-sub">Multiple types</span>
+            </button>
           </div>
         </div>
 
@@ -1315,83 +1317,42 @@ Workpoint adjustments apply a percentage to each space category that reflects th
           </div>
         </div>
 
-        <!-- Advanced Seating Section (Advanced Mode Only) -->
-        <div id="modalAdvancedSection" class="<%= scenario.designAssumptions.individualAllocation === 'Standard' ? 'd-none' : '' %>">
+        <!-- Multiple Mode Section (Advanced Mode Only) -->
+        <div id="modalAdvancedSection" class="<%= scenario.designAssumptions.individualAllocation === 'Standard' ? 'd-none' : '' %>"
+             data-composition='<%- JSON.stringify(spaces.filter(s => s.subcategory === "Workstation" || s.subcategory === "Office").map(s => ({ id: s._id, assigned: s.individualComposition.assignedComposition, shared: s.individualComposition.sharedComposition }))) %>'>
           <hr>
-          <div class="alert alert-info">
-            <i class="bi bi-info-circle me-2"></i>
-            Advanced allocation allows specifying multiple workstation and office types with custom percentages.
-            Configure these settings in the individual space types.
-          </div>
-
           <div class="row">
-            <!-- Assigned Population Composition -->
-            <div class="col-md-6">
-              <div class="card p-3 mb-3 border-primary">
-                <h6 class="text-primary mb-2">Assigned Population</h6>
-                <p class="small text-muted">Workstations and offices must total 100%</p>
-                <div id="modalAdvancedAssignedInputs">
-                  <!-- Workstations -->
-                  <strong class="small">Workstations</strong>
-                  <% spaces.filter(s => s.subcategory === 'Workstation').forEach(function(space) { %>
-                    <div class="d-flex align-items-center mb-1">
-                      <span class="small flex-grow-1"><%= space.fullName %></span>
-                      <div class="input-group input-group-sm" style="width: 100px;">
-                        <input type="number" min="0" max="100" class="form-control text-end modal-advanced-assigned"
-                               data-space-id="<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>">
-                        <span class="input-group-text">%</span>
-                      </div>
+            <!-- Assigned Population -->
+            <div class="col-md-6" id="modalMultiAssignedSection">
+              <div class="sbg-multi-section sbg-multi-section-assigned mb-3">
+                <div class="fw-bold small mb-2">Assigned Population</div>
+                <div id="modalMultiAssignedRows"></div>
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="modalMultiAssignedRunningTotal"></div>
+                    <div class="text-center mt-1" id="modalSplitEvenlyAssignedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="modalSplitEvenlyAssigned">Split Evenly</button>
                     </div>
-                  <% }) %>
-                  <!-- Offices -->
-                  <strong class="small mt-2 d-block">Offices</strong>
-                  <% spaces.filter(s => s.subcategory === 'Office').forEach(function(space) { %>
-                    <div class="d-flex align-items-center mb-1">
-                      <span class="small flex-grow-1"><%= space.fullName %></span>
-                      <div class="input-group input-group-sm" style="width: 100px;">
-                        <input type="number" min="0" max="100" class="form-control text-end modal-advanced-assigned"
-                               data-space-id="<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>">
-                        <span class="input-group-text">%</span>
-                      </div>
-                    </div>
-                  <% }) %>
+                  </div>
                 </div>
-                <div class="mt-2 small"><strong>Total: <span id="modalAdvancedAssignedTotal">0</span>%</strong></div>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="modalAddAssignedRow">+ Add Standard</button>
               </div>
             </div>
 
-            <!-- Sharing Population Composition -->
-            <div class="col-md-6">
-              <div class="card p-3 mb-3 border-primary">
-                <h6 class="text-primary mb-2">Sharing Population</h6>
-                <p class="small text-muted">Workstations and offices must total 100%</p>
-                <div id="modalAdvancedSharedInputs">
-                  <!-- Workstations -->
-                  <strong class="small">Workstations</strong>
-                  <% spaces.filter(s => s.subcategory === 'Workstation').forEach(function(space) { %>
-                    <div class="d-flex align-items-center mb-1">
-                      <span class="small flex-grow-1"><%= space.fullName %></span>
-                      <div class="input-group input-group-sm" style="width: 100px;">
-                        <input type="number" min="0" max="100" class="form-control text-end modal-advanced-shared"
-                               data-space-id="<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>">
-                        <span class="input-group-text">%</span>
-                      </div>
+            <!-- Sharing Population -->
+            <div class="col-md-6" id="modalMultiSharedSection">
+              <div class="sbg-multi-section sbg-multi-section-shared mb-3">
+                <div class="fw-bold small mb-2">Sharing Population</div>
+                <div id="modalMultiSharedRows"></div>
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="modalMultiSharedRunningTotal"></div>
+                    <div class="text-center mt-1" id="modalSplitEvenlySharedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="modalSplitEvenlyShared">Split Evenly</button>
                     </div>
-                  <% }) %>
-                  <!-- Offices -->
-                  <strong class="small mt-2 d-block">Offices</strong>
-                  <% spaces.filter(s => s.subcategory === 'Office').forEach(function(space) { %>
-                    <div class="d-flex align-items-center mb-1">
-                      <span class="small flex-grow-1"><%= space.fullName %></span>
-                      <div class="input-group input-group-sm" style="width: 100px;">
-                        <input type="number" min="0" max="100" class="form-control text-end modal-advanced-shared"
-                               data-space-id="<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>">
-                        <span class="input-group-text">%</span>
-                      </div>
-                    </div>
-                  <% }) %>
+                  </div>
                 </div>
-                <div class="mt-2 small"><strong>Total: <span id="modalAdvancedSharedTotal">0</span>%</strong></div>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="modalAddSharedRow">+ Add Standard</button>
               </div>
             </div>
           </div>

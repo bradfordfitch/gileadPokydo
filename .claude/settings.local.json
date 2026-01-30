@@ -4,7 +4,8 @@
       "Bash(node --check:*)",
       "Bash(ls:*)",
       "Bash(grep:*)",
-      "Bash(npx stylelint:*)"
+      "Bash(npx stylelint:*)",
+      "Bash(node -c:*)"
     ],
     "deny": [],
     "ask": []
