@@ -1171,8 +1171,8 @@ let sbgCurrentFilter = 'all';
 let sbgCurrentSort = 'alpha-asc';
 let sbgDirectEntryMode = false;
 let sbgMixMode = 'single'; // 'single' or 'multiple'
-let sbgMultiAssignedRows = []; // [{spaceId, value}]
-let sbgMultiSharedRows = []; // [{spaceId, value}]
+let sbgMultiAssignedRows = []; // [{spaceId, pct, count}]
+let sbgMultiSharedRows = []; // [{spaceId, pct, count}]
 let sbgSlidePanel = {
   isOpen: false,
   currentDeptId: null,
@@ -1475,49 +1475,38 @@ function openDepartmentSlidePanel(deptId, deptName) {
       ...(dept.individualWorkSeating.offices || []).map(off => ({ ...off, spaceId: off.object?._id || off.object }))
     ];
 
+    // Saved data is always in counts — derive percentages for the pct field
+    const hc = parseInt(document.getElementById('sbgPlanningHeadcount').value) || 0;
+    const pctAssignedVal = dept.individualWorkSeating?.percentAssigned ?? 100;
+    const dsrVal = dept.individualWorkSeating?.dsr ?? 1;
+    const assignedPopCalc = Math.round(hc * pctAssignedVal / 100);
+    const sharingPopCalc = hc - assignedPopCalc;
+    const totalSharedSeatsCalc = sharingPopCalc > 0 ? Math.round(sharingPopCalc / dsrVal) : 0;
+
     allEntries.forEach(entry => {
       if (entry.assignedQty > 0) {
-        sbgMultiAssignedRows.push({ spaceId: entry.spaceId, value: entry.assignedQty });
+        const pct = assignedPopCalc > 0 ? Math.round(entry.assignedQty / assignedPopCalc * 100) : 0;
+        sbgMultiAssignedRows.push({ spaceId: entry.spaceId, pct: pct, count: entry.assignedQty });
       }
       if (entry.sharedQty > 0) {
-        sbgMultiSharedRows.push({ spaceId: entry.spaceId, value: entry.sharedQty });
+        const pct = totalSharedSeatsCalc > 0 ? Math.round(entry.sharedQty / totalSharedSeatsCalc * 100) : 0;
+        sbgMultiSharedRows.push({ spaceId: entry.spaceId, pct: pct, count: entry.sharedQty });
       }
     });
 
     // Ensure at least one row in each section
     if (sbgMultiAssignedRows.length === 0) {
       const firstId = allEntries[0]?.spaceId || document.getElementById('sbgDefaultOffice')?.value;
-      if (firstId) sbgMultiAssignedRows.push({ spaceId: firstId, value: 0 });
+      if (firstId) sbgMultiAssignedRows.push({ spaceId: firstId, pct: 0, count: 0 });
     }
     if (sbgMultiSharedRows.length === 0) {
       const firstId = allEntries[0]?.spaceId || document.getElementById('sbgDefaultOffice')?.value;
-      if (firstId) sbgMultiSharedRows.push({ spaceId: firstId, value: 0 });
+      if (firstId) sbgMultiSharedRows.push({ spaceId: firstId, pct: 0, count: 0 });
     }
 
     // Set mix mode to multiple and activate the toggle
     sbgMixMode = 'multiple';
     sbgDirectEntryMode = dept.individualWorkSeating?.allocateByCount || false;
-
-    // Values are always saved as counts — convert to percentages if in percent mode
-    if (!sbgDirectEntryMode) {
-      const hc = parseInt(document.getElementById('sbgPlanningHeadcount').value) || 0;
-      const pctAssignedVal = dept.individualWorkSeating?.percentAssigned ?? 100;
-      const dsrVal = dept.individualWorkSeating?.dsr ?? 1;
-      const assignedPopCalc = Math.round(hc * pctAssignedVal / 100);
-      const sharingPopCalc = hc - assignedPopCalc;
-      const totalSharedSeatsCalc = sharingPopCalc > 0 ? Math.round(sharingPopCalc / dsrVal) : 0;
-
-      if (assignedPopCalc > 0) {
-        sbgMultiAssignedRows.forEach(row => {
-          row.value = Math.round(row.value / assignedPopCalc * 100);
-        });
-      }
-      if (totalSharedSeatsCalc > 0) {
-        sbgMultiSharedRows.forEach(row => {
-          row.value = Math.round(row.value / totalSharedSeatsCalc * 100);
-        });
-      }
-    }
 
     const activeMode = sbgDirectEntryMode ? 'direct' : 'percent';
     document.querySelectorAll('#sbgModeToggle .btn').forEach(b => {
@@ -1645,32 +1634,47 @@ function updateSlidePanelCalculations(flashElements = false) {
 
   // Skip single-mode seat calculations if in multiple mode (handled by updateMultiCalculations)
   if (sbgMixMode !== 'multiple') {
-    // Get office percentages
-    const pctAssignedOffices = parseInt(document.getElementById('sbgPercentAssignedOffices')?.value) || 0;
-    const pctSharedOffices = parseInt(document.getElementById('sbgPercentSharedOffices')?.value) || 0;
+    let assignedOffices, assignedWks, sharedOffices, sharedWks;
 
-    // Calculate seat counts
-    const assignedOffices = Math.round(assignedPop * pctAssignedOffices / 100);
-    const assignedWks = assignedPop - assignedOffices;
-    const sharedOffices = Math.round(totalSharedSeats * pctSharedOffices / 100);
-    const sharedWks = totalSharedSeats - sharedOffices;
+    if (sbgDirectEntryMode) {
+      // Count/manual mode: read from manual inputs
+      assignedOffices = parseInt(document.getElementById('sbgAssignedOfficeInput')?.value) || 0;
+      assignedWks = parseInt(document.getElementById('sbgAssignedWksInput')?.value) || 0;
+      sharedOffices = parseInt(document.getElementById('sbgSharedOfficeInput')?.value) || 0;
+      sharedWks = parseInt(document.getElementById('sbgSharedWksInput')?.value) || 0;
 
-    // Update percent mode displays (spans)
-    document.getElementById('sbgAssignedOfficeCount').textContent = `= ${assignedOffices}`;
-    document.getElementById('sbgAssignedWksCount').textContent = `= ${assignedWks}`;
-    document.getElementById('sbgSharedOfficeCount').textContent = `= ${sharedOffices}`;
-    document.getElementById('sbgSharedWksCount').textContent = `= ${sharedWks}`;
+      // Update percent mode displays to match
+      document.getElementById('sbgAssignedOfficeCount').textContent = `= ${assignedOffices}`;
+      document.getElementById('sbgAssignedWksCount').textContent = `= ${assignedWks}`;
+      document.getElementById('sbgSharedOfficeCount').textContent = `= ${sharedOffices}`;
+      document.getElementById('sbgSharedWksCount').textContent = `= ${sharedWks}`;
+    } else {
+      // Percent mode: calculate from percentages
+      const pctAssignedOffices = parseInt(document.getElementById('sbgPercentAssignedOffices')?.value) || 0;
+      const pctSharedOffices = parseInt(document.getElementById('sbgPercentSharedOffices')?.value) || 0;
 
-    // Update direct entry (manual) inputs
-    document.getElementById('sbgAssignedOfficeInput').value = assignedOffices;
-    document.getElementById('sbgAssignedWksInput').value = assignedWks;
-    document.getElementById('sbgSharedOfficeInput').value = sharedOffices;
-    document.getElementById('sbgSharedWksInput').value = sharedWks;
+      assignedOffices = Math.round(assignedPop * pctAssignedOffices / 100);
+      assignedWks = assignedPop - assignedOffices;
+      sharedOffices = Math.round(totalSharedSeats * pctSharedOffices / 100);
+      sharedWks = totalSharedSeats - sharedOffices;
+
+      // Update percent mode displays (spans)
+      document.getElementById('sbgAssignedOfficeCount').textContent = `= ${assignedOffices}`;
+      document.getElementById('sbgAssignedWksCount').textContent = `= ${assignedWks}`;
+      document.getElementById('sbgSharedOfficeCount').textContent = `= ${sharedOffices}`;
+      document.getElementById('sbgSharedWksCount').textContent = `= ${sharedWks}`;
+
+      // Update direct entry (manual) inputs to match
+      document.getElementById('sbgAssignedOfficeInput').value = assignedOffices;
+      document.getElementById('sbgAssignedWksInput').value = assignedWks;
+      document.getElementById('sbgSharedOfficeInput').value = sharedOffices;
+      document.getElementById('sbgSharedWksInput').value = sharedWks;
+    }
 
     // Update totals
     document.getElementById('sbgTotalOffices').textContent = assignedOffices + sharedOffices;
     document.getElementById('sbgTotalWorkstations').textContent = assignedWks + sharedWks;
-    document.getElementById('sbgTotalSeatsPanel').textContent = assignedPop + totalSharedSeats;
+    document.getElementById('sbgTotalSeatsPanel').textContent = (assignedOffices + assignedWks) + (sharedOffices + sharedWks);
   }
 
   // Show/hide DSR row based on percent assigned
@@ -1777,37 +1781,34 @@ function toggleMixMode(mode) {
   document.getElementById('sbgMultipleMode').style.display = mode === 'multiple' ? '' : 'none';
 
   if (mode === 'multiple' && sbgMultiAssignedRows.length === 0 && sbgMultiSharedRows.length === 0) {
-    // Initialize from current single-mode values
+    // Initialize from current single-mode values — always show both default office and workstation
     const officeId = document.getElementById('sbgDefaultOffice')?.value;
     const wksId = document.getElementById('sbgDefaultWorkstation')?.value;
     const pctAssignedOffices = parseInt(document.getElementById('sbgPercentAssignedOffices')?.value) || 0;
     const pctSharedOffices = parseInt(document.getElementById('sbgPercentSharedOffices')?.value) || 0;
 
-    if (sbgDirectEntryMode) {
-      // Count mode: use actual counts
-      const assignedOfficeCount = parseInt(document.getElementById('sbgAssignedOfficeInput')?.value) || 0;
-      const assignedWksCount = parseInt(document.getElementById('sbgAssignedWksInput')?.value) || 0;
-      const sharedOfficeCount = parseInt(document.getElementById('sbgSharedOfficeInput')?.value) || 0;
-      const sharedWksCount = parseInt(document.getElementById('sbgSharedWksInput')?.value) || 0;
-      sbgMultiAssignedRows = [];
-      if (officeId && assignedOfficeCount > 0) sbgMultiAssignedRows.push({ spaceId: officeId, value: assignedOfficeCount });
-      if (wksId && assignedWksCount > 0) sbgMultiAssignedRows.push({ spaceId: wksId, value: assignedWksCount });
-      if (sbgMultiAssignedRows.length === 0 && officeId) sbgMultiAssignedRows.push({ spaceId: officeId, value: 0 });
-      sbgMultiSharedRows = [];
-      if (officeId && sharedOfficeCount > 0) sbgMultiSharedRows.push({ spaceId: officeId, value: sharedOfficeCount });
-      if (wksId && sharedWksCount > 0) sbgMultiSharedRows.push({ spaceId: wksId, value: sharedWksCount });
-      if (sbgMultiSharedRows.length === 0 && officeId) sbgMultiSharedRows.push({ spaceId: officeId, value: 0 });
-    } else {
-      // Percent mode
-      sbgMultiAssignedRows = [];
-      if (officeId && pctAssignedOffices > 0) sbgMultiAssignedRows.push({ spaceId: officeId, value: pctAssignedOffices });
-      if (wksId && (100 - pctAssignedOffices) > 0) sbgMultiAssignedRows.push({ spaceId: wksId, value: 100 - pctAssignedOffices });
-      if (sbgMultiAssignedRows.length === 0 && officeId) sbgMultiAssignedRows.push({ spaceId: officeId, value: 100 });
-      sbgMultiSharedRows = [];
-      if (officeId && pctSharedOffices > 0) sbgMultiSharedRows.push({ spaceId: officeId, value: pctSharedOffices });
-      if (wksId && (100 - pctSharedOffices) > 0) sbgMultiSharedRows.push({ spaceId: wksId, value: 100 - pctSharedOffices });
-      if (sbgMultiSharedRows.length === 0 && officeId) sbgMultiSharedRows.push({ spaceId: officeId, value: 100 });
-    }
+    // Compute counts from percentages so both are available
+    const hc = parseInt(document.getElementById('sbgPlanningHeadcount').value) || 0;
+    const pctAssignedVal = parseInt(document.getElementById('sbgPercentAssigned').value) || 0;
+    const dsrVal = parseFloat(document.getElementById('sbgDsr').value) || 1;
+    const assignedPop = Math.round(hc * pctAssignedVal / 100);
+    const sharingPop = hc - assignedPop;
+    const totalSharedSeats = sharingPop > 0 ? Math.round(sharingPop / dsrVal) : 0;
+
+    const assignedOfficeCount = Math.round(assignedPop * pctAssignedOffices / 100);
+    const assignedWksCount = assignedPop - assignedOfficeCount;
+    const sharedOfficeCount = Math.round(totalSharedSeats * pctSharedOffices / 100);
+    const sharedWksCount = totalSharedSeats - sharedOfficeCount;
+
+    sbgMultiAssignedRows = [];
+    if (officeId) sbgMultiAssignedRows.push({ spaceId: officeId, pct: pctAssignedOffices, count: assignedOfficeCount });
+    if (wksId && wksId !== officeId) sbgMultiAssignedRows.push({ spaceId: wksId, pct: 100 - pctAssignedOffices, count: assignedWksCount });
+    if (sbgMultiAssignedRows.length === 0) sbgMultiAssignedRows.push({ spaceId: officeId || wksId, pct: 100, count: 0 });
+
+    sbgMultiSharedRows = [];
+    if (officeId) sbgMultiSharedRows.push({ spaceId: officeId, pct: pctSharedOffices, count: sharedOfficeCount });
+    if (wksId && wksId !== officeId) sbgMultiSharedRows.push({ spaceId: wksId, pct: 100 - pctSharedOffices, count: sharedWksCount });
+    if (sbgMultiSharedRows.length === 0) sbgMultiSharedRows.push({ spaceId: officeId || wksId, pct: 100, count: 0 });
   }
 
   if (mode === 'multiple') {
@@ -1852,7 +1853,7 @@ function renderMultipleRows(section, rows) {
     }
     html += `</select>`;
     html += `<div class="sbg-input-group">`;
-    html += `<input type="number" min="0" class="form-control form-control-sm text-end sbg-multi-value-input" data-section="${section}" data-index="${idx}" value="${row.value}">`;
+    html += `<input type="number" min="0" class="form-control form-control-sm text-end sbg-multi-value-input" data-section="${section}" data-index="${idx}" value="${sbgDirectEntryMode ? row.count : row.pct}">`;
     html += `<span class="sbg-input-badge">${badge}</span>`;
     html += `</div>`;
     html += `<i class="bi bi-arrow-right-circle text-muted"></i>`;
@@ -1889,7 +1890,12 @@ function renderMultipleRows(section, rows) {
       const s = e.target.getAttribute('data-section');
       const i = parseInt(e.target.getAttribute('data-index'));
       const rowsArr = s === 'assigned' ? sbgMultiAssignedRows : sbgMultiSharedRows;
-      rowsArr[i].value = parseInt(e.target.value) || 0;
+      const val = parseInt(e.target.value) || 0;
+      if (sbgDirectEntryMode) {
+        rowsArr[i].count = val;
+      } else {
+        rowsArr[i].pct = val;
+      }
       updateMultiCalculations();
     });
   });
@@ -1913,7 +1919,7 @@ function splitEvenly(section) {
   const base = Math.floor(100 / count);
   const remainder = 100 - base * count;
   rows.forEach((row, i) => {
-    row.value = base + (i < remainder ? 1 : 0);
+    row.pct = base + (i < remainder ? 1 : 0);
   });
   renderMultipleRows(section, rows);
   updateMultiCalculations();
@@ -1924,7 +1930,7 @@ function addMultiRow(section) {
   const usedIds = rows.map(r => r.spaceId);
   const available = getAvailableSpaces(section, usedIds);
   if (available.length === 0) return;
-  rows.push({ spaceId: available[0].id, value: 0 });
+  rows.push({ spaceId: available[0].id, pct: 0, count: 0 });
   renderMultipleRows(section, rows);
   updateMultiCalculations();
 }
@@ -1971,11 +1977,11 @@ function updateMultiCalculations() {
     const spaceType = getSpaceType(row.spaceId);
     let qty;
     if (isPercentMode) {
-      qty = Math.round(assignedPop * row.value / 100);
-      assignedRunningTotal += row.value;
+      qty = Math.round(assignedPop * row.pct / 100);
+      assignedRunningTotal += row.pct;
     } else {
-      qty = row.value;
-      assignedRunningTotal += row.value;
+      qty = row.count;
+      assignedRunningTotal += row.count;
     }
     if (resultEl) {
       resultEl.textContent = `${qty} ${spaceType === 'office' ? 'offices' : 'wks'}`;
@@ -1993,11 +1999,11 @@ function updateMultiCalculations() {
     const spaceType = getSpaceType(row.spaceId);
     let qty;
     if (isPercentMode) {
-      qty = Math.round(totalSharedSeats * row.value / 100);
-      sharedRunningTotal += row.value;
+      qty = Math.round(totalSharedSeats * row.pct / 100);
+      sharedRunningTotal += row.pct;
     } else {
-      qty = row.value;
-      sharedRunningTotal += row.value;
+      qty = row.count;
+      sharedRunningTotal += row.count;
     }
     if (resultEl) {
       resultEl.textContent = `${qty} ${spaceType === 'office' ? 'offices' : 'wks'}`;
@@ -2023,16 +2029,20 @@ function updateMultiCalculations() {
     }
   } else {
     if (assignedTotalEl) {
-      const assignedCountTotal = sbgMultiAssignedRows.reduce((sum, r) => sum + r.value, 0);
+      const assignedCountTotal = sbgMultiAssignedRows.reduce((sum, r) => sum + r.count, 0);
       assignedTotalEl.textContent = `Total: ${assignedCountTotal} seats`;
       assignedTotalEl.className = 'text-end small mt-1';
     }
     if (sharedTotalEl) {
-      const sharedCountTotal = sbgMultiSharedRows.reduce((sum, r) => sum + r.value, 0);
+      const sharedCountTotal = sbgMultiSharedRows.reduce((sum, r) => sum + r.count, 0);
       sharedTotalEl.textContent = `Total: ${sharedCountTotal} seats`;
       sharedTotalEl.className = 'text-end small mt-1';
     }
   }
+
+  // Update section header seat counts
+  document.getElementById('sbgMultiAssignedTotal').textContent = totalAssignedOffices + totalAssignedWks;
+  document.getElementById('sbgMultiSharedTotal').textContent = totalSharedOffices + totalSharedWks;
 
   // Update summary totals
   const allOffices = totalAssignedOffices + totalSharedOffices;
@@ -2062,14 +2072,14 @@ function buildMultiArrays() {
   const spaceMap = {}; // spaceId -> {assignedQty, sharedQty, totalQty, type}
 
   sbgMultiAssignedRows.forEach(row => {
-    const qty = isPercentMode ? Math.round(assignedPop * row.value / 100) : row.value;
+    const qty = isPercentMode ? Math.round(assignedPop * row.pct / 100) : row.count;
     if (!spaceMap[row.spaceId]) spaceMap[row.spaceId] = { assignedQty: 0, sharedQty: 0, totalQty: 0, type: getSpaceType(row.spaceId) };
     spaceMap[row.spaceId].assignedQty += qty;
     spaceMap[row.spaceId].totalQty += qty;
   });
 
   sbgMultiSharedRows.forEach(row => {
-    const qty = isPercentMode ? Math.round(totalSharedSeats * row.value / 100) : row.value;
+    const qty = isPercentMode ? Math.round(totalSharedSeats * row.pct / 100) : row.count;
     if (!spaceMap[row.spaceId]) spaceMap[row.spaceId] = { assignedQty: 0, sharedQty: 0, totalQty: 0, type: getSpaceType(row.spaceId) };
     spaceMap[row.spaceId].sharedQty += qty;
     spaceMap[row.spaceId].totalQty += qty;
@@ -3338,12 +3348,16 @@ document.addEventListener('DOMContentLoaded', () => {
         el.style.display = sbgDirectEntryMode ? 'block' : 'none';
       });
 
-      // Re-render multi rows if in multiple mode (badge text changes)
       if (sbgMixMode === 'multiple') {
+        // No conversion — pct and count are stored independently on each row.
+        // Just re-render to show the correct field and badge.
         renderMultipleRows('assigned', sbgMultiAssignedRows);
         renderMultipleRows('shared', sbgMultiSharedRows);
         updateMultiCalculations();
       }
+
+      // Always update calculations (fixes single mode totals not updating on toggle)
+      updateSlidePanelCalculations();
     });
   });
 
@@ -3364,6 +3378,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // Split Evenly buttons
   document.getElementById('sbgSplitEvenlyAssigned')?.addEventListener('click', () => splitEvenly('assigned'));
   document.getElementById('sbgSplitEvenlyShared')?.addEventListener('click', () => splitEvenly('shared'));
+
+  // Manual/count input listeners for single mode — update totals on change
+  ['sbgAssignedOfficeInput', 'sbgAssignedWksInput', 'sbgSharedOfficeInput', 'sbgSharedWksInput'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', () => {
+      if (sbgDirectEntryMode && sbgMixMode !== 'multiple') {
+        updateSlidePanelCalculations();
+      }
+    });
+  });
 
   // Save/Reset buttons
   document.getElementById('sbgSaveDeptBtn')?.addEventListener('click', saveDepartmentFromPanel);
