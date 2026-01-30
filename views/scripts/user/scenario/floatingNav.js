@@ -176,8 +176,8 @@
           <i class="bi bi-chevron-right text-muted chevron-after-scenario"></i>
           ${breadcrumbItems}
         </div>
-        <button class="btn btn-link floating-nav-hide" id="navHideBtn">
-          <i class="bi bi-dash-lg"></i> Hide
+        <button class="floating-nav-hide" id="navHideBtn" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
         </button>
       </div>`;
 
@@ -410,12 +410,27 @@
 
       .floating-nav-hide {
         flex-shrink: 0;
-        text-decoration: none;
-        color: #6c757d;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: #F8CF63;
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.2s, background 0.2s;
       }
 
       .floating-nav-hide:hover {
+        transform: scale(1.1);
+        background: #f5c342;
+      }
+
+      .floating-nav-hide i {
+        font-size: 0.9rem;
         color: #333;
+        font-weight: bold;
       }
 
       /* Mobile hide button - hidden by default on desktop */
