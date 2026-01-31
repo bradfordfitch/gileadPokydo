@@ -17109,7 +17109,7 @@ app.put("/api/scenarios/:scenarioId/updateWorkpointCoverages", isLoggedIn, devic
   // Do we need to recalcculate workpoints at this point???
   // await calculator.exportCalculateWorkpoints(scenarioId);
 
-  res.json({status: "success"})
+  res.json({status: "success", dsr})
 }))
 
 app.put('/api/scenarios/:scenarioId/updateAllocationTypes', isLoggedIn, deviceUtils.checkDevice, validateObjectIds, verifyUser, catchAsync(async (req, res) => {

@@ -683,11 +683,11 @@ Workpoint adjustments apply a percentage to each space category that reflects th
             <% if (scenario.defaultSeating.percentAssigned === 100) { %>
               <span class="fw-semibold">100% Assigned</span>
             <% } else if (scenario.defaultSeating.percentAssigned === 0) { %>
-              <span class="fw-semibold">100% Shared @ <%= scenario.defaultSeating.dsr.toFixed(2) %> : 1.00</span>
+              <span class="fw-semibold">100% Shared @ <span class="dsrDisplay"><%= scenario.defaultSeating.dsr.toFixed(2) %></span> : 1.00</span>
             <% } else { %>
               <span class="fw-semibold"><%= scenario.defaultSeating.percentAssigned %>% Assigned</span>
               <span class="text-muted mx-2">|</span>
-              <span class="fw-semibold"><%= 100 - scenario.defaultSeating.percentAssigned %>% Shared @ <%= scenario.defaultSeating.dsr.toFixed(2) %> : 1.00</span>
+              <span class="fw-semibold"><%= 100 - scenario.defaultSeating.percentAssigned %>% Shared @ <span class="dsrDisplay"><%= scenario.defaultSeating.dsr.toFixed(2) %></span> : 1.00</span>
             <% } %>
           </div>
 
@@ -1225,6 +1225,9 @@ Workpoint adjustments apply a percentage to each space category that reflects th
                   id="quickCalcBtn">
             <i class="bi bi-calculator me-1"></i>Quick Calculate
           </button>
+          <a class="btn btn-outline-secondary btn-xs mb-2 ms-1" href="/user/scenarios/<%= scenario._id %>/occupancyPlanner">
+            <i class="bi bi-grid-3x3-gap me-1"></i>Occupancy Planner
+          </a>
 
           <!-- Collapse section -->
           <div class="collapse mb-3" id="quickCalcCollapse">

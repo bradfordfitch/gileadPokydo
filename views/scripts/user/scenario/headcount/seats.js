@@ -17,10 +17,10 @@ const totalSeats = document.getElementById("totalSeats");
 // const myHybridPlannerModal = new bootstrap.Modal(hybridPlannerModal);
 
 // Current Values
-let percentAssigned = document.getElementById("data").getAttribute("percentAssigned");
-let dsr = document.getElementById("data").getAttribute("dsr");
-let assignedPercentEnclosed = document.getElementById("data").getAttribute("assignedPercentEnclosed");
-let sharedPercentEnclosed = document.getElementById("data").getAttribute("sharedPercentEnclosed");
+let percentAssigned = document.getElementById("data").dataset.percentAssigned;
+let dsr = document.getElementById("data").dataset.dsr;
+let assignedPercentEnclosed = document.getElementById("data").dataset.assignedPercentEnclosed;
+let sharedPercentEnclosed = document.getElementById("data").dataset.sharedPercentEnclosed;
 
 let assignedTotal = 0;
 let sharedTotal = 0;
