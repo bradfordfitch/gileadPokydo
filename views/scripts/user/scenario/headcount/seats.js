@@ -123,6 +123,10 @@ function updatePopulationTotal() {
 
 // Call this function on page load
 document.addEventListener("DOMContentLoaded", () => {
+  // Temporarily hide AI Helper button until it's updated for the new seats page
+  const pokyBtn = document.getElementById('pokyButton');
+  if (pokyBtn) pokyBtn.style.display = 'none';
+
   updatePopulationTotal();
 
   // Add event listeners to all percentage input fields to update totals when changed
