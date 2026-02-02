@@ -2573,6 +2573,11 @@ function updateModalDsrVisibility() {
     assignedSection.classList.toggle('d-none', shouldHideAssigned);
   }
 
+  const dsrInput = document.getElementById('modalDsr');
+  if (dsrInput) {
+    dsrInput.disabled = shouldHideSharing;
+  }
+
   // Also toggle multi-mode sections
   const multiAssigned = document.getElementById('modalMultiAssignedSection');
   const multiShared = document.getElementById('modalMultiSharedSection');
