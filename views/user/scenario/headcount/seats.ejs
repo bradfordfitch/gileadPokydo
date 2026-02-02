@@ -1141,7 +1141,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
 <!-- Edit Default Assumptions Modal -->
 <div class="modal fade" id="editDefaultAssumptionsModal" tabindex="-1" aria-labelledby="editDefaultAssumptionsModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable sbg-xxl-modal">
     <div class="modal-content sbg-modal-content">
       <div class="sbg-modal-header">
         <h5 class="sbg-modal-title" id="editDefaultAssumptionsModalLabel">
@@ -1176,7 +1176,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
         <div id="modalStandardSection" class="<%= scenario.designAssumptions.individualAllocation === 'Advanced' ? 'd-none' : '' %>">
           <h6 class="fw-bold">Default Workstation & Office</h6>
           <div class="row mb-3">
-            <div class="col-md-6">
+            <div class="col-md-6 col-xl-4">
               <label for="modalDefaultWorkstation" class="form-label">Default Workstation</label>
               <select class="form-select" id="modalDefaultWorkstation">
                 <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
@@ -1184,7 +1184,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
                 <% }) %>
               </select>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-6 col-xl-4">
               <label for="modalDefaultOffice" class="form-label">Default Office</label>
               <select class="form-select" id="modalDefaultOffice">
                 <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
@@ -1200,14 +1200,16 @@ Workpoint adjustments apply a percentage to each space category that reflects th
         <div class="mb-3">
           <h6 class="fw-bold">Seat Assignment</h6>
           <p class="text-muted mb-2">What portion of population needs an assigned seat?</p>
-          <div class="row align-items-center">
-            <div class="col-md-4">
+          <div class="d-flex align-items-center gap-2">
+            <div style="max-width: 220px;">
               <div class="input-group">
                 <input type="number" min="0" max="100" step="5" class="form-control text-end" id="modalPercentAssigned"
                        value="<%= scenario.defaultSeating.percentAssigned %>">
                 <span class="input-group-text">% assigned</span>
               </div>
             </div>
+            <button type="button" class="btn btn-outline-secondary btn-xs" id="modalPresetFullyAssigned">Fully Assigned</button>
+            <button type="button" class="btn btn-outline-secondary btn-xs" id="modalPresetAllSharing">All Sharing</button>
           </div>
           <p class="small text-muted mt-2 mb-0" style="line-height: 1.4;">
             <strong>Range:</strong> 0% (Everyone is desk sharing) - 100% (Everyone is assigned a seat, no desk sharing)
@@ -1256,7 +1258,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
             </div>
           </div>
           <div class="row align-items-center">
-            <div class="col-md-4">
+            <div class="col-md-4 col-lg-3">
               <div class="input-group">
                 <input type="number" min="1" max="5" step="0.05" class="form-control text-end" id="modalDsr"
                        value="<%= scenario.defaultSeating.dsr %>" <%= scenario.defaultSeating.percentAssigned === 100 ? 'disabled' : '' %>>
@@ -1287,8 +1289,8 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
           <div class="row">
             <!-- Assigned Population -->
-            <div class="col-md-6" id="modalAssignedPopulationSection">
-              <div class="card p-3 mb-3" style="background-color: #f8f9fa;">
+            <div class="col-lg-6 col-xl-4" id="modalAssignedPopulationSection">
+              <div class="card p-3 mb-3" style="border: 1px solid #dee2e6; background: transparent;">
                 <strong>Assigned Population</strong>
                 <div class="mt-2">
                   <div class="input-group">
@@ -1296,14 +1298,14 @@ Workpoint adjustments apply a percentage to each space category that reflects th
                            value="<%= scenario.defaultSeating.assignedPercentEnclosed %>">
                     <span class="input-group-text">% offices</span>
                   </div>
-                  <p class="small text-muted mt-2 mb-0">The remaining <%= 100 - scenario.defaultSeating.assignedPercentEnclosed %>% will be workstations</p>
+                  <p class="small text-muted mt-2 mb-0" id="modalAssignedRemainingText">The remaining <%= 100 - scenario.defaultSeating.assignedPercentEnclosed %>% will be workstations</p>
                 </div>
               </div>
             </div>
 
             <!-- Sharing Population -->
-            <div class="col-md-6" id="modalSharingPopulationSection">
-              <div class="card p-3 mb-3" style="background-color: #f8f9fa;">
+            <div class="col-lg-6 col-xl-4" id="modalSharingPopulationSection">
+              <div class="card p-3 mb-3" style="border: 1px solid #dee2e6; background: transparent;">
                 <strong>Sharing Population</strong>
                 <div class="mt-2">
                   <div class="input-group">
@@ -1312,7 +1314,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
                            <%= scenario.defaultSeating.percentAssigned === 100 ? 'disabled' : '' %>>
                     <span class="input-group-text">% offices</span>
                   </div>
-                  <p class="small text-muted mt-2 mb-0">The remaining <%= 100 - scenario.defaultSeating.sharedPercentEnclosed %>% will be workstations</p>
+                  <p class="small text-muted mt-2 mb-0" id="modalSharedRemainingText">The remaining <%= 100 - scenario.defaultSeating.sharedPercentEnclosed %>% will be workstations</p>
                 </div>
               </div>
             </div>
@@ -1325,7 +1327,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
           <hr>
           <div class="row">
             <!-- Assigned Population -->
-            <div class="col-md-6" id="modalMultiAssignedSection">
+            <div class="col-lg-6" id="modalMultiAssignedSection">
               <div class="sbg-multi-section sbg-multi-section-assigned mb-3">
                 <div class="fw-bold small mb-2">Assigned Population</div>
                 <div id="modalMultiAssignedRows"></div>
@@ -1342,7 +1344,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
             </div>
 
             <!-- Sharing Population -->
-            <div class="col-md-6" id="modalMultiSharedSection">
+            <div class="col-lg-6" id="modalMultiSharedSection">
               <div class="sbg-multi-section sbg-multi-section-shared mb-3">
                 <div class="fw-bold small mb-2">Sharing Population</div>
                 <div id="modalMultiSharedRows"></div>
@@ -1580,8 +1582,8 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
               <!-- Assigned / Shared Columns -->
               <div class="row g-2">
-                <div class="col-6">
-                  <div class="sbg-col-assigned p-2 rounded">
+                <div class="col-6" id="sbgSingleAssignedCol">
+                  <div class="sbg-single-card p-2 rounded">
                     <div class="fw-bold small mb-1">
                       <span id="sbgTotalAssignedDisplay">0</span> Assigned Seats
                     </div>
@@ -1613,8 +1615,8 @@ Workpoint adjustments apply a percentage to each space category that reflects th
                     </div>
                   </div>
                 </div>
-                <div class="col-6">
-                  <div class="sbg-col-shared p-2 rounded">
+                <div class="col-6" id="sbgSingleSharedCol">
+                  <div class="sbg-single-card p-2 rounded">
                     <div class="fw-bold small mb-1">
                       <span id="sbgTotalSharedDisplay">0</span> Shared Seats
                     </div>
@@ -1652,7 +1654,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
             <!-- === Multiple Mode === -->
             <div id="sbgMultipleMode" style="display: none;">
               <!-- Assigned Seats Section -->
-              <div class="sbg-multi-section sbg-multi-section-assigned mb-2">
+              <div class="sbg-multi-section sbg-multi-section-assigned mb-2" id="sbgMultiAssignedSection">
                 <div class="fw-bold small mb-2">Assigned Seats (<span id="sbgMultiAssignedTotal">0</span>)</div>
                 <div id="sbgMultiAssignedRows"></div>
                 <div class="sbg-multi-footer mt-1">
@@ -1667,7 +1669,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
               </div>
 
               <!-- Shared Seats Section -->
-              <div class="sbg-multi-section sbg-multi-section-shared mb-2">
+              <div class="sbg-multi-section sbg-multi-section-shared mb-2" id="sbgMultiSharedSection">
                 <div class="fw-bold small mb-2">Shared Seats (<span id="sbgMultiSharedTotal">0</span>)</div>
                 <div id="sbgMultiSharedRows"></div>
                 <div class="sbg-multi-footer mt-1">
@@ -1752,7 +1754,9 @@ Workpoint adjustments apply a percentage to each space category that reflects th
         <div class="tab-content" id="rapidFillTabContent">
           <!-- Raw Seats Tab -->
           <div class="tab-pane fade show active" id="rfRawSeatsPane" role="tabpanel">
-            <p class="text-muted mb-3">Quickly edit seat counts for all departments. Changes will be saved when you click "Save All".</p>
+            <p class="text-muted mb-3">Quickly edit seat counts for all departments. Changes will be saved when you click "Save All".<br>
+              <span class="small" id="rfAdvancedNote" style="display:none;"><span class="text-danger">&bull;</span> Departments with a red dot use multiple workstation/office standards. Rapid fill only supports 1 standard — seat counts shown are totals across all standards.</span>
+            </p>
             <div class="table-responsive">
               <table class="table table-sm table-bordered table-hover" id="rapidFillTable">
                 <thead class="table-light">
@@ -2111,30 +2115,10 @@ Workpoint adjustments apply a percentage to each space category that reflects th
   }
 
   /* Assigned/Shared Columns */
-  .sbg-col-assigned {
-    background: #535868;
-    color: white;
-    border-radius: 10px;
-    padding: 14px;
-  }
-
-  .sbg-col-shared {
-    background: #6C8C80;
-    color: white;
-    border-radius: 10px;
-    padding: 14px;
-  }
-
-  .sbg-col-assigned input,
-  .sbg-col-shared input {
-    background-color: rgba(255,255,255,0.9);
-  }
-
-  .sbg-col-assigned span,
-  .sbg-col-shared span,
-  .sbg-col-assigned label,
-  .sbg-col-shared label {
-    color: white !important;
+  .sbg-single-card {
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 12px;
   }
 
   /* Mix toggle with subtext */

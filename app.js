@@ -6026,6 +6026,7 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/bulkCustomizeDepartment
     department.planningHeadcount = planningHC;
     department.currentHeadcount = planningHC;
     department.individualWorkSeating = {
+      ...department.individualWorkSeating.toObject(),
       useDefault: false,
       dsr: dsr,
       percentAssigned: percentAssigned,

@@ -1525,18 +1525,19 @@ function openDepartmentSlidePanel(deptId, deptName) {
     sbgMixMode = 'single';
     sbgMultiAssignedRows = [];
     sbgMultiSharedRows = [];
-    sbgDirectEntryMode = false;
+    sbgDirectEntryMode = dept.individualWorkSeating?.allocateByCount || false;
+    const singleMode = sbgDirectEntryMode ? 'direct' : 'percent';
     document.querySelectorAll('#sbgModeToggle .btn').forEach(b => {
-      b.classList.toggle('active', b.getAttribute('data-mode') === 'percent');
+      b.classList.toggle('active', b.getAttribute('data-mode') === singleMode);
     });
     document.querySelectorAll('#sbgMixToggle .sbg-mix-btn').forEach(b => {
       b.classList.toggle('active', b.getAttribute('data-mix') === 'single');
     });
     document.getElementById('sbgSingleMode').style.display = '';
     document.getElementById('sbgMultipleMode').style.display = 'none';
-    // Reset percent/direct mode display
-    document.querySelectorAll('#sbgSlidePanel .sbg-percent-mode').forEach(el => el.style.display = 'block');
-    document.querySelectorAll('#sbgSlidePanel .sbg-direct-mode').forEach(el => el.style.display = 'none');
+    // Set percent/direct mode display based on saved preference
+    document.querySelectorAll('#sbgSlidePanel .sbg-percent-mode').forEach(el => el.style.display = sbgDirectEntryMode ? 'none' : 'block');
+    document.querySelectorAll('#sbgSlidePanel .sbg-direct-mode').forEach(el => el.style.display = sbgDirectEntryMode ? 'block' : 'none');
   }
 
   // Calculate and display values
@@ -1633,8 +1634,19 @@ function updateSlidePanelCalculations(flashElements = false) {
   // Update population displays
   document.getElementById('sbgAssignedPop').textContent = assignedPop;
   document.getElementById('sbgSharingPop').textContent = sharingPop;
-  document.getElementById('sbgTotalAssignedDisplay').textContent = assignedPop;
-  document.getElementById('sbgTotalSharedDisplay').textContent = totalSharedSeats;
+
+  // Update card subtotals — in direct entry single mode, use actual input sums
+  if (sbgDirectEntryMode && sbgMixMode !== 'multiple') {
+    const aOff = parseInt(document.getElementById('sbgAssignedOfficeInput')?.value) || 0;
+    const aWks = parseInt(document.getElementById('sbgAssignedWksInput')?.value) || 0;
+    const sOff = parseInt(document.getElementById('sbgSharedOfficeInput')?.value) || 0;
+    const sWks = parseInt(document.getElementById('sbgSharedWksInput')?.value) || 0;
+    document.getElementById('sbgTotalAssignedDisplay').textContent = aOff + aWks;
+    document.getElementById('sbgTotalSharedDisplay').textContent = sOff + sWks;
+  } else {
+    document.getElementById('sbgTotalAssignedDisplay').textContent = assignedPop;
+    document.getElementById('sbgTotalSharedDisplay').textContent = totalSharedSeats;
+  }
 
   // Skip single-mode seat calculations if in multiple mode (handled by updateMultiCalculations)
   if (sbgMixMode !== 'multiple') {
@@ -1686,6 +1698,20 @@ function updateSlidePanelCalculations(flashElements = false) {
   if (dsrRow) {
     dsrRow.style.display = pctAssigned >= 100 ? 'none' : 'block';
   }
+
+  // Show/hide assigned vs shared sections based on percent assigned
+  const fullyAssigned = pctAssigned >= 100;
+  const fullyShared = pctAssigned <= 0;
+  // Single mode cards
+  const singleAssignedCol = document.getElementById('sbgSingleAssignedCol');
+  const singleSharedCol = document.getElementById('sbgSingleSharedCol');
+  if (singleAssignedCol) singleAssignedCol.style.display = fullyShared ? 'none' : '';
+  if (singleSharedCol) singleSharedCol.style.display = fullyAssigned ? 'none' : '';
+  // Multiple mode sections
+  const multiAssignedSection = document.getElementById('sbgMultiAssignedSection');
+  const multiSharedSection = document.getElementById('sbgMultiSharedSection');
+  if (multiAssignedSection) multiAssignedSection.style.display = fullyShared ? 'none' : '';
+  if (multiSharedSection) multiSharedSection.style.display = fullyAssigned ? 'none' : '';
 
   // Flash elements if requested
   if (flashElements) {
@@ -2107,32 +2133,58 @@ function buildMultiArrays() {
 function createPutObjectsFromPanel() {
   const pctAssigned = Number(document.getElementById('sbgPercentAssigned').value) || 0;
 
+  // Read seat counts from manual inputs
+  const asgnOff = Number(document.getElementById('sbgAssignedOfficeInput').value) || 0;
+  const asgnWks = Number(document.getElementById('sbgAssignedWksInput').value) || 0;
+  const shrdOff = Number(document.getElementById('sbgSharedOfficeInput').value) || 0;
+  const shrdWks = Number(document.getElementById('sbgSharedWksInput').value) || 0;
+
+  // Back-solve percentages and DSR from counts when in direct entry single mode
+  let finalPctAssigned = pctAssigned;
+  let finalDsr = Number(document.getElementById('sbgDsr').value) || 1;
+  let finalAssignedPctEnclosed = Number(document.getElementById('sbgPercentAssignedOffices').value) || 0;
+  let finalSharedPctEnclosed = Number(document.getElementById('sbgPercentSharedOffices').value) || 0;
+
+  if (sbgDirectEntryMode && sbgMixMode !== 'multiple') {
+    const hc = Number(document.getElementById('sbgPlanningHeadcount').value) || 0;
+    const totalAssigned = asgnOff + asgnWks;
+    const totalShared = shrdOff + shrdWks;
+    finalPctAssigned = hc > 0 ? Math.min(Math.round(totalAssigned / hc * 100), 100) : 0;
+    finalAssignedPctEnclosed = totalAssigned > 0 ? Math.round(asgnOff / totalAssigned * 100) : 0;
+    finalSharedPctEnclosed = totalShared > 0 ? Math.round(shrdOff / totalShared * 100) : 0;
+    const assignedPop = hc > 0 ? Math.round(hc * finalPctAssigned / 100) : 0;
+    const sharingPop = hc - assignedPop;
+    if (sharingPop > 0 && totalShared > 0) {
+      finalDsr = Math.max(1, Math.round((sharingPop / totalShared) * 100) / 100);
+    }
+  }
+
   const result = {
     planningHeadcount: document.getElementById('sbgPlanningHeadcount').value,
     defaultWorkstation: document.getElementById('sbgDefaultWorkstation').value,
     defaultOffice: document.getElementById('sbgDefaultOffice').value,
     individualWorkSeating: {
       useDefault: false,
-      dsr: Number(document.getElementById('sbgDsr').value) || 1,
-      percentAssigned: pctAssigned,
-      assignedPercentEnclosed: Number(document.getElementById('sbgPercentAssignedOffices').value) || 0,
-      sharedPercentEnclosed: Number(document.getElementById('sbgPercentSharedOffices').value) || 0,
+      dsr: finalDsr,
+      percentAssigned: finalPctAssigned,
+      assignedPercentEnclosed: finalAssignedPctEnclosed,
+      sharedPercentEnclosed: finalSharedPctEnclosed,
       defaultWorkstation: '',
       defaultOffice: '',
       workstations: [],
       offices: [],
-      allocateByCount: sbgMixMode === 'multiple' ? sbgDirectEntryMode : false
+      allocateByCount: sbgDirectEntryMode
     },
     seats: {
       workstations: {
-        assigned: Number(document.getElementById('sbgAssignedWksInput').value) || 0,
-        shared: Number(document.getElementById('sbgSharedWksInput').value) || 0,
-        total: (Number(document.getElementById('sbgAssignedWksInput').value) || 0) + (Number(document.getElementById('sbgSharedWksInput').value) || 0)
+        assigned: asgnWks,
+        shared: shrdWks,
+        total: asgnWks + shrdWks
       },
       offices: {
-        assigned: Number(document.getElementById('sbgAssignedOfficeInput').value) || 0,
-        shared: Number(document.getElementById('sbgSharedOfficeInput').value) || 0,
-        total: (Number(document.getElementById('sbgAssignedOfficeInput').value) || 0) + (Number(document.getElementById('sbgSharedOfficeInput').value) || 0)
+        assigned: asgnOff,
+        shared: shrdOff,
+        total: asgnOff + shrdOff
       }
     }
   };
@@ -2485,11 +2537,41 @@ function initEditDefaultAssumptionsModal() {
     });
   }
 
+  // Preset buttons
+  document.getElementById('modalPresetFullyAssigned')?.addEventListener('click', () => {
+    if (pctInput) pctInput.value = 100;
+    updateModalDsrVisibility();
+    modalUpdateMultiTotals();
+  });
+  document.getElementById('modalPresetAllSharing')?.addEventListener('click', () => {
+    if (pctInput) pctInput.value = 0;
+    updateModalDsrVisibility();
+    modalUpdateMultiTotals();
+  });
+
   // DSR input
   const dsrInput = document.getElementById('modalDsr');
   if (dsrInput) {
     dsrInput.addEventListener('input', () => {
       document.getElementById('modalDsrValue').textContent = dsrInput.value;
+    });
+  }
+
+  // Assigned % offices input — update remaining workstations text
+  const assignedEnclosedInput = document.getElementById('modalAssignedPercentEnclosed');
+  if (assignedEnclosedInput) {
+    assignedEnclosedInput.addEventListener('input', () => {
+      const val = parseInt(assignedEnclosedInput.value) || 0;
+      document.getElementById('modalAssignedRemainingText').textContent = `The remaining ${100 - val}% will be workstations`;
+    });
+  }
+
+  // Shared % offices input — update remaining workstations text
+  const sharedEnclosedInput = document.getElementById('modalSharedPercentEnclosed');
+  if (sharedEnclosedInput) {
+    sharedEnclosedInput.addEventListener('input', () => {
+      const val = parseInt(sharedEnclosedInput.value) || 0;
+      document.getElementById('modalSharedRemainingText').textContent = `The remaining ${100 - val}% will be workstations`;
     });
   }
 
@@ -2950,14 +3032,18 @@ function populateRapidFillTable() {
   const officeOptions = document.getElementById('officeOptions')?.innerHTML || '';
   const wksOptions = document.getElementById('workstationOptions')?.innerHTML || '';
 
+  let hasAnyAdvanced = false;
   tbody.innerHTML = sortedDepts.map(dept => {
     const displayName = dept.role ? `${dept.name} (${dept.role})` : dept.name;
     const selectedOffice = dept.individualWorkSeating?.defaultOffice?._id || dept.individualWorkSeating?.defaultOffice || '';
     const selectedWks = dept.individualWorkSeating?.defaultWorkstation?._id || dept.individualWorkSeating?.defaultWorkstation || '';
+    const isAdvanced = (dept.individualWorkSeating?.workstations?.length > 1) || (dept.individualWorkSeating?.offices?.length > 1);
+    if (isAdvanced) hasAnyAdvanced = true;
+    const redDot = isAdvanced ? ' <span class="text-danger" title="Uses multiple standards">&bull;</span>' : '';
 
     return `
       <tr data-dept-id="${dept._id}">
-        <td>${escapeHtml(displayName)}</td>
+        <td>${escapeHtml(displayName)}${redDot}</td>
         <td><input type="number" class="form-control form-control-sm rf-hc" value="${dept.planningHeadcount || 0}" min="0"></td>
         <td><select class="form-select form-select-sm rf-office">${officeOptions}</select></td>
         <td><input type="number" class="form-control form-control-sm rf-asgn-off" value="${dept.seats?.offices?.assigned || 0}" min="0"></td>
@@ -2991,6 +3077,10 @@ function populateRapidFillTable() {
 
   // Calculate initial column totals
   updateRapidFillColumnTotals();
+
+  // Show/hide advanced note
+  const advNote = document.getElementById('rfAdvancedNote');
+  if (advNote) advNote.style.display = hasAnyAdvanced ? '' : 'none';
 }
 
 function updateRapidFillRowTotal(row) {
