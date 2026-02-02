@@ -237,19 +237,23 @@ const newSetupDepartmentSeats = async (departments, scenario) => {
               object: space,
               assignedQty: finalSeats,
               sharedQty: 0,           // We'll fill shared in the other array pass
-              totalQty: finalSeats
+              totalQty: finalSeats,
+              assignedComposition: space.individualComposition.assignedComposition || 0,
+              sharedComposition: 0
             });
           } else { // Office
             department.seats.offices.assigned += finalSeats;
             department.seats.offices.total += finalSeats;
-      
+
             assignedPercentEnclosed += space.individualComposition.assignedComposition;
-      
+
             department.individualWorkSeating.offices.push({
               object: space,
               assignedQty: finalSeats,
               sharedQty: 0,
-              totalQty: finalSeats
+              totalQty: finalSeats,
+              assignedComposition: space.individualComposition.assignedComposition || 0,
+              sharedComposition: 0
             });
           }
         });
@@ -269,13 +273,16 @@ const newSetupDepartmentSeats = async (departments, scenario) => {
             if (found) {
               found.sharedQty = finalSeats;
               found.totalQty += finalSeats;
+              found.sharedComposition = space.individualComposition.sharedComposition || 0;
             } else {
               // If not found, push a new entry
               department.individualWorkSeating.workstations.push({
                 object: space,
                 assignedQty: 0,
                 sharedQty: finalSeats,
-                totalQty: finalSeats
+                totalQty: finalSeats,
+                assignedComposition: 0,
+                sharedComposition: space.individualComposition.sharedComposition || 0
               });
             }
       
@@ -290,12 +297,15 @@ const newSetupDepartmentSeats = async (departments, scenario) => {
             if (found) {
               found.sharedQty = finalSeats;
               found.totalQty += finalSeats;
+              found.sharedComposition = space.individualComposition.sharedComposition || 0;
             } else {
               department.individualWorkSeating.offices.push({
                 object: space,
                 assignedQty: 0,
                 sharedQty: finalSeats,
-                totalQty: finalSeats
+                totalQty: finalSeats,
+                assignedComposition: 0,
+                sharedComposition: space.individualComposition.sharedComposition || 0
               });
             }
       
@@ -446,28 +456,28 @@ const setupDepartmentSeats = async (departments, scenario) => {
                 highestWorkstationComposition = { object: space, totalComposition: totalComposition };
             }
     
-            department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
+            department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty, assignedComposition: space.individualComposition.assignedComposition || 0, sharedComposition: space.individualComposition.sharedComposition || 0 });
         });
 
         // console.log("Highest workstation: ",highestWorkstationComposition)
-    
+
         officesWithComposition.forEach(space => {
             const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100);
             const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100);
-    
+
             department.seats.offices.assigned += assignedQty;
             department.seats.offices.shared += sharedQty;
             department.seats.offices.total += (assignedQty + sharedQty);
-    
+
             const totalComposition = space.individualComposition.assignedComposition + space.individualComposition.sharedComposition;
             if (totalComposition > highestOfficeComposition.totalComposition) {
                 highestOfficeComposition = { object: space, totalComposition: totalComposition };
             }
-    
+
             assignedPercentEnclosed += space.individualComposition.assignedComposition;
             sharedPercentEnclosed += space.individualComposition.sharedComposition;
-    
-            department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
+
+            department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty, assignedComposition: space.individualComposition.assignedComposition || 0, sharedComposition: space.individualComposition.sharedComposition || 0 });
         });
     
         department.individualWorkSeating.defaultWorkstation = highestWorkstationComposition.object;

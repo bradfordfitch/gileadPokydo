@@ -1489,11 +1489,11 @@ function openDepartmentSlidePanel(deptId, deptName) {
 
     allEntries.forEach(entry => {
       if (entry.assignedQty > 0) {
-        const pct = assignedPopCalc > 0 ? Math.round(entry.assignedQty / assignedPopCalc * 100) : 0;
+        const pct = entry.assignedComposition || (assignedPopCalc > 0 ? Math.round(entry.assignedQty / assignedPopCalc * 100) : 0);
         sbgMultiAssignedRows.push({ spaceId: entry.spaceId, pct: pct, count: entry.assignedQty });
       }
       if (entry.sharedQty > 0) {
-        const pct = totalSharedSeatsCalc > 0 ? Math.round(entry.sharedQty / totalSharedSeatsCalc * 100) : 0;
+        const pct = entry.sharedComposition || (totalSharedSeatsCalc > 0 ? Math.round(entry.sharedQty / totalSharedSeatsCalc * 100) : 0);
         sbgMultiSharedRows.push({ spaceId: entry.spaceId, pct: pct, count: entry.sharedQty });
       }
     });
@@ -2073,26 +2073,28 @@ function buildMultiArrays() {
   const isPercentMode = !sbgDirectEntryMode;
 
   // Aggregate by spaceId across assigned and shared
-  const spaceMap = {}; // spaceId -> {assignedQty, sharedQty, totalQty, type}
+  const spaceMap = {}; // spaceId -> {assignedQty, sharedQty, totalQty, assignedComposition, sharedComposition, type}
 
   sbgMultiAssignedRows.forEach(row => {
     const qty = isPercentMode ? Math.round(assignedPop * row.pct / 100) : row.count;
-    if (!spaceMap[row.spaceId]) spaceMap[row.spaceId] = { assignedQty: 0, sharedQty: 0, totalQty: 0, type: getSpaceType(row.spaceId) };
+    if (!spaceMap[row.spaceId]) spaceMap[row.spaceId] = { assignedQty: 0, sharedQty: 0, totalQty: 0, assignedComposition: 0, sharedComposition: 0, type: getSpaceType(row.spaceId) };
     spaceMap[row.spaceId].assignedQty += qty;
     spaceMap[row.spaceId].totalQty += qty;
+    spaceMap[row.spaceId].assignedComposition += (isPercentMode ? row.pct : 0);
   });
 
   sbgMultiSharedRows.forEach(row => {
     const qty = isPercentMode ? Math.round(totalSharedSeats * row.pct / 100) : row.count;
-    if (!spaceMap[row.spaceId]) spaceMap[row.spaceId] = { assignedQty: 0, sharedQty: 0, totalQty: 0, type: getSpaceType(row.spaceId) };
+    if (!spaceMap[row.spaceId]) spaceMap[row.spaceId] = { assignedQty: 0, sharedQty: 0, totalQty: 0, assignedComposition: 0, sharedComposition: 0, type: getSpaceType(row.spaceId) };
     spaceMap[row.spaceId].sharedQty += qty;
     spaceMap[row.spaceId].totalQty += qty;
+    spaceMap[row.spaceId].sharedComposition += (isPercentMode ? row.pct : 0);
   });
 
   const workstations = [];
   const offices = [];
   for (const [spaceId, data] of Object.entries(spaceMap)) {
-    const entry = { object: spaceId, assignedQty: data.assignedQty, sharedQty: data.sharedQty, totalQty: data.totalQty };
+    const entry = { object: spaceId, assignedQty: data.assignedQty, sharedQty: data.sharedQty, totalQty: data.totalQty, assignedComposition: data.assignedComposition, sharedComposition: data.sharedComposition };
     if (data.type === 'office') offices.push(entry);
     else workstations.push(entry);
   }
@@ -2203,13 +2205,17 @@ function updateLocalDepartment(deptId, updatedDept) {
           object: ws.object?._id || ws.object,
           assignedQty: ws.assignedQty,
           sharedQty: ws.sharedQty,
-          totalQty: ws.totalQty
+          totalQty: ws.totalQty,
+          assignedComposition: ws.assignedComposition || 0,
+          sharedComposition: ws.sharedComposition || 0
         })),
         offices: (updatedDept.individualWorkSeating.offices || []).map(off => ({
           object: off.object?._id || off.object,
           assignedQty: off.assignedQty,
           sharedQty: off.sharedQty,
-          totalQty: off.totalQty
+          totalQty: off.totalQty,
+          assignedComposition: off.assignedComposition || 0,
+          sharedComposition: off.sharedComposition || 0
         })),
         allocateByCount: updatedDept.individualWorkSeating.allocateByCount || false
       },

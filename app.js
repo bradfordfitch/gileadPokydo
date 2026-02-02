@@ -5928,13 +5928,17 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/customizeDepartment/:de
       object: scenario.spaces.id(ws.object),
       assignedQty: ws.assignedQty,
       sharedQty: ws.sharedQty,
-      totalQty: ws.totalQty
+      totalQty: ws.totalQty,
+      assignedComposition: ws.assignedComposition || 0,
+      sharedComposition: ws.sharedComposition || 0
     })).filter(ws => ws.object != null);
     iwsData.offices = (iwsData.offices || []).map(off => ({
       object: scenario.spaces.id(off.object),
       assignedQty: off.assignedQty,
       sharedQty: off.sharedQty,
-      totalQty: off.totalQty
+      totalQty: off.totalQty,
+      assignedComposition: off.assignedComposition || 0,
+      sharedComposition: off.sharedComposition || 0
     })).filter(off => off.object != null);
   } else {
     // Single mode: clear arrays
