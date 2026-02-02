@@ -2591,7 +2591,7 @@ app.get("/contact", (req, res) => {
 })
 
 app.get("/contact/brad", (req, res) => {
-  res.render('general/contactBrad')
+  res.render('general/contact')
 })
 
 app.get("/about", (req, res) => {
