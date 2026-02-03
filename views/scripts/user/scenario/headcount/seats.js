@@ -1519,6 +1519,9 @@ function openDepartmentSlidePanel(deptId, deptName) {
     document.querySelectorAll('#sbgMixToggle .sbg-mix-btn').forEach(b => {
       b.classList.toggle('active', b.getAttribute('data-mix') === 'multiple');
     });
+    // Hide seat assignment section in count mode
+    const seatAssignmentSection = document.getElementById('sbgSeatAssignmentSection');
+    if (seatAssignmentSection) seatAssignmentSection.style.display = sbgDirectEntryMode ? 'none' : '';
     toggleMixMode('multiple');
   } else {
     // Reset to single mode
@@ -1538,6 +1541,9 @@ function openDepartmentSlidePanel(deptId, deptName) {
     // Set percent/direct mode display based on saved preference
     document.querySelectorAll('#sbgSlidePanel .sbg-percent-mode').forEach(el => el.style.display = sbgDirectEntryMode ? 'none' : 'block');
     document.querySelectorAll('#sbgSlidePanel .sbg-direct-mode').forEach(el => el.style.display = sbgDirectEntryMode ? 'block' : 'none');
+    // Hide seat assignment section in count mode
+    const seatAssignmentSection = document.getElementById('sbgSeatAssignmentSection');
+    if (seatAssignmentSection) seatAssignmentSection.style.display = sbgDirectEntryMode ? 'none' : '';
   }
 
   // Calculate and display values
@@ -1700,8 +1706,9 @@ function updateSlidePanelCalculations(flashElements = false) {
   }
 
   // Show/hide assigned vs shared sections based on percent assigned
-  const fullyAssigned = pctAssigned >= 100;
-  const fullyShared = pctAssigned <= 0;
+  // In count mode, always show both sections since user is directly entering counts
+  const fullyAssigned = !sbgDirectEntryMode && pctAssigned >= 100;
+  const fullyShared = !sbgDirectEntryMode && pctAssigned <= 0;
   // Single mode cards
   const singleAssignedCol = document.getElementById('sbgSingleAssignedCol');
   const singleSharedCol = document.getElementById('sbgSingleSharedCol');
@@ -3681,6 +3688,12 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.add('active');
       const mode = btn.getAttribute('data-mode');
       sbgDirectEntryMode = mode === 'direct';
+
+      // Hide/show seat assignment section (% assigned, DSR) based on mode
+      const seatAssignmentSection = document.getElementById('sbgSeatAssignmentSection');
+      if (seatAssignmentSection) {
+        seatAssignmentSection.style.display = sbgDirectEntryMode ? 'none' : '';
+      }
 
       document.querySelectorAll('#sbgSlidePanel .sbg-percent-mode').forEach(el => {
         el.style.display = sbgDirectEntryMode ? 'none' : 'block';

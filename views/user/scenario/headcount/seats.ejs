@@ -1480,8 +1480,19 @@ Workpoint adjustments apply a percentage to each space category that reflects th
             </div>
           </div>
 
-          <!-- Section 2: Seating Assignment -->
+          <!-- Allocate by toggle (moved here from Section 3) -->
           <div class="sbg-form-section mt-3">
+            <div class="d-flex align-items-center gap-2">
+              <span class="small fw-bold">Allocate by:</span>
+              <div class="btn-group btn-group-sm" id="sbgModeToggle">
+                <button type="button" class="btn btn-outline-secondary active px-4" data-mode="percent">%</button>
+                <button type="button" class="btn btn-outline-secondary" data-mode="direct">Count</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 2: Seating Assignment (hidden in count mode) -->
+          <div class="sbg-form-section mt-3" id="sbgSeatAssignmentSection">
             <div class="sbg-form-section-title">Seat Assignment</div>
             <div class="d-flex align-items-center gap-2 mb-1">
               <div class="input-group input-group-sm" style="width: 150px;">
@@ -1541,15 +1552,6 @@ Workpoint adjustments apply a percentage to each space category that reflects th
           <!-- Section 3: Seat Composition -->
           <div class="sbg-form-section mt-3">
             <div class="sbg-form-section-title mb-2">Offices &amp; Workstations</div>
-
-            <!-- Allocate by toggle -->
-            <div class="d-flex align-items-center gap-2 mb-2">
-              <span class="small fw-bold">Allocate by:</span>
-              <div class="btn-group btn-group-sm" id="sbgModeToggle">
-                <button type="button" class="btn btn-outline-secondary active px-4" data-mode="percent">%</button>
-                <button type="button" class="btn btn-outline-secondary" data-mode="direct">Count</button>
-              </div>
-            </div>
 
             <!-- Mix toggle -->
             <div class="mb-2">
