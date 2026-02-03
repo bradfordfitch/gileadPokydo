@@ -249,8 +249,7 @@ app.use(helmet({
     directives: {
       defaultSrc: [
         "'self'",
-        "https://www.youtube.com/",
-        "https://outlook.office365.com/"
+        "https://www.youtube.com/"
       ], // Default policy for loading HTML5 content
       baseUri: ["'self'"],
       blockAllMixedContent: [],
@@ -266,12 +265,7 @@ app.use(helmet({
         "'self'",
         "https://res.cloudinary.com"
       ], // Allow videos from Cloudinary
-      frameSrc: [
-        "'self'",
-        "https://outlook.office365.com",
-        "https://outlook.office.com",
-        "https://book.ms"
-      ], // Allow Microsoft Bookings iframes
+      frameSrc: ["'self'"],
       objectSrc: ["'none'"],
       scriptSrc: [
         "'self'", // Allow scripts from the same origin
