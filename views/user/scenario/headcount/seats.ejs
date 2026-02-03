@@ -1483,7 +1483,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
           <!-- Allocate by toggle (moved here from Section 3) -->
           <div class="sbg-form-section mt-3">
             <div class="d-flex align-items-center gap-2">
-              <span class="small fw-bold">Allocate by:</span>
+              <span class="small fw-bold">Allocate Seats by:</span>
               <div class="btn-group btn-group-sm" id="sbgModeToggle">
                 <button type="button" class="btn btn-outline-secondary active px-4" data-mode="percent">%</button>
                 <button type="button" class="btn btn-outline-secondary" data-mode="direct">Count</button>
@@ -1730,7 +1730,7 @@ Workpoint adjustments apply a percentage to each space category that reflects th
     <div class="modal-content sbg-modal-content">
       <div class="sbg-modal-header">
         <h5 class="sbg-modal-title" id="rapidFillModalLabel">
-          <i class="bi bi-lightning-charge-fill me-2"></i>Rapid Fill - Edit All Departments
+          <i class="bi bi-lightning-charge-fill me-2"></i>Rapid Fill - Edit All Groups
         </h5>
         <button type="button" class="sbg-modal-close" data-bs-dismiss="modal" aria-label="Close">
           <i class="bi bi-x-lg"></i>
@@ -1756,9 +1756,10 @@ Workpoint adjustments apply a percentage to each space category that reflects th
         <div class="tab-content" id="rapidFillTabContent">
           <!-- Raw Seats Tab -->
           <div class="tab-pane fade show active" id="rfRawSeatsPane" role="tabpanel">
-            <p class="text-muted mb-3">Quickly edit seat counts for all departments. Changes will be saved when you click "Save All".<br>
-              <span class="small" id="rfAdvancedNote" style="display:none;"><span class="text-danger">&bull;</span> Departments with a red dot use multiple workstation/office standards. Rapid fill only supports 1 standard — seat counts shown are totals across all standards.</span>
-            </p>
+            <p class="text-muted mb-2">Quickly edit seat counts for all departments. Changes will be saved when you click "Save All".</p>
+            <div class="alert alert-warning py-2 px-3 small mb-3" id="rfAdvancedNote" style="display:none;">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Important:</strong> Groups with a <span class="text-danger fw-bold">&bull;</span> use multiple workstation/office standards. Rapid fill only supports 1 standard — seat counts shown are totals across all standards. <strong>Unless manually edited here, these groups will remain unchanged and continue using their multiple standards.</strong>
+            </div>
             <div class="table-responsive">
               <table class="table table-sm table-bordered table-hover" id="rapidFillTable">
                 <thead class="table-light">
@@ -1796,7 +1797,10 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 
           <!-- Sharing Ratios Tab -->
           <div class="tab-pane fade" id="rfSharingRatiosPane" role="tabpanel">
-            <p class="text-muted mb-3" style="font-size: 0.8rem;">Edit sharing ratios by planning show-up rate. Greyed-out rows are fully assigned (100%) and do not use desk sharing.</p>
+            <p class="text-muted mb-2" style="font-size: 0.8rem;">Edit sharing ratios by planning show-up rate. Greyed-out rows are fully assigned (100%) and do not use desk sharing.</p>
+            <div class="alert alert-warning py-2 px-3 small mb-3" id="rfSrAdvancedNote" style="display:none;">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Important:</strong> Groups with a <span class="text-danger fw-bold">&bull;</span> use multiple workstation/office standards. Rapid fill only supports 1 standard — ratios shown apply to all seats. <strong>Unless manually edited here, these groups will remain unchanged and continue using their multiple standards.</strong>
+            </div>
             <div class="d-flex align-items-start">
               <div class="flex-grow-1" style="overflow-x: auto; min-width: 0;">
                 <table class="table table-sm table-bordered table-hover mb-0" id="rfSharingRatioTable" style="font-size: 0.78rem;">
@@ -1840,10 +1844,12 @@ Workpoint adjustments apply a percentage to each space category that reflects th
           <span class="d-inline-block rounded" style="width: 16px; height: 16px; background-color: #e9ecef; border: 1px solid #dee2e6;"></span>
           Greyed-out rows are 100% assigned and do not use desk sharing.
         </div>
-        <div></div>
-        <button type="button" class="btn btn-success" id="saveRapidFillBtn">
-          <i class="bi bi-check-lg me-1"></i>Save All
-        </button>
+        <div class="d-flex align-items-center gap-3 ms-auto">
+          <span class="small text-muted" id="rfEditStatusText">No changes made yet</span>
+          <button type="button" class="btn btn-success" id="saveRapidFillBtn" disabled>
+            <i class="bi bi-check-lg me-1"></i>Save All
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -2716,6 +2722,15 @@ Workpoint adjustments apply a percentage to each space category that reflects th
   /* ========================================
      RAPID FILL MODAL STYLES
      ======================================== */
+
+  /* Attention pulse animation for advanced warning */
+  @keyframes rf-attention-pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.7); }
+    50% { transform: scale(1.02); box-shadow: 0 0 15px 5px rgba(255, 193, 7, 0.5); }
+  }
+  .rf-attention-pulse {
+    animation: rf-attention-pulse 0.8s ease-in-out 3;
+  }
 
   /* Custom wider modal for Rapid Fill */
   .modal-rapid-fill {

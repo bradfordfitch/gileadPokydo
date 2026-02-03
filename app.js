@@ -6033,7 +6033,12 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/bulkCustomizeDepartment
       assignedPercentEnclosed: assignedPercentEnclosed,
       sharedPercentEnclosed: sharedPercentEnclosed,
       defaultWorkstation: workstation || department.individualWorkSeating.defaultWorkstation,
-      defaultOffice: office || department.individualWorkSeating.defaultOffice
+      defaultOffice: office || department.individualWorkSeating.defaultOffice,
+      // Clear arrays to switch from advanced to standard mode (rapid fill only supports single standard)
+      workstations: [],
+      offices: [],
+      // Rapid fill uses direct count entry
+      allocateByCount: true
     };
     department.seats = {
       workstations: {
@@ -6105,6 +6110,17 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/bulkSharingRatios", isL
     const workstation = scenario.spaces.id(update.defaultWorkstation);
     const office = scenario.spaces.id(update.defaultOffice);
 
+    // Calculate seat counts from the sharing ratios
+    const hc = department.planningHeadcount || 0;
+    const assignedPopulation = Math.ceil(hc * newPercentAssigned / 100);
+    const sharingPopulation = hc - assignedPopulation;
+    const sharedSeats = sharingPopulation > 0 ? Math.round(sharingPopulation / newDsr) : 0;
+
+    const assignedOffices = Math.ceil(assignedPopulation * newAsgnPctEnclosed / 100);
+    const assignedWorkstations = assignedPopulation - assignedOffices;
+    const sharedOffices = Math.ceil(sharedSeats * newShrdPctEnclosed / 100);
+    const sharedWorkstations = sharedSeats - sharedOffices;
+
     department.individualWorkSeating = {
       useDefault: false,
       dsr: newDsr,
@@ -6112,25 +6128,30 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/bulkSharingRatios", isL
       assignedPercentEnclosed: newAsgnPctEnclosed,
       sharedPercentEnclosed: newShrdPctEnclosed,
       defaultWorkstation: workstation || department.individualWorkSeating.defaultWorkstation,
-      defaultOffice: office || department.individualWorkSeating.defaultOffice
+      defaultOffice: office || department.individualWorkSeating.defaultOffice,
+      // Clear arrays to switch to standard mode (sharing ratios only supports single standard)
+      workstations: [],
+      offices: [],
+      allocateByCount: false
+    };
+
+    department.seats = {
+      offices: {
+        assigned: assignedOffices,
+        shared: sharedOffices,
+        total: assignedOffices + sharedOffices
+      },
+      workstations: {
+        assigned: assignedWorkstations,
+        shared: sharedWorkstations,
+        total: assignedWorkstations + sharedWorkstations
+      }
     };
 
     await department.save();
   }
 
   if (anyChanged) {
-    scenario = await Scenario.findById(scenarioId).populate('departments');
-    await departments.setupDepartmentSeats(scenario.departments, scenario);
-
-    const bulkOps = scenario.departments.map(dept => ({
-      updateOne: {
-        filter: { _id: dept._id },
-        update: { $set: { individualWorkSeating: dept.individualWorkSeating, seats: dept.seats } }
-      }
-    }));
-    await Department.bulkWrite(bulkOps);
-    await scenario.save();
-
     await calculator.calcProgramFromSeats(scenarioId);
   }
 
@@ -6199,8 +6220,11 @@ app.put("/user/projects/:projectId/scenarios/:scenarioId/backToDefault/:departme
     sharedPercentEnclosed: sharedPercentEnclosed,
     defaultWorkstation: defaultWorkstation,
     defaultOffice: defaultOffice,
+    // Clear arrays when resetting to default (setupDepartmentSeats will repopulate if Advanced mode)
+    workstations: [],
+    offices: []
   }
-  
+
   const department = await Department.findById(departmentId);
   department.individualWorkSeating = individualWorkSeating
   
@@ -8762,12 +8786,19 @@ app.get("/user/projects/:projectId/scenarios/:scenarioId/headcount/program", isL
   // console.log("Workpoints:")
   // console.log(scenario.workpoints)
 
+  // Sort departments alphabetically by name, then by role
+  const sortedDepartments = [...scenario.departments].sort((a, b) => {
+    const nameCompare = a.name.localeCompare(b.name);
+    if (nameCompare !== 0) return nameCompare;
+    return (a.role || '').localeCompare(b.role || '');
+  });
+
   res.render("user/scenario/headcount/program", {
     projectId,
     projectName: project.name,
     scenarioId,
     programHelper,
-    departments: scenario.departments,
+    departments: sortedDepartments,
     categoryTotals: scenario.categoryTotals,
     workstations: scenario.workstations,
     offices: scenario.offices,

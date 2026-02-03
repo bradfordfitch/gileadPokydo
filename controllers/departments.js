@@ -487,6 +487,10 @@ const setupDepartmentSeats = async (departments, scenario) => {
         department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed;
     
       } else {
+        // Standard allocation mode - clear arrays to ensure single standard mode
+        department.individualWorkSeating.workstations = [];
+        department.individualWorkSeating.offices = [];
+
         department.individualWorkSeating.dsr = dsr;
         department.individualWorkSeating.percentAssigned = percentAssigned;
         department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed;
@@ -730,7 +734,13 @@ const grabDepartmentProgramData = (departments, individualAllocation) => {
     }
   });
 
-  return departmentsData
+  // Sort departmentsData alphabetically by department name
+  const sortedDepartmentsData = {};
+  Object.keys(departmentsData).sort((a, b) => a.localeCompare(b)).forEach(key => {
+    sortedDepartmentsData[key] = departmentsData[key];
+  });
+
+  return sortedDepartmentsData
 }
 
 module.exports = {

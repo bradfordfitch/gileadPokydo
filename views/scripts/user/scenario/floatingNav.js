@@ -80,6 +80,26 @@
   // Show Continue only if there's a next page AND it's not the program page
   const continueUrl = (nextPage && !nextIsProgram) ? nextPage.path : null;
 
+  // Determine previous page for Back button
+  // On first page of flow, go back to project details; otherwise go to previous page in flow
+  const projectUrl = `/user/projects/${projectId}`;
+  let prevUrl, prevLabel;
+  if (currentIndex === 0) {
+    prevUrl = projectUrl;
+    prevLabel = 'Project';
+  } else {
+    const prevPage = currentFlow[currentIndex - 1];
+    prevUrl = prevPage.path;
+    // Use a shorter label for the button
+    const labelMap = {
+      'headcount': 'Headcount',
+      'seats': 'Seats',
+      'assumptions': 'Assumptions',
+      'program': 'Program'
+    };
+    prevLabel = labelMap[prevPage.id] || prevPage.label;
+  }
+
   // Show Program button only if we're not already on the program page
   const showProgramButton = !isOnProgramPage;
 
@@ -91,7 +111,7 @@
   const hideActionButtons = isHeadcountPage && planningPopulation === 0;
 
   // Build the navigation HTML
-  const navHTML = buildNavigationHTML(projectId, projectName, scenarioName, currentFlow, currentIndex, continueUrl, showProgramButton, programUrl, hideActionButtons);
+  const navHTML = buildNavigationHTML(projectId, projectName, scenarioName, currentFlow, currentIndex, continueUrl, showProgramButton, programUrl, hideActionButtons, prevUrl, prevLabel);
 
   // Insert into the page
   document.body.insertAdjacentHTML('beforeend', navHTML);
@@ -116,7 +136,7 @@
     if (programBtn) programBtn.classList.remove('floating-nav-hidden');
   };
 
-  function buildNavigationHTML(projectId, projectName, scenarioName, flow, currentIdx, continueUrl, showProgramButton, programUrl, hideActionButtons) {
+  function buildNavigationHTML(projectId, projectName, scenarioName, flow, currentIdx, continueUrl, showProgramButton, programUrl, hideActionButtons, prevUrl, prevLabel) {
     // Build breadcrumb items
     const breadcrumbItems = flow.map((item, idx) => {
       const isCurrent = idx === currentIdx;
@@ -133,6 +153,11 @@
 
     // Hidden class for action buttons on headcount page with no population
     const hiddenClass = hideActionButtons ? ' floating-nav-hidden' : '';
+
+    // Build back button (always shown - goes to project on first page, previous page otherwise)
+    const backButton = `<a class="btn btn-outline-secondary floating-nav-btn" id="floatingBackBtn" href="${prevUrl}">
+        <i class="bi bi-arrow-left-circle"></i> ${prevLabel}
+      </a>`;
 
     // Build continue button (only if next page is not program)
     const continueButton = continueUrl
@@ -152,6 +177,7 @@
     const collapsedHTML = `
       <div id="floatingNavCollapsed" class="floating-nav-collapsed">
         <div class="floating-nav-pill">
+          ${backButton}
           <button class="btn btn-secondary floating-nav-btn" id="navToggleBtn">
             <i class="bi bi-compass"></i> Navigation
           </button>
@@ -303,15 +329,19 @@
 
       /* Staggered animation delays for buttons */
       .floating-nav-btn:nth-child(1) {
-        animation-delay: 0.15s;
+        animation-delay: 0.1s;
       }
 
       .floating-nav-btn:nth-child(2) {
-        animation-delay: 0.25s;
+        animation-delay: 0.15s;
       }
 
       .floating-nav-btn:nth-child(3) {
-        animation-delay: 0.35s;
+        animation-delay: 0.2s;
+      }
+
+      .floating-nav-btn:nth-child(4) {
+        animation-delay: 0.25s;
       }
 
       /* Hidden state for action buttons (used on headcount page before user enters data) */

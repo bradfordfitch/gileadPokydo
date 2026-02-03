@@ -3048,16 +3048,25 @@ function populateRapidFillTable() {
     if (isAdvanced) hasAnyAdvanced = true;
     const redDot = isAdvanced ? ' <span class="text-danger" title="Uses multiple standards">&bull;</span>' : '';
 
+    // Store original values for edit detection
+    const origHc = dept.planningHeadcount || 0;
+    const origAsgnOff = dept.seats?.offices?.assigned || 0;
+    const origShrdOff = dept.seats?.offices?.shared || 0;
+    const origAsgnWks = dept.seats?.workstations?.assigned || 0;
+    const origShrdWks = dept.seats?.workstations?.shared || 0;
+    const origOffice = selectedOffice;
+    const origWks = selectedWks;
+
     return `
-      <tr data-dept-id="${dept._id}">
-        <td>${escapeHtml(displayName)}${redDot}</td>
-        <td><input type="number" class="form-control form-control-sm rf-hc" value="${dept.planningHeadcount || 0}" min="0"></td>
+      <tr data-dept-id="${dept._id}" data-orig-hc="${origHc}" data-orig-asgn-off="${origAsgnOff}" data-orig-shrd-off="${origShrdOff}" data-orig-asgn-wks="${origAsgnWks}" data-orig-shrd-wks="${origShrdWks}" data-orig-office="${origOffice}" data-orig-wks="${origWks}">
+        <td>${escapeHtml(displayName)}${redDot}<span class="badge bg-primary ms-1 rf-edited-badge" style="display:none;">Edited</span></td>
+        <td><input type="number" class="form-control form-control-sm rf-hc" value="${origHc}" min="0"></td>
         <td><select class="form-select form-select-sm rf-office">${officeOptions}</select></td>
-        <td><input type="number" class="form-control form-control-sm rf-asgn-off" value="${dept.seats?.offices?.assigned || 0}" min="0"></td>
-        <td><input type="number" class="form-control form-control-sm rf-shrd-off" value="${dept.seats?.offices?.shared || 0}" min="0"></td>
+        <td><input type="number" class="form-control form-control-sm rf-asgn-off" value="${origAsgnOff}" min="0"></td>
+        <td><input type="number" class="form-control form-control-sm rf-shrd-off" value="${origShrdOff}" min="0"></td>
         <td><select class="form-select form-select-sm rf-wks">${wksOptions}</select></td>
-        <td><input type="number" class="form-control form-control-sm rf-asgn-wks" value="${dept.seats?.workstations?.assigned || 0}" min="0"></td>
-        <td><input type="number" class="form-control form-control-sm rf-shrd-wks" value="${dept.seats?.workstations?.shared || 0}" min="0"></td>
+        <td><input type="number" class="form-control form-control-sm rf-asgn-wks" value="${origAsgnWks}" min="0"></td>
+        <td><input type="number" class="form-control form-control-sm rf-shrd-wks" value="${origShrdWks}" min="0"></td>
         <td class="rf-total">${getTotalSeats(dept)}</td>
       </tr>
     `;
@@ -3073,21 +3082,36 @@ function populateRapidFillTable() {
     if (selectedWks) row.querySelector('.rf-wks').value = selectedWks;
   });
 
-  // Add input listeners for total calculation
+  // Add input listeners for total calculation and edit detection
   tbody.querySelectorAll('input[type="number"]').forEach(input => {
     input.addEventListener('input', () => {
       const row = input.closest('tr');
       updateRapidFillRowTotal(row);
       updateRapidFillColumnTotals();
+      updateRapidFillEditedBadge(row);
+    });
+  });
+
+  // Add dropdown listeners for edit detection
+  tbody.querySelectorAll('select').forEach(select => {
+    select.addEventListener('change', () => {
+      const row = select.closest('tr');
+      updateRapidFillEditedBadge(row);
     });
   });
 
   // Calculate initial column totals
   updateRapidFillColumnTotals();
 
-  // Show/hide advanced note
+  // Show/hide advanced note with attention animation
   const advNote = document.getElementById('rfAdvancedNote');
-  if (advNote) advNote.style.display = hasAnyAdvanced ? '' : 'none';
+  if (advNote) {
+    advNote.style.display = hasAnyAdvanced ? '' : 'none';
+    if (hasAnyAdvanced) {
+      advNote.classList.add('rf-attention-pulse');
+      setTimeout(() => advNote.classList.remove('rf-attention-pulse'), 2500);
+    }
+  }
 }
 
 function updateRapidFillRowTotal(row) {
@@ -3096,6 +3120,37 @@ function updateRapidFillRowTotal(row) {
   const asgnWks = parseInt(row.querySelector('.rf-asgn-wks').value) || 0;
   const shrdWks = parseInt(row.querySelector('.rf-shrd-wks').value) || 0;
   row.querySelector('.rf-total').textContent = asgnOff + shrdOff + asgnWks + shrdWks;
+}
+
+function updateRapidFillEditedBadge(row) {
+  const badge = row.querySelector('.rf-edited-badge');
+  if (!badge) return;
+
+  // Get current values
+  const hc = parseInt(row.querySelector('.rf-hc').value) || 0;
+  const asgnOff = parseInt(row.querySelector('.rf-asgn-off').value) || 0;
+  const shrdOff = parseInt(row.querySelector('.rf-shrd-off').value) || 0;
+  const asgnWks = parseInt(row.querySelector('.rf-asgn-wks').value) || 0;
+  const shrdWks = parseInt(row.querySelector('.rf-shrd-wks').value) || 0;
+  const office = row.querySelector('.rf-office').value;
+  const wks = row.querySelector('.rf-wks').value;
+
+  // Get original values from data attributes
+  const origHc = parseInt(row.dataset.origHc) || 0;
+  const origAsgnOff = parseInt(row.dataset.origAsgnOff) || 0;
+  const origShrdOff = parseInt(row.dataset.origShrdOff) || 0;
+  const origAsgnWks = parseInt(row.dataset.origAsgnWks) || 0;
+  const origShrdWks = parseInt(row.dataset.origShrdWks) || 0;
+  const origOffice = row.dataset.origOffice || '';
+  const origWks = row.dataset.origWks || '';
+
+  // Check if any value changed
+  const isEdited = hc !== origHc || asgnOff !== origAsgnOff || shrdOff !== origShrdOff ||
+                   asgnWks !== origAsgnWks || shrdWks !== origShrdWks ||
+                   office !== origOffice || wks !== origWks;
+
+  badge.style.display = isEdited ? '' : 'none';
+  updateRapidFillEditStatus();
 }
 
 function updateRapidFillColumnTotals() {
@@ -3206,6 +3261,8 @@ function populateRapidFillSharingRatios() {
   const officeOptions = document.getElementById('officeOptions')?.innerHTML || '';
   const wksOptions = document.getElementById('workstationOptions')?.innerHTML || '';
 
+  let hasAnyAdvanced = false;
+
   tbody.innerHTML = sortedDepts.map(dept => {
     const displayName = dept.role ? `${dept.name} (${dept.role})` : dept.name;
     const pctAssigned = dept.individualWorkSeating?.percentAssigned ?? 100;
@@ -3215,6 +3272,15 @@ function populateRapidFillSharingRatios() {
     const showUpRate = dsr > 0 ? Math.round((1 / dsr) * 100) : 100;
     const pctAsgnOff = dept.individualWorkSeating?.assignedPercentEnclosed ?? sbgDefaultSeating?.assignedPercentEnclosed ?? 0;
     const pctShrdOff = dept.individualWorkSeating?.sharedPercentEnclosed ?? sbgDefaultSeating?.sharedPercentEnclosed ?? 0;
+
+    // Check if department uses multiple standards (advanced)
+    const isAdvanced = (dept.individualWorkSeating?.workstations?.length > 1) || (dept.individualWorkSeating?.offices?.length > 1);
+    if (isAdvanced) hasAnyAdvanced = true;
+    const redDot = isAdvanced ? ' <span class="text-danger" title="Uses multiple standards">&bull;</span>' : '';
+
+    // Original values for edit detection
+    const origOffice = (dept.individualWorkSeating?.defaultOffice?._id || dept.individualWorkSeating?.defaultOffice || '').toString();
+    const origWks = (dept.individualWorkSeating?.defaultWorkstation?._id || dept.individualWorkSeating?.defaultWorkstation || '').toString();
 
     // Pre-calc seats
     const assignedPop = Math.round(hc * pctAssigned / 100);
@@ -3227,8 +3293,11 @@ function populateRapidFillSharingRatios() {
     const disableAsgn = isAllSharing ? 'disabled' : '';
 
     return `
-      <tr data-dept-id="${dept._id}" data-hc="${hc}" class="${rowClass}">
-        <td class="rf-sr-sticky-dept">${escapeHtml(displayName)}</td>
+      <tr data-dept-id="${dept._id}" data-hc="${hc}" class="${rowClass}"
+          data-orig-pct-assigned="${pctAssigned}" data-orig-dsr="${dsr}"
+          data-orig-pct-asgn-off="${pctAsgnOff}" data-orig-pct-shrd-off="${pctShrdOff}"
+          data-orig-office="${origOffice}" data-orig-wks="${origWks}">
+        <td class="rf-sr-sticky-dept">${escapeHtml(displayName)}${redDot}<span class="badge bg-primary ms-1 rf-sr-edited-badge" style="display:none;">Edited</span></td>
         <td>${hc}</td>
         <td>
           <div class="input-group input-group-sm mx-auto" style="width: 75px;">
@@ -3300,11 +3369,15 @@ function populateRapidFillSharingRatios() {
     }
   });
 
-  // Show-up rate -> DSR
+  // Show-up rate -> DSR (with clamping 1-100)
   tbody.querySelectorAll('.rf-sr-showup').forEach(input => {
     input.addEventListener('input', () => {
       const row = input.closest('tr');
-      const rate = parseFloat(input.value);
+      let rate = parseInt(input.value);
+      if (!isNaN(rate)) {
+        if (rate < 1) { input.value = 1; rate = 1; }
+        else if (rate > 100) { input.value = 100; rate = 100; }
+      }
       const dsrInput = row.querySelector('.rf-sr-dsr-input');
       if (!rate || rate <= 0 || rate > 100) {
         dsrInput.value = '';
@@ -3332,9 +3405,14 @@ function populateRapidFillSharingRatios() {
     });
   });
 
-  // % Assigned -> selectively disable fields + recalc
+  // % Assigned -> clamp 0-100, selectively disable fields + recalc
   tbody.querySelectorAll('.rf-sr-pct-assigned').forEach(input => {
     input.addEventListener('input', () => {
+      let val = parseInt(input.value);
+      if (!isNaN(val)) {
+        if (val < 0) input.value = 0;
+        else if (val > 100) input.value = 100;
+      }
       rfSrUpdateDisabledState(input.closest('tr'));
     });
   });
@@ -3343,8 +3421,111 @@ function populateRapidFillSharingRatios() {
   tbody.querySelectorAll('.rf-sr-pct-asgn-off, .rf-sr-pct-shrd-off').forEach(input => {
     input.addEventListener('input', () => {
       rfSrUpdateWksFromOffice(input.closest('tr'));
+      updateRfSrEditedBadge(input.closest('tr'));
     });
   });
+
+  // Add edit detection listeners for all inputs
+  tbody.querySelectorAll('.rf-sr-pct-assigned, .rf-sr-showup, .rf-sr-dsr-input').forEach(input => {
+    input.addEventListener('input', () => {
+      updateRfSrEditedBadge(input.closest('tr'));
+    });
+  });
+
+  // Add edit detection listeners for dropdowns (expanded section)
+  tbody.querySelectorAll('.rf-sr-office, .rf-sr-wks').forEach(select => {
+    select.addEventListener('change', () => {
+      updateRfSrEditedBadge(select.closest('tr'));
+    });
+  });
+
+  // Show/hide advanced note with attention animation
+  const advNote = document.getElementById('rfSrAdvancedNote');
+  if (advNote) {
+    advNote.style.display = hasAnyAdvanced ? '' : 'none';
+    if (hasAnyAdvanced) {
+      advNote.classList.add('rf-attention-pulse');
+      setTimeout(() => advNote.classList.remove('rf-attention-pulse'), 2500);
+    }
+  }
+}
+
+function updateRfSrEditedBadge(row) {
+  const badge = row.querySelector('.rf-sr-edited-badge');
+  if (!badge) return;
+
+  // Get current values
+  const pctAssigned = parseInt(row.querySelector('.rf-sr-pct-assigned')?.value) || 0;
+  const dsr = parseFloat(row.querySelector('.rf-sr-dsr-input')?.value) || 1;
+  const pctAsgnOff = parseInt(row.querySelector('.rf-sr-pct-asgn-off')?.value) || 0;
+  const pctShrdOff = parseInt(row.querySelector('.rf-sr-pct-shrd-off')?.value) || 0;
+  const office = row.querySelector('.rf-sr-office')?.value || '';
+  const wks = row.querySelector('.rf-sr-wks')?.value || '';
+
+  // Get original values from data attributes
+  const origPctAssigned = parseInt(row.dataset.origPctAssigned) || 0;
+  const origDsr = parseFloat(row.dataset.origDsr) || 1;
+  const origPctAsgnOff = parseInt(row.dataset.origPctAsgnOff) || 0;
+  const origPctShrdOff = parseInt(row.dataset.origPctShrdOff) || 0;
+  const origOffice = row.dataset.origOffice || '';
+  const origWks = row.dataset.origWks || '';
+
+  // Check if any value changed (use tolerance for DSR float comparison)
+  const isEdited = pctAssigned !== origPctAssigned ||
+                   Math.abs(dsr - origDsr) > 0.009 ||
+                   pctAsgnOff !== origPctAsgnOff ||
+                   pctShrdOff !== origPctShrdOff ||
+                   office !== origOffice ||
+                   wks !== origWks;
+
+  badge.style.display = isEdited ? '' : 'none';
+  updateRapidFillEditStatus();
+}
+
+function updateRapidFillEditStatus() {
+  const statusText = document.getElementById('rfEditStatusText');
+  const saveBtn = document.getElementById('saveRapidFillBtn');
+  if (!statusText || !saveBtn) return;
+
+  const isSharingTab = document.getElementById('rfSharingRatiosTab')?.classList.contains('active');
+  let editedCount = 0;
+
+  if (isSharingTab) {
+    // Count edited rows in sharing ratios tab
+    const tbody = document.getElementById('rfSharingRatioTableBody');
+    if (tbody) {
+      tbody.querySelectorAll('tr').forEach(row => {
+        const badge = row.querySelector('.rf-sr-edited-badge');
+        if (badge && badge.style.display !== 'none') {
+          editedCount++;
+        }
+      });
+    }
+  } else {
+    // Count edited rows in raw seats tab
+    const tbody = document.getElementById('rapidFillTableBody');
+    if (tbody) {
+      tbody.querySelectorAll('tr').forEach(row => {
+        const badge = row.querySelector('.rf-edited-badge');
+        if (badge && badge.style.display !== 'none') {
+          editedCount++;
+        }
+      });
+    }
+  }
+
+  if (editedCount === 0) {
+    statusText.textContent = 'No changes made yet';
+    statusText.classList.add('text-muted');
+    statusText.classList.remove('text-primary', 'fw-medium');
+    saveBtn.disabled = true;
+  } else {
+    const groupWord = editedCount === 1 ? 'group' : 'groups';
+    statusText.textContent = `${editedCount} ${groupWord} to be updated`;
+    statusText.classList.remove('text-muted');
+    statusText.classList.add('text-primary', 'fw-medium');
+    saveBtn.disabled = false;
+  }
 }
 
 // Toggle expanded columns
@@ -3755,6 +3936,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('rapidFillModal')?.addEventListener('shown.bs.modal', () => {
     populateRapidFillTable();
     populateRapidFillSharingRatios();
+    updateRapidFillEditStatus();
   });
   document.getElementById('saveRapidFillBtn')?.addEventListener('click', saveRapidFill);
   document.getElementById('sbgResetAllBtn')?.addEventListener('click', resetAllToDefault);
@@ -3796,13 +3978,15 @@ document.addEventListener('DOMContentLoaded', () => {
     rfOriginalActive = document.querySelector('.rf-nav-link.nav-link.active');
   });
 
-  // Toggle sharing legend visibility based on active tab
+  // Toggle sharing legend visibility based on active tab and update edit status
   const rfSharingLegend = document.getElementById('rfSharingLegend');
   document.getElementById('rfSharingRatiosTab')?.addEventListener('shown.bs.tab', () => {
     if (rfSharingLegend) rfSharingLegend.style.setProperty('display', 'flex', 'important');
+    updateRapidFillEditStatus();
   });
   document.getElementById('rfRawSeatsTab')?.addEventListener('shown.bs.tab', () => {
     if (rfSharingLegend) rfSharingLegend.style.setProperty('display', 'none', 'important');
+    updateRapidFillEditStatus();
   });
 
   // Toggle expanded columns button
@@ -3827,6 +4011,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('newDeptGrowthType')?.addEventListener('change', (e) => {
     const growthType = e.target.value;
     const growthRateRow = document.getElementById('newDeptGrowthRateRow');
+    const growthRateInput = document.getElementById('newDeptGrowthRate');
     const growthRateUnit = document.getElementById('newDeptGrowthRateUnit');
     const yearRoundingRow = document.getElementById('newDeptYearRoundingRow');
 
@@ -3835,12 +4020,14 @@ document.addEventListener('DOMContentLoaded', () => {
       yearRoundingRow.classList.add('d-none');
     } else {
       growthRateRow.classList.remove('d-none');
-      // Update unit based on growth type
+      // Update unit and step based on growth type
       if (growthType === 'Manual') {
         growthRateUnit.textContent = 'people';
+        growthRateInput.step = '1';
         yearRoundingRow.classList.add('d-none');
       } else {
         growthRateUnit.textContent = '%';
+        growthRateInput.step = '0.25';
         yearRoundingRow.classList.remove('d-none');
       }
     }
