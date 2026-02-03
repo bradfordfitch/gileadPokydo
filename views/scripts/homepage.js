@@ -243,14 +243,20 @@ document.addEventListener('DOMContentLoaded', function() {
       function updateArrows() {
         const maxScroll = carousel.scrollWidth - carousel.clientWidth;
         const currentScroll = carousel.scrollLeft;
+        const nav = wrapper.querySelector('.carousel-nav');
+
+        // Hide entire nav if no scrolling is needed (large screens)
+        if (nav) {
+          nav.style.display = maxScroll <= 10 ? 'none' : 'inline-flex';
+        }
 
         // Left arrow: hidden when at start
         if (leftBtn) {
           leftBtn.disabled = currentScroll <= 5;
         }
-        // Right arrow: hidden when at end or no scroll needed
+        // Right arrow: hidden when at end
         if (rightBtn) {
-          rightBtn.disabled = maxScroll <= 10 || currentScroll >= maxScroll - 5;
+          rightBtn.disabled = currentScroll >= maxScroll - 5;
         }
       }
 
@@ -272,6 +278,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
       // Update arrows on scroll
       carousel.addEventListener('scroll', updateArrows);
+
+      // Update arrows on resize (for when screen changes size)
+      window.addEventListener('resize', () => {
+        setTimeout(updateArrows, 100);
+      });
 
       // Initial arrow state (delay to ensure layout is ready)
       setTimeout(updateArrows, 200);

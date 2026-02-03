@@ -48,11 +48,16 @@ main {
     
 </div>
 
-<h1 class="mt-2 mb-3 text-center">Book a Demo</h1>
-<!-- Calendly inline widget begin -->
-<div class="calendly-inline-widget" data-url="https://calendly.com/pokydo/45-minute-call-clone" style="min-width:320px;height:700px;"></div>
-<script type="text/javascript" src="https://assets.calendly.com/assets/external/widget.js" async></script>
-<!-- Calendly inline widget end -->
+<div class="text-center my-5">
+    <h1 class="mb-4">Book a Demo</h1>
+    <p class="mb-4 text-muted">Schedule a 30-minute call to learn how Pokydo can help with your space planning needs.</p>
+    <a href="https://scheduler.zoom.us/bradford-fitch-eqco5q/30mincall"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="btn btn-lg px-5 py-3 btn-book-demo">
+        <i class="bi bi-camera-video me-2"></i>Book a Demo
+    </a>
+</div>
 
 
 
@@ -62,8 +67,16 @@ main {
         flex-direction: column;
     }
 
-    iframe {
-        min-height: 700px;
+    .btn-book-demo {
+        background-color: #7AC8E5;
+        color: white;
+        border-radius: 50px;
+        font-weight: 500;
+        transition: background-color 0.2s ease;
     }
 
+    .btn-book-demo:hover {
+        background-color: #2aa3cf;
+        color: white;
+    }
 </style>

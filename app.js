@@ -2591,7 +2591,7 @@ app.get("/contact", (req, res) => {
 })
 
 app.get("/contact/brad", (req, res) => {
-  res.render('general/contact')
+  res.redirect('https://scheduler.zoom.us/bradford-fitch-eqco5q')
 })
 
 app.get("/about", (req, res) => {
