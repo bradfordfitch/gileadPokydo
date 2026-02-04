@@ -1,5 +1,7 @@
 const projectId = document.getElementById("data").getAttribute("data-project-id");
 const scenarioId = document.getElementById("data").getAttribute("data-scenario-id");
+const projectName = document.getElementById("data").getAttribute("data-project-name");
+const scenarioName = document.getElementById("data").getAttribute("data-scenario-name");
 const missingCollaborationData = document.getElementById("data").getAttribute("missingCollaborationData");
 const totalRentable = document.getElementById("data").getAttribute("totalRentable");
 const totalUsable = document.getElementById("data").getAttribute("totalUsable");
@@ -346,39 +348,6 @@ const saveTotalCost = async (totalCost) => {
 }
 
 
-// Breadcrumb/Sidebar Stuff
-const projectName = document.getElementById("data").getAttribute("projectName");
-const scenarioName = document.getElementById("data").getAttribute("scenarioName");
-const projectUrl = `/user/projects/${projectId}`
-const assumptionsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/area`
-const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/area/program`
-
-// Update Sidebar
-document.addEventListener('DOMContentLoaded', () => {
-  console.log("Project Name: ", projectName)
-  console.log("Scenario Name: ", scenarioName)
-  let projectNameSpan = document.getElementById("areaProjectName");
-  let scemarioNameSpan = document.getElementById("areaScenarioName");
-  
-  projectNameSpan.innerText = projectName.slice(0,12)
-  if (projectName.length > 12) {
-    projectNameSpan.innerHTML += '...'
-  }
-  scemarioNameSpan.innerText = scenarioName.slice(0,12);
-  if (scenarioName.length > 12) {
-    scemarioNameSpan.innerHTML += '...'
-  }
-
-  document.getElementById("areaCrumbProjectName").href = projectUrl
-  document.getElementById("areaCrumbDesignAssumptions").href = assumptionsUrl
-  document.getElementById("areaCrumbProgram").href = programUrl
- 
-  document.getElementById("areaCrumbProgram").classList.add("fw-bolder")
-
-  document.querySelectorAll(".areaBreadcrumb").forEach(crumb => {
-    crumb.classList.remove('d-none')
-  })
-})
 
 // Fancy Nav Stuff
 document.addEventListener('DOMContentLoaded', function () {

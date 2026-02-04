@@ -3230,7 +3230,6 @@ main.sidebar-hidden .sidebar-toggle {
 
 .distribution-input .input-group-text {
     padding: 6px 8px;
-    background: #f5f5f5;
 }
 
 .distribution-total {
@@ -3409,11 +3408,11 @@ main.sidebar-hidden .sidebar-toggle {
 }
 
 .hour-factor-input .input-group {
-    width: 52px;
+    width: 62px;
 }
 
 .hour-factor-input .form-control {
-    width: 32px;
+    width: 40px;
     text-align: center;
     padding: 2px 4px;
     font-size: 0.7rem;
@@ -3424,7 +3423,6 @@ main.sidebar-hidden .sidebar-toggle {
 .hour-factor-input .input-group-text {
     padding: 2px 3px;
     font-size: 0.6rem;
-    background: #e9ecef;
 }
 
 /* Meeting Bars */

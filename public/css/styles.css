@@ -1,3 +1,11 @@
+/* Global input-group-text dark style */
+.input-group-text {
+  background-color: #212529;
+  color: #fff;
+  border-color: #212529;
+  font-weight: 600;
+}
+
 /* Move cookie consent to right side */
 .cky-revisit-bottom-left {
   right: 20px; /* Adjust the value as needed */

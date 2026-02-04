@@ -27,39 +27,56 @@
 <!-- Placeholder for the alert -->
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
+<%
+  // Determine fallback URL and label based on flow and program
+  let spaceFallbackUrl, spaceFallbackLabel;
+  if (project.master) {
+    if (scenario.master === true) {
+      if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') {
+        spaceFallbackUrl = '/user/assumptions/default/squareFeet';
+      } else if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') {
+        spaceFallbackUrl = '/user/assumptions/default/squareMeters';
+      } else {
+        spaceFallbackUrl = '/user/assumptions/presets/' + scenarioId;
+      }
+    } else {
+      spaceFallbackUrl = '/user/assumptions/presets/' + scenarioId;
+    }
+    spaceFallbackLabel = 'Assumptions';
+  } else if (scenario.flow === 'Headcount') {
+    if (program === 'headcount') {
+      spaceFallbackUrl = '/user/projects/' + projectId + '/scenarios/' + scenarioId + '/headcount/program';
+      spaceFallbackLabel = 'Program';
+    } else {
+      spaceFallbackUrl = '/user/projects/' + projectId + '/scenarios/' + scenarioId + '/headcount/assumptions';
+      spaceFallbackLabel = 'Assumptions';
+    }
+  } else {
+    if (program === 'area') {
+      spaceFallbackUrl = '/user/projects/' + projectId + '/scenarios/' + scenarioId + '/area/program';
+      spaceFallbackLabel = 'Program';
+    } else {
+      spaceFallbackUrl = '/user/projects/' + projectId + '/scenarios/' + scenarioId + '/area';
+      spaceFallbackLabel = 'Assumptions';
+    }
+  }
+%>
 
-  <h1>
-    <a class="me-1"
-      <% if (project.master) { %>
-        <% if (scenario.master === true) { %>
-          <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') { %>
-            href="/user/assumptions/default/squareFeet"
-          <% } else if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') { %>
-            href="/user/assumptions/default/squareMeters"
-          <% } else { %>
-            href="/user/assumptions/presets/<%= scenarioId %>"
-          <% } %>
-        <% } else { %>
-          href="/user/assumptions/presets/<%= scenarioId %>"
-        <% } %>
-      <% } else if (scenario.flow === "Headcount") { %>
-        <% if (program === 'headcount') { %>
-          href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/program"
-        <% } else { %>
-          href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"
-        <% } %>
-      <% } else { %>
-        <% if (program === 'area') { %>
-          href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area/program"
-        <% } else { %>
-          href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area"
-        <% } %>
-      <% } %>
-    >
-      <i class="bi bi-arrow-left-circle" style="color: black;"></i>
-    </a>
-    Edit: <%= space.name %>
-  </h1>
+<div class="d-flex align-items-center mb-3">
+  <a id="contextualBackBtn"
+     href="<%= spaceFallbackUrl %>"
+     class="btn btn-outline-primary d-flex align-items-center"
+     style="border-width: 2px;"
+     data-fallback-url="<%= spaceFallbackUrl %>"
+     data-fallback-label="<%= spaceFallbackLabel %>">
+    <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+    <span class="d-flex flex-column align-items-start" style="line-height: 1.2;">
+      <span class="last-visited-label" style="display: none; font-size: 0.65rem; color: #6c9ab5;">Last Visited</span>
+      <span class="back-label"><%= spaceFallbackLabel %></span>
+    </span>
+  </a>
+  <h1 class="mb-0 ms-3">Edit: <%= space.name %></h1>
+</div>
 
   <form
     id="editSpaceForm"
@@ -793,8 +810,9 @@
      >
 </div>
 
-<script src="/scripts/user/spaces/details.js"></script>  
+<script src="/scripts/user/spaces/details.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/scripts/preventDoubleFormSubmit.js"></script>
 <script src="/js/preventNegativeNumber.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>

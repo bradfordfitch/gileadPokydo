@@ -1,38 +1,69 @@
 <% layout('layouts/boilerplate') %>
 
-<!-- Hidden Div to store categoryTotals -->
-<div 
-  id="data" 
-  style="display: none;" 
-  data-project-id="<%= projectId %>" 
-  data-scenario-id="<%= scenarioId %>" 
-  projectName = "<%= project.name %>"
-  scenarioName = "<%= scenario.name %>"
-  percentAssigned = "<%= scenario.defaultSeating.percentAssigned %>"
-  dsr = "<%= scenario.defaultSeating.dsr %>"
-  assignedPercentEnclosed = "<%= scenario.defaultSeating.assignedPercentEnclosed %>"
-  sharedPercentEnclosed = "<%= scenario.defaultSeating.sharedPercentEnclosed %>"
-  planningMethodology = "<%= planningMethodology %>"
-  totalPopulation = "<%= scenario.planningPopulation %>"
-  popUsingDefault = "<%= popUsingDefault %>"
-  >
-</div>
+<style>
+  .btn-xs {
+    padding: 0.15rem 0.4rem;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    border-radius: 0.2rem;
+  }
+</style>
+
+<!-- Hidden Div to store data for JS -->
+<div
+  id="data"
+  style="display: none;"
+  data-project-id="<%= projectId %>"
+  data-scenario-id="<%= scenarioId %>"
+  data-project-name="<%= project.name %>"
+  data-scenario-name="<%= scenario.name %>"
+  data-percent-assigned="<%= scenario.defaultSeating.percentAssigned %>"
+  data-dsr="<%= scenario.defaultSeating.dsr %>"
+  data-assigned-percent-enclosed="<%= scenario.defaultSeating.assignedPercentEnclosed %>"
+  data-shared-percent-enclosed="<%= scenario.defaultSeating.sharedPercentEnclosed %>"
+  data-planning-methodology="<%= planningMethodology %>"
+  data-total-population="<%= scenario.planningPopulation %>"
+  data-pop-using-default="<%= popUsingDefault %>"
+  data-individual-allocation="<%= scenario.designAssumptions.individualAllocation %>"
+  data-departments='<%- JSON.stringify(departments.map(d => ({ _id: d._id, name: d.name, role: d.role, planningHeadcount: d.planningHeadcount, individualWorkSeating: { useDefault: d.individualWorkSeating.useDefault, dsr: d.individualWorkSeating.dsr, percentAssigned: d.individualWorkSeating.percentAssigned, assignedPercentEnclosed: d.individualWorkSeating.assignedPercentEnclosed, sharedPercentEnclosed: d.individualWorkSeating.sharedPercentEnclosed, defaultWorkstation: d.individualWorkSeating.defaultWorkstation, defaultOffice: d.individualWorkSeating.defaultOffice, workstations: (d.individualWorkSeating.workstations || []).map(ws => ({ object: ws.object?._id || ws.object, assignedQty: ws.assignedQty, sharedQty: ws.sharedQty, totalQty: ws.totalQty, assignedComposition: ws.assignedComposition || 0, sharedComposition: ws.sharedComposition || 0 })), offices: (d.individualWorkSeating.offices || []).map(off => ({ object: off.object?._id || off.object, assignedQty: off.assignedQty, sharedQty: off.sharedQty, totalQty: off.totalQty, assignedComposition: off.assignedComposition || 0, sharedComposition: off.sharedComposition || 0 })), allocateByCount: d.individualWorkSeating.allocateByCount || false }, seats: d.seats }))).replace(/\x27/g, "&#39;") %>'
+  data-default-seating='<%- JSON.stringify(scenario.defaultSeating).replace(/\x27/g, "&#39;") %>'
+  data-summary-stats='<%- JSON.stringify(scenario.summaryStats).replace(/\x27/g, "&#39;") %>'
+></div>
+
+<!-- Hidden templates for space type options (for seatsByGroup integration) -->
+<template id="officeOptions">
+  <% spaces.filter(s => s.subcategory === 'Office').forEach(function(s) { %>
+    <option value="<%= s._id %>"><%= s.fullName %></option>
+  <% }) %>
+</template>
+<template id="workstationOptions">
+  <% spaces.filter(s => s.subcategory === 'Workstation').forEach(function(s) { %>
+    <option value="<%= s._id %>"><%= s.fullName %></option>
+  <% }) %>
+</template>
 
 <div id="videoContainer" style="display:none;">
   <i id="closeButton" class="bi bi-x-circle" style="position:absolute; top:0; right:10px; cursor:pointer;"></i>
 </div>
 
 <!-- Placeholder for the alert -->
-<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
+<div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1060;"></div>
 
 <div class="px-2">
-  <div class="d-flex justify-content-between align-items-center">
-    <h1 class="mt-0 mb-2">
-        <a class="me-3 text-decoration-none" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount">
-          <i class="bi bi-arrow-left-circle" style="color: black;"></i>
-        </a>
-        Individual Seat & Workpoint Allocation
-    </h1>
+  <div class="d-flex align-items-center mb-3">
+    <a id="contextualBackBtn"
+       href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount"
+       class="btn btn-outline-primary d-flex align-items-center"
+       style="border-width: 2px;"
+       data-fallback-url="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount"
+       data-fallback-label="Headcount">
+      <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+      <span class="d-flex flex-column align-items-start" style="line-height: 1.2;">
+        <span class="last-visited-label" style="display: none; font-size: 0.65rem; color: #6c9ab5;">Last Visited</span>
+        <span class="back-label">Headcount</span>
+      </span>
+    </a>
+    <h1 class="mb-0 ms-3">Individual Seat & Workpoint Allocation</h1>
   </div>
   
   <div class="card custom-rounded">
@@ -237,7 +268,22 @@
   
       <div class="tab-pane fade show" id="workpoints">
         <div id="standardWorkpointSection" class="<%= planningMethodology === 'Standard' ? '' : 'd-none' %>">
-          <h2>Workpoint Efficiency</h2>
+          <h2>Workpoint Adjustments</h2>
+          <p>How should total seats be adjusted into workpoints? </p>
+          <div class="mb-3">
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#workpointExplanation" aria-expanded="false" aria-controls="workpointExplanation">
+              Why does this matter?
+            </button>
+            <div class="collapse mt-2" id="workpointExplanation">
+              <div class="card card-body">
+                <p class="mb-0">Workpoint adjustments convert actual seats into realistic "workable" locations by accounting for how spaces are actually used—not how they theoretically could be used.</p>
+                <strong class="mt-2">Why adjustments matter:</strong>
+                <p>Different space types have different realities. A meeting room seat isn't truly "available" the way a workstation is—if four people are using a five-person room, that fifth seat isn't a real option for anyone else. Similarly, an unoccupied desk with someone's belongings on it isn't actually available, and cafe seating rarely functions at full capacity even when the office is busy (people avoid sitting next to strangers, just like on a bus).
+Workpoint adjustments apply a percentage to each space category that reflects these behavioral realities, giving you a more accurate picture of true workplace capacity.</p>
+
+              </div>
+            </div>
+          </div>
           <div class="row">
             <% if (workpointCategories.length > 0) { %>
               <% workpointCategories.forEach((category, index) => { %>
@@ -608,122 +654,106 @@
           </div>
         </div>
 
-        <% if (hasRogueDepartments === true) { %>
-          <a class="btn btn-warning mt-1 mb-3 ms-2 p-2" style="border-radius: 5px;" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup"><strong>Note:</strong> <%= numRogueDepartments %> out of <%= departments.length %> departments currently use custom seat allocation and <strong>won't be effected by changes made here</strong>. Click to modify their assumptions.</a>
-      
-          <div class="row ms-2">
-            <% if (defaultDepartments && defaultDepartments.length > 0) { %>
-              <div class="col-12 col-lg-6 col-xl-4">
-                <h6 class="mb-1">Departments Using <u>Default Assumptions</u>:</h6>
-                <ul class="scrollable-list">
-                  <% defaultDepartments.forEach(department => { %>
-                    <li><%= department %></li>
-                  <% }) %> 
-                </ul>
-              </div>
+        <!-- Default Seating Assumptions Summary -->
+        <div class="card grey-fill mx-0 p-3 d-flex flex-column" id="defaultAssumptionsSummary">
+          <h5 class="mb-2">Default Seating Assumptions</h5>
+          <p class="text-muted mb-2">All groups will use these assumptions, unless manually customized.</p>
+
+          <!-- Groups Using Default Badge -->
+          <div class="mb-3" id="groupsUsingDefaultContainer">
+            <%
+              const totalGroups = departments.length;
+              const defaultGroups = departments.filter(d => d.individualWorkSeating.useDefault !== false).length;
+              const customGroups = totalGroups - defaultGroups;
+            %>
+            <% if (defaultGroups === totalGroups) { %>
+              <span class="badge bg-success fs-6">All <%= totalGroups %> groups are using default seating assumptions</span>
+            <% } else if (defaultGroups === 0) { %>
+              <span class="badge bg-warning text-dark fs-6">All <%= totalGroups %> groups are using custom seating assumptions</span>
+            <% } else { %>
+              <span class="badge bg-info text-dark fs-6"><%= defaultGroups %> of <%= totalGroups %> groups using default assumptions</span>
             <% } %>
-            
-            <div class="col-12 col-lg-6 col-xl-4">
-              <h6 class="mb-1">Departments With <u>Custom Assumptions</u>:</h6>
-              <ul class="scrollable-list">
-                <% customDepartments.forEach(department => { %>
-                  <% 
-                    let name;
-                    if (department.role) {
-                      name = `${department.name} (${department.role})`
-                    } else {
-                      name = department.name
-                    }
-                  %>
-                  
-                  <% if (department.individualWorkSeating.percentAssigned === 100) { %>
-                    <li>
-                      <span 
-                        data-bs-toggle="tooltip"
-                        data-bs-placement="right" 
-                        title="100% Assigned: <%= department.seats.workstations.assigned %> wks | <%= department.seats.offices.assigned %> off">
-                        <%= name %>
-                      </span>
-                    </li>
-                  <% } %>
-                  <% if (department.individualWorkSeating.percentAssigned === 0) { %>
-                    <li>
-                      <span 
-                        data-bs-toggle="tooltip"
-                        data-bs-placement="right"
-                        title="100% Shared (@ <%= department.individualWorkSeating.dsr %> : 1.0<%= department.individualWorkSeating.dsr.toString().length > 3 ? '0' : '' %>): <%= department.seats.workstations.shared %> wks | <%= department.seats.offices.shared %> off">
-                        <%= name %>
-                      </span>
-                    </li>
-                  <% } %>
-                  <% if (department.individualWorkSeating.percentAssigned > 0 && department.individualWorkSeating.percentAssigned < 100) { %>
-                    <li>
-                      <span 
-                        data-bs-toggle="tooltip"
-                        data-bs-placement="right"
-                        title="<%= 100 - department.individualWorkSeating.percentAssigned %>% Shared (@ <%= department.individualWorkSeating.dsr %> : 1.0<%= department.individualWorkSeating.dsr.toString().length > 3 ? '0' : '' %>): <%= department.seats.workstations.shared %> shared wks | <%= department.seats.offices.shared %> shared off | <%= department.seats.workstations.assigned %> assigned wks | <%= department.seats.offices.assigned %> assigned off">
-                        <%= name %>
-                      </span>
-                    </li>
-                  <% } %>
-                <% }) %> 
-              </ul>
+          </div>
+
+          <hr class="my-2">
+
+          <!-- Allocation Method -->
+          <div class="mb-2">
+            <strong>Allocation: <%= scenario.designAssumptions.individualAllocation === 'Standard' ? '1 Standard' : 'Multiple' %></strong>
+            <div class="small text-muted">
+              <%= scenario.designAssumptions.individualAllocation === 'Standard' ? '1 workstation & 1 office standard' : 'Multiple workstation and office standards' %>
             </div>
           </div>
-          
-          <hr class="my-2">
-          
-        <% } %>
-      
-        <div class="d-flex justify-content-between align-items-center">
-          <h2 class="mb-1 ms-2">Default Assumptions</h2>
-          <a href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup" class="btn <%= hasRogueDepartments ? 'btn-warning' : 'btn-primary' %> mt-3"><%= hasRogueDepartments ? '' : 'Optional:' %> Customize Seating By Department</a>
+
+          <!-- Assigned/Shared Split -->
+          <div class="mb-2" id="assignedSharedSummary">
+            <% if (scenario.defaultSeating.percentAssigned === 100) { %>
+              <span class="fw-semibold">100% Assigned</span>
+            <% } else if (scenario.defaultSeating.percentAssigned === 0) { %>
+              <span class="fw-semibold">100% Shared @ <span class="dsrDisplay"><%= scenario.defaultSeating.dsr.toFixed(2) %></span> : 1.00</span>
+            <% } else { %>
+              <span class="fw-semibold"><%= scenario.defaultSeating.percentAssigned %>% Assigned</span>
+              <span class="text-muted mx-2">|</span>
+              <span class="fw-semibold"><%= 100 - scenario.defaultSeating.percentAssigned %>% Shared @ <span class="dsrDisplay"><%= scenario.defaultSeating.dsr.toFixed(2) %></span> : 1.00</span>
+            <% } %>
+          </div>
+
+          <!-- Workstation & Office Standards (only for Standard allocation) -->
+          <% if (scenario.designAssumptions.individualAllocation === 'Standard') { %>
+            <div class="mb-2" id="standardsSummary">
+              <div><strong>Workstation:</strong> <%= scenario.defaultSeating.defaultWorkstation ? scenario.defaultSeating.defaultWorkstation.fullName : 'Not set' %></div>
+              <div><strong>Office:</strong> <%= scenario.defaultSeating.defaultOffice ? scenario.defaultSeating.defaultOffice.fullName : 'Not set' %></div>
+            </div>
+
+            <!-- Seat Mix (only show if there are any offices) -->
+            <% if (scenario.defaultSeating.assignedPercentEnclosed > 0 || scenario.defaultSeating.sharedPercentEnclosed > 0) { %>
+              <div class="mb-2" id="officeMixSummary">
+                <strong>Mix:</strong>
+                <% if (scenario.defaultSeating.percentAssigned > 0) { %>
+                  <span>Assigned: <%= scenario.defaultSeating.assignedPercentEnclosed %>% offices, <%= 100 - scenario.defaultSeating.assignedPercentEnclosed %>% workstations</span>
+                <% } %>
+                <% if (scenario.defaultSeating.percentAssigned > 0 && scenario.defaultSeating.percentAssigned < 100) { %>
+                  <span class="text-muted mx-1">|</span>
+                <% } %>
+                <% if (scenario.defaultSeating.percentAssigned < 100) { %>
+                  <span>Shared: <%= scenario.defaultSeating.sharedPercentEnclosed %>% offices, <%= 100 - scenario.defaultSeating.sharedPercentEnclosed %>% workstations</span>
+                <% } %>
+              </div>
+            <% } %>
+          <% } else if (scenario.designAssumptions.individualAllocation === 'Advanced') { %>
+            <div class="mb-2" id="advancedCompositionSummary">
+              <% if (scenario.defaultSeating.percentAssigned > 0) { %>
+                <div>
+                  <strong>Assigned Mix:</strong>
+                  <%= spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && s.individualComposition.assignedComposition > 0)
+                    .map(s => s.individualComposition.assignedComposition + '% ' + s.fullName).join(', ') || 'Not set' %>
+                </div>
+              <% } %>
+              <% if (scenario.defaultSeating.percentAssigned < 100) { %>
+                <div>
+                  <strong>Shared Mix:</strong>
+                  <%= spaces.filter(s => (s.subcategory === 'Workstation' || s.subcategory === 'Office') && s.individualComposition.sharedComposition > 0)
+                    .map(s => s.individualComposition.sharedComposition + '% ' + s.fullName).join(', ') || 'Not set' %>
+                </div>
+              <% } %>
+            </div>
+          <% } %>
+
+          <!-- Action Buttons -->
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary" id="editDefaultAssumptionsBtn" data-bs-toggle="modal" data-bs-target="#editDefaultAssumptionsModal">
+              <i class="bi bi-pencil me-1"></i> Edit Default Assumptions
+            </button>
+            <button type="button" class="btn <%= hasRogueDepartments ? 'btn-warning' : 'btn-outline-primary' %>" id="customizeSeatsByGroupBtn" data-bs-toggle="modal" data-bs-target="#customizeSeatsByGroupModal">
+              <i class="bi bi-people me-1"></i> Customize Seats by Group
+            </button>
+          </div>
         </div>
-      
-        <p class="lead mb-1 ms-2">All departments will use these assumptions, unless <a style="color: black" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seatsByGroup">manually customized</a>.</p>
-      
-        <div class="row">
-          <div class="col">
-            <div class="card grey-fill mx-0 p-3 d-flex flex-column">
-              <form
-                id="myForm"
-                method="POST"
-                action="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/seats?_method=PUT">
-                <div class="d-flex justify-content-between align-items-center">
-                  <span class="h5 card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></span>
-                  
-                </div>
-                <div
-                  aria-label="Basic radio toggle button group"
-                  class="btn-group d-flex col-xl-4 col-6  mb-2 p-2"
-                  role="group"
-                  id="individualSeatingAllocationMethod">
-                  <input
-                    class="btn-check scenario-setting"
-                    id="individualStandard"
-                    name="scenario[designAssumptions][individualAllocation]"
-                    type="radio"
-                    value="Standard"
-                    <%= scenario.designAssumptions.individualAllocation === "Standard" ? "checked" : "" %>
-                    />
-                  <label class="btn btn-outline-secondary flex-grow-1" for="individualStandard">
-                    Standard
-                  </label>
-                  <input
-                    class="btn-check scenario-setting"
-                    id="individualAdvanced"
-                    name="scenario[designAssumptions][individualAllocation]"
-                    type="radio"
-                    value="Advanced" 
-                    <%= scenario.designAssumptions.individualAllocation === "Advanced" ? "checked" : "" %>
-                    />
-                  <label class="btn btn-outline-secondary flex-grow-1" for="individualAdvanced">
-                    Advanced
-                  </label>
-                </div>
-      
-                <hr>
-      
+
+
+      <!-- ==================== OLD FORM CONTENT REMOVED - NOW IN MODAL ==================== -->
+      <!-- MARKER_START_OLD_FORM_CONTENT - This content has been moved to the Edit Default Assumptions Modal -->
+      <div style="display:none;" id="oldFormContentHidden">
                 <div class="row hideIfAdvanced <%= scenario.designAssumptions.individualAllocation === "Standard" ? "" : "d-none" %>">
                   <h5 class="card-title">Set a Default Workstation & Office</h5>
                   <div class="mb-3 col-xl-4 col-6">
@@ -1040,24 +1070,12 @@
               
                 </div>
                 
-                <!-- Hidden input to identify the action -->
-                <input type="hidden" name="action" id="formAction" value="saveContinue">
-                
-              </div>
-              <!-- Submit Button -->
-              <div class="row my-3 mx-1">
-                <a class="btn btn-success" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions">Continue to Design Assumptions</a>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
+      </div><!-- END oldFormContentHidden -->
 
-      
-
-    </div>
-  </div>
-</div>
+    </div><!-- END individualSeats tab pane -->
+  </div><!-- END card-body tab-content -->
+</div><!-- END card custom-rounded -->
+</div><!-- END px-2 -->
 <br />
 
 
@@ -1123,12 +1141,1533 @@
           </div>
         </div>
       </div>
-    
+
+    </div>
+  </div>
+</div>
+
+<!-- Edit Default Assumptions Modal -->
+<div class="modal fade" id="editDefaultAssumptionsModal" tabindex="-1" aria-labelledby="editDefaultAssumptionsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable sbg-xxl-modal">
+    <div class="modal-content sbg-modal-content">
+      <div class="sbg-modal-header">
+        <h5 class="sbg-modal-title" id="editDefaultAssumptionsModalLabel">
+          <i class="bi bi-gear me-2"></i>Edit Default Seating Assumptions
+        </h5>
+        <button type="button" class="sbg-modal-close" data-bs-dismiss="modal" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <!-- Allocation Method -->
+        <div class="mb-3">
+          <h6 class="fw-bold">Allocation Method
+            <i class="fas fa-info-circle text-muted" data-bs-toggle="tooltip"
+               title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Multiple'. Otherwise, the standard allocation should be adequate for your planning needs."></i>
+          </h6>
+          <div class="sbg-mix-toggle" id="modalAllocationToggle" style="max-width: 340px;">
+            <button type="button" class="sbg-mix-btn <%= scenario.designAssumptions.individualAllocation === 'Standard' ? 'active' : '' %>" data-mode="Standard">
+              <span class="sbg-mix-btn-label">1 Standard</span>
+              <span class="sbg-mix-btn-sub">1 workstation &amp; 1 office</span>
+            </button>
+            <button type="button" class="sbg-mix-btn <%= scenario.designAssumptions.individualAllocation === 'Advanced' ? 'active' : '' %>" data-mode="Advanced">
+              <span class="sbg-mix-btn-label">Multiple</span>
+              <span class="sbg-mix-btn-sub">Multiple types</span>
+            </button>
+          </div>
+        </div>
+
+        <hr>
+
+        <!-- Default Workstation & Office (Standard Mode Only) -->
+        <div id="modalStandardSection" class="<%= scenario.designAssumptions.individualAllocation === 'Advanced' ? 'd-none' : '' %>">
+          <h6 class="fw-bold">Default Workstation & Office</h6>
+          <div class="row mb-3">
+            <div class="col-md-6 col-xl-4">
+              <label for="modalDefaultWorkstation" class="form-label">Default Workstation</label>
+              <select class="form-select" id="modalDefaultWorkstation">
+                <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
+                  <option value="<%= space._id %>" <%= space._id.toString() === scenario.defaultSeating.defaultWorkstation._id.toString() ? 'selected' : '' %>><%= space.fullName %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label for="modalDefaultOffice" class="form-label">Default Office</label>
+              <select class="form-select" id="modalDefaultOffice">
+                <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
+                  <option value="<%= space._id %>" <%= space._id.toString() === scenario.defaultSeating.defaultOffice._id.toString() ? 'selected' : '' %>><%= space.fullName %></option>
+                <% }) %>
+              </select>
+            </div>
+          </div>
+          <hr>
+        </div>
+
+        <!-- Seat Assignment -->
+        <div class="mb-3">
+          <h6 class="fw-bold">Seat Assignment</h6>
+          <p class="text-muted mb-2">What portion of population needs an assigned seat?</p>
+          <div class="d-flex align-items-center gap-2">
+            <div style="max-width: 220px;">
+              <div class="input-group">
+                <input type="number" min="0" max="100" step="5" class="form-control text-end" id="modalPercentAssigned"
+                       value="<%= scenario.defaultSeating.percentAssigned %>">
+                <span class="input-group-text">% assigned</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-xs" id="modalPresetFullyAssigned">Fully Assigned</button>
+            <button type="button" class="btn btn-outline-secondary btn-xs" id="modalPresetAllSharing">All Sharing</button>
+          </div>
+          <p class="small text-muted mt-2 mb-0" style="line-height: 1.4;">
+            <strong>Range:</strong> 0% (Everyone is desk sharing) - 100% (Everyone is assigned a seat, no desk sharing)
+          </p>
+        </div>
+
+        <!-- Level of Sharing (DSR) -->
+        <div class="mb-3" id="modalDsrSection">
+          <h6 class="fw-bold">Level of Sharing</h6>
+          <p class="text-muted mb-2">Specify a Desk Sharing Ratio (DSR)</p>
+
+          <!-- Quick Calculate button -->
+          <button class="btn btn-outline-secondary btn-xs mb-2" type="button"
+                  data-bs-toggle="collapse" data-bs-target="#quickCalcCollapse"
+                  id="quickCalcBtn">
+            <i class="bi bi-calculator me-1"></i>Quick Calculate
+          </button>
+          <a class="btn btn-outline-secondary btn-xs mb-2 ms-1" href="/user/scenarios/<%= scenario._id %>/occupancyPlanner">
+            <i class="bi bi-grid-3x3-gap me-1"></i>Occupancy Planner
+          </a>
+
+          <!-- Collapse section -->
+          <div class="collapse mb-3" id="quickCalcCollapse">
+            <div class="card card-body py-2 px-3">
+              <p class="text-muted small mb-2">
+                <i class="bi bi-exclamation-triangle me-1 text-warning"></i>
+                The planning show-up rate should come from either a peak % (80th percentile or higher)
+                or be derived by a calculation that factors volatility. It is not advised to use an
+                average show-up rate as a planning show-up rate.
+              </p>
+              <label class="form-label small fw-semibold mb-1">Planning Show-Up Rate</label>
+              <div class="d-flex align-items-center gap-2">
+                <div class="input-group" style="max-width: 140px;">
+                  <input type="number" min="0" max="100" step="1" class="form-control form-control-sm text-end"
+                         id="quickCalcShowUpRate" placeholder="e.g. 80">
+                  <span class="input-group-text input-group-text-sm">%</span>
+                </div>
+                <i class="bi bi-arrow-right-circle text-muted"></i>
+                <span id="quickCalcResult" class="fw-bold">—</span>
+                <span class="text-muted small">: 1.00</span>
+                <button class="btn btn-outline-success btn-xs" id="quickCalcAcceptBtn" disabled>
+                  <i class="bi bi-check-lg"></i> Accept
+                </button>
+              </div>
+              <p class="small mb-0 mt-2" id="quickCalcWarning" style="display: none;"></p>
+            </div>
+          </div>
+          <div class="row align-items-center">
+            <div class="col-md-4 col-lg-3">
+              <div class="input-group">
+                <input type="number" min="1" max="5" step="0.05" class="form-control text-end" id="modalDsr"
+                       value="<%= scenario.defaultSeating.dsr %>" <%= scenario.defaultSeating.percentAssigned === 100 ? 'disabled' : '' %>>
+                <span class="input-group-text">: 1</span>
+              </div>
+            </div>
+          </div>
+          <p class="mt-2 mb-2" id="modalDsrExplainer">
+            <span id="modalDsrValue"><%= scenario.defaultSeating.dsr %></span>
+            <%= scenario.defaultSeating.dsr === 1 ? 'person' : 'people' %> for every 1 individual seat
+          </p>
+          <div class="small text-muted" style="line-height: 1.5;">
+            <strong>Range:</strong>
+            <ul class="mb-0 ps-3 mt-1">
+              <li><strong>1:1</strong> - No sharing</li>
+              <li><strong>1.1 - 1.3 : 1</strong> - More traditional offices with moderate sharing</li>
+              <li><strong>1.3 - 1.5 : 1</strong> - Moderate to aggressive sharing, validated by attendance data</li>
+              <li><strong>> 1.5 : 1</strong> - More aggressive sharing for virtual-first or hybrid workplaces</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Offices : Workstations Mix (Standard Mode Only) -->
+        <div id="modalOfficeMixSection" class="<%= scenario.designAssumptions.individualAllocation === 'Advanced' ? 'd-none' : '' %>">
+          <hr>
+          <h6 class="fw-bold">Offices : Workstations Mix</h6>
+          <p class="text-muted mb-2">What will the mix of offices and workstations be?</p>
+
+          <div class="row">
+            <!-- Assigned Population -->
+            <div class="col-lg-6 col-xl-4" id="modalAssignedPopulationSection">
+              <div class="card p-3 mb-3" style="border: 1px solid #dee2e6; background: transparent;">
+                <strong>Assigned Population</strong>
+                <div class="mt-2">
+                  <div class="input-group">
+                    <input type="number" min="0" max="100" class="form-control text-end" id="modalAssignedPercentEnclosed"
+                           value="<%= scenario.defaultSeating.assignedPercentEnclosed %>">
+                    <span class="input-group-text">% offices</span>
+                  </div>
+                  <p class="small text-muted mt-2 mb-0" id="modalAssignedRemainingText">The remaining <%= 100 - scenario.defaultSeating.assignedPercentEnclosed %>% will be workstations</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sharing Population -->
+            <div class="col-lg-6 col-xl-4" id="modalSharingPopulationSection">
+              <div class="card p-3 mb-3" style="border: 1px solid #dee2e6; background: transparent;">
+                <strong>Sharing Population</strong>
+                <div class="mt-2">
+                  <div class="input-group">
+                    <input type="number" min="0" max="100" class="form-control text-end" id="modalSharedPercentEnclosed"
+                           value="<%= scenario.defaultSeating.sharedPercentEnclosed %>"
+                           <%= scenario.defaultSeating.percentAssigned === 100 ? 'disabled' : '' %>>
+                    <span class="input-group-text">% offices</span>
+                  </div>
+                  <p class="small text-muted mt-2 mb-0" id="modalSharedRemainingText">The remaining <%= 100 - scenario.defaultSeating.sharedPercentEnclosed %>% will be workstations</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Multiple Mode Section (Advanced Mode Only) -->
+        <div id="modalAdvancedSection" class="<%= scenario.designAssumptions.individualAllocation === 'Standard' ? 'd-none' : '' %>"
+             data-composition='<%- JSON.stringify(spaces.filter(s => s.subcategory === "Workstation" || s.subcategory === "Office").map(s => ({ id: s._id, assigned: s.individualComposition.assignedComposition, shared: s.individualComposition.sharedComposition }))) %>'>
+          <hr>
+          <div class="row">
+            <!-- Assigned Population -->
+            <div class="col-lg-6" id="modalMultiAssignedSection">
+              <div class="sbg-multi-section sbg-multi-section-assigned mb-3">
+                <div class="fw-bold small mb-2">Assigned Population</div>
+                <div id="modalMultiAssignedRows"></div>
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="modalMultiAssignedRunningTotal"></div>
+                    <div class="text-center mt-1" id="modalSplitEvenlyAssignedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="modalSplitEvenlyAssigned">Split Evenly</button>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="modalAddAssignedRow">+ Add Standard</button>
+              </div>
+            </div>
+
+            <!-- Sharing Population -->
+            <div class="col-lg-6" id="modalMultiSharedSection">
+              <div class="sbg-multi-section sbg-multi-section-shared mb-3">
+                <div class="fw-bold small mb-2">Sharing Population</div>
+                <div id="modalMultiSharedRows"></div>
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="modalMultiSharedRunningTotal"></div>
+                    <div class="text-center mt-1" id="modalSplitEvenlySharedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="modalSplitEvenlyShared">Split Evenly</button>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="modalAddSharedRow">+ Add Standard</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success" id="saveDefaultAssumptionsBtn">
+          <i class="bi bi-check-lg me-1"></i>Save Changes
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Customize Seats by Group Modal (Extra-Large) -->
+<div class="modal fade" id="customizeSeatsByGroupModal" tabindex="-1" aria-labelledby="customizeSeatsByGroupModalLabel" aria-hidden="true">
+  <div class="modal-dialog sbg-xxl-modal">
+    <div class="modal-content sbg-modal-content">
+      <div class="sbg-modal-header">
+        <h5 class="sbg-modal-title" id="customizeSeatsByGroupModalLabel">
+          <i class="bi bi-people me-2"></i>Customize Seats by Group
+        </h5>
+        <button type="button" class="sbg-modal-close" data-bs-dismiss="modal" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <div class="modal-body sbg-modal-body" id="sbgModalBody">
+        <!-- Main Grid View Container -->
+        <div id="sbgGridView">
+          <!-- Summary Totals (Compact) -->
+          <div class="sbg-summary-card mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-3">
+              <span class="sbg-totals-pill sbg-totals-pill-primary">
+                <span class="sbg-totals-label">Total Seats</span>
+                <span class="sbg-totals-value" id="sbgTotalSeats"><%= scenario.summaryStats.workstations.all + scenario.summaryStats.offices.all %></span>
+              </span>
+              <span class="sbg-totals-pill">
+                <span class="sbg-totals-label">Assigned</span>
+                <span class="sbg-totals-value" id="sbgAssignedSeats"><%= scenario.summaryStats.workstations.assigned + scenario.summaryStats.offices.assigned %></span>
+              </span>
+              <span class="sbg-totals-pill">
+                <span class="sbg-totals-label">Shared</span>
+                <span class="sbg-totals-value" id="sbgSharedSeats"><%= scenario.summaryStats.workstations.shared + scenario.summaryStats.offices.shared %></span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Controls Bar -->
+          <div class="sbg-controls-bar mb-3">
+            <div class="sbg-controls-left">
+              <div class="sbg-control-group">
+                <span class="sbg-control-label">Filter Groups by:</span>
+                <div class="sbg-filter-pills" id="sbgFilterPills">
+                  <button type="button" class="sbg-filter-pill active" data-filter="all">
+                    <span>All</span>
+                    <span class="sbg-filter-count" id="sbgFilterCountAll">0</span>
+                  </button>
+                  <button type="button" class="sbg-filter-pill" data-filter="default">
+                    <span>Default</span>
+                    <span class="sbg-filter-count" id="sbgFilterCountDefault">0</span>
+                  </button>
+                  <button type="button" class="sbg-filter-pill" data-filter="custom">
+                    <span>Custom</span>
+                    <span class="sbg-filter-count" id="sbgFilterCountCustom">0</span>
+                  </button>
+                </div>
+              </div>
+              <div class="sbg-control-group">
+                <span class="sbg-control-label">Sort by:</span>
+                <select class="form-select form-select-sm sbg-sort-select" id="sbgSortSelect">
+                  <option value="alpha-asc">A - Z</option>
+                  <option value="alpha-desc">Z - A</option>
+                  <option value="hc-desc">Largest First</option>
+                  <option value="hc-asc">Smallest First</option>
+                </select>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="sbgResetAllBtn"
+                      data-bs-toggle="tooltip" data-bs-placement="top" title="Reset all groups back to default seating assumptions">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Reset All
+              </button>
+              <button type="button" class="btn btn-warning btn-sm sbg-rapid-fill-btn" id="sbgRapidFillButton" data-bs-toggle="modal" data-bs-target="#rapidFillModal">
+                <i class="bi bi-lightning-charge-fill me-1"></i>Rapid Fill
+              </button>
+            </div>
+          </div>
+
+          <!-- Department Cards Grid -->
+          <div class="sbg-grid" id="sbgDepartmentsGrid">
+            <!-- Cards rendered by JavaScript -->
+            <div class="text-center text-muted py-5">
+              <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+              </div>
+              <p class="mt-2">Loading departments...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slide-in Panel for Department Editing -->
+        <div id="sbgSlidePanel" class="sbg-slide-panel">
+          <div class="sbg-panel-header">
+            <button type="button" class="sbg-panel-back-btn" id="sbgPanelBackBtn">
+              <i class="bi bi-arrow-left"></i> Back to All Groups
+            </button>
+          </div>
+          <div class="sbg-panel-body">
+
+          <h5 class="mb-3" id="sbgPanelDeptName">Department Name</h5>
+
+          <!-- Section 1: Headcount -->
+          <div class="sbg-form-section">
+            <div class="sbg-form-section-title">Planning Headcount</div>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" class="btn btn-outline-secondary sbg-circle-btn" id="sbgHcMinus">
+                <i class="bi bi-dash"></i>
+              </button>
+              <input type="number" step="1" min="0" id="sbgPlanningHeadcount" class="form-control text-center sbg-no-spin" style="width: 100px;">
+              <button type="button" class="btn btn-outline-secondary sbg-circle-btn" id="sbgHcPlus">
+                <i class="bi bi-plus"></i>
+              </button>
+              <span class="text-muted">people</span>
+            </div>
+          </div>
+
+          <!-- Allocate by toggle (moved here from Section 3) -->
+          <div class="sbg-form-section mt-3">
+            <div class="d-flex align-items-center gap-2">
+              <span class="small fw-bold">Allocate Seats by:</span>
+              <div class="btn-group btn-group-sm" id="sbgModeToggle">
+                <button type="button" class="btn btn-outline-secondary active px-4" data-mode="percent">%</button>
+                <button type="button" class="btn btn-outline-secondary" data-mode="direct">Count</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 2: Seating Assignment (hidden in count mode) -->
+          <div class="sbg-form-section mt-3" id="sbgSeatAssignmentSection">
+            <div class="sbg-form-section-title">Seat Assignment</div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <div class="input-group input-group-sm" style="width: 150px;">
+                <input type="number" step="1" min="0" max="100" id="sbgPercentAssigned" class="form-control text-end">
+                <span class="input-group-text">% Assigned</span>
+              </div>
+              <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgPresetFullyAssigned">Fully Assigned</button>
+              <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgPresetAllSharing">All Sharing</button>
+            </div>
+            <div class="small text-muted mb-3">
+              <i class="bi bi-arrow-right-circle"></i>
+              <span id="sbgAssignedPop">0</span> ppl assigned |
+              <span id="sbgSharingPop">0</span> ppl sharing
+            </div>
+            <div id="sbgDsrRow">
+              <div class="d-flex align-items-center gap-2">
+                <span class="small">Desk Sharing Ratio:</span>
+                <div class="input-group input-group-sm" style="width: 120px;">
+                  <input type="number" step="0.01" min="1" max="5" id="sbgDsr" class="form-control text-end">
+                  <span class="input-group-text">: 1</span>
+                </div>
+                <button class="btn btn-outline-secondary btn-xs" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#sbgQuickCalcCollapse"
+                        id="sbgQuickCalcBtn">
+                  <i class="bi bi-calculator me-1"></i>Quick Calculate
+                </button>
+              </div>
+              <div class="small text-muted mt-1" id="sbgDsrDescriptor" style="display:none;"></div>
+              <div class="collapse mt-2" id="sbgQuickCalcCollapse">
+                <div class="card card-body py-2 px-3">
+                  <p class="text-muted small mb-2">
+                    <i class="bi bi-exclamation-triangle me-1 text-warning"></i>
+                    The planning show-up rate should come from either a peak % (80th percentile or higher)
+                    or be derived by a calculation that factors volatility. It is not advised to use an
+                    average show-up rate as a planning show-up rate.
+                  </p>
+                  <label class="form-label small fw-semibold mb-1">Planning Show-Up Rate</label>
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="input-group" style="max-width: 140px;">
+                      <input type="number" min="0" max="100" step="1" class="form-control form-control-sm text-end"
+                             id="sbgQuickCalcShowUpRate" placeholder="e.g. 80">
+                      <span class="input-group-text input-group-text-sm">%</span>
+                    </div>
+                    <i class="bi bi-arrow-right-circle text-muted"></i>
+                    <span id="sbgQuickCalcResult" class="fw-bold">—</span>
+                    <span class="text-muted small">: 1.00</span>
+                    <button class="btn btn-outline-success btn-xs" id="sbgQuickCalcAcceptBtn" disabled>
+                      <i class="bi bi-check-lg"></i> Accept
+                    </button>
+                  </div>
+                  <p class="small mb-0 mt-2" id="sbgQuickCalcWarning" style="display: none;"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: Seat Composition -->
+          <div class="sbg-form-section mt-3">
+            <div class="sbg-form-section-title mb-2">Offices &amp; Workstations</div>
+
+            <!-- Mix toggle -->
+            <div class="mb-2">
+              <span class="small fw-bold d-block mb-1">Mix:</span>
+              <div class="sbg-mix-toggle" id="sbgMixToggle">
+                <button type="button" class="sbg-mix-btn active" data-mix="single">
+                  <span class="sbg-mix-btn-label">1 Standard</span>
+                  <span class="sbg-mix-btn-sub">1 workstation &amp; office</span>
+                </button>
+                <button type="button" class="sbg-mix-btn" data-mix="multiple">
+                  <span class="sbg-mix-btn-label">Multiple</span>
+                  <span class="sbg-mix-btn-sub">Multiple workstation &amp; office standards</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- === 1 Standard Mode === -->
+            <div id="sbgSingleMode">
+              <!-- Space Type Selects -->
+              <div class="row mb-2">
+                <div class="col-6">
+                  <label class="form-label small">Office Type</label>
+                  <select id="sbgDefaultOffice" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-6">
+                  <label class="form-label small">Workstation Type</label>
+                  <select id="sbgDefaultWorkstation" class="form-select form-select-sm"></select>
+                </div>
+              </div>
+
+              <!-- Assigned / Shared Columns -->
+              <div class="row g-2">
+                <div class="col-6" id="sbgSingleAssignedCol">
+                  <div class="sbg-single-card p-2 rounded">
+                    <div class="fw-bold small mb-1">
+                      <span id="sbgTotalAssignedDisplay">0</span> Assigned Seats
+                    </div>
+                    <!-- Percent Mode -->
+                    <div class="sbg-percent-mode">
+                      <div class="d-flex align-items-center gap-1 mb-1">
+                        <span class="small" style="width: 70px;">Offices</span>
+                        <input type="number" min="0" max="100" id="sbgPercentAssignedOffices" class="form-control form-control-sm text-end" style="width: 60px;">
+                        <span class="small">%</span>
+                        <span class="small text-muted" id="sbgAssignedOfficeCount">= 0</span>
+                      </div>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="small" style="width: 70px;">Wks</span>
+                        <input type="number" min="0" max="100" id="sbgPercentAssignedWorkstations" class="form-control form-control-sm text-end" style="width: 60px;">
+                        <span class="small">%</span>
+                        <span class="small text-muted" id="sbgAssignedWksCount">= 0</span>
+                      </div>
+                    </div>
+                    <!-- Direct Entry Mode -->
+                    <div class="sbg-direct-mode" style="display: none;">
+                      <div class="d-flex align-items-center gap-1 mb-1">
+                        <span class="small" style="width: 70px;">Offices</span>
+                        <input type="number" step="1" min="0" id="sbgAssignedOfficeInput" class="form-control form-control-sm text-end" style="width: 70px;">
+                      </div>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="small" style="width: 70px;">Wks</span>
+                        <input type="number" step="1" min="0" id="sbgAssignedWksInput" class="form-control form-control-sm text-end" style="width: 70px;">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-6" id="sbgSingleSharedCol">
+                  <div class="sbg-single-card p-2 rounded">
+                    <div class="fw-bold small mb-1">
+                      <span id="sbgTotalSharedDisplay">0</span> Shared Seats
+                    </div>
+                    <!-- Percent Mode -->
+                    <div class="sbg-percent-mode">
+                      <div class="d-flex align-items-center gap-1 mb-1">
+                        <span class="small" style="width: 70px;">Offices</span>
+                        <input type="number" min="0" max="100" id="sbgPercentSharedOffices" class="form-control form-control-sm text-end" style="width: 60px;">
+                        <span class="small">%</span>
+                        <span class="small text-muted" id="sbgSharedOfficeCount">= 0</span>
+                      </div>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="small" style="width: 70px;">Wks</span>
+                        <input type="number" min="0" max="100" id="sbgPercentSharedWorkstations" class="form-control form-control-sm text-end" style="width: 60px;">
+                        <span class="small">%</span>
+                        <span class="small text-muted" id="sbgSharedWksCount">= 0</span>
+                      </div>
+                    </div>
+                    <!-- Direct Entry Mode -->
+                    <div class="sbg-direct-mode" style="display: none;">
+                      <div class="d-flex align-items-center gap-1 mb-1">
+                        <span class="small" style="width: 70px;">Offices</span>
+                        <input type="number" step="1" min="0" id="sbgSharedOfficeInput" class="form-control form-control-sm text-end" style="width: 70px;">
+                      </div>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="small" style="width: 70px;">Wks</span>
+                        <input type="number" step="1" min="0" id="sbgSharedWksInput" class="form-control form-control-sm text-end" style="width: 70px;">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- === Multiple Mode === -->
+            <div id="sbgMultipleMode" style="display: none;">
+              <!-- Assigned Seats Section -->
+              <div class="sbg-multi-section sbg-multi-section-assigned mb-2" id="sbgMultiAssignedSection">
+                <div class="fw-bold small mb-2">Assigned Seats (<span id="sbgMultiAssignedTotal">0</span>)</div>
+                <div id="sbgMultiAssignedRows"></div>
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="sbgMultiAssignedRunningTotal"></div>
+                    <div class="text-center mt-1" id="sbgSplitEvenlyAssignedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgSplitEvenlyAssigned">Split Evenly</button>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="sbgAddAssignedRow">+ Add Standard</button>
+              </div>
+
+              <!-- Shared Seats Section -->
+              <div class="sbg-multi-section sbg-multi-section-shared mb-2" id="sbgMultiSharedSection">
+                <div class="fw-bold small mb-2">Shared Seats (<span id="sbgMultiSharedTotal">0</span>)</div>
+                <div id="sbgMultiSharedRows"></div>
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="sbgMultiSharedRunningTotal"></div>
+                    <div class="text-center mt-1" id="sbgSplitEvenlySharedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="sbgSplitEvenlyShared">Split Evenly</button>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="sbgAddSharedRow">+ Add Standard</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 4: Summary -->
+          <div class="sbg-form-section mt-3 p-2 rounded" style="background-color: #e9ecef;">
+            <div class="d-flex justify-content-around text-center">
+              <div>
+                <div class="fw-bold" id="sbgTotalOffices">0</div>
+                <div class="small text-muted">Offices</div>
+              </div>
+              <div>
+                <div class="fw-bold" id="sbgTotalWorkstations">0</div>
+                <div class="small text-muted">Workstations</div>
+              </div>
+              <div>
+                <div class="fw-bold text-primary" id="sbgTotalSeatsPanel">0</div>
+                <div class="small text-muted">Total Seats</div>
+              </div>
+            </div>
+          </div>
+
+          </div>
+          <!-- Panel Footer Buttons -->
+          <div class="sbg-panel-footer">
+            <button type="button" class="btn btn-warning btn-sm" id="sbgResetToDefaultBtn" data-bs-toggle="tooltip" data-bs-placement="top" title="Reset to Default">
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="sbgUndoChangesBtn">Undo</button>
+            <div class="ms-auto">
+              <button type="button" class="btn btn-success btn-sm" id="sbgSaveDeptBtn">
+                <i class="bi bi-check-lg me-1"></i>Save
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Rapid Fill Modal -->
+<div class="modal fade" id="rapidFillModal" tabindex="-1" aria-labelledby="rapidFillModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-rapid-fill">
+    <div class="modal-content sbg-modal-content">
+      <div class="sbg-modal-header">
+        <h5 class="sbg-modal-title" id="rapidFillModalLabel">
+          <i class="bi bi-lightning-charge-fill me-2"></i>Rapid Fill - Edit All Groups
+        </h5>
+        <button type="button" class="sbg-modal-close" data-bs-dismiss="modal" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <!-- Rapid Fill Nav -->
+        <ul class="nav nav-pills nav-fill gap-2 p-1 small bg-primary rounded-5 shadow-sm mb-3" id="rapidFillNav" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="rf-nav-link nav-link active rounded-5" id="rfRawSeatsTab" data-bs-toggle="pill"
+                    data-bs-target="#rfRawSeatsPane" type="button" role="tab">
+              <i class="bi bi-grid-3x3 me-1"></i>Raw Seats
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="rf-nav-link nav-link rounded-5" id="rfSharingRatiosTab" data-bs-toggle="pill"
+                    data-bs-target="#rfSharingRatiosPane" type="button" role="tab">
+              <i class="bi bi-people me-1"></i>Sharing Ratios
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content" id="rapidFillTabContent">
+          <!-- Raw Seats Tab -->
+          <div class="tab-pane fade show active" id="rfRawSeatsPane" role="tabpanel">
+            <p class="text-muted mb-2">Quickly edit seat counts for all departments. Changes will be saved when you click "Save All".</p>
+            <div class="alert alert-warning py-2 px-3 small mb-3" id="rfAdvancedNote" style="display:none;">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Important:</strong> Groups with a <span class="text-danger fw-bold">&bull;</span> use multiple workstation/office standards. Rapid fill only supports 1 standard — seat counts shown are totals across all standards. <strong>Unless manually edited here, these groups will remain unchanged and continue using their multiple standards.</strong>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered table-hover" id="rapidFillTable">
+                <thead class="table-light">
+                  <tr>
+                    <th style="min-width: 180px;">Department</th>
+                    <th style="min-width: 70px;">HC</th>
+                    <th style="min-width: 180px;">Office Type</th>
+                    <th style="min-width: 80px;">Asgn Off</th>
+                    <th style="min-width: 80px;">Shrd Off</th>
+                    <th style="min-width: 180px;">Wks Type</th>
+                    <th style="min-width: 80px;">Asgn Wks</th>
+                    <th style="min-width: 80px;">Shrd Wks</th>
+                    <th style="min-width: 90px;">Total Seats</th>
+                  </tr>
+                </thead>
+                <tbody id="rapidFillTableBody">
+                  <!-- Rows rendered by JavaScript -->
+                </tbody>
+                <tfoot id="rapidFillTableFoot">
+                  <tr class="rapid-fill-totals-row">
+                    <td><strong>Totals</strong></td>
+                    <td><strong id="rapidTotalHC">0</strong></td>
+                    <td></td>
+                    <td><strong id="rapidTotalAsgnOff">0</strong></td>
+                    <td><strong id="rapidTotalShrdOff">0</strong></td>
+                    <td></td>
+                    <td><strong id="rapidTotalAsgnWks">0</strong></td>
+                    <td><strong id="rapidTotalShrdWks">0</strong></td>
+                    <td><strong id="rapidTotalSeats">0</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sharing Ratios Tab -->
+          <div class="tab-pane fade" id="rfSharingRatiosPane" role="tabpanel">
+            <p class="text-muted mb-2" style="font-size: 0.8rem;">Edit sharing ratios by planning show-up rate. Greyed-out rows are fully assigned (100%) and do not use desk sharing.</p>
+            <div class="alert alert-warning py-2 px-3 small mb-3" id="rfSrAdvancedNote" style="display:none;">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Important:</strong> Groups with a <span class="text-danger fw-bold">&bull;</span> use multiple workstation/office standards. Rapid fill only supports 1 standard — ratios shown apply to all seats. <strong>Unless manually edited here, these groups will remain unchanged and continue using their multiple standards.</strong>
+            </div>
+            <div class="d-flex align-items-start">
+              <div class="flex-grow-1" style="overflow-x: auto; min-width: 0;">
+                <table class="table table-sm table-bordered table-hover mb-0" id="rfSharingRatioTable" style="font-size: 0.78rem;">
+                  <thead class="table-light">
+                    <tr>
+                      <th class="rf-sr-sticky-dept">Department</th>
+                      <th>HC</th>
+                      <th>% Asgn</th>
+                      <th>Show-Up</th>
+                      <th>DSR</th>
+                      <!-- Expandable columns (hidden by default) -->
+                      <th class="rf-sr-expanded d-none" style="min-width: 140px;">Office Type</th>
+                      <th class="rf-sr-expanded d-none" style="min-width: 140px;">Wks Type</th>
+                      <th class="rf-sr-expanded d-none">% Off (Asgn)</th>
+                      <th class="rf-sr-expanded d-none">% Wks (Asgn)</th>
+                      <th class="rf-sr-expanded d-none">% Off (Shrd)</th>
+                      <th class="rf-sr-expanded d-none">% Wks (Shrd)</th>
+                      <!-- Seat columns always at end -->
+                      <th>Asgn</th>
+                      <th>Shrd</th>
+                      <th>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rfSharingRatioTableBody">
+                    <!-- Rows rendered by JavaScript -->
+                  </tbody>
+                </table>
+              </div>
+              <div class="d-flex flex-column align-items-center ms-2 flex-shrink-0" style="min-width: 30px; position: sticky; right: 0; align-self: center;">
+                <button type="button" class="btn btn-outline-secondary btn-xs" id="rfSrToggleExpand" title="Show more columns">
+                  <i class="bi bi-chevron-right" id="rfSrToggleIcon"></i>
+                </button>
+                <span class="small text-muted mt-1" id="rfSrToggleLabel" style="writing-mode: vertical-rl; font-size: 0.6rem;">More</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2 small text-muted" id="rfSharingLegend" style="display: none !important;">
+          <span class="d-inline-block rounded" style="width: 16px; height: 16px; background-color: #e9ecef; border: 1px solid #dee2e6;"></span>
+          Greyed-out rows are 100% assigned and do not use desk sharing.
+        </div>
+        <div class="d-flex align-items-center gap-3 ms-auto">
+          <span class="small text-muted" id="rfEditStatusText">No changes made yet</span>
+          <button type="button" class="btn btn-success" id="saveRapidFillBtn" disabled>
+            <i class="bi bi-check-lg me-1"></i>Save All
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Reset All Confirmation Modal -->
+<div class="modal fade" id="resetAllConfirmModal" tabindex="-1" aria-labelledby="resetAllConfirmModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title" id="resetAllConfirmModalLabel">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Reset All Groups
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">This will reset all groups back to the default seating assumptions. This cannot be undone.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="resetAllConfirmBtn">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Reset All
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Department Modal -->
+<div class="modal fade" id="addDepartmentModal" tabindex="-1" aria-labelledby="addDepartmentModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content sbg-modal-content-grey">
+      <div class="sbg-modal-header">
+        <h5 class="sbg-modal-title" id="addDepartmentModalLabel">
+          <i class="bi bi-plus-circle me-2"></i>Add Group
+        </h5>
+        <button type="button" class="sbg-modal-close" data-bs-dismiss="modal" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="addDepartmentForm">
+          <div class="mb-3">
+            <label for="newDeptName" class="form-label">Group Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="newDeptName" placeholder="Department, Team, etc." maxlength="50" required>
+          </div>
+          <div class="mb-3">
+            <label for="newDeptRole" class="form-label">Title/Role <span class="text-muted">(optional)</span></label>
+            <input type="text" class="form-control" id="newDeptRole" placeholder="e.g., Manager, IC" maxlength="50">
+          </div>
+          <div class="mb-3">
+            <label for="newDeptHeadcount" class="form-label">Current Headcount <span class="text-danger">*</span></label>
+            <input type="number" class="form-control" id="newDeptHeadcount" placeholder="e.g., 25" min="1" required>
+          </div>
+          <div class="mb-3">
+            <label for="newDeptGrowthType" class="form-label">Growth Type</label>
+            <select class="form-select" id="newDeptGrowthType">
+              <option value="No Growth" selected>No Growth</option>
+              <option value="Straight-Line">Straight-Line (Year-Over-Year)</option>
+              <option value="Compounding">Compounding (Year-Over-Year)</option>
+              <option value="Manual">Manually Add</option>
+            </select>
+          </div>
+          <div class="mb-3 d-none" id="newDeptGrowthRateRow">
+            <label for="newDeptGrowthRate" class="form-label">Growth Rate</label>
+            <div class="input-group">
+              <input type="number" class="form-control" id="newDeptGrowthRate" min="0" step="0.25" value="0">
+              <span class="input-group-text" id="newDeptGrowthRateUnit">%</span>
+            </div>
+          </div>
+          <div class="mb-3 d-none" id="newDeptYearRoundingRow">
+            <label class="form-check-label" for="newDeptYearRounding">
+              Round to Nearest Year
+              <i class="fas fa-info-circle" data-bs-toggle="tooltip" title="Toggle rounding method for annual headcount projections. When ON, projections round to the nearest whole year. When OFF, projections use a prorated approach based on partial-year value."></i>
+            </label>
+            <div class="form-check form-switch ms-1">
+              <input class="form-check-input" type="checkbox" role="switch" id="newDeptYearRounding" style="width: 3.5rem; height: 2rem; margin-top: 8px;" checked>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-success" id="addDepartmentBtn">
+          <i class="bi bi-plus-lg me-1"></i>Add Group
+        </button>
+      </div>
     </div>
   </div>
 </div>
 
 <style>
+  /* ========================================
+     SEATS BY GROUP MODAL STYLES
+     ======================================== */
+
+  /* Extra-large modal */
+  .sbg-xxl-modal {
+    max-width: 95vw;
+    width: 95vw;
+    height: 90vh;
+    margin: 5vh auto;
+  }
+
+  .sbg-xxl-modal .modal-content {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sbg-modal-body {
+    flex: 1;
+    overflow-y: auto;
+    position: relative;
+    padding: 1rem;
+  }
+
+  .sbg-modal-content {
+    background-color: #fffcf4;
+    border: none;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .sbg-modal-content-grey {
+    background-color: #f8f9fa;
+    border: none;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .sbg-modal-content-grey .sbg-modal-header {
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+  }
+
+  /* Dim the customize seats modal when add department modal is open */
+  #customizeSeatsByGroupModal.modal-dimmed .modal-content {
+    filter: brightness(0.4);
+    transition: filter 0.2s ease;
+  }
+
+  .sbg-modal-header {
+    background: #fffcf4;
+    border-bottom: 1px solid #eee;
+    padding: 20px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .sbg-modal-title {
+    font-weight: 600;
+    font-size: 1.25rem;
+    color: #333;
+    margin: 0;
+  }
+
+  .sbg-modal-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #F8CF63;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  .sbg-modal-close:hover {
+    transform: scale(1.1);
+    background: #f5c342;
+  }
+
+  .sbg-modal-close i {
+    font-size: 0.9rem;
+    color: #333;
+    font-weight: bold;
+  }
+
+  /* Slide-in Panel */
+  .sbg-slide-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 552px;
+    max-width: 100%;
+    height: 100%;
+    background: #fffcf4;
+    box-shadow: -4px 0 20px rgba(0,0,0,0.15);
+    transform: translateX(100%);
+    transition: transform 0.3s ease-in-out;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+
+  .sbg-panel-header {
+    flex-shrink: 0;
+    padding: 20px 20px 0 20px;
+  }
+
+  .sbg-panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 20px;
+  }
+
+  .sbg-panel-footer {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border-top: 1px solid #e0e0e0;
+    background: #fffcf4;
+  }
+
+  .sbg-slide-panel.open {
+    transform: translateX(0);
+  }
+
+  #sbgGridView.dimmed {
+    opacity: 0.5;
+  }
+
+  #sbgGridView.dimmed .sbg-card {
+    pointer-events: none;
+  }
+
+  /* When panel is open, show pointer cursor on the modal body */
+  .sbg-modal-body.panel-open {
+    cursor: pointer;
+    overflow-y: hidden;
+  }
+
+  .sbg-modal-body.panel-open #sbgSlidePanel {
+    cursor: default;
+  }
+
+  .sbg-circle-btn {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    line-height: 1;
+  }
+
+  /* Hide native number input spinners */
+  .sbg-no-spin::-webkit-outer-spin-button,
+  .sbg-no-spin::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .sbg-no-spin {
+    -moz-appearance: textfield;
+  }
+
+  .sbg-panel-back-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: none;
+    font-size: 0.9rem;
+    color: #2aa3cf;
+    cursor: pointer;
+    padding: 8px 0;
+    margin-bottom: 4px;
+  }
+
+  .sbg-panel-back-btn:hover {
+    color: #1d8ab0;
+    text-decoration: underline;
+  }
+
+  /* Form Sections in Slide Panel */
+  .sbg-form-section {
+    margin-bottom: 0.5rem;
+  }
+
+  .sbg-form-section-title {
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+    color: #333;
+  }
+
+  /* Assigned/Shared Columns */
+  .sbg-single-card {
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  /* Mix toggle with subtext */
+  .sbg-mix-toggle {
+    display: flex;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .sbg-mix-btn {
+    flex: 1;
+    border: none;
+    background: #fff;
+    padding: 6px 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .sbg-mix-btn + .sbg-mix-btn {
+    border-left: 1px solid #dee2e6;
+  }
+
+  .sbg-mix-btn.active {
+    background: #535868;
+    color: #fff;
+  }
+
+  .sbg-mix-btn-label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.8rem;
+    line-height: 1.2;
+  }
+
+  .sbg-mix-btn-sub {
+    display: block;
+    font-size: 0.65rem;
+    opacity: 0.7;
+    line-height: 1.2;
+  }
+
+  .sbg-mix-btn:not(.active):hover {
+    background: #f0f0f0;
+  }
+
+  /* Multiple mode sections */
+  .sbg-multi-section {
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .sbg-multi-section-assigned {
+    border-color: #535868;
+  }
+
+  .sbg-multi-section-shared {
+    border-color: #6C8C80;
+  }
+
+  .sbg-multi-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .sbg-multi-row select {
+    width: 200px;
+    flex-shrink: 0;
+  }
+
+  .sbg-multi-row .sbg-input-group {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-shrink: 0;
+  }
+
+  .sbg-multi-row .sbg-input-group input {
+    width: 60px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .sbg-input-badge {
+    background: #212529;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 4px 6px;
+    border-radius: 0 4px 4px 0;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    height: 31px;
+  }
+
+  .sbg-multi-row .sbg-result-text {
+    font-size: 0.75rem;
+    color: #666;
+    white-space: nowrap;
+  }
+
+  .sbg-multi-remove-btn {
+    background: none;
+    border: none;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 2px 4px;
+    color: #666;
+    cursor: pointer;
+    opacity: 0.6;
+  }
+
+  .sbg-multi-remove-btn:hover {
+    opacity: 1;
+    color: #dc3545;
+  }
+
+  .sbg-multi-footer-inner {
+    margin-left: 206px; /* align with input column: 200px select + 6px gap */
+    width: calc(60px + 28px); /* input width + badge width */
+  }
+
+  .sbg-running-total-valid {
+    color: #198754;
+    font-weight: 600;
+  }
+
+  .sbg-running-total-invalid {
+    color: #dc3545;
+    font-weight: 600;
+  }
+
+  /* Flash animation for value changes */
+  .sbg-flash-green {
+    background-color: #adf095 !important;
+    color: #333 !important;
+    transition: background-color 0.3s, color 0.3s;
+  }
+
+  /* Summary Card */
+  .sbg-summary-card {
+    background-color: #e9ecef;
+    border-radius: 8px;
+    padding: 12px 16px;
+  }
+
+  /* Totals Pills */
+  .sbg-totals-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background-color: #fff;
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 0.9rem;
+  }
+
+  .sbg-totals-pill-primary {
+    background-color: #0d6efd;
+    color: white;
+  }
+
+  .sbg-totals-label {
+    opacity: 0.8;
+  }
+
+  .sbg-totals-pill-primary .sbg-totals-label {
+    opacity: 0.9;
+  }
+
+  .sbg-totals-value {
+    font-weight: 600;
+  }
+
+  /* Controls Bar */
+  .sbg-controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+
+  .sbg-controls-left {
+    display: flex;
+    align-items: stretch;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .sbg-control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .sbg-control-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .sbg-sort-select {
+    border-radius: 50rem;
+    padding: 10px 32px 10px 16px;
+    font-size: 0.85rem;
+    border: 1px solid #dee2e6;
+    min-width: 140px;
+    height: 100%;
+  }
+
+  /* Filter Pills */
+  .sbg-filter-pills {
+    display: flex;
+    gap: 8px;
+  }
+
+  .sbg-filter-pill {
+    background-color: #e9ecef;
+    border: none;
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .sbg-filter-pill:hover {
+    background-color: #dee2e6;
+  }
+
+  .sbg-filter-pill.active {
+    background-color: #0d6efd;
+    color: white;
+  }
+
+  .sbg-filter-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 16px 4px;
+    line-height: 1.2;
+  }
+
+  .sbg-filter-count {
+    font-size: 0.7rem;
+    opacity: 0.7;
+    margin-top: 2px;
+  }
+
+  .sbg-filter-pill.active .sbg-filter-count {
+    opacity: 0.9;
+  }
+
+  /* Department Cards Grid */
+  .sbg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+    padding: 8px 0;
+  }
+
+  /* Department Card */
+  .sbg-card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+  }
+
+  .sbg-card:hover {
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    border-color: #0d6efd;
+  }
+
+  /* Add Department Card */
+  .sbg-card-add {
+    background: #f8f9fa;
+    border: 2px dashed #dee2e6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+    color: #6c757d;
+    transition: all 0.2s ease;
+  }
+
+  .sbg-card-add:hover {
+    border-color: #0d6efd;
+    color: #0d6efd;
+    background: #f0f7ff;
+  }
+
+  .sbg-card-add i {
+    font-size: 2rem;
+    margin-bottom: 8px;
+  }
+
+  .sbg-card-add span {
+    font-weight: 500;
+  }
+
+  .sbg-card-saving {
+    position: relative;
+    pointer-events: none;
+    opacity: 0.7;
+  }
+
+  .sbg-card-saving::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    border: 3px solid #0d6efd;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: sbg-spin 0.8s linear infinite;
+  }
+
+  @keyframes sbg-spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .sbg-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+
+  .sbg-card-name {
+    font-weight: 600;
+    font-size: 1rem;
+    color: #333;
+    margin: 0;
+  }
+
+  .sbg-card-hc {
+    font-size: 0.8rem;
+    color: #666;
+  }
+
+  .sbg-card-status {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-weight: 500;
+  }
+
+  .sbg-card-status.default {
+    background-color: #e9ecef;
+    color: #666;
+  }
+
+  .sbg-card-status.custom {
+    background-color: #cfe2ff;
+    color: #0d6efd;
+  }
+
+  .sbg-card-body {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .sbg-card-seats {
+    display: flex;
+    gap: 16px;
+    font-size: 0.85rem;
+  }
+
+  .sbg-card-seat-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .sbg-card-seat-value {
+    font-weight: 600;
+    font-size: 1.1rem;
+  }
+
+  .sbg-card-seat-label {
+    font-size: 0.7rem;
+    color: #666;
+    text-transform: uppercase;
+  }
+
+  .sbg-card-oneliner {
+    font-size: 0.8rem;
+    color: #666;
+    margin-top: 8px;
+  }
+
+  /* Multi-role card styling */
+  .sbg-card.multi-role {
+    cursor: default;
+  }
+
+  .sbg-card.multi-role:hover {
+    border-color: transparent;
+  }
+
+  .sbg-role-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #eee;
+  }
+
+  .sbg-role-row:last-child {
+    border-bottom: none;
+  }
+
+  .sbg-role-name {
+    font-weight: 500;
+    font-size: 0.9rem;
+  }
+
+  .sbg-role-edit-btn {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 12px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .sbg-role-edit-btn:hover {
+    background-color: #218838;
+  }
+
+  .sbg-expand-toggle {
+    color: #0d6efd;
+    font-size: 0.8rem;
+    cursor: pointer;
+    margin-top: 8px;
+    display: inline-block;
+  }
+
+  .sbg-expand-toggle:hover {
+    text-decoration: underline;
+  }
+
+  /* Flash animation for value changes */
+  .sbg-flash-green {
+    animation: flashGreen 0.5s ease-out;
+  }
+
+  @keyframes flashGreen {
+    0% { background-color: #d4edda; }
+    100% { background-color: transparent; }
+  }
+
+  /* Responsive adjustments */
+  @media (max-width: 768px) {
+    .sbg-xxl-modal {
+      max-width: 100vw;
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+    }
+
+    .sbg-slide-panel {
+      width: 100%;
+    }
+
+    .sbg-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .sbg-controls-bar {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .sbg-controls-left {
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sbg-control-group {
+      align-items: center;
+    }
+  }
+
+  /* ========================================
+     END SEATS BY GROUP MODAL STYLES
+     ======================================== */
+
   .scrollable-list {
     max-height: 150px; /* Adjust as needed */
     overflow-y: auto;
@@ -1174,6 +2713,30 @@
     color: white !important; /* Non-active text color */
   }
 
+  /* Rapid Fill nav styling */
+  .rf-nav-link.nav-link.active {
+    background-color: #f8f9fa;
+    color: #838586;
+    font-weight: bold;
+  }
+
+  .rf-nav-link.nav-link {
+    background-color: transparent;
+    color: white;
+  }
+
+  .rf-nav-link.nav-link.hover-active {
+    background-color: #f8f9fa;
+    color: #838586;
+    font-weight: bold;
+  }
+
+  .rf-nav-link.nav-link.active.rf-nav-inactive {
+    background-color: transparent !important;
+    color: white !important;
+    font-weight: normal !important;
+  }
+
   .composition-input {
     padding-left: 0px;
     padding-right: 0px;
@@ -1188,9 +2751,163 @@
   .workpointCategoryRow :not(.input-group, .input-group *) {
     color: inherit !important;
   }
+
+  /* ========================================
+     RAPID FILL MODAL STYLES
+     ======================================== */
+
+  /* Attention pulse animation for advanced warning */
+  @keyframes rf-attention-pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.7); }
+    50% { transform: scale(1.02); box-shadow: 0 0 15px 5px rgba(255, 193, 7, 0.5); }
+  }
+  .rf-attention-pulse {
+    animation: rf-attention-pulse 0.8s ease-in-out 3;
+  }
+
+  /* Custom wider modal for Rapid Fill */
+  .modal-rapid-fill {
+    max-width: 1500px;
+    width: 95%;
+  }
+
+  @media (max-width: 1600px) {
+    .modal-rapid-fill {
+      max-width: 95%;
+    }
+  }
+
+  /* Style the table to match the cream modal background */
+  #rapidFillModal .table {
+    background-color: transparent;
+    margin-bottom: 0;
+  }
+
+  #rapidFillModal .table thead th {
+    background-color: rgba(0, 0, 0, 0.05);
+    border-color: rgba(0, 0, 0, 0.1);
+    font-weight: 600;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  #rapidFillModal .table tbody td {
+    background-color: rgba(255, 255, 255, 0.5);
+    border-color: rgba(0, 0, 0, 0.08);
+    vertical-align: middle;
+  }
+
+  #rapidFillModal .table tbody tr:hover td {
+    background-color: rgba(255, 255, 255, 0.8);
+  }
+
+  /* Ensure dropdown columns have enough width */
+  #rapidFillModal .table th:nth-child(3),
+  #rapidFillModal .table td:nth-child(3),
+  #rapidFillModal .table th:nth-child(6),
+  #rapidFillModal .table td:nth-child(6) {
+    min-width: 180px;
+  }
+
+  /* Center numeric columns: HC(2), Asgn Off(4), Shrd Off(5), Asgn Wks(7), Shrd Wks(8), Total(9) */
+  #rapidFillModal .table th:nth-child(2),
+  #rapidFillModal .table td:nth-child(2),
+  #rapidFillModal .table th:nth-child(4),
+  #rapidFillModal .table td:nth-child(4),
+  #rapidFillModal .table th:nth-child(5),
+  #rapidFillModal .table td:nth-child(5),
+  #rapidFillModal .table th:nth-child(7),
+  #rapidFillModal .table td:nth-child(7),
+  #rapidFillModal .table th:nth-child(8),
+  #rapidFillModal .table td:nth-child(8),
+  #rapidFillModal .table th:nth-child(9),
+  #rapidFillModal .table td:nth-child(9) {
+    text-align: center;
+  }
+
+  /* Ensure inputs in centered columns are also centered */
+  #rapidFillModal .table td:nth-child(2) input,
+  #rapidFillModal .table td:nth-child(4) input,
+  #rapidFillModal .table td:nth-child(5) input,
+  #rapidFillModal .table td:nth-child(7) input,
+  #rapidFillModal .table td:nth-child(8) input {
+    text-align: center;
+  }
+
+  /* Hide number input spinners for cleaner alignment */
+  #rapidFillModal .table input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  #rapidFillModal .table input[type="number"]::-webkit-outer-spin-button,
+  #rapidFillModal .table input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* Totals row styling */
+  #rapidFillModal .rapid-fill-totals-row td {
+    border-top: 2px solid #333;
+    background-color: rgba(0, 0, 0, 0.03);
+  }
+
+  /* Sharing Ratios tab */
+  #rfSharingRatioTable .rf-sharing-disabled td {
+    background-color: #e9ecef;
+    color: #6c757d;
+  }
+
+  #rfSharingRatioTable td,
+  #rfSharingRatioTable th {
+    vertical-align: middle;
+    white-space: nowrap;
+    padding: 0.25rem 0.4rem;
+  }
+
+  #rfSharingRatioTable .rf-sr-sticky-dept {
+    min-width: 130px;
+    max-width: 180px;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  /* Center all columns except first (Department) */
+  #rfSharingRatioTable th:not(:first-child),
+  #rfSharingRatioTable td:not(:first-child) {
+    text-align: center;
+  }
+
+  #rfSharingRatioTable input[type="number"] {
+    text-align: end;
+    font-size: 0.78rem;
+  }
+
+  #rfSharingRatioTable select {
+    font-size: 0.78rem;
+  }
+
+  #rfSharingRatioTable .input-group-text {
+    font-size: 0.72rem;
+    padding: 0.15rem 0.3rem;
+  }
+
+  #rfSharingRatioTable input[type="number"]::-webkit-outer-spin-button,
+  #rfSharingRatioTable input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  #rfSharingRatioTable .rf-sr-seats {
+    font-weight: 600;
+    font-size: 0.78rem;
+  }
+
 </style>
 
 <script src="/scripts/user/scenario/headcount/seats.js"></script>
 <script src="/scripts/user/scenario/headcount/workpoints.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/js/preventNegativeNumber.js"></script>
+<script src="/scripts/user/scenario/floatingNav.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>

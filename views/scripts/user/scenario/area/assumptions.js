@@ -213,39 +213,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
 
-// Breadcrumb/Sidebar Stuff
-const projectName = document.getElementById("data").getAttribute("projectName");
-const scenarioName = document.getElementById("data").getAttribute("scenarioName");
-const projectUrl = `/user/projects/${projectId}`
-const assumptionsUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/area`
-const programUrl = `/user/projects/${projectId}/scenarios/${scenarioId}/area/program`
-
-// Update Sidebar
-document.addEventListener('DOMContentLoaded', () => {
-  // console.log("Project Name: ", projectName)
-  // console.log("Scenario Name: ", scenarioName)
-  let projectNameSpan = document.getElementById("areaProjectName");
-  let scenarioNameSpan = document.getElementById("areaScenarioName");
-  
-  projectNameSpan.innerText = projectName.slice(0,12)
-  if (projectName.length > 12) {
-    projectNameSpan.innerHTML += '...'
-  }
-  scenarioNameSpan.innerText = scenarioName.slice(0,10);
-  if (scenarioName.length > 10) {
-    scenarioNameSpan.innerHTML += '...'
-  }
-
-  document.getElementById("areaCrumbProjectName").href = projectUrl
-  document.getElementById("areaCrumbDesignAssumptions").href = assumptionsUrl
-  document.getElementById("areaCrumbProgram").href = programUrl
- 
-  document.getElementById("areaCrumbDesignAssumptions").classList.add("fw-bolder")
-
-  document.querySelectorAll(".areaBreadcrumb").forEach(crumb => {
-    crumb.classList.remove('d-none')
-  })
-})
 
 
 // MODALS

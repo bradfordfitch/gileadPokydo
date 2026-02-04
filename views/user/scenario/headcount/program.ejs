@@ -9,15 +9,15 @@
 <div 
   id="data" 
   style="display: none;" 
-  data-project-id="<%= projectId %>" 
-  data-scenario-id="<%= scenarioId %>" 
+  data-project-id="<%= projectId %>"
+  data-scenario-id="<%= scenarioId %>"
+  data-project-name="<%= projectName %>"
+  data-scenario-name="<%= scenarioName %>"
   data-category-totals="<%- JSON.stringify(categoryTotals).replace(/"/g, '&quot;') %>"
   planningPopulation="<%= planningPopulation %>"
   needMoreInfo="<%= needMoreInfo %>"
   spacesThatNeedMoreInfo="<%= JSON.stringify(spacesThatNeedMoreInfo) %>"
   missingCollaborationData="<%= missingCollaborationData %>"
-  projectName = "<%= projectName %>"
-  scenarioName = "<%= scenarioName %>"
   categoryColors="<%= JSON.stringify(categoryColors) %>"
   totalRentable="<%= totalRentable %>"
   totalUsable="<%= totalUsable %>"
@@ -41,7 +41,21 @@
 
 <div class="p-lg-3 p-1">
   <div class="row">
-    <h1 class="mb-3"><a class="me-3" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a><%= scenarioName %></h1>
+    <div class="d-flex align-items-center mb-3">
+      <a id="contextualBackBtn"
+         href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"
+         class="btn btn-outline-primary d-flex align-items-center"
+         style="border-width: 2px;"
+         data-fallback-url="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"
+         data-fallback-label="Assumptions">
+        <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+        <span class="d-flex flex-column align-items-start" style="line-height: 1.2;">
+          <span class="last-visited-label" style="display: none; font-size: 0.65rem; color: #6c9ab5;">Last Visited</span>
+          <span class="back-label">Assumptions</span>
+        </span>
+      </a>
+      <h1 class="mb-0 ms-3"><%= scenarioName %></h1>
+    </div>
     <div style="display: flex; justify-content: space-between; align-items: center;">
       <h4>
           <%= Math.round(totalArea.rentable).toLocaleString("en-US") %> <%= shortRentableUnitOfMeasurement %> | 
@@ -1628,6 +1642,8 @@
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="/js/customCharts.js"></script>
 <script src="/scripts/user/scenario/headcount/program.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>  
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
+<script src="/scripts/user/scenario/floatingNav.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>
 
