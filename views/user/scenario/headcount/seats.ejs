@@ -50,13 +50,20 @@
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1060;"></div>
 
 <div class="px-2">
-  <div class="d-flex justify-content-between align-items-center">
-    <h1 class="mt-0 mb-2">
-        <a class="me-3 text-decoration-none" href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount">
-          <i class="bi bi-arrow-left-circle" style="color: black;"></i>
-        </a>
-        Individual Seat & Workpoint Allocation
-    </h1>
+  <div class="d-flex align-items-center mb-3">
+    <a id="contextualBackBtn"
+       href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount"
+       class="btn btn-outline-primary d-flex align-items-center"
+       style="border-width: 2px;"
+       data-fallback-url="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount"
+       data-fallback-label="Headcount">
+      <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+      <span class="d-flex flex-column align-items-start" style="line-height: 1.2;">
+        <span class="last-visited-label" style="display: none; font-size: 0.65rem; color: #6c9ab5;">Last Visited</span>
+        <span class="back-label">Headcount</span>
+      </span>
+    </a>
+    <h1 class="mb-0 ms-3">Individual Seat & Workpoint Allocation</h1>
   </div>
   
   <div class="card custom-rounded">
@@ -2877,3 +2884,4 @@ Workpoint adjustments apply a percentage to each space category that reflects th
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/js/preventNegativeNumber.js"></script>
 <script src="/scripts/user/scenario/floatingNav.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>

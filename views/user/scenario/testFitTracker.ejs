@@ -19,8 +19,22 @@
 
 <div class="mx-0 mx-lg-3">
     <div class="col-12 col-lg-10 offset-lg-1">
-        <div class="d-flex justify-content-between align-items-center">
-            <h1><a class="me-3" id="backButton" href="/user/projects/<%= projectId %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Test Fit: <%= testFitName %></h1>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex align-items-center">
+                <a id="contextualBackBtn"
+                   href="/user/projects/<%= projectId %>"
+                   class="btn btn-outline-primary d-flex align-items-center"
+                   style="border-width: 2px;"
+                   data-fallback-url="/user/projects/<%= projectId %>"
+                   data-fallback-label="Project">
+                  <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+                  <span class="d-flex flex-column align-items-start" style="line-height: 1.2;">
+                    <span class="last-visited-label" style="display: none; font-size: 0.65rem; color: #6c9ab5;">Last Visited</span>
+                    <span class="back-label">Project</span>
+                  </span>
+                </a>
+                <h1 class="mb-0 ms-3">Test Fit: <%= testFitName %></h1>
+            </div>
             
             <span>
                 <button class="btn btn-outline-secondary" id="exportExcelButton">Export Excel</button>
@@ -733,3 +747,4 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
 <script src="/scripts/user/scenario/testFitTracker.js"></script>
 <script src="/js/toggle.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>

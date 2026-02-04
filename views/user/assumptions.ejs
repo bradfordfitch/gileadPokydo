@@ -22,7 +22,15 @@
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
 <div class="p-lg-3 p-1">
-  <h1 class="mb-2 "><a class="me-3" href="<%= isAdminAccessingInterviewPreset === true ? '/admin/interview/presets' : '/user/assumptions/presets' %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a><span class="scenarioName"><%= scenario.name %></span></h1>
+  <div class="d-flex align-items-center mb-2">
+    <a href="<%= isAdminAccessingInterviewPreset === true ? '/admin/interview/presets' : '/user/assumptions/presets' %>"
+       class="btn btn-outline-primary d-flex align-items-center"
+       style="border-width: 2px;">
+      <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+      <span>All Presets</span>
+    </a>
+    <h1 class="mb-0 ms-3"><span class="scenarioName"><%= scenario.name %></span></h1>
+  </div>
   <span class="btn btn-sm btn-outline-secondary me-2"><%= isDefault === true ? 'Default Preset' : 'Preset' %></span><span class="btn btn-sm btn-outline-secondary"><%= scenario.designAssumptions.unitOfMeasurement %></span>
   <div class="row">
     <div class="col-lg-9 align-items-center">
@@ -2043,6 +2051,7 @@
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/js/preventNegativeNumber.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>
 
 
 
