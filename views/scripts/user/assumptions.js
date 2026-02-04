@@ -57,14 +57,14 @@ const disableSharingAndCollabRatio = (disable = true) => {
 
   if (disable) {
     sharingRatioInput.disabled = true
-    document.getElementById("levelOfSharingSlider").disabled = true
-    document.getElementById("iWantToAdjustDeskSharing").classList.remove("d-none")
+    const iWantBtn = document.getElementById("iWantToAdjustDeskSharing");
+    if (iWantBtn) iWantBtn.classList.remove("d-none")
     collaborationRatioInput.disabled = true
     document.getElementById("iWantToAdjustCollaborationRatio").classList.remove("d-none")
   } else {
     sharingRatioInput.disabled = false
-    document.getElementById("levelOfSharingSlider").disabled = false
-    document.getElementById("iWantToAdjustDeskSharing").classList.add("d-none")
+    const iWantBtn = document.getElementById("iWantToAdjustDeskSharing");
+    if (iWantBtn) iWantBtn.classList.add("d-none")
     collaborationRatioInput.disabled = false
     document.getElementById("iWantToAdjustCollaborationRatio").classList.add("d-none")
   }
@@ -641,13 +641,15 @@ async function saveChangesAndRedirect(scenarioId) {
         document.querySelectorAll(".hideIfAdvanced").forEach(section => {
           section.classList.remove("d-none")
         })
-        
-        document.getElementById("advancedSeatingAllocationSection").classList.add("d-none")
+
+        const advancedSection = document.getElementById("assumptionsAdvancedSection");
+        if (advancedSection) advancedSection.classList.add("d-none")
       } else {
         document.querySelectorAll(".hideIfAdvanced").forEach(section => {
           section.classList.add("d-none")
         })
-        document.getElementById("advancedSeatingAllocationSection").classList.remove("d-none")
+        const advancedSection = document.getElementById("assumptionsAdvancedSection");
+        if (advancedSection) advancedSection.classList.remove("d-none")
       }
 
       await updateCollabUI()
@@ -676,12 +678,18 @@ function prepareDataForSubmission() {
 
     
 
+    // Get individualAllocation from hidden input (new UI) or radio buttons (old UI fallback)
+    const individualAllocationHidden = document.getElementById('assumptionsAllocationHidden');
+    const individualAllocationValue = individualAllocationHidden
+        ? individualAllocationHidden.value
+        : getSelectedRadioValue('scenario[designAssumptions][individualAllocation]');
+
     const jsonData = {
         defaultWorkstation: document.getElementById('defaultWorkstation').value,
         defaultOffice:  document.getElementById('defaultOffice').value,
         scenario: {
             designAssumptions: {
-                individualAllocation: getSelectedRadioValue('scenario[designAssumptions][individualAllocation]'),
+                individualAllocation: individualAllocationValue,
                 collaborationAllocation: getSelectedRadioValue('scenario[designAssumptions][collaborationAllocation]'),
                 targetCollaborationRatio: document.getElementById('targetCollaborationRatio').value,
                 percentEnclosedCollaboration: document.getElementById('percentEnclosedCollaborationNumber').value,
@@ -755,6 +763,14 @@ async function saveAdvancedIndividual(scenarioId) {
 
 
 function updatePopulationTotal() {
+  // This function is for the old Advanced Mode UI - now handled by assumptionsUpdateMultiTotals()
+  // Safely check if old elements exist before updating
+  const assignedTotalSpan = document.getElementById("assignedPopulationAdvancedSeatingPercentTotal");
+  const sharedTotalSpan = document.getElementById("sharingPopulationAdvancedSeatingPercentTotal");
+
+  // If old elements don't exist, skip this function (new UI uses different elements)
+  if (!assignedTotalSpan && !sharedTotalSpan) return;
+
   let assignedTotal = 0;
   let sharedTotal = 0;
 
@@ -764,13 +780,9 @@ function updatePopulationTotal() {
   });
 
   // Update the displayed total for assigned population
-  const assignedTotalSpan = document.getElementById("assignedPopulationAdvancedSeatingPercentTotal");
-  assignedTotalSpan.textContent = `(Currently: ${assignedTotal}%)`;
-  // Change class to btn and btn-danger if total is not exactly 100%
-  if (assignedTotal !== 100) {
-      assignedTotalSpan.className = 'btn btn-danger';
-  } else {
-      assignedTotalSpan.className = ''; // Reset to no class
+  if (assignedTotalSpan) {
+    assignedTotalSpan.textContent = `(Currently: ${assignedTotal}%)`;
+    assignedTotalSpan.className = assignedTotal !== 100 ? 'btn btn-danger' : '';
   }
 
   // Similarly, sum up all shared population percentages
@@ -779,13 +791,9 @@ function updatePopulationTotal() {
   });
 
   // Update the displayed total for sharing population
-  const sharedTotalSpan = document.getElementById("sharingPopulationAdvancedSeatingPercentTotal");
-  sharedTotalSpan.textContent = `(Currently: ${sharedTotal}%)`;
-  // Change class to btn and btn-danger if total is not exactly 100%
-  if (sharedTotal !== 100) {
-      sharedTotalSpan.className = 'btn btn-danger';
-  } else {
-      sharedTotalSpan.className = ''; // Reset to no class
+  if (sharedTotalSpan) {
+    sharedTotalSpan.textContent = `(Currently: ${sharedTotal}%)`;
+    sharedTotalSpan.className = sharedTotal !== 100 ? 'btn btn-danger' : '';
   }
 }
 
@@ -793,7 +801,7 @@ function updatePopulationTotal() {
 document.addEventListener("DOMContentLoaded", () => {
   updatePopulationTotal();
 
-  // Add event listeners to all percentage input fields to update totals when changed
+  // Add event listeners to all percentage input fields to update totals when changed (old UI)
   document.querySelectorAll("#advancedSeatingAllocationSection .advancedIndividual").forEach(input => {
       input.addEventListener('input', updatePopulationTotal);
   });
@@ -802,6 +810,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 let scenarioDebounceTimer;
+let advancedCompositionDebounceTimer; // Separate timer for advanced composition saves
 
 document.addEventListener("DOMContentLoaded", () => {
   
@@ -880,20 +889,29 @@ function updateTextInput(inputId, value) {
 }
 
 function updateRangeInput(rangeId, value) {
-  document.getElementById(rangeId).value = value;
-  if (rangeId === 'levelOfSharingSlider') {
-    updateLevelOfSharingSlider(value);
-  }
+  const el = document.getElementById(rangeId);
+  if (el) el.value = value;
 }
 
 function updateLevelOfSharingInput(value) {
-  document.getElementById('levelOfSharingInput').value = value;
-  document.getElementById('sharingRatioText').innerText = `${value} people for every 1 individual seat (workstations + offices)`;
+  const input = document.getElementById('levelOfSharingInput');
+  if (input) input.value = value;
+
+  // Update explainer text (supports both old and new UI)
+  const oldText = document.getElementById('sharingRatioText');
+  if (oldText) oldText.innerText = `${value} people for every 1 individual seat (workstations + offices)`;
+
+  const dsrValueEl = document.getElementById('assumptionsDsrValue');
+  if (dsrValueEl) dsrValueEl.textContent = value;
 }
 
 function updateLevelOfSharingSlider(value) {
-  document.getElementById('levelOfSharingSlider').value = value;
-  document.getElementById('sharingRatioText').innerText = `${value} people for every 1 individual seat (workstations + offices)`;
+  // Slider removed - just update the explainer text
+  const oldText = document.getElementById('sharingRatioText');
+  if (oldText) oldText.innerText = `${value} people for every 1 individual seat (workstations + offices)`;
+
+  const dsrValueEl = document.getElementById('assumptionsDsrValue');
+  if (dsrValueEl) dsrValueEl.textContent = value;
 }
 
 
@@ -957,36 +975,52 @@ document.addEventListener("DOMContentLoaded", () => {
   // }
 
   // *******************************************************
-  // Grey Out level of sharing card if percent assigned is 100
+  // Show/Hide sections based on % Assigned value
   // *******************************************************
-  // Select the seat assignment input
   const seatAssignmentInput = document.getElementById('seatAssignmentInput');
-  const seatAssignmentSlider = document.getElementById('seatAssignmentSlider');
-
-  // Select the level of sharing input and its card
   const levelOfSharingInput = document.getElementById('levelOfSharingInput');
-  const levelOfSharingCard = document.querySelector('.levelOfSharing'); // Replace with a more specific selector if necessary
 
-  // Select the Sharing Population % Enclosed section
-  const sharingPopulationSection = document.getElementById('sharingPopulationSection');
-
-  // Function to update level of sharing and sharing population section based on seat assignment
+  // Function to update visibility of sections based on seat assignment
   function updateSectionsBasedOnAssignment() {
-      const seatAssignmentValue = parseInt(seatAssignmentInput.value, 10);
-      if (seatAssignmentValue === 100) {
-          console.log("HITTTTTT")
-          levelOfSharingInput.value = 1;
-          levelOfSharingCard.classList.add('greyOut');
-          sharingPopulationSection.classList.add('greyOut');
-      } else {
-          levelOfSharingCard.classList.remove('greyOut');
-          sharingPopulationSection.classList.remove('greyOut');
-      }
+    const seatAssignmentValue = parseInt(seatAssignmentInput.value, 10) || 0;
+
+    // Get section elements (use new IDs if present, fallback to old for backward compat)
+    const dsrSection = document.getElementById('assumptionsDsrSection') || document.querySelector('.levelOfSharing');
+    const sharingPopSection = document.getElementById('assumptionsSharingPopulationSection') || document.getElementById('sharingPopulationSection');
+    const assignedPopSection = document.getElementById('assumptionsAssignedPopulationSection');
+    const multiSharedSection = document.getElementById('assumptionsMultiSharedSection');
+    const multiAssignedSection = document.getElementById('assumptionsMultiAssignedSection');
+
+    if (seatAssignmentValue === 100) {
+      // Fully assigned - hide DSR and sharing sections
+      levelOfSharingInput.value = 1;
+      if (dsrSection) dsrSection.classList.add('greyOut');
+      if (sharingPopSection) sharingPopSection.classList.add('greyOut');
+      if (multiSharedSection) multiSharedSection.classList.add('greyOut');
+      // Show assigned sections
+      if (assignedPopSection) assignedPopSection.classList.remove('greyOut');
+      if (multiAssignedSection) multiAssignedSection.classList.remove('greyOut');
+    } else if (seatAssignmentValue === 0) {
+      // All sharing - hide assigned sections
+      if (dsrSection) dsrSection.classList.remove('greyOut');
+      if (sharingPopSection) sharingPopSection.classList.remove('greyOut');
+      if (multiSharedSection) multiSharedSection.classList.remove('greyOut');
+      // Grey out assigned sections
+      if (assignedPopSection) assignedPopSection.classList.add('greyOut');
+      if (multiAssignedSection) multiAssignedSection.classList.add('greyOut');
+    } else {
+      // Mixed - show all sections
+      if (dsrSection) dsrSection.classList.remove('greyOut');
+      if (sharingPopSection) sharingPopSection.classList.remove('greyOut');
+      if (assignedPopSection) assignedPopSection.classList.remove('greyOut');
+      if (multiSharedSection) multiSharedSection.classList.remove('greyOut');
+      if (multiAssignedSection) multiAssignedSection.classList.remove('greyOut');
+    }
   }
 
   // Event listener for changes in seat assignment
   seatAssignmentInput.addEventListener('change', updateSectionsBasedOnAssignment);
-  seatAssignmentSlider.addEventListener('change', updateSectionsBasedOnAssignment);
+  seatAssignmentInput.addEventListener('input', updateSectionsBasedOnAssignment);
 
   // Initial check
   updateSectionsBasedOnAssignment();
@@ -1169,48 +1203,33 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
 // Assigned Seat Percent
-  // Number
-  document.getElementById('seatAssignmentInput').addEventListener('input', function() {
-    updateRangeInput('seatAssignmentSlider', this.value);
-  });
-
-  // Slider
-  document.getElementById('seatAssignmentSlider').addEventListener('input', function() {
-    updateTextInput('seatAssignmentInput', this.value);
-  });
+  // Number - updates DSR explainer text when changed
+  const seatAssignInput = document.getElementById('seatAssignmentInput');
+  if (seatAssignInput) {
+    seatAssignInput.addEventListener('input', function() {
+      // No slider to sync - handled by updateSectionsBasedOnAssignment
+    });
+  }
 
 // Level of Sharing
-  // Number
-  document.getElementById('levelOfSharingInput').addEventListener('input', function() {
-    updateLevelOfSharingSlider(this.value);
-  });
+  // Number - update explainer text when changed
+  const losInput = document.getElementById('levelOfSharingInput');
+  if (losInput) {
+    losInput.addEventListener('input', function() {
+      const val = parseFloat(this.value) || 1;
+      const dsrValueEl = document.getElementById('assumptionsDsrValue');
+      if (dsrValueEl) dsrValueEl.textContent = val;
 
-  // Slider
-  document.getElementById('levelOfSharingSlider').addEventListener('input', function() {
-    updateLevelOfSharingInput(this.value);
-  });
+      const explainer = document.getElementById('assumptionsDsrExplainer');
+      if (explainer) {
+        const word = val === 1 ? 'person' : 'people';
+        explainer.innerHTML = `<span id="assumptionsDsrValue">${val}</span> ${word} for every 1 individual seat`;
+      }
+    });
+  }
 
-// Percent Offices - Assigned
-  // Number
-  document.getElementById('assignedPopulationInput').addEventListener('input', function() {
-    updateRangeInput('assignedPopulationSlider', this.value);
-  });
-
-  // Slider
-  document.getElementById('assignedPopulationSlider').addEventListener('input', function() {
-    updateTextInput('assignedPopulationInput', this.value);
-  });
-
-// Percent Offices - Shared
-  // Number
-  document.getElementById('sharingPopulationInput').addEventListener('input', function() {
-    updateRangeInput('sharingPopulationSlider', this.value);
-  });
-
-  // Slider
-  document.getElementById('sharingPopulationSlider').addEventListener('input', function() {
-    updateTextInput('sharingPopulationInput', this.value);
-  });
+// Percent Offices - Assigned (handled by initAssumptionsOfficeMixInputs)
+// Percent Offices - Shared (handled by initAssumptionsOfficeMixInputs)
 
 
 // updateDeleteModal.js
@@ -2202,20 +2221,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Stuff Relating to New Programming Methodologies
 document.addEventListener("DOMContentLoaded", () => {
-    const disableSharingAndCollabRatio = (disable = true) => {
+    const disableSharingAndCollabRatioLocal = (disable = true) => {
         const sharingRatioInput = document.getElementById("levelOfSharingInput")
         const collaborationRatioInput = document.getElementById("targetCollaborationRatio")
-      
+
         if (disable) {
           sharingRatioInput.disabled = true
-          document.getElementById("levelOfSharingSlider").disabled = true
-          document.getElementById("iWantToAdjustDeskSharing").classList.remove("d-none")
+          const iWantBtn = document.getElementById("iWantToAdjustDeskSharing");
+          if (iWantBtn) iWantBtn.classList.remove("d-none")
           collaborationRatioInput.disabled = true
           document.getElementById("iWantToAdjustCollaborationRatio").classList.remove("d-none")
         } else {
           sharingRatioInput.disabled = false
-          document.getElementById("levelOfSharingSlider").disabled = false
-          document.getElementById("iWantToAdjustDeskSharing").classList.add("d-none")
+          const iWantBtn = document.getElementById("iWantToAdjustDeskSharing");
+          if (iWantBtn) iWantBtn.classList.add("d-none")
           collaborationRatioInput.disabled = false
           document.getElementById("iWantToAdjustCollaborationRatio").classList.add("d-none")
         }
@@ -2324,8 +2343,11 @@ document.addEventListener("DOMContentLoaded", () => {
       })
   
       document.getElementById("levelOfSharingInput").value = parseFloat(sharingRatioSharingPop);
-      document.getElementById("levelOfSharingSlider").value = parseFloat(sharingRatioSharingPop);
-      document.getElementById("sharingRatioText").innerText = `${sharingRatioSharingPop} people for every 1 individual seat (workstations + offices)`;
+      // Slider removed - update explainer text for both old and new UI
+      const oldSharingText = document.getElementById("sharingRatioText");
+      if (oldSharingText) oldSharingText.innerText = `${sharingRatioSharingPop} people for every 1 individual seat (workstations + offices)`;
+      const dsrValEl = document.getElementById("assumptionsDsrValue");
+      if (dsrValEl) dsrValEl.textContent = sharingRatioSharingPop;
   
       document.getElementById("targetCollaborationRatioRadio").checked = true
       document.getElementById("targetCollaborationRatio").value = parseFloat(collaborationRatio); // Update the collaboration ratio input as well
@@ -2444,12 +2466,8 @@ document.addEventListener("DOMContentLoaded", () => {
         getNewSharingAndCollabRatios();
       }
     })
-  
-    document.getElementById("seatAssignmentSlider").addEventListener("input", function() {
-      if (planningMethodology === "Advanced") {
-        getNewSharingAndCollabRatios();
-      }
-    })
+
+    // Slider removed - no event listener needed
   
     document.getElementById("planningShowUpRateInput").addEventListener("input", function() {
       getNewSharingAndCollabRatios();
@@ -3504,7 +3522,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       // First get
       console.log("First get");
-      
+
       // Initial fetch to potentially allow backend processes to complete
       const urlGet = `/api/user/projects/${projectId}/scenarios/${scenarioId}/headcount`;
       const response = await fetch(urlGet, {
@@ -3513,18 +3531,521 @@ document.addEventListener("DOMContentLoaded", () => {
           'X-Requested-With': 'XMLHttpRequest' // Ensure AJAX request for proper handling on server-side
         }
       });
-      
+
       const data = await response.json();
       console.log("DATA RECEIVED", data);
-      
+
       updateCompositionWarnings(data);
-      
+
       // Update Collab Composition on Cards
       updateCollabCardCompositions(data.meetingRooms, data.openCollab);
-      
-      showAlert('Updated collaboration composition successfully', 'success');
+
+      // Only show collaboration message if not on Individual Seats tab
+      const individualSeatsTab = document.getElementById('seatAllocation');
+      const isOnIndividualSeats = individualSeatsTab && individualSeatsTab.classList.contains('active');
+      if (!isOnIndividualSeats) {
+        showAlert('Updated collaboration composition successfully', 'success');
+      }
     } catch (error) {
       console.error("Error updating collaboration UI:", error);
       showAlert('Failed to update collaboration composition', 'error');
     }
   }
+
+// =====================================================================
+// Individual Seats Tab - New UI Functions
+// =====================================================================
+
+// Helper to trigger debounce save
+function triggerAssumptionsDebounce() {
+  clearTimeout(scenarioDebounceTimer);
+  scenarioDebounceTimer = setTimeout(() => {
+    saveChangesAndRedirect(scenarioId);
+  }, 1500);
+}
+
+// Helper to trigger advanced debounce save (uses separate timer to not conflict with scenario settings)
+function triggerAdvancedDebounce() {
+  clearTimeout(advancedCompositionDebounceTimer);
+  advancedCompositionDebounceTimer = setTimeout(() => {
+    saveAdvancedMultiRows();
+  }, 1500);
+}
+
+// Save advanced multi-row composition data
+async function saveAdvancedMultiRows() {
+  // If another operation is in progress, retry after a short delay
+  if (!beginOperation()) {
+    setTimeout(() => saveAdvancedMultiRows(), 500);
+    return;
+  }
+  showAlert('Updating assumptions...', 'primary', true);
+
+  // Start with all spaces set to 0 (so removed rows get their composition cleared)
+  const data = [];
+  assumptionsSpaces.forEach(space => {
+    data.push({ spaceId: space.id, value: 0, type: 'assignedComposition' });
+    data.push({ spaceId: space.id, value: 0, type: 'sharedComposition' });
+  });
+
+  // Now overwrite with actual values from current rows
+  const assignedRows = document.querySelectorAll('#assumptionsMultiAssignedRows .sbg-multi-row');
+  const sharedRows = document.querySelectorAll('#assumptionsMultiSharedRows .sbg-multi-row');
+
+  assignedRows.forEach(row => {
+    const select = row.querySelector('select');
+    const input = row.querySelector('input[type="number"]');
+    if (select && input) {
+      // Find and update the existing entry for this space
+      const entry = data.find(d => d.spaceId === select.value && d.type === 'assignedComposition');
+      if (entry) {
+        entry.value = parseInt(input.value) || 0;
+      }
+    }
+  });
+
+  sharedRows.forEach(row => {
+    const select = row.querySelector('select');
+    const input = row.querySelector('input[type="number"]');
+    if (select && input) {
+      // Find and update the existing entry for this space
+      const entry = data.find(d => d.spaceId === select.value && d.type === 'sharedComposition');
+      if (entry) {
+        entry.value = parseInt(input.value) || 0;
+      }
+    }
+  });
+
+  const url = `/user/updateAssumptions/${scenarioId}/advancedIndividualSeating`;
+
+  try {
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data }),
+    });
+
+    if (!response.ok) throw new Error('Network response was not ok');
+    showAlert("Saved", "success");
+  } catch (error) {
+    showAlert("Error updating assumptions", "danger");
+  } finally {
+    endOperation();
+  }
+}
+
+// Initialize Individual Seats Tab UI
+document.addEventListener('DOMContentLoaded', () => {
+  initAssumptionsAllocationToggle();
+  initAssumptionsPresetButtons();
+  initAssumptionsQuickCalc();
+  initAssumptionsOfficeMixInputs();
+  initAssumptionsMultiRows();
+});
+
+// Allocation Toggle (Standard/Multiple)
+function initAssumptionsAllocationToggle() {
+  const toggle = document.getElementById('assumptionsAllocationToggle');
+  if (!toggle) return;
+
+  toggle.querySelectorAll('.sbg-mix-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      // Update button states
+      toggle.querySelectorAll('.sbg-mix-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const mode = btn.dataset.mode;
+      const hiddenInput = document.getElementById('assumptionsAllocationHidden');
+      if (hiddenInput) hiddenInput.value = mode;
+
+      // Toggle sections
+      const standardSections = document.querySelectorAll('.hideIfAdvanced');
+      const advancedSection = document.getElementById('assumptionsAdvancedSection');
+
+      if (mode === 'Standard') {
+        standardSections.forEach(s => s.classList.remove('d-none'));
+        if (advancedSection) advancedSection.classList.add('d-none');
+      } else {
+        standardSections.forEach(s => s.classList.add('d-none'));
+        if (advancedSection) {
+          advancedSection.classList.remove('d-none');
+          // Initialize multi-rows when switching to Advanced
+          initAssumptionsMultiRowsFromData();
+        }
+      }
+
+      // Trigger debounce save
+      triggerAssumptionsDebounce();
+    });
+  });
+}
+
+// Preset Buttons (Fully Assigned / All Sharing)
+function initAssumptionsPresetButtons() {
+  const fullyAssignedBtn = document.getElementById('assumptionsPresetFullyAssigned');
+  const allSharingBtn = document.getElementById('assumptionsPresetAllSharing');
+  const seatAssignmentInput = document.getElementById('seatAssignmentInput');
+
+  if (fullyAssignedBtn && seatAssignmentInput) {
+    fullyAssignedBtn.addEventListener('click', () => {
+      seatAssignmentInput.value = 100;
+      // Trigger input event to update sections
+      seatAssignmentInput.dispatchEvent(new Event('input'));
+      seatAssignmentInput.dispatchEvent(new Event('change'));
+      triggerAssumptionsDebounce();
+    });
+  }
+
+  if (allSharingBtn && seatAssignmentInput) {
+    allSharingBtn.addEventListener('click', () => {
+      seatAssignmentInput.value = 0;
+      // Trigger input event to update sections
+      seatAssignmentInput.dispatchEvent(new Event('input'));
+      seatAssignmentInput.dispatchEvent(new Event('change'));
+      triggerAssumptionsDebounce();
+    });
+  }
+}
+
+// Quick Calculate DSR from Show-Up Rate
+function initAssumptionsQuickCalc() {
+  const showUpInput = document.getElementById('assumptionsQuickCalcShowUpRate');
+  const resultSpan = document.getElementById('assumptionsQuickCalcResult');
+  const acceptBtn = document.getElementById('assumptionsQuickCalcAcceptBtn');
+  const warningEl = document.getElementById('assumptionsQuickCalcWarning');
+  const dsrInput = document.getElementById('levelOfSharingInput');
+  const dsrValueSpan = document.getElementById('assumptionsDsrValue');
+  const collapseEl = document.getElementById('assumptionsQuickCalcCollapse');
+
+  if (!showUpInput || !resultSpan || !acceptBtn) return;
+
+  showUpInput.addEventListener('input', () => {
+    const showUp = parseFloat(showUpInput.value);
+    if (!showUp || showUp <= 0 || showUp > 100) {
+      resultSpan.textContent = '—';
+      resultSpan.className = 'fw-bold';
+      acceptBtn.disabled = true;
+      if (warningEl) warningEl.style.display = 'none';
+      return;
+    }
+
+    // Calculate DSR = 100 / showUp
+    const dsr = (100 / showUp).toFixed(2);
+    resultSpan.textContent = dsr;
+
+    // Color coding based on DSR value
+    if (parseFloat(dsr) > 4) {
+      resultSpan.className = 'fw-bold text-danger';
+      acceptBtn.disabled = true;
+      if (warningEl) {
+        warningEl.textContent = 'DSR > 4.0 is not recommended. Please enter a higher show-up rate.';
+        warningEl.className = 'small mb-0 mt-2 text-danger';
+        warningEl.style.display = 'block';
+      }
+    } else if (parseFloat(dsr) > 2) {
+      resultSpan.className = 'fw-bold text-danger';
+      acceptBtn.disabled = false;
+      if (warningEl) {
+        warningEl.textContent = 'Warning: DSR > 2.0 indicates very aggressive sharing.';
+        warningEl.className = 'small mb-0 mt-2 text-warning';
+        warningEl.style.display = 'block';
+      }
+    } else if (parseFloat(dsr) > 1.2) {
+      resultSpan.className = 'fw-bold text-warning';
+      acceptBtn.disabled = false;
+      if (warningEl) warningEl.style.display = 'none';
+    } else {
+      resultSpan.className = 'fw-bold text-success';
+      acceptBtn.disabled = false;
+      if (warningEl) warningEl.style.display = 'none';
+    }
+  });
+
+  acceptBtn.addEventListener('click', () => {
+    const dsr = parseFloat(resultSpan.textContent);
+    if (isNaN(dsr)) return;
+
+    // Update DSR input
+    if (dsrInput) {
+      dsrInput.value = dsr;
+      dsrInput.dispatchEvent(new Event('input'));
+
+      // Flash green
+      dsrInput.classList.add('sbg-flash-green');
+      setTimeout(() => dsrInput.classList.remove('sbg-flash-green'), 600);
+    }
+
+    // Update DSR explainer text
+    if (dsrValueSpan) {
+      dsrValueSpan.textContent = dsr;
+    }
+
+    // Update the explainer sentence
+    const explainer = document.getElementById('assumptionsDsrExplainer');
+    if (explainer) {
+      const word = dsr === 1 ? 'person' : 'people';
+      explainer.innerHTML = `<span id="assumptionsDsrValue">${dsr}</span> ${word} for every 1 individual seat`;
+    }
+
+    // Collapse the quick calc section
+    if (collapseEl) {
+      const bsCollapse = bootstrap.Collapse.getInstance(collapseEl) || new bootstrap.Collapse(collapseEl, { toggle: false });
+      bsCollapse.hide();
+    }
+
+    // Clear inputs
+    showUpInput.value = '';
+    resultSpan.textContent = '—';
+    resultSpan.className = 'fw-bold';
+    acceptBtn.disabled = true;
+
+    // Trigger save
+    triggerAssumptionsDebounce();
+  });
+}
+
+// Offices Mix Inputs - Update remaining % text
+function initAssumptionsOfficeMixInputs() {
+  const assignedInput = document.getElementById('assignedPopulationInput');
+  const sharingInput = document.getElementById('sharingPopulationInput');
+  const assignedText = document.getElementById('assumptionsAssignedRemainingText');
+  const sharingText = document.getElementById('assumptionsSharingRemainingText');
+
+  if (assignedInput && assignedText) {
+    assignedInput.addEventListener('input', () => {
+      const val = parseInt(assignedInput.value) || 0;
+      const remaining = Math.max(0, 100 - val);
+      assignedText.textContent = `The remaining ${remaining}% will be workstations`;
+    });
+  }
+
+  if (sharingInput && sharingText) {
+    sharingInput.addEventListener('input', () => {
+      const val = parseInt(sharingInput.value) || 0;
+      const remaining = Math.max(0, 100 - val);
+      sharingText.textContent = `The remaining ${remaining}% will be workstations`;
+    });
+  }
+}
+
+// Multi-Row System for Advanced Mode
+let assumptionsSpaces = [];
+let assumptionsAssignedData = [];
+let assumptionsSharedData = [];
+
+function initAssumptionsMultiRows() {
+  const advSection = document.getElementById('assumptionsAdvancedSection');
+  if (!advSection) return;
+
+  // Parse composition data
+  try {
+    assumptionsSpaces = JSON.parse(advSection.dataset.composition || '[]');
+  } catch (e) {
+    assumptionsSpaces = [];
+  }
+
+  // Set up add row buttons
+  const addAssignedBtn = document.getElementById('assumptionsAddAssignedRow');
+  const addSharedBtn = document.getElementById('assumptionsAddSharedRow');
+
+  if (addAssignedBtn) {
+    addAssignedBtn.addEventListener('click', () => {
+      assumptionsAddMultiRow('assigned');
+    });
+  }
+
+  if (addSharedBtn) {
+    addSharedBtn.addEventListener('click', () => {
+      assumptionsAddMultiRow('shared');
+    });
+  }
+
+  // Set up split evenly buttons
+  const splitAssignedBtn = document.getElementById('assumptionsSplitEvenlyAssigned');
+  const splitSharedBtn = document.getElementById('assumptionsSplitEvenlyShared');
+
+  if (splitAssignedBtn) {
+    splitAssignedBtn.addEventListener('click', () => assumptionsSplitEvenly('assigned'));
+  }
+  if (splitSharedBtn) {
+    splitSharedBtn.addEventListener('click', () => assumptionsSplitEvenly('shared'));
+  }
+
+  // Initialize rows if in Advanced mode
+  const toggle = document.getElementById('assumptionsAllocationToggle');
+  const isAdvanced = toggle?.querySelector('.sbg-mix-btn.active')?.dataset.mode === 'Advanced';
+  if (isAdvanced) {
+    initAssumptionsMultiRowsFromData();
+  }
+}
+
+function initAssumptionsMultiRowsFromData() {
+  // Initialize assigned data from spaces with non-zero assigned composition
+  assumptionsAssignedData = assumptionsSpaces
+    .filter(s => s.assigned > 0)
+    .map(s => ({ id: s.id, pct: s.assigned }));
+
+  // Initialize shared data from spaces with non-zero shared composition
+  assumptionsSharedData = assumptionsSpaces
+    .filter(s => s.shared > 0)
+    .map(s => ({ id: s.id, pct: s.shared }));
+
+  // If no data, add one default row for each
+  if (assumptionsAssignedData.length === 0 && assumptionsSpaces.length > 0) {
+    assumptionsAssignedData.push({ id: assumptionsSpaces[0].id, pct: 100 });
+  }
+  if (assumptionsSharedData.length === 0 && assumptionsSpaces.length > 0) {
+    assumptionsSharedData.push({ id: assumptionsSpaces[0].id, pct: 100 });
+  }
+
+  assumptionsRenderMultiRows('assigned');
+  assumptionsRenderMultiRows('shared');
+}
+
+function assumptionsRenderMultiRows(section) {
+  const containerId = section === 'assigned' ? 'assumptionsMultiAssignedRows' : 'assumptionsMultiSharedRows';
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const data = section === 'assigned' ? assumptionsAssignedData : assumptionsSharedData;
+  const usedIds = data.map(d => d.id);
+
+  // Separate spaces into offices and workstations for optgroup labels
+  const offices = assumptionsSpaces.filter(s => s.subcategory === 'Office');
+  const workstations = assumptionsSpaces.filter(s => s.subcategory === 'Workstation');
+
+  let html = '';
+  data.forEach((item, idx) => {
+    let optionsHtml = '';
+    if (offices.length > 0) {
+      optionsHtml += `<optgroup label="Offices">`;
+      offices.forEach(s => {
+        optionsHtml += `<option value="${s.id}" ${s.id === item.id ? 'selected' : ''}>${s.name}</option>`;
+      });
+      optionsHtml += `</optgroup>`;
+    }
+    if (workstations.length > 0) {
+      optionsHtml += `<optgroup label="Workstations">`;
+      workstations.forEach(s => {
+        optionsHtml += `<option value="${s.id}" ${s.id === item.id ? 'selected' : ''}>${s.name}</option>`;
+      });
+      optionsHtml += `</optgroup>`;
+    }
+
+    html += `
+      <div class="sbg-multi-row" data-index="${idx}">
+        <select class="form-select form-select-sm">
+          ${optionsHtml}
+        </select>
+        <div class="sbg-input-group">
+          <input type="number" class="form-control form-control-sm text-end" min="0" max="100" value="${item.pct}">
+          <span class="sbg-input-badge">%</span>
+        </div>
+        ${data.length > 1 ? `<button type="button" class="sbg-multi-remove-btn" data-index="${idx}">&times;</button>` : ''}
+      </div>
+    `;
+  });
+
+  container.innerHTML = html;
+
+  // Add event listeners
+  container.querySelectorAll('select').forEach((select, idx) => {
+    select.addEventListener('change', () => {
+      if (section === 'assigned') {
+        assumptionsAssignedData[idx].id = select.value;
+      } else {
+        assumptionsSharedData[idx].id = select.value;
+      }
+      triggerAdvancedDebounce();
+    });
+  });
+
+  container.querySelectorAll('input[type="number"]').forEach((input, idx) => {
+    input.addEventListener('input', () => {
+      const val = parseInt(input.value) || 0;
+      if (section === 'assigned') {
+        assumptionsAssignedData[idx].pct = val;
+      } else {
+        assumptionsSharedData[idx].pct = val;
+      }
+      assumptionsUpdateMultiTotals();
+      triggerAdvancedDebounce();
+    });
+  });
+
+  container.querySelectorAll('.sbg-multi-remove-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.index);
+      assumptionsRemoveMultiRow(section, idx);
+    });
+  });
+
+  assumptionsUpdateMultiTotals();
+}
+
+function assumptionsAddMultiRow(section) {
+  const data = section === 'assigned' ? assumptionsAssignedData : assumptionsSharedData;
+  const usedIds = data.map(d => d.id);
+  const available = assumptionsSpaces.filter(s => !usedIds.includes(s.id));
+
+  if (available.length === 0) {
+    showAlert('All space types have been added', 'warning');
+    return;
+  }
+
+  data.push({ id: available[0].id, pct: 0 });
+  assumptionsRenderMultiRows(section);
+  triggerAdvancedDebounce();
+}
+
+function assumptionsRemoveMultiRow(section, idx) {
+  const data = section === 'assigned' ? assumptionsAssignedData : assumptionsSharedData;
+  if (data.length <= 1) return;
+
+  data.splice(idx, 1);
+  assumptionsRenderMultiRows(section);
+  triggerAdvancedDebounce();
+}
+
+function assumptionsUpdateMultiTotals() {
+  const assignedTotal = assumptionsAssignedData.reduce((sum, d) => sum + (d.pct || 0), 0);
+  const sharedTotal = assumptionsSharedData.reduce((sum, d) => sum + (d.pct || 0), 0);
+
+  const assignedTotalEl = document.getElementById('assumptionsMultiAssignedRunningTotal');
+  const sharedTotalEl = document.getElementById('assumptionsMultiSharedRunningTotal');
+  const assignedSplitWrap = document.getElementById('assumptionsSplitEvenlyAssignedWrap');
+  const sharedSplitWrap = document.getElementById('assumptionsSplitEvenlySharedWrap');
+
+  if (assignedTotalEl) {
+    assignedTotalEl.textContent = `${assignedTotal}%`;
+    assignedTotalEl.className = assignedTotal === 100 ? 'text-end small sbg-running-total-valid' : 'text-end small sbg-running-total-invalid';
+  }
+
+  if (sharedTotalEl) {
+    sharedTotalEl.textContent = `${sharedTotal}%`;
+    sharedTotalEl.className = sharedTotal === 100 ? 'text-end small sbg-running-total-valid' : 'text-end small sbg-running-total-invalid';
+  }
+
+  // Show/hide split evenly buttons - show when 2+ rows exist
+  if (assignedSplitWrap) {
+    assignedSplitWrap.style.display = assumptionsAssignedData.length > 1 ? 'block' : 'none';
+  }
+  if (sharedSplitWrap) {
+    sharedSplitWrap.style.display = assumptionsSharedData.length > 1 ? 'block' : 'none';
+  }
+}
+
+function assumptionsSplitEvenly(section) {
+  const data = section === 'assigned' ? assumptionsAssignedData : assumptionsSharedData;
+  if (data.length === 0) return;
+
+  const baseVal = Math.floor(100 / data.length);
+  const remainder = 100 - (baseVal * data.length);
+
+  data.forEach((d, idx) => {
+    d.pct = baseVal + (idx < remainder ? 1 : 0);
+  });
+
+  assumptionsRenderMultiRows(section);
+  triggerAdvancedDebounce();
+}
