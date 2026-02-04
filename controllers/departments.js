@@ -237,19 +237,23 @@ const newSetupDepartmentSeats = async (departments, scenario) => {
               object: space,
               assignedQty: finalSeats,
               sharedQty: 0,           // We'll fill shared in the other array pass
-              totalQty: finalSeats
+              totalQty: finalSeats,
+              assignedComposition: space.individualComposition.assignedComposition || 0,
+              sharedComposition: 0
             });
           } else { // Office
             department.seats.offices.assigned += finalSeats;
             department.seats.offices.total += finalSeats;
-      
+
             assignedPercentEnclosed += space.individualComposition.assignedComposition;
-      
+
             department.individualWorkSeating.offices.push({
               object: space,
               assignedQty: finalSeats,
               sharedQty: 0,
-              totalQty: finalSeats
+              totalQty: finalSeats,
+              assignedComposition: space.individualComposition.assignedComposition || 0,
+              sharedComposition: 0
             });
           }
         });
@@ -269,13 +273,16 @@ const newSetupDepartmentSeats = async (departments, scenario) => {
             if (found) {
               found.sharedQty = finalSeats;
               found.totalQty += finalSeats;
+              found.sharedComposition = space.individualComposition.sharedComposition || 0;
             } else {
               // If not found, push a new entry
               department.individualWorkSeating.workstations.push({
                 object: space,
                 assignedQty: 0,
                 sharedQty: finalSeats,
-                totalQty: finalSeats
+                totalQty: finalSeats,
+                assignedComposition: 0,
+                sharedComposition: space.individualComposition.sharedComposition || 0
               });
             }
       
@@ -290,12 +297,15 @@ const newSetupDepartmentSeats = async (departments, scenario) => {
             if (found) {
               found.sharedQty = finalSeats;
               found.totalQty += finalSeats;
+              found.sharedComposition = space.individualComposition.sharedComposition || 0;
             } else {
               department.individualWorkSeating.offices.push({
                 object: space,
                 assignedQty: 0,
                 sharedQty: finalSeats,
-                totalQty: finalSeats
+                totalQty: finalSeats,
+                assignedComposition: 0,
+                sharedComposition: space.individualComposition.sharedComposition || 0
               });
             }
       
@@ -446,28 +456,28 @@ const setupDepartmentSeats = async (departments, scenario) => {
                 highestWorkstationComposition = { object: space, totalComposition: totalComposition };
             }
     
-            department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
+            department.individualWorkSeating.workstations.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty, assignedComposition: space.individualComposition.assignedComposition || 0, sharedComposition: space.individualComposition.sharedComposition || 0 });
         });
 
         // console.log("Highest workstation: ",highestWorkstationComposition)
-    
+
         officesWithComposition.forEach(space => {
             const assignedQty = Math.round(assignedSeats * space.individualComposition.assignedComposition / 100);
             const sharedQty = Math.round(sharedSeats * space.individualComposition.sharedComposition / 100);
-    
+
             department.seats.offices.assigned += assignedQty;
             department.seats.offices.shared += sharedQty;
             department.seats.offices.total += (assignedQty + sharedQty);
-    
+
             const totalComposition = space.individualComposition.assignedComposition + space.individualComposition.sharedComposition;
             if (totalComposition > highestOfficeComposition.totalComposition) {
                 highestOfficeComposition = { object: space, totalComposition: totalComposition };
             }
-    
+
             assignedPercentEnclosed += space.individualComposition.assignedComposition;
             sharedPercentEnclosed += space.individualComposition.sharedComposition;
-    
-            department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty });
+
+            department.individualWorkSeating.offices.push({ object: space, assignedQty: assignedQty, sharedQty: sharedQty, totalQty: assignedQty + sharedQty, assignedComposition: space.individualComposition.assignedComposition || 0, sharedComposition: space.individualComposition.sharedComposition || 0 });
         });
     
         department.individualWorkSeating.defaultWorkstation = highestWorkstationComposition.object;
@@ -477,6 +487,10 @@ const setupDepartmentSeats = async (departments, scenario) => {
         department.individualWorkSeating.sharedPercentEnclosed = sharedPercentEnclosed;
     
       } else {
+        // Standard allocation mode - clear arrays to ensure single standard mode
+        department.individualWorkSeating.workstations = [];
+        department.individualWorkSeating.offices = [];
+
         department.individualWorkSeating.dsr = dsr;
         department.individualWorkSeating.percentAssigned = percentAssigned;
         department.individualWorkSeating.assignedPercentEnclosed = assignedPercentEnclosed;
@@ -565,31 +579,66 @@ const grabDepartmentProgramData = (departments, individualAllocation) => {
     roleData.headcount += dept.planningHeadcount;
   
     if (individualAllocation === 'Standard') {
-      roleData.workstations.push({
-        name: dept.individualWorkSeating.defaultWorkstation.fullName,
-        assignedQty: dept.seats.workstations.assigned,
-        sharedQty: dept.seats.workstations.shared,
-        id: dept.individualWorkSeating.defaultWorkstation._id.toString()
-      });
-  
-      roleData.offices.push({
-        name: dept.individualWorkSeating.defaultOffice.fullName,
-        assignedQty: dept.seats.offices.assigned,
-        sharedQty: dept.seats.offices.shared,
-        id: dept.individualWorkSeating.defaultOffice._id.toString()
-      });
-  
-      roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
-      roleData.qtySharedWorkstations += dept.seats.workstations.shared;
-      roleData.qtyAssignedOffices += dept.seats.offices.assigned;
-      roleData.qtySharedOffices += dept.seats.offices.shared;
-  
-      departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
-      departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
-      departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
-      departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
-      departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
-  
+      const hasMultiArrays = (dept.individualWorkSeating.workstations && dept.individualWorkSeating.workstations.length > 0) ||
+                             (dept.individualWorkSeating.offices && dept.individualWorkSeating.offices.length > 0);
+
+      if (hasMultiArrays) {
+        // Multiple standards mode — use arrays
+        dept.individualWorkSeating.workstations.forEach(ws => {
+          roleData.workstations.push({
+            name: ws.object.fullName,
+            assignedQty: ws.assignedQty,
+            sharedQty: ws.sharedQty,
+            id: ws.object._id.toString()
+          });
+          roleData.qtyAssignedWorkstations += ws.assignedQty;
+          roleData.qtySharedWorkstations += ws.sharedQty;
+          departmentsData[deptName].assignedWorkstations += ws.assignedQty;
+          departmentsData[deptName].sharedWorkstations += ws.sharedQty;
+        });
+
+        dept.individualWorkSeating.offices.forEach(off => {
+          roleData.offices.push({
+            name: off.object.fullName,
+            assignedQty: off.assignedQty,
+            sharedQty: off.sharedQty,
+            id: off.object._id.toString()
+          });
+          roleData.qtyAssignedOffices += off.assignedQty;
+          roleData.qtySharedOffices += off.sharedQty;
+          departmentsData[deptName].assignedOffices += off.assignedQty;
+          departmentsData[deptName].sharedOffices += off.sharedQty;
+        });
+
+        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+      } else {
+        // Single standard mode
+        roleData.workstations.push({
+          name: dept.individualWorkSeating.defaultWorkstation.fullName,
+          assignedQty: dept.seats.workstations.assigned,
+          sharedQty: dept.seats.workstations.shared,
+          id: dept.individualWorkSeating.defaultWorkstation._id.toString()
+        });
+
+        roleData.offices.push({
+          name: dept.individualWorkSeating.defaultOffice.fullName,
+          assignedQty: dept.seats.offices.assigned,
+          sharedQty: dept.seats.offices.shared,
+          id: dept.individualWorkSeating.defaultOffice._id.toString()
+        });
+
+        roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+        roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+        roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+        roleData.qtySharedOffices += dept.seats.offices.shared;
+
+        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+        departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+        departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+        departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+        departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+      }
+
     } else if (individualAllocation === 'Advanced') {
       if (dept.individualWorkSeating.useDefault === true) {
         dept.individualWorkSeating.workstations.forEach(ws => {
@@ -624,35 +673,74 @@ const grabDepartmentProgramData = (departments, individualAllocation) => {
   
         departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
       } else {
-        roleData.workstations.push({
-          name: dept.individualWorkSeating.defaultWorkstation.fullName,
-          assignedQty: dept.seats.workstations.assigned,
-          sharedQty: dept.seats.workstations.shared,
-          id: dept.individualWorkSeating.defaultWorkstation._id.toString()
-        });
-  
-        roleData.offices.push({
-          name: dept.individualWorkSeating.defaultOffice.fullName,
-          assignedQty: dept.seats.offices.assigned,
-          sharedQty: dept.seats.offices.shared,
-          id: dept.individualWorkSeating.defaultOffice._id.toString()
-        });
-  
-        roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
-        roleData.qtySharedWorkstations += dept.seats.workstations.shared;
-        roleData.qtyAssignedOffices += dept.seats.offices.assigned;
-        roleData.qtySharedOffices += dept.seats.offices.shared;
-  
-        departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
-        departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
-        departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
-        departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
-        departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+        const hasMultiArrays = (dept.individualWorkSeating.workstations && dept.individualWorkSeating.workstations.length > 0) ||
+                               (dept.individualWorkSeating.offices && dept.individualWorkSeating.offices.length > 0);
+
+        if (hasMultiArrays) {
+          dept.individualWorkSeating.workstations.forEach(ws => {
+            roleData.workstations.push({
+              name: ws.object.fullName,
+              assignedQty: ws.assignedQty,
+              sharedQty: ws.sharedQty,
+              id: ws.object._id.toString()
+            });
+            roleData.qtyAssignedWorkstations += ws.assignedQty;
+            roleData.qtySharedWorkstations += ws.sharedQty;
+            departmentsData[deptName].assignedWorkstations += ws.assignedQty;
+            departmentsData[deptName].sharedWorkstations += ws.sharedQty;
+          });
+
+          dept.individualWorkSeating.offices.forEach(off => {
+            roleData.offices.push({
+              name: off.object.fullName,
+              assignedQty: off.assignedQty,
+              sharedQty: off.sharedQty,
+              id: off.object._id.toString()
+            });
+            roleData.qtyAssignedOffices += off.assignedQty;
+            roleData.qtySharedOffices += off.sharedQty;
+            departmentsData[deptName].assignedOffices += off.assignedQty;
+            departmentsData[deptName].sharedOffices += off.sharedQty;
+          });
+
+          departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+        } else {
+          roleData.workstations.push({
+            name: dept.individualWorkSeating.defaultWorkstation.fullName,
+            assignedQty: dept.seats.workstations.assigned,
+            sharedQty: dept.seats.workstations.shared,
+            id: dept.individualWorkSeating.defaultWorkstation._id.toString()
+          });
+
+          roleData.offices.push({
+            name: dept.individualWorkSeating.defaultOffice.fullName,
+            assignedQty: dept.seats.offices.assigned,
+            sharedQty: dept.seats.offices.shared,
+            id: dept.individualWorkSeating.defaultOffice._id.toString()
+          });
+
+          roleData.qtyAssignedWorkstations += dept.seats.workstations.assigned;
+          roleData.qtySharedWorkstations += dept.seats.workstations.shared;
+          roleData.qtyAssignedOffices += dept.seats.offices.assigned;
+          roleData.qtySharedOffices += dept.seats.offices.shared;
+
+          departmentsData[deptName].totalHeadcount += dept.planningHeadcount;
+          departmentsData[deptName].assignedWorkstations += dept.seats.workstations.assigned;
+          departmentsData[deptName].sharedWorkstations += dept.seats.workstations.shared;
+          departmentsData[deptName].assignedOffices += dept.seats.offices.assigned;
+          departmentsData[deptName].sharedOffices += dept.seats.offices.shared;
+        }
       }
     }
   });
 
-  return departmentsData
+  // Sort departmentsData alphabetically by department name
+  const sortedDepartmentsData = {};
+  Object.keys(departmentsData).sort((a, b) => a.localeCompare(b)).forEach(key => {
+    sortedDepartmentsData[key] = departmentsData[key];
+  });
+
+  return sortedDepartmentsData
 }
 
 module.exports = {

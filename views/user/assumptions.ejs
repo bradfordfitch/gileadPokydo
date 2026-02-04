@@ -22,7 +22,15 @@
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
 <div class="p-lg-3 p-1">
-  <h1 class="mb-2 "><a class="me-3" href="<%= isAdminAccessingInterviewPreset === true ? '/admin/interview/presets' : '/user/assumptions/presets' %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a><span class="scenarioName"><%= scenario.name %></span></h1>
+  <div class="d-flex align-items-center mb-2">
+    <a href="<%= isAdminAccessingInterviewPreset === true ? '/admin/interview/presets' : '/user/assumptions/presets' %>"
+       class="btn btn-outline-primary d-flex align-items-center"
+       style="border-width: 2px;">
+      <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+      <span>All Presets</span>
+    </a>
+    <h1 class="mb-0 ms-3"><span class="scenarioName"><%= scenario.name %></span></h1>
+  </div>
   <span class="btn btn-sm btn-outline-secondary me-2"><%= isDefault === true ? 'Default Preset' : 'Preset' %></span><span class="btn btn-sm btn-outline-secondary"><%= scenario.designAssumptions.unitOfMeasurement %></span>
   <div class="row">
     <div class="col-lg-9 align-items-center">
@@ -1563,35 +1571,20 @@
       
       <div class="card card-body pb-1 m-1 mb-3">
         <div class="d-flex justify-content-between align-items-center">
-          <span class="h4 card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Advanced'. Otherwise, the standard allocation should be adequate for your planning needs."></i></span>
+          <span class="h4 card-title">Allocation Method <i class="p fas fa-info-circle" data-bs-toggle="tooltip" title="If you want to allocate multiple workstation and office standards to your default seating assumptions, choose 'Multiple'. Otherwise, the standard allocation should be adequate for your planning needs."></i></span>
         </div>
-        <div
-          aria-label="Basic radio toggle button group"
-          class="btn-group d-flex col-xl-4 col-6  mb-2 p-2"
-          role="group"
-          id="individualSeatingAllocationMethod">
-          <input
-            class="btn-check scenario-setting"
-            id="individualStandard"
-            name="scenario[designAssumptions][individualAllocation]"
-            type="radio"
-            value="Standard"
-            <%= scenario.designAssumptions.individualAllocation === "Standard" ? "checked" : "" %>
-            />
-          <label class="btn btn-outline-primary flex-grow-1" for="individualStandard">
-            Standard
-          </label>
-          <input
-            class="btn-check scenario-setting"
-            id="individualAdvanced"
-            name="scenario[designAssumptions][individualAllocation]"
-            type="radio"
-            value="Advanced" 
-            <%= scenario.designAssumptions.individualAllocation === "Advanced" ? "checked" : "" %>
-            />
-          <label class="btn btn-outline-primary flex-grow-1" for="individualAdvanced">
-            Advanced
-          </label>
+        <!-- Hidden input for form submission -->
+        <input type="hidden" id="assumptionsAllocationHidden" name="scenario[designAssumptions][individualAllocation]"
+               value="<%= scenario.designAssumptions.individualAllocation || 'Standard' %>">
+        <div class="sbg-mix-toggle mb-2" id="assumptionsAllocationToggle" style="max-width: 340px;">
+          <button type="button" class="sbg-mix-btn <%= scenario.designAssumptions.individualAllocation === 'Advanced' ? '' : 'active' %>" data-mode="Standard">
+            <span class="sbg-mix-btn-label">1 Standard</span>
+            <span class="sbg-mix-btn-sub">1 workstation &amp; 1 office</span>
+          </button>
+          <button type="button" class="sbg-mix-btn <%= scenario.designAssumptions.individualAllocation === 'Advanced' ? 'active' : '' %>" data-mode="Advanced">
+            <span class="sbg-mix-btn-label">Multiple</span>
+            <span class="sbg-mix-btn-sub">Multiple types</span>
+          </button>
         </div>
       </div>
       <div id="standardSeatingAllocationSection" >
@@ -1632,161 +1625,133 @@
           <div class="col-lg-6 col-12 pe-lg-1 d-flex mb-1 pe-xl-3">
             <div class="card card-body m-1 flex-fill">
               <h4 class="mb-0">Seat Assignment</h4>
-              <p class="lead">
+              <p class="lead mb-2">
                 What portion of population needs an assigned seat?
               </p>
-              <div class="row">
-                <div class="col-xl-3">
-                  <div class="input-group">
-                    <input type="number" name="scenario[defaultSeating][percentAssigned]" class="form-control scenario-setting" id="seatAssignmentInput" value="<%= scenario.defaultSeating.percentAssigned %>" min="0" max="100" aria-label="Seat assignment percentage">
-                    <span class="input-group-text">%</span>
-                  </div>
+              <div style="max-width: 220px;">
+                <div class="input-group">
+                  <input type="number" name="scenario[defaultSeating][percentAssigned]" class="form-control scenario-setting text-end" id="seatAssignmentInput" value="<%= scenario.defaultSeating.percentAssigned %>" min="0" max="100" aria-label="Seat assignment percentage">
+                  <span class="input-group-text">% assigned</span>
                 </div>
               </div>
-              <input
-                type="range"
-                id="seatAssignmentSlider"
-                class="form-range mt-1 scenario-setting"
-                min="0"
-                max="100"
-                step="5"
-                value="<%= scenario.defaultSeating.percentAssigned %>" />
-              <div class="row">
-                <div class="col-4 ">
-                  <strong>0% Assigned</strong>
-                  <p class="my-0">100% Shared</p>
-                </div>
-                <div class="col-4"></div>
-                <div align="right" class="col-4">
-                  <strong>100% Assigned</strong>
-                  <p class="text-end my-0">No Sharing</p>  
-                </div>
-                
+              <div class="d-flex gap-2 mt-2">
+                <button type="button" class="btn btn-outline-secondary btn-xs" id="assumptionsPresetFullyAssigned">Fully Assigned</button>
+                <button type="button" class="btn btn-outline-secondary btn-xs" id="assumptionsPresetAllSharing">All Sharing</button>
               </div>
+              <p class="small text-muted mt-2 mb-0" style="line-height: 1.4;">
+                <strong>Range:</strong> 0% (Everyone is desk sharing) - 100% (Everyone is assigned a seat, no desk sharing)
+              </p>
             </div>
           </div>
           
           <!-- Level of Sharing -->
-          <div class="col-lg-6 col-12 ps-lg-0 d-flex mb-1 ps-xl-2">
+          <div class="col-lg-6 col-12 ps-lg-0 d-flex mb-1 ps-xl-2" id="assumptionsDsrSection">
             <div class="card card-body m-1 levelOfSharing flex-fill">
               <div class="row">
                 <div class="col-12">
-                  <h4 class="mb-0">Level of Sharing <a class="btn btn-sm btn-outline-success mb-2" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">Occupancy Planner</a></h4>
-                  <p class="lead d-flex align-items-center">
+                  <h4 class="mb-0">Level of Sharing</h4>
+                  <p class="lead mb-2">
                     Specify a Desk Sharing Ratio (DSR)
                   </p>
-                  <div class="btn btn-warning mb-3 <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? '' : 'd-none' %>" id="iWantToAdjustDeskSharing" >I want to adjust desk sharing</div>
-                  <div class="row">
+                  <div class="btn btn-warning mb-3 <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? '' : 'd-none' %>" id="iWantToAdjustDeskSharing">I want to adjust desk sharing</div>
+
+                  <!-- Quick Calculate button -->
+                  <div class="mb-2">
+                    <button class="btn btn-outline-secondary btn-xs" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#assumptionsQuickCalcCollapse"
+                            id="assumptionsQuickCalcBtn">
+                      <i class="bi bi-calculator me-1"></i>Quick Calculate
+                    </button>
+                    <a class="btn btn-outline-secondary btn-xs ms-1" href="/user/scenarios/<%= scenarioId %>/occupancyPlanner">
+                      <i class="bi bi-grid-3x3-gap me-1"></i>Occupancy Planner
+                    </a>
+                  </div>
+
+                  <!-- Quick Calculate Collapse section -->
+                  <div class="collapse mb-3" id="assumptionsQuickCalcCollapse">
+                    <div class="card card-body py-2 px-3">
+                      <p class="text-muted small mb-2">
+                        <i class="bi bi-exclamation-triangle me-1 text-warning"></i>
+                        The planning show-up rate should come from either a peak % (80th percentile or higher)
+                        or be derived by a calculation that factors volatility. It is not advised to use an
+                        average show-up rate as a planning show-up rate.
+                      </p>
+                      <label class="form-label small fw-semibold mb-1">Planning Show-Up Rate</label>
+                      <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <div class="input-group" style="max-width: 140px;">
+                          <input type="number" min="0" max="100" step="1" class="form-control form-control-sm text-end"
+                                 id="assumptionsQuickCalcShowUpRate" placeholder="e.g. 80">
+                          <span class="input-group-text input-group-text-sm">%</span>
+                        </div>
+                        <i class="bi bi-arrow-right-circle text-muted"></i>
+                        <span id="assumptionsQuickCalcResult" class="fw-bold">—</span>
+                        <span class="text-muted small">: 1.00</span>
+                        <button class="btn btn-outline-success btn-xs" id="assumptionsQuickCalcAcceptBtn" disabled>
+                          <i class="bi bi-check-lg"></i> Accept
+                        </button>
+                      </div>
+                      <p class="small mb-0 mt-2" id="assumptionsQuickCalcWarning" style="display: none;"></p>
+                    </div>
+                  </div>
+
+                  <div class="row align-items-center">
                     <div class="col-xl-4">
                       <div class="input-group">
-                        <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= scenario.defaultSeating.dsr %>" step="0.01" min="1" aria-label="Level of sharing" <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'disabled' : '' %>>
-                        <span class="input-group-text">: 1.00</span>
+                        <input type="number" class="form-control scenario-setting text-end" name="scenario[defaultSeating][dsr]" id="levelOfSharingInput" value="<%= scenario.defaultSeating.dsr %>" step="0.05" min="1" max="5" aria-label="Level of sharing" <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'disabled' : '' %>>
+                        <span class="input-group-text">: 1</span>
                       </div>
                     </div>
-                    <div class="col-xl-8 d-flex align-items-end pb-1">
-                      <span id="sharingRatioText" class="fw-light"><%= scenario.defaultSeating.dsr %> people for every 1 individual seat (workstations + offices)</span>
-                    </div>
                   </div>
-                  <input
-                    type="range"
-                    id="levelOfSharingSlider"
-                    class="form-range mt-1 scenario-setting"
-                    min="1"
-                    max="3"
-                    step="0.01"
-                    value="<%= scenario.defaultSeating.dsr %>" 
-                    <%= scenario.designAssumptions.planningMethodology === 'Advanced' ? 'disabled' : '' %>
-                    />
-                  <div class="row">
-                    <div class="col-4" >
-                      <strong>No Sharing</strong>
-                      <p class="my-0">1.00 : 1.00</p>
-                    </div>
-                    <div class="col-4"></div>
-                    <div class="col-4" align="right">
-                      <strong>High Sharing</strong>
-                      <p class="text-end my-0">3.00 : 1.00</p>
-                    </div>
+                  <p class="mt-2 mb-2" id="assumptionsDsrExplainer">
+                    <span id="assumptionsDsrValue"><%= scenario.defaultSeating.dsr %></span>
+                    <%= scenario.defaultSeating.dsr === 1 ? 'person' : 'people' %> for every 1 individual seat
+                  </p>
+                  <div class="small text-muted" style="line-height: 1.5;">
+                    <strong>Range:</strong>
+                    <ul class="mb-0 ps-3 mt-1">
+                      <li><strong>1:1</strong> - No sharing</li>
+                      <li><strong>1.1 - 1.3 : 1</strong> - More traditional offices with moderate sharing</li>
+                      <li><strong>1.3 - 1.5 : 1</strong> - Moderate to aggressive sharing, validated by attendance data</li>
+                      <li><strong>> 1.5 : 1</strong> - More aggressive sharing for virtual-first or hybrid workplaces</li>
+                    </ul>
                   </div>
                 </div>
-              </div> 
-            </div> 
+              </div>
+            </div>
           </div>  
             
-          <!-- Seating Mix -->
-          <div class="col-12 hideIfAdvanced <%= scenario.designAssumptions.individualAllocation === "Standard" ? "" : "d-none" %>">
-            <div class="card card-body pb-1 m-1 ">
-              <div class="row d-grid">
-                <div class="col-12">
-                  <h4 class="mb-0 mt-1">Offices : Workstations</h4>
-                  <p class="lead">What will the mix of workstations and offices be?</p>
-                </div>
-                <div class="row">
-                  <!-- Assigned Population -->
-                  <div class="col-lg-6 flex-fill">
-                    <div class="row">
-                      <div class="col-12 mt-1"><strong>Assigned Population:</strong></div>
-                      <div class="col-6 col-xl-5 col-xxl-4">
-                        <div class="input-group mt-2">
-                          <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][assignedPercentEnclosed]" value="<%= scenario.defaultSeating.assignedPercentEnclosed %>" id="assignedPopulationInput" min="0" max="100">
-                          <span class="input-group-text">% Offices</span>
-                        </div>
+          <!-- Offices : Workstations Mix (Standard Mode Only) -->
+          <div class="col-12 hideIfAdvanced <%= scenario.designAssumptions.individualAllocation === "Standard" ? "" : "d-none" %>" id="assumptionsOfficeMixSection">
+            <div class="card card-body pb-1 m-1">
+              <div class="col-12">
+                <h4 class="mb-0 mt-1">Offices : Workstations Mix</h4>
+                <p class="lead mb-2">What will the mix of offices and workstations be?</p>
+              </div>
+              <div class="row">
+                <!-- Assigned Population -->
+                <div class="col-lg-6 col-xl-4" id="assumptionsAssignedPopulationSection">
+                  <div class="card p-3 mb-3" style="border: 1px solid #dee2e6; background: transparent;">
+                    <strong>Assigned Population</strong>
+                    <div class="mt-2">
+                      <div class="input-group">
+                        <input type="number" class="form-control scenario-setting text-end" name="scenario[defaultSeating][assignedPercentEnclosed]" value="<%= scenario.defaultSeating.assignedPercentEnclosed %>" id="assignedPopulationInput" min="0" max="100">
+                        <span class="input-group-text">% offices</span>
                       </div>
-                    </div>
-                    <div class="col-12 mt-2 mb-0">
-                      <input
-                        type="range"
-                        id="assignedPopulationSlider"
-                        class="form-range scenario-setting"
-                        min="0"
-                        max="100"
-                        step="5"
-                        value="<%= scenario.defaultSeating.assignedPercentEnclosed %>" />
-                      <div class="row mt-0">
-                        <div class="col">
-                          <strong>0% Offices</strong>
-                          <p class="fw-light">100% Workstations</p>
-                        </div>
-                        <div class="col-2"></div>
-                        <div align="right" class="col">
-                          <strong>100% Offices</strong>
-                          <p class="fw-light">0% Workstations</p>
-                        </div>
-                      </div>
+                      <p class="small text-muted mt-2 mb-0" id="assumptionsAssignedRemainingText">The remaining <%= 100 - scenario.defaultSeating.assignedPercentEnclosed %>% will be workstations</p>
                     </div>
                   </div>
-  
-                  <!-- Sharing Population % Enclosed -->
-                  <div class="col-lg-6 flex-fill" id="sharingPopulationSection">
-                    <div class="row">
-                      <div class="col-12 mt-1"><strong>Sharing Population:</strong></div>
-                      <div class="col-6 col-xl-5 col-xxl-4">
-                          <div class="input-group mt-2">
-                            <input type="number" class="form-control scenario-setting" name="scenario[defaultSeating][sharedPercentEnclosed]" id="sharingPopulationInput" value="<%= scenario.defaultSeating.sharedPercentEnclosed %>" min="0" max="100" >
-                            <span class="input-group-text">% Offices</span>
-                          </div>
+                </div>
+
+                <!-- Sharing Population -->
+                <div class="col-lg-6 col-xl-4" id="assumptionsSharingPopulationSection">
+                  <div class="card p-3 mb-3" style="border: 1px solid #dee2e6; background: transparent;">
+                    <strong>Sharing Population</strong>
+                    <div class="mt-2">
+                      <div class="input-group">
+                        <input type="number" class="form-control scenario-setting text-end" name="scenario[defaultSeating][sharedPercentEnclosed]" id="sharingPopulationInput" value="<%= scenario.defaultSeating.sharedPercentEnclosed %>" min="0" max="100">
+                        <span class="input-group-text">% offices</span>
                       </div>
-                    </div> 
-                    <div class="col-12 mt-2 mb-0">
-                      <input
-                        type="range"
-                        id="sharingPopulationSlider"
-                        class="form-range mb-0 scenario-setting"
-                        min="0"
-                        max="100"
-                        step="5"
-                        value="<%= scenario.defaultSeating.sharedPercentEnclosed %>" />
-                      <div class="row mt-0">
-                        <div class="col">
-                          <strong>0% Offices</strong>
-                          <p class="fw-light">100% Workstations</p>
-                        </div>
-                        <div class="col-2"></div>
-                        <div align="right" class="col">
-                          <strong>100% Offices</strong>
-                          <p class="fw-light">0% Workstations</p>
-                        </div> 
-                      </div>  
+                      <p class="small text-muted mt-2 mb-0" id="assumptionsSharingRemainingText">The remaining <%= 100 - scenario.defaultSeating.sharedPercentEnclosed %>% will be workstations</p>
                     </div>
                   </div>
                 </div>
@@ -1796,126 +1761,50 @@
         </div>
       </div>
 
-      <div id="advancedSeatingAllocationSection" class="mt-xl-3 <%= scenario.designAssumptions.individualAllocation === "Standard" ? "d-none" : "" %>">
-        
-        <div class="row">
-          <div class="col-xl-6 col-12">
-            <div class="text-bg-primary ps-4 pb-1 mb-2" style="border-radius: 30px;">
-              <h3 class=" mb-0 pt-2 mt-3 mt-xl-0 me-xl-1" >Assigned Population</h3>   
-              <p class="mb-2">Workstations and offices within assigned population must combine to a total of 100% <span id="assignedPopulationAdvancedSeatingPercentTotal"></span></p>  
-            </div>  
-            <div class="row">
-              <div class="col-lg-6 col-12 pe-0">
-                <div class="card card-body pb-1 m-1 mb-2">
-                  <h4 >Workstations</h4>
-                  <% const numWorkstations = spaces.filter(space => space.subcategory === 'Workstation').length %> 
-                  <% let counter = 0 %>
-                  <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
-                    <span class="fw-bold"><%= space.fullName %></span>
-                    <div class="col-xxl-6 col-12">
-                      <span class="input-group">
-                        <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedAssignedWorkstation-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
-                        <span class="input-group-text" id="advancedAssignedWorkstationLabel-<%= space._id %>">%</span>
-                      </span>  
-                    </div>
-                    
-                    <% counter += 1 %>
-
-                    <% if (counter !== numWorkstations) { %>
-                      <hr>
-                    <% } else { %>
-                      <br>
-                    <% } %>
-                  <% }) %>
+      <!-- Multiple Mode Section (Advanced Mode Only) -->
+      <div id="assumptionsAdvancedSection" class="mt-3 <%= scenario.designAssumptions.individualAllocation === "Advanced" ? "" : "d-none" %>"
+           data-composition='<%- JSON.stringify(spaces.filter(s => s.subcategory === "Workstation" || s.subcategory === "Office").map(s => ({ id: s._id, name: s.fullName, subcategory: s.subcategory, assigned: s.individualComposition.assignedComposition, shared: s.individualComposition.sharedComposition }))) %>'>
+        <div class="card card-body m-1 mb-2">
+          <div class="row">
+            <!-- Assigned Population -->
+            <div class="col-lg-6" id="assumptionsMultiAssignedSection">
+              <div class="sbg-multi-section sbg-multi-section-assigned mb-3">
+                <div class="fw-bold small mb-2">Assigned Population</div>
+                <div id="assumptionsMultiAssignedRows">
+                  <!-- Rows will be dynamically inserted here by JS -->
                 </div>
-              </div>  
-              <div class="col-lg-6 col-12 ps-1">
-                <div class="card card-body pb-1 m-1 mb-2">
-                  <h4>Offices</h4>
-                  <% const numOffices = spaces.filter(space => space.subcategory === 'Office').length %> 
-                  <% counter = 0 %>
-                  <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
-                    <span class="fw-bold"><%= space.fullName %></span>
-                    <div class="col-xxl-6 col-12">
-                      <span class="input-group">
-                        <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedOfficeLabel-<%= space._id %>" id="advancedAssignedOffice-<%= space._id %>" value="<%= space.individualComposition.assignedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
-                        <span class="input-group-text" id="advancedAssignedOfficeLabel-<%= space._id %>">%</span>
-                      </span>  
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="assumptionsMultiAssignedRunningTotal"></div>
+                    <div class="text-center mt-1" id="assumptionsSplitEvenlyAssignedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="assumptionsSplitEvenlyAssigned">Split Evenly</button>
                     </div>
-                    
-                    <% counter += 1 %>
-
-                    <% if (counter !== numOffices) { %>
-                      <hr>
-                    <% } else { %>
-                      <br>
-                    <% } %>
-                    
-                  <% }) %>
+                  </div>
                 </div>
-              </div>  
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="assumptionsAddAssignedRow">+ Add Standard</button>
+              </div>
             </div>
-            
-          </div>  
-          <div class="col-xl-6 col-12">
-            <div class="text-bg-primary ps-4 pb-1 mb-2" style="border-radius: 30px;">
-              <h3 class=" mb-0 pt-2 mt-3 mt-xl-0 me-xl-1" >Sharing Population</h3>   
-              <p class="mb-2">Workstations and offices within sharing population must combine to a total of 100% <span id="sharingPopulationAdvancedSeatingPercentTotal"></span></p>  
-            </div>
-            
-            <div class="row">
-              <div class="col-lg-6 col-12 pe-0">
-                <div class="card card-body pb-1 m-1 mb-2">
-                  <h4><u>Workstations</u></h4>
-                  <% counter = 0 %>
-                  <% spaces.filter(function(space) { return space.subcategory === 'Workstation'; }).forEach(function(space) { %>
-                    <span class="fw-bold"><%= space.fullName %></span>
-                    <div class="col-xxl-6 col-12">
-                      <span class="input-group">
-                        <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedAssignedWorkstationLabel-<%= space._id %>" id="advancedSharedWorkstation-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
-                        <span class="input-group-text" id="advancedSharedWorkstationLabel-<%= space._id %>">%</span>
-                      </span>
-                    </div>
-                    
-                    <% counter += 1 %>
 
-                    <% if (counter !== numWorkstations) { %>
-                      <hr>
-                    <% } else { %>
-                      <br>
-                    <% } %>
-
-                  <% }) %>
+            <!-- Sharing Population -->
+            <div class="col-lg-6" id="assumptionsMultiSharedSection">
+              <div class="sbg-multi-section sbg-multi-section-shared mb-3">
+                <div class="fw-bold small mb-2">Sharing Population</div>
+                <div id="assumptionsMultiSharedRows">
+                  <!-- Rows will be dynamically inserted here by JS -->
                 </div>
-              </div>  
-              <div class="col-lg-6 col-12 ps-1">
-                <div class="card card-body pb-1 m-1 mb-2">
-                  <h4><u>Offices</u></h4>
-                  <% counter = 0 %>
-                  <% spaces.filter(function(space) { return space.subcategory === 'Office'; }).forEach(function(space) { %>
-                    <span class="fw-bold"><%= space.fullName %></span>
-                    <div class="col-xxl-6 col-12">
-                      <span class="input-group">
-                        <input type="number" class="form-control advancedIndividual text-end" space-id="<%= space._id %>" aria-describedby="advancedSharedOfficeLabel-<%= space._id %>" id="advancedSharedOffice-<%= space._id %>" value="<%= space.individualComposition.sharedComposition %>" min="0" max="100" aria-label="Seat assignment percentage">  
-                        <span class="input-group-text" id="advancedSharedOfficeLabel-<%= space._id %>">%</span>
-                      </span>  
+                <div class="sbg-multi-footer mt-1">
+                  <div class="sbg-multi-footer-inner">
+                    <div class="text-end small" id="assumptionsMultiSharedRunningTotal"></div>
+                    <div class="text-center mt-1" id="assumptionsSplitEvenlySharedWrap" style="display:none;">
+                      <button type="button" class="btn btn-outline-secondary btn-xs" id="assumptionsSplitEvenlyShared">Split Evenly</button>
                     </div>
-                    
-                    <% counter += 1 %>
-
-                    <% if (counter !== numOffices) { %>
-                      <hr>
-                    <% } else { %>
-                      <br>
-                    <% } %>
-
-                  <% }) %>
+                  </div>
                 </div>
-              </div>  
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 mt-1" id="assumptionsAddSharedRow">+ Add Standard</button>
+              </div>
             </div>
           </div>
         </div>
-        
       </div>
       
     </div>
@@ -2043,6 +1932,7 @@
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/js/preventNegativeNumber.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>
 
 
 
@@ -2140,5 +2030,177 @@
   /* Target all children elements within the row to ensure text color inheritance */
   .workpointCategoryRow :not(.input-group, .input-group *) {
     color: inherit !important;
+  }
+
+  /* ====== Individual Seats Tab - New UI Styles ====== */
+
+  /* Allocation toggle */
+  .sbg-mix-toggle {
+    display: flex;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .sbg-mix-btn {
+    flex: 1;
+    border: none;
+    background: #fff;
+    padding: 6px 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .sbg-mix-btn + .sbg-mix-btn {
+    border-left: 1px solid #dee2e6;
+  }
+
+  .sbg-mix-btn.active {
+    background: #535868;
+    color: #fff;
+  }
+
+  .sbg-mix-btn-label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.8rem;
+    line-height: 1.2;
+  }
+
+  .sbg-mix-btn-sub {
+    display: block;
+    font-size: 0.65rem;
+    opacity: 0.7;
+    line-height: 1.2;
+  }
+
+  .sbg-mix-btn:not(.active):hover {
+    background: #f0f0f0;
+  }
+
+  /* Multiple mode sections */
+  .sbg-multi-section {
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .sbg-multi-section-assigned {
+    border-color: #535868;
+  }
+
+  .sbg-multi-section-shared {
+    border-color: #6C8C80;
+  }
+
+  .sbg-multi-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .sbg-multi-row select {
+    width: 200px;
+    flex-shrink: 0;
+  }
+
+  .sbg-multi-row .sbg-input-group {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-shrink: 0;
+  }
+
+  .sbg-multi-row .sbg-input-group input {
+    width: 60px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .sbg-input-badge {
+    background: #212529;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 4px 6px;
+    border-radius: 0 4px 4px 0;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    height: 31px;
+  }
+
+  .sbg-multi-row .sbg-result-text {
+    font-size: 0.75rem;
+    color: #666;
+    white-space: nowrap;
+  }
+
+  .sbg-multi-remove-btn {
+    background: none;
+    border: none;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 2px 4px;
+    color: #666;
+    cursor: pointer;
+    opacity: 0.6;
+  }
+
+  .sbg-multi-remove-btn:hover {
+    opacity: 1;
+    color: #dc3545;
+  }
+
+  .sbg-multi-footer-inner {
+    margin-left: 206px; /* align with input column: 200px select + 6px gap */
+    width: calc(60px + 28px); /* input width + badge width */
+  }
+
+  .sbg-running-total-valid {
+    color: #198754;
+    font-weight: 600;
+  }
+
+  .sbg-running-total-invalid {
+    color: #dc3545;
+    font-weight: 600;
+  }
+
+  /* Flash animation for value changes */
+  .sbg-flash-green {
+    background-color: #adf095 !important;
+    color: #333 !important;
+    transition: background-color 0.3s, color 0.3s;
+  }
+
+  /* Small button variant */
+  .btn-xs {
+    padding: 0.15rem 0.4rem;
+    font-size: 0.75rem;
+  }
+
+  /* Override greyOut for Individual Seats tab - use opacity instead of solid grey */
+  #seatAllocation .greyOut {
+    background-color: transparent !important;
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  #seatAllocation .greyOut * {
+    background-color: inherit !important;
+    color: inherit !important;
+  }
+
+  #seatAllocation .greyOut .card {
+    border-color: #dee2e6 !important;
+  }
+
+  #seatAllocation .greyOut input,
+  #seatAllocation .greyOut .input-group-text {
+    background-color: #f8f9fa !important;
+    color: #6c757d !important;
   }
 </style>

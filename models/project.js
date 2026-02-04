@@ -316,6 +316,14 @@ const advancedSeatsSchema = new Schema({
   totalQty: {
     type: Number,
     default: 0
+  },
+  assignedComposition: {
+    type: Number,
+    default: 0
+  },
+  sharedComposition: {
+    type: Number,
+    default: 0
   }
 }, { _id: false });
 
@@ -342,6 +350,10 @@ const departmentSchema = new Schema(
       offices: {
         type: [advancedSeatsSchema],
         default: []
+      },
+      allocateByCount: {
+        type: Boolean,
+        default: false
       }
     },
     area: {

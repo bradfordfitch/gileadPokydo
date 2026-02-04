@@ -3,7 +3,21 @@
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
 <div class="pt-2 col-md-10 col-xl-8 offset-xl-2 offset-md-1 col-12 justify-content-center">
-  <h1><a class="me-3" href="/user/projects/"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Create Project</h1>
+  <div class="d-flex align-items-center mb-3">
+    <a id="contextualBackBtn"
+       href="/user/projects/"
+       class="btn btn-outline-primary d-flex align-items-center"
+       style="border-width: 2px;"
+       data-fallback-url="/user/projects/"
+       data-fallback-label="All Projects">
+      <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+      <span class="d-flex flex-column align-items-start" style="line-height: 1.2;">
+        <span class="last-visited-label" style="display: none; font-size: 0.65rem; color: #6c9ab5;">Last Visited</span>
+        <span class="back-label">All Projects</span>
+      </span>
+    </a>
+    <h1 class="mb-0 ms-3">Create Project</h1>
+  </div>
   <form
     action="/user/projects"
     method="POST"
@@ -312,3 +326,4 @@
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/preventDoubleFormSubmit.js"></script>
 <script src="/js/preventNegativeNumber.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>

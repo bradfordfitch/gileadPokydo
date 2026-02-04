@@ -8,32 +8,46 @@
 
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
+<%
+  // Determine fallback URL and label based on flow
+  let newSpaceFallbackUrl, newSpaceFallbackLabel;
+  if (project.master) {
+    if (scenario.master === true) {
+      if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') {
+        newSpaceFallbackUrl = '/user/assumptions/default/squareFeet';
+      } else if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') {
+        newSpaceFallbackUrl = '/user/assumptions/default/squareMeters';
+      } else {
+        newSpaceFallbackUrl = '/user/assumptions/presets/' + scenarioId;
+      }
+    } else {
+      newSpaceFallbackUrl = '/user/assumptions/presets/' + scenarioId;
+    }
+    newSpaceFallbackLabel = 'Assumptions';
+  } else if (scenario.flow === 'Headcount') {
+    newSpaceFallbackUrl = '/user/projects/' + projectId + '/scenarios/' + scenarioId + '/headcount/assumptions';
+    newSpaceFallbackLabel = 'Assumptions';
+  } else {
+    newSpaceFallbackUrl = '/user/projects/' + projectId + '/scenarios/' + scenarioId + '/area';
+    newSpaceFallbackLabel = 'Assumptions';
+  }
+%>
 
-  <!-- <h1>New Space</h1> -->
-  <h1>
-    <a class="me-1" style="text-decoration: none;"
-      <% if (project.master) { %>
-        <% if (scenario.master === true) { %>
-          <% if (scenario.designAssumptions.unitOfMeasurement === 'Square Feet') { %>
-            href="/user/assumptions/default/squareFeet"
-          <% } else if (scenario.designAssumptions.unitOfMeasurement === 'Square Meters') { %>
-            href="/user/assumptions/default/squareMeters"
-          <% } else { %>
-            href="/user/assumptions/presets/<%= scenarioId %>"
-          <% } %>
-        <% } else { %>
-          href="/user/assumptions/presets/<%= scenarioId %>"
-        <% } %>
-      <% } else if (scenario.flow === "Headcount") { %>
-        href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/headcount/assumptions"
-      <% } else { %>
-        href="/user/projects/<%= projectId %>/scenarios/<%= scenarioId %>/area"
-      <% } %>
-    >
-      <i class="bi bi-arrow-left-circle" style="color: black;"></i>
-    </a>
-    New Space
-  </h1>
+<div class="d-flex align-items-center mb-3">
+  <a id="contextualBackBtn"
+     href="<%= newSpaceFallbackUrl %>"
+     class="btn btn-outline-primary d-flex align-items-center"
+     style="border-width: 2px;"
+     data-fallback-url="<%= newSpaceFallbackUrl %>"
+     data-fallback-label="<%= newSpaceFallbackLabel %>">
+    <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+    <span class="d-flex flex-column align-items-start" style="line-height: 1.2;">
+      <span class="last-visited-label" style="display: none; font-size: 0.65rem; color: #6c9ab5;">Last Visited</span>
+      <span class="back-label"><%= newSpaceFallbackLabel %></span>
+    </span>
+  </a>
+  <h1 class="mb-0 ms-3">New Space</h1>
+</div>
   <div class="card card-body">
     <form
       class="row g-3 mt-0 needs-validation d-grid"
@@ -606,6 +620,7 @@
 <script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/scripts/preventDoubleFormSubmit.js"></script>
 <script src="/js/preventNegativeNumber.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>
 
 <style>
 .card-header {

@@ -21,7 +21,21 @@
    
 
 <div class="p-lg-3 p-1">
-  <h1 class="mt-3"><a class="me-3" href="/user/projects/<%= projectId %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Define Projected Headcount</h1>
+  <div class="d-flex align-items-center mb-3">
+    <a id="contextualBackBtn"
+       href="/user/projects/<%= projectId %>"
+       class="btn btn-outline-primary d-flex align-items-center"
+       style="border-width: 2px;"
+       data-fallback-url="/user/projects/<%= projectId %>"
+       data-fallback-label="Project">
+      <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+      <span class="d-flex flex-column align-items-start" style="line-height: 1.2;">
+        <span class="last-visited-label" style="display: none; font-size: 0.65rem; color: #6c9ab5;">Last Visited</span>
+        <span class="back-label">Project</span>
+      </span>
+    </a>
+    <h1 class="mb-0 ms-3">Define Projected Headcount</h1>
+  </div>
   <p class="mb-0">Define your employee groups, accounting for headcount growth, if desired.<p></p>
     
   <div class="row">
@@ -325,3 +339,4 @@
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/noSpecialCharacter.js"></script>
 <script src="/scripts/user/scenario/floatingNav.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>

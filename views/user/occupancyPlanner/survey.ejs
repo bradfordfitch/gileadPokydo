@@ -2,7 +2,7 @@
 
 <div id="alertPlaceholder" style="position: fixed; top: 20px; right: 20px; z-index: 1050;"></div>
 
-<h1 class="mb-3"><a class="me-3" href="<%- isMasterProject === true ? `/user/assumptions/presets/${scenarioId}` : flow === 'Headcount' ? `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats` : `/user/projects/${projectId}/scenarios/${scenarioId}/area` %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Occupancy Planner</h1>
+<h1 class="mb-3"><a class="me-3" href="<%- isMasterProject === true ? `/user/assumptions/presets/${scenarioId}#seatAllocation` : flow === 'Headcount' ? `/user/projects/${projectId}/scenarios/${scenarioId}/headcount/seats` : `/user/projects/${projectId}/scenarios/${scenarioId}/area` %>"><i class="bi bi-arrow-left-circle" style="color: black;"></i></a>Occupancy Planner</h1>
 <p>Select from the following in-office policies the one that best describes your organization.</p>
 
 <hr>

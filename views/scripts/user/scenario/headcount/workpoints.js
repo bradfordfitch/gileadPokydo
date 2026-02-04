@@ -1,8 +1,8 @@
 const workpointActionNeededSpan = document.getElementById("workpointActionNeeded")
-let planningMethodology = document.getElementById("data").getAttribute("planningMethodology");
+let planningMethodology = document.getElementById("data").dataset.planningMethodology;
 
-const totalPopulation = document.getElementById("data").getAttribute("totalPopulation");
-const popUsingDefault = document.getElementById("data").getAttribute("popUsingDefault");
+const totalPopulation = parseInt(document.getElementById("data").dataset.totalPopulation) || 0;
+const popUsingDefault = parseInt(document.getElementById("data").dataset.popUsingDefault) || 0;
 
 let debounceTimer;
   
@@ -405,6 +405,26 @@ document.addEventListener("DOMContentLoaded", () => {
   
         if (data.status === "error") {
           throw new Error(data.message || "Something went wrong.");
+        }
+
+        // Update DSR across the page if returned from backend
+        if (data.dsr != null) {
+          const newDsr = data.dsr;
+          // Main form input
+          const levelOfSharingInput = document.getElementById('levelOfSharingInput');
+          if (levelOfSharingInput) levelOfSharingInput.value = newDsr;
+          const levelOfSharingSlider = document.getElementById('levelOfSharingSlider');
+          if (levelOfSharingSlider) levelOfSharingSlider.value = newDsr;
+          // Sharing ratio text
+          const sharingRatioText = document.getElementById('sharingRatioText');
+          if (sharingRatioText) sharingRatioText.innerText = `${newDsr} people for every 1 individual seat (workstations + offices)`;
+          // Summary section
+          document.querySelectorAll('.dsrDisplay').forEach(el => { el.innerText = newDsr.toFixed(2); });
+          // Default seating modal
+          const modalDsr = document.getElementById('modalDsr');
+          if (modalDsr) modalDsr.value = newDsr;
+          const modalDsrValue = document.getElementById('modalDsrValue');
+          if (modalDsrValue) modalDsrValue.textContent = newDsr;
         }
 
         updateCompositionTotals();

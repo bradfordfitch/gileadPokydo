@@ -42,12 +42,21 @@
 
 
 <div class="mb-3" style="display: flex; justify-content: space-between; align-items: center;">
-    <h3 class="">
-        <a class="" href="/user/projects/<%= projectId %>" style="text-decoration: none;" >
-            <i class="bi bi-arrow-left-circle" style="color: black; text-decoration: none;"></i>
+    <div class="d-flex align-items-center">
+        <a id="contextualBackBtn"
+           href="/user/projects/<%= projectId %>"
+           class="btn btn-outline-primary d-flex align-items-center me-3"
+           style="border-width: 2px;"
+           data-fallback-url="/user/projects/<%= projectId %>"
+           data-fallback-label="Project">
+          <i class="bi bi-arrow-left-circle me-2" style="font-size: 1.2rem;"></i>
+          <span class="d-flex flex-column align-items-start" style="line-height: 1.2;">
+            <span class="last-visited-label" style="display: none; font-size: 0.65rem; color: #6c9ab5;">Last Visited</span>
+            <span class="back-label">Project</span>
+          </span>
         </a>
-        Side-by-Side Analysis
-    </h3>
+        <h3 class="mb-0">Side-by-Side Analysis</h3>
+    </div>
     <span>
       <span class="btn btn-secondary btn-sm" id="toggleCurrentStateVisibility">
         <i class="bi bi-eye-fill"></i> Current State
@@ -182,3 +191,4 @@
 <script src="/scripts/user/project/sideBySide.js"></script>
 <script src="/js/preventDoubleClick.js"></script>
 <script src="/scripts/noSpecialCharacter.js"></script>
+<script src="/scripts/shared/contextualBackButton.js"></script>
