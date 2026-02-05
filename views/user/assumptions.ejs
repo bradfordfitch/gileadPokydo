@@ -2159,6 +2159,16 @@
     width: calc(60px + 28px); /* input width + badge width */
   }
 
+  /* Wider dropdowns on large screens */
+  @media (min-width: 1500px) {
+    .sbg-multi-row select {
+      width: 275px;
+    }
+    .sbg-multi-footer-inner {
+      margin-left: 281px; /* 275px select + 6px gap */
+    }
+  }
+
   .sbg-running-total-valid {
     color: #198754;
     font-weight: 600;

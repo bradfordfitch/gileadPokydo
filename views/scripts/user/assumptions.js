@@ -3599,7 +3599,7 @@ async function saveAdvancedMultiRows() {
       // Find and update the existing entry for this space
       const entry = data.find(d => d.spaceId === select.value && d.type === 'assignedComposition');
       if (entry) {
-        entry.value = parseInt(input.value) || 0;
+        entry.value = parseFloat(input.value) || 0;
       }
     }
   });
@@ -3611,7 +3611,7 @@ async function saveAdvancedMultiRows() {
       // Find and update the existing entry for this space
       const entry = data.find(d => d.spaceId === select.value && d.type === 'sharedComposition');
       if (entry) {
-        entry.value = parseInt(input.value) || 0;
+        entry.value = parseFloat(input.value) || 0;
       }
     }
   });
@@ -3938,7 +3938,7 @@ function assumptionsRenderMultiRows(section) {
           ${optionsHtml}
         </select>
         <div class="sbg-input-group">
-          <input type="number" class="form-control form-control-sm text-end" min="0" max="100" value="${item.pct}">
+          <input type="number" class="form-control form-control-sm text-end" min="0" max="100" step="0.1" value="${item.pct}">
           <span class="sbg-input-badge">%</span>
         </div>
         ${data.length > 1 ? `<button type="button" class="sbg-multi-remove-btn" data-index="${idx}">&times;</button>` : ''}
@@ -3962,7 +3962,7 @@ function assumptionsRenderMultiRows(section) {
 
   container.querySelectorAll('input[type="number"]').forEach((input, idx) => {
     input.addEventListener('input', () => {
-      const val = parseInt(input.value) || 0;
+      const val = parseFloat(input.value) || 0;
       if (section === 'assigned') {
         assumptionsAssignedData[idx].pct = val;
       } else {
@@ -4011,19 +4011,27 @@ function assumptionsUpdateMultiTotals() {
   const assignedTotal = assumptionsAssignedData.reduce((sum, d) => sum + (d.pct || 0), 0);
   const sharedTotal = assumptionsSharedData.reduce((sum, d) => sum + (d.pct || 0), 0);
 
+  // Round for display to avoid floating point ugliness (e.g., 99.9 not 99.90000001)
+  const assignedDisplay = Math.round(assignedTotal * 10) / 10;
+  const sharedDisplay = Math.round(sharedTotal * 10) / 10;
+
+  // Use tolerance for 100% check to handle floating point precision
+  const assignedValid = Math.abs(assignedTotal - 100) < 0.01;
+  const sharedValid = Math.abs(sharedTotal - 100) < 0.01;
+
   const assignedTotalEl = document.getElementById('assumptionsMultiAssignedRunningTotal');
   const sharedTotalEl = document.getElementById('assumptionsMultiSharedRunningTotal');
   const assignedSplitWrap = document.getElementById('assumptionsSplitEvenlyAssignedWrap');
   const sharedSplitWrap = document.getElementById('assumptionsSplitEvenlySharedWrap');
 
   if (assignedTotalEl) {
-    assignedTotalEl.textContent = `${assignedTotal}%`;
-    assignedTotalEl.className = assignedTotal === 100 ? 'text-end small sbg-running-total-valid' : 'text-end small sbg-running-total-invalid';
+    assignedTotalEl.textContent = `${assignedDisplay}%`;
+    assignedTotalEl.className = assignedValid ? 'text-end small sbg-running-total-valid' : 'text-end small sbg-running-total-invalid';
   }
 
   if (sharedTotalEl) {
-    sharedTotalEl.textContent = `${sharedTotal}%`;
-    sharedTotalEl.className = sharedTotal === 100 ? 'text-end small sbg-running-total-valid' : 'text-end small sbg-running-total-invalid';
+    sharedTotalEl.textContent = `${sharedDisplay}%`;
+    sharedTotalEl.className = sharedValid ? 'text-end small sbg-running-total-valid' : 'text-end small sbg-running-total-invalid';
   }
 
   // Show/hide split evenly buttons - show when 2+ rows exist

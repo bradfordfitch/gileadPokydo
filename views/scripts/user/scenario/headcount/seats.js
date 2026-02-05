@@ -1890,7 +1890,7 @@ function renderMultipleRows(section, rows) {
     }
     html += `</select>`;
     html += `<div class="sbg-input-group">`;
-    html += `<input type="number" min="0" class="form-control form-control-sm text-end sbg-multi-value-input" data-section="${section}" data-index="${idx}" value="${sbgDirectEntryMode ? row.count : row.pct}">`;
+    html += `<input type="number" min="0" ${sbgDirectEntryMode ? '' : 'step="0.1"'} class="form-control form-control-sm text-end sbg-multi-value-input" data-section="${section}" data-index="${idx}" value="${sbgDirectEntryMode ? row.count : row.pct}">`;
     html += `<span class="sbg-input-badge">${badge}</span>`;
     html += `</div>`;
     html += `<i class="bi bi-arrow-right-circle text-muted"></i>`;
@@ -1927,11 +1927,10 @@ function renderMultipleRows(section, rows) {
       const s = e.target.getAttribute('data-section');
       const i = parseInt(e.target.getAttribute('data-index'));
       const rowsArr = s === 'assigned' ? sbgMultiAssignedRows : sbgMultiSharedRows;
-      const val = parseInt(e.target.value) || 0;
       if (sbgDirectEntryMode) {
-        rowsArr[i].count = val;
+        rowsArr[i].count = parseInt(e.target.value) || 0;
       } else {
-        rowsArr[i].pct = val;
+        rowsArr[i].pct = parseFloat(e.target.value) || 0;
       }
       updateMultiCalculations();
     });
@@ -2054,14 +2053,18 @@ function updateMultiCalculations() {
   const sharedTotalEl = document.getElementById('sbgMultiSharedRunningTotal');
 
   if (isPercentMode) {
-    const assignedValid = Math.abs(assignedRunningTotal - 100) <= 1;
+    // Round for display to avoid floating point ugliness
+    const assignedDisplay = Math.round(assignedRunningTotal * 10) / 10;
+    const sharedDisplay = Math.round(sharedRunningTotal * 10) / 10;
+    // Use tolerance for validation
+    const assignedValid = Math.abs(assignedRunningTotal - 100) < 0.1;
     if (assignedTotalEl) {
-      assignedTotalEl.textContent = `Total: ${assignedRunningTotal}%`;
+      assignedTotalEl.textContent = `Total: ${assignedDisplay}%`;
       assignedTotalEl.className = `text-end small mt-1 ${assignedValid ? 'sbg-running-total-valid' : 'sbg-running-total-invalid'}`;
     }
-    const sharedValid = Math.abs(sharedRunningTotal - 100) <= 1;
+    const sharedValid = Math.abs(sharedRunningTotal - 100) < 0.1;
     if (sharedTotalEl) {
-      sharedTotalEl.textContent = `Total: ${sharedRunningTotal}%`;
+      sharedTotalEl.textContent = `Total: ${sharedDisplay}%`;
       sharedTotalEl.className = `text-end small mt-1 ${sharedValid ? 'sbg-running-total-valid' : 'sbg-running-total-invalid'}`;
     }
   } else {
@@ -2776,7 +2779,7 @@ function modalRenderMultiRows(section) {
     }
     html += `</select>`;
     html += `<div class="sbg-input-group">`;
-    html += `<input type="number" min="0" max="100" class="form-control form-control-sm text-end modal-multi-value-input" data-section="${section}" data-index="${idx}" value="${row.pct}">`;
+    html += `<input type="number" min="0" max="100" step="0.1" class="form-control form-control-sm text-end modal-multi-value-input" data-section="${section}" data-index="${idx}" value="${row.pct}">`;
     html += `<span class="sbg-input-badge">%</span>`;
     html += `</div>`;
     if (rows.length > 1) {
@@ -2809,7 +2812,7 @@ function modalRenderMultiRows(section) {
       const s = e.target.getAttribute('data-section');
       const i = parseInt(e.target.getAttribute('data-index'));
       const arr = s === 'assigned' ? modalMultiAssignedRows : modalMultiSharedRows;
-      arr[i].pct = parseInt(e.target.value) || 0;
+      arr[i].pct = parseFloat(e.target.value) || 0;
       modalUpdateMultiTotals();
     });
   });
@@ -2849,8 +2852,10 @@ function modalUpdateMultiTotals() {
   let assignedTotal = modalMultiAssignedRows.reduce((sum, r) => sum + r.pct, 0);
   const assignedTotalEl = document.getElementById('modalMultiAssignedRunningTotal');
   if (assignedTotalEl) {
-    assignedTotalEl.textContent = `Total: ${assignedTotal}%`;
-    const valid = assignedTotal === 100;
+    // Round for display to avoid floating point ugliness
+    const assignedDisplay = Math.round(assignedTotal * 10) / 10;
+    assignedTotalEl.textContent = `Total: ${assignedDisplay}%`;
+    const valid = Math.abs(assignedTotal - 100) < 0.1;
     assignedTotalEl.className = `text-end small mt-1 ${valid ? 'sbg-running-total-valid' : 'sbg-running-total-invalid'}`;
   }
 
@@ -2858,8 +2863,10 @@ function modalUpdateMultiTotals() {
   let sharedTotal = modalMultiSharedRows.reduce((sum, r) => sum + r.pct, 0);
   const sharedTotalEl = document.getElementById('modalMultiSharedRunningTotal');
   if (sharedTotalEl) {
-    sharedTotalEl.textContent = `Total: ${sharedTotal}%`;
-    const valid = sharedTotal === 100;
+    // Round for display to avoid floating point ugliness
+    const sharedDisplay = Math.round(sharedTotal * 10) / 10;
+    sharedTotalEl.textContent = `Total: ${sharedDisplay}%`;
+    const valid = Math.abs(sharedTotal - 100) < 0.1;
     sharedTotalEl.className = `text-end small mt-1 ${valid ? 'sbg-running-total-valid' : 'sbg-running-total-invalid'}`;
   }
 
