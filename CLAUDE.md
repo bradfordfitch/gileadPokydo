@@ -17,6 +17,16 @@ npm start                    # Start the development server on port 3000
 - MongoDB connection string is stored in `DB_URL` environment variable (`.env`)
 - Uses Mongoose for data modeling
 
+### Build
+```bash
+npx parcel build <entry>         # Bundle client-side JS with Parcel
+```
+
+### No Automated Tests or Linting
+- No test runner is configured (`npm test` is a no-op)
+- No ESLint/Prettier configured
+- Validate JavaScript syntax manually: `node --check <file>`
+
 ### Deployment
 - Configured for Heroku deployment (engine specifications in package.json)
 - Node version: 22.1.0
@@ -26,7 +36,7 @@ npm start                    # Start the development server on port 3000
 
 ### Core Application Structure
 
-**Single-File Monolith (`app.js` - ~18,800 lines)**
+**Single-File Monolith (`app.js` - ~21,500 lines)**
 The entire Express application is contained in `app.js`, including:
 - All route definitions (GET, POST, PUT, DELETE endpoints)
 - Middleware configuration (sessions, authentication, flash messages)
@@ -103,6 +113,13 @@ AI-powered conversational workflow to gather workplace requirements:
 - `Company`: Multi-tenant account structure with project caps and subscription status
 - `UserLog`: Activity tracking
 
+**chatbot.js**
+- `Message`: Chat messages
+- `Conversation`: Chat conversations
+
+**knowledge.js**
+- `KnowledgeItem`: Stored knowledge entries for admin reference
+
 **bugLog.js**
 - `Bug`: Error reporting system
 - `BlockedIPAddress`: IP blocking for security
@@ -128,10 +145,14 @@ All controller files contain route handler functions called from `app.js`:
 - `interview.js` (~3,100 lines): OpenAI-powered interview orchestration
 - `chatGPT.js`: OpenAI API interactions
 
-**Utilities**
+**Utilities & Exports**
 - `chartHelper.js`: Chart data preparation and rendering
 - `uploadAssumptions.js`: Excel/CSV import for space assumptions
 - `presentation.js`: Report generation
+- `excel.js`: Excel export utilities
+- `images.js`: Image/Cloudinary handling
+- `poky.js`: Shared utility functions
+- `userAccount.js`: Account management operations
 
 ### Middleware (`middleware.js`)
 
@@ -150,7 +171,7 @@ Critical middleware functions:
 
 Joi schemas with custom HTML sanitization:
 - `projectSchema`, `scenarioSchema`, `departmentSchema`, `spaceSchema`
-- `userSchema`, `attributeSchema`
+- `userSchema`, `attributeSchema`, `ssoConfigSchema`
 - All string fields use `.escapeHTML()` custom validation to prevent XSS
 
 ### Views (`/views`)
@@ -166,9 +187,14 @@ EJS templates with ejs-mate layouts:
 
 - `prompts.js`: Dynamically loads all text files from `/prompts` directory (AI prompts for interview)
 - `deviceUtils.js`: Device detection and responsive utilities
-- `catchAsync.js`: Error handling wrapper
+- `catchAsync.js`: Error handling wrapper for async route handlers
+- `ErrorHandler.js`: Custom error class with status codes
 - `newUser.js`: User creation logic
 - `createTemplateScenario.js`: Default scenario templates
+- `encryption.js`: Data encryption/decryption helpers
+- `idempotencyCache.js`: Idempotency key caching to prevent duplicate operations
+- `joiValidation.js`: Joi validation helpers
+- `ssoStrategies.js`: SSO strategy configuration helpers
 
 ### Static Data (`spaceData.js`)
 
@@ -194,7 +220,12 @@ Array of 40+ predefined space type definitions with:
 - Flash messages for user feedback
 
 ### Authentication
-- Passport.js with local strategy
+- Passport.js with multiple strategies:
+  - `passport-local` / `passport-local-mongoose` for email/password
+  - `passport-google-oauth20` for Google SSO
+  - `passport-azure-ad` for Microsoft/Azure SSO
+  - `passport-openidconnect` for generic OpenID Connect SSO
+- SSO strategy helpers in `utils/ssoStrategies.js`; `ssoConfigSchema` in `schemas.js`
 - JWT tokens for API authentication (`JWT_SECRET` environment variable)
 - Password reset flow with SendGrid email
 
