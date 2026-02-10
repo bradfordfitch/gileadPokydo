@@ -60,8 +60,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const testFitModal = document.getElementById("newTestFitModal");
   const myTestFitModal = new bootstrap.Modal(testFitModal);
 
-  document.getElementById("newTestFitBtn").addEventListener("click", () => {
-    myTestFitModal.show();
+  document.querySelectorAll("#newTestFitBtn, #newTestFitBtnPlaceholder").forEach(btn => {
+    btn.addEventListener("click", () => {
+      myTestFitModal.show();
+    });
   });
 
   // Get form elements
