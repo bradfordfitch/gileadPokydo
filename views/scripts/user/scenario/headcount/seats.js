@@ -3910,6 +3910,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.add('active');
       const mix = btn.getAttribute('data-mix');
       toggleMixMode(mix);
+      updateSlidePanelCalculations();
     });
   });
 
