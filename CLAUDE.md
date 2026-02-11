@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Pokydo is a workplace planning and space allocation application built with Express.js, MongoDB, and EJS templates. It helps organizations plan office space requirements by modeling headcount, space types, departments, and calculating space needs using complex allocation algorithms.
 
+**Note:** This is a client deployment build with all third-party API integrations removed (OpenAI, SendGrid, Cloudinary). The application operates fully self-contained with local authentication and MongoDB storage.
+
 ## Key Commands
 
 ### Development
@@ -16,6 +18,7 @@ npm start                    # Start the development server on port 3000
 ### Database
 - MongoDB connection string is stored in `DB_URL` environment variable (`.env`)
 - Uses Mongoose for data modeling
+- Can use local MongoDB or MongoDB Atlas
 
 ### Build
 ```bash
@@ -27,22 +30,21 @@ npx parcel build <entry>         # Bundle client-side JS with Parcel
 - No ESLint/Prettier configured
 - Validate JavaScript syntax manually: `node --check <file>`
 
-### Deployment
-- Configured for Heroku deployment (engine specifications in package.json)
-- Node version: 22.1.0
-- npm version: 10.7.0
+### Initial Setup
+1. Install dependencies: `npm install`
+2. Configure `.env` with `DB_URL` and `SECRET`
+3. Start the app: `npm start`
+4. Navigate to `http://localhost:3000/setup-admin` to create the first admin account
+5. The setup route self-disables once an admin exists
 
 ## Architecture Overview
 
 ### Core Application Structure
 
-**Single-File Monolith (`app.js` - ~21,500 lines)**
+**Single-File Monolith (`app.js` - ~12,500 lines)**
 The entire Express application is contained in `app.js`, including:
 - All route definitions (GET, POST, PUT, DELETE endpoints)
 - Middleware configuration (sessions, authentication, flash messages)
-- OpenAI integration for AI-powered interview features
-- SendGrid email integration
-- Cloudinary image upload configuration
 
 ### Key Concepts
 
@@ -70,20 +72,6 @@ Spaces use allocation formulas to determine quantities:
 - `allocationUnit` options: "individual seats", "headcount", "sharing population", "building", "floors", "specific departments"
 - Supports Standard (simple DSR-based) or Advanced (department-specific seating) allocation methods
 
-**Interview System (Poky AI)**
-AI-powered conversational workflow to gather workplace requirements:
-- Uses OpenAI GPT models to conduct structured interviews (gpt-4.1-mini for most operations)
-- Tracks `Questions`, `DataPoints`, and `Observations`
-- Questions have display logic (conditional visibility based on previous answers)
-- Determines appropriate `Industry` and `WorkStyle` archetypes
-- Pre-calculation and post-calculation hooks for complex logic
-- Builds space program recommendations based on interview responses
-- Real-time streaming responses with client-side acknowledgements
-- Background title/description generation for chats
-- Chat sharing system (creator can share with other company users)
-- Checkout system prevents concurrent editing (30-minute window)
-- Automatic project access granted when sharing chats with associated projects
-
 ### Data Models (`/models`)
 
 **project.js** (Primary schema file)
@@ -95,30 +83,13 @@ AI-powered conversational workflow to gather workplace requirements:
 - `TestFit`: Snapshots of scenario configurations for layout testing
 - Key virtuals: `finalQty`, `fullName`, `sharingPopulation`, area calculations
 
-**interview.js**
-- `Interview`: AI conversation session with user
-  - `creator`: Reference to User who created the chat
-  - `users`: Array of Users with access to the chat
-  - `name`: Default uses `dateCreated` for consistent naming (not current date)
-  - `currentUserId` and `dueDate`: For checkout system
-  - `project`: Optional reference to associated Project
-- `Question`: Individual question with display logic, data points, and responses
-- `DataPoint`: Extracted information from interview (with confidence scores)
-- `Industry`: Industry-specific space templates (12 preset industries)
-- `WorkStyle`: Work style archetypes (6 preset styles with seating/collaboration ratios)
-- `InterviewSpace`: Conditional space recommendations with size requirements
-
 **user.js**
 - `User`: User accounts with passport-local-mongoose authentication
 - `Company`: Multi-tenant account structure with project caps and subscription status
 - `UserLog`: Activity tracking
 
-**chatbot.js**
-- `Message`: Chat messages
-- `Conversation`: Chat conversations
-
 **knowledge.js**
-- `KnowledgeItem`: Stored knowledge entries for admin reference
+- `KnowledgeItem`: Stored knowledge entries for admin reference (keyword search only)
 
 **bugLog.js**
 - `Bug`: Error reporting system
@@ -141,16 +112,11 @@ All controller files contain route handler functions called from `app.js`:
 - `testFit.js`: Test fit creation and management
 - `occupancyPlanner.js`: Occupancy planning with shift/policy modeling
 
-**AI & Interview**
-- `interview.js` (~3,100 lines): OpenAI-powered interview orchestration
-- `chatGPT.js`: OpenAI API interactions
-
 **Utilities & Exports**
 - `chartHelper.js`: Chart data preparation and rendering
-- `uploadAssumptions.js`: Excel/CSV import for space assumptions
+- `uploadAssumptions.js`: Excel/CSV import (processSpreadsheet only - pure xlsx parsing)
 - `presentation.js`: Report generation
 - `excel.js`: Excel export utilities
-- `images.js`: Image/Cloudinary handling
 - `poky.js`: Shared utility functions
 - `userAccount.js`: Account management operations
 
@@ -159,9 +125,7 @@ All controller files contain route handler functions called from `app.js`:
 Critical middleware functions:
 - `isLoggedIn`: Authentication check
 - `scenarioCheckout`: Ensures only one user edits a scenario at a time (30-minute checkout window)
-- `chatCheckout`: Ensures only one user edits a chat/interview at a time (30-minute checkout window)
 - `verifyUser`: Project access control (user must be associated with project, owner, or admin)
-- `verifyChat`: Chat access control (user must be in chat.users array)
 - `isAdmin`, `isOwner`, `isActive`: Role-based access control
 - `checkProjectCap`: Enforces subscription project limits
 - `validateObjectIds`: Prevents invalid MongoDB ObjectId injection
@@ -177,22 +141,19 @@ Joi schemas with custom HTML sanitization:
 ### Views (`/views`)
 
 EJS templates with ejs-mate layouts:
-- `/layouts`: Base templates
+- `/layouts`: Base templates (boilerplate, homePage)
 - `/user`: User-facing project and scenario views
 - `/admin`: Admin management interfaces
-- `/interview`: AI interview UI components
+- `/general`: Public pages (about, contact, setupAdmin)
 - `/scripts`: Client-side JavaScript (Chart.js visualizations, dynamic forms)
 
 ### Utilities (`/utils`)
 
-- `prompts.js`: Dynamically loads all text files from `/prompts` directory (AI prompts for interview)
-- `deviceUtils.js`: Device detection and responsive utilities
 - `catchAsync.js`: Error handling wrapper for async route handlers
 - `ErrorHandler.js`: Custom error class with status codes
 - `newUser.js`: User creation logic
 - `createTemplateScenario.js`: Default scenario templates
 - `encryption.js`: Data encryption/decryption helpers
-- `idempotencyCache.js`: Idempotency key caching to prevent duplicate operations
 - `joiValidation.js`: Joi validation helpers
 - `ssoStrategies.js`: SSO strategy configuration helpers
 
@@ -202,15 +163,7 @@ Array of 40+ predefined space type definitions with:
 - Size specifications (Square Feet or Square Meters)
 - Allocation formulas
 - Category classifications
-- Used for seeding space libraries and interview recommendations
-
-### Prompts Directory (`/prompts`)
-
-50+ text files containing OpenAI prompts for:
-- Interview question generation
-- Data extraction and validation
-- Chart building and diagnosis
-- Various domain-specific workflows
+- Used for seeding space libraries
 
 ## Important Development Notes
 
@@ -227,7 +180,7 @@ Array of 40+ predefined space type definitions with:
   - `passport-openidconnect` for generic OpenID Connect SSO
 - SSO strategy helpers in `utils/ssoStrategies.js`; `ssoConfigSchema` in `schemas.js`
 - JWT tokens for API authentication (`JWT_SECRET` environment variable)
-- Password reset flow with SendGrid email
+- One-time admin setup via `/setup-admin` (self-disables after first admin created)
 
 ### Security
 - Helmet.js for HTTP headers with Content Security Policy (CSP)
@@ -247,14 +200,13 @@ Array of 40+ predefined space type definitions with:
 - Admin role has system-wide access
 
 ### File Uploads
-- Cloudinary for image storage (space photos, attribute images)
 - Local multer storage for Excel/CSV imports (temporary)
-- Duplicate image detection using hash comparison
+- No image upload functionality (Cloudinary removed)
 
-### OpenAI Integration
-- Configured with `OPENAI_API_KEY` environment variable
-- Used extensively in interview controller
-- Prompts loaded dynamically from `/prompts` directory
+### Knowledge Base / Glossary
+- Keyword-only text search (no semantic/vector search)
+- Admin can manage knowledge items via CRUD routes
+- Glossary accessible from sidebar modal
 
 ### Area Calculations
 The system calculates three types of area:
@@ -269,6 +221,15 @@ Scenarios include configurable design factors:
 - `numFloors`: Multi-floor planning
 - `collaborationAllocation`: Ratio-based vs. target-based
 - `individualAllocation`: Standard vs. Advanced (department-specific)
+
+## Removed Features (Client Deployment)
+
+The following features have been stripped for this deployment:
+- **OpenAI / AI Interview System**: All AI-powered interviews, chat system, semantic search, AI helpers
+- **SendGrid**: Email sending (password reset, issue reporting)
+- **Cloudinary**: Image uploads for components/attributes
+- **Device Management**: Multi-device tracking and limiting
+- **Password Reset**: Email-based password reset flow (no email service)
 
 ## Common Patterns & Best Practices
 
@@ -287,47 +248,13 @@ const config = JSON.parse(document.getElementById('container').getAttribute('dat
 ### Event Handling Pattern
 Always use external JavaScript event listeners:
 ```javascript
-// Good ✓
+// Good
 document.querySelectorAll('.share-button').forEach(btn => {
   btn.addEventListener('click', handleClick);
 });
 
-// Bad ✗ - NO inline handlers
+// Bad - NO inline handlers
 <button onclick="handleClick()">Share</button>
-```
-
-### Modal Flash Messages
-Use flash messages to trigger modals on page load:
-```javascript
-// Controller
-req.flash('modalType', { data: 'value' });
-
-// EJS
-<div data-modal-data='<%- showModalType ? JSON.stringify(showModalType) : "" %>'></div>
-
-// JavaScript
-const modalData = document.body.getAttribute('data-modal-data');
-if (modalData) {
-  const data = JSON.parse(modalData);
-  showModal(data);
-}
-```
-
-### Selective MongoDB Updates
-For performance, update only modified fields instead of saving entire documents:
-```javascript
-// Good ✓
-await Interview.updateOne(
-  { _id: chatId },
-  {
-    $push: { observations: { $each: newObservations } },
-    $set: { dataPoints: chat.dataPoints }
-  }
-);
-
-// Avoid for large documents ✗
-chat.observations.push(...newObservations);
-await chat.save(); // Saves entire document
 ```
 
 ### Checkout Pattern for Concurrent Access Control
@@ -336,7 +263,6 @@ await chat.save(); // Saves entire document
 if (resource.currentUserId &&
     resource.currentUserId.toString() !== req.user._id.toString() &&
     resource.dueDate > new Date()) {
-  // Show force checkout modal
   req.flash('forceCheckoutModal', { userName, resourceId });
   return res.redirect('/list');
 }
@@ -346,27 +272,6 @@ resource.currentUserId = req.user._id;
 resource.dueDate = new Date(Date.now() + 30 * 60 * 1000);
 await resource.save();
 ```
-
-### Sharing Resources Between Users
-Pattern used for both projects and chats:
-1. Creator/owner can share via modal with checkboxes
-2. GET endpoint fetches company users, segregates by access
-3. PUT endpoint updates resource.users array
-4. For chats: auto-grant associated project access
-5. Display "Guest" badge for non-creators/non-owners
-
-## Common Workflows
-
-### Creating a New Space Type
-1. Add space definition to relevant controller (or use `spaceData.js` as reference)
-2. Ensure proper allocation schema in model
-3. Update calculator logic if new allocation patterns needed
-
-### Modifying Interview Logic
-1. Update prompts in `/prompts` directory
-2. Modify `controllers/interview.js` for orchestration changes
-3. Update `models/interview.js` for schema changes
-4. Adjust display logic in interview views
 
 ### Adding New Middleware
 1. Define in `middleware.js`

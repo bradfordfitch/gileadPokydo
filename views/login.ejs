@@ -25,9 +25,6 @@ main {
       <div class="invalid-feedback">Please enter a valid email address.</div>
     </div>
     <button type="submit" class="btn btn-success" id="continueBtn">Continue</button>
-    <button type="button" class="btn btn-link" id="triggerResetPasswordModal" data-toggle="modal" data-target="#resetPasswordModal">
-      Forgot Password?
-    </button>
   </form>
 
   <!-- Step 2: Password Entry (hidden initially) -->
@@ -56,96 +53,6 @@ main {
 </div>
 
 
-<!-- Reset Password Modal -->
-<div class="modal fade" id="resetPasswordModal">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-
-      <div class="modal-header" style="background-color: #88d8f5; color: white;">
-        <h2 class="modal-title">Reset Password</h2>
-      </div>
-
-      <form
-        id="resetPasswordForm"
-        class="needs-validation"
-        method="POST"
-        action='/request-reset'
-        novalidate>
-
-      <div class="modal-body">
-          <input type="email" name="email" class="form-control" id="email" placeholder="Email Address" required>
-          <div class="invalid-feedback" >Please enter a valid email address.</div>
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-        <button type="submit" class="btn btn-success">Send Reset Link</button>
-      </div>
-      </form>
-
-    </div>
-  </div>
-</div>
-
-<div class="modal fade" id="sessionModal">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header" style="background-color: #88d8f5; color: white;">
-        <h2 class="modal-title">Device Switch</h2>
-      </div>
-      <div class="modal-body">
-        <p>Another device is currently logged in. Do you want to log into your account on this device? Doing so will log out the other device.</p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary" id="confirmLogin">Log In</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Device Limit Modal -->
-<div class="modal fade" id="deviceLimitModal" tabindex="-1">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      <div class="modal-header" style="background-color: #88d8f5; color: white;">
-        <h5 class="modal-title">Device Limit Reached</h5>
-      </div>
-      <div class="modal-body">
-        <p>You have reached the maximum number of devices (3). Please select a device to remove:</p>
-
-        <!-- Device Selection -->
-        <div id="deviceList" class="mb-4">
-          <!-- Devices populated by JavaScript -->
-        </div>
-
-        <!-- Email Verification Section (hidden initially) -->
-        <div id="emailVerificationSection" style="display: none;">
-          <hr>
-          <h6>Email Verification Required</h6>
-          <p>We've sent a verification code to your email. Please enter it below:</p>
-          <div class="input-group mb-3">
-            <input type="text"
-                  class="form-control"
-                  id="verificationCodeInput"
-                  placeholder="6-digit code"
-                  maxlength="6">
-            <button class="btn btn-success" type="button" id="verifyCodeButton">
-              Verify & Login
-            </button>
-          </div>
-          <small class="text-muted">Check your email for the verification code.</small>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-
-<!-- Modal -->
 <script src="/scripts/login.js"></script>
 <script src="/js/validateForms.js"></script>
 </div>

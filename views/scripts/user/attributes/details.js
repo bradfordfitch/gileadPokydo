@@ -3,38 +3,6 @@ document.addEventListener("DOMContentLoaded", () => {
     toggleSpaceLinkButtons();
     setupFormSubmission();
 
-    // JavaScript to handle adding filenames to the hidden input and updating the carousel
-    document.querySelectorAll('.delete-icon').forEach(deleteButton => {
-        deleteButton.addEventListener('click', function() {
-            const filename = this.getAttribute('data-image-id');
-            addHiddenInputForDeleteImage(filename);
-
-            // Remove the carousel item from the DOM
-            const carouselItem = this.closest('.carousel-item');
-            carouselItem.remove();
-
-            // Re-evaluate active class for remaining items
-            const remainingItems = document.querySelectorAll('.carousel-item');
-            if (remainingItems.length > 0 && !document.querySelector('.carousel-item.active')) {
-                remainingItems[0].classList.add('active');
-            }
-
-            // Check if there are any carousel items left
-            if (remainingItems.length === 0) {
-                // Hide the carousel controls
-                document.querySelector('.carousel-control-prev').style.display = 'none';
-                document.querySelector('.carousel-control-next').style.display = 'none';
-            }
-        });
-    });
-
-    // Initial check to hide carousel controls if no items exist
-    const initialCarouselItems = document.querySelectorAll('.carousel-item');
-    if (initialCarouselItems.length === 0) {
-        document.querySelector('.carousel-control-prev').style.display = 'none';
-        document.querySelector('.carousel-control-next').style.display = 'none';
-    }
-
     document.querySelectorAll('.change-qty').forEach(button => {
         button.addEventListener('click', function() {
             const input = this.parentNode.querySelector('.qty-input');
@@ -93,11 +61,6 @@ function setupFormSubmission() {
             });
         }
 
-        // Ensure deleteImages are handled correctly before submission
-        const deleteImagesInputs = document.querySelectorAll('input[name="deleteImages[]"]');
-        deleteImagesInputs.forEach(input => {
-            input.name = 'deleteImages[]'; // Ensure the name is correct
-        });
     });
 }
 
@@ -232,15 +195,6 @@ function removeHiddenInputForSpace(spaceId) {
     if (input) {
         input.remove();
     }
-}
-
-function addHiddenInputForDeleteImage(filename) {
-    const form = document.getElementById("editAttributeForm");
-    const input = document.createElement('input');
-    input.type = 'hidden';
-    input.name = 'deleteImages[]';
-    input.value = filename;
-    form.appendChild(input);
 }
 
 const showAlert = (message, type, isLoading = false) => {

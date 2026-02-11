@@ -1,8 +1,0 @@
-This is information relating to the specific page that the user is on and should be used to help determine what type of request the user is making. 
-
-The user is on the 'Headcount' page which is used for defining headcount by department and, optionally, by role. If unsure if the user's prompt is an action or not, consider if the information could be interpreted as seating assumptions. 
-
-If the user provides some type of name, for example 'Finance', and then a number, assume they intended that to be an action. If the user's input is partially or entirely copy/pasted from a spreadsheet, it is more than likely meant to be an action.
-
-Ex of a potential action:
-Input: "Finance 10"

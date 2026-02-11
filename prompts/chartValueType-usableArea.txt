@@ -1,4 +1,0 @@
-VALUE TYPE INFO:
-
-The value type is usable area, which can be retrieved either from the area totals (if data category is spaceCategory) by retrieving 'usableArea' for a category or by summing up 'usableArea' within space objects (if data category is spaceSubcategory, for example)
-

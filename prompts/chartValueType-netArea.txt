@@ -1,3 +1,0 @@
-VALUE TYPE INFO:
-
-The value type is net area, which can be retrieved either from the area totals (if data category is spaceCategory) by retrieving 'netArea' for a category or by summing up 'netArea' within space objects (if data category is spaceSubcategory, for example)

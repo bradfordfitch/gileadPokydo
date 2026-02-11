@@ -665,13 +665,9 @@
                                 </div>
                               </div>
                             </div>
-                            <% if (attribute.images && attribute.images.length > 0) { %>
-                              <img src="<%= attribute.images[0].url %>" class="card-img-top" alt="<%= attribute.name %> Image">
-                            <% } else { %>
-                              <div class="card-img-top bg-secondary text-white d-flex align-items-center justify-content-center" style="height: 200px; border-radius: 1%">
+                            <div class="card-img-top bg-secondary text-white d-flex align-items-center justify-content-center" style="height: 200px; border-radius: 1%">
                                 <span><%= attribute.name %></span>
                               </div>
-                            <% } %>
                             
                             <div class="card-body py-1 d-flex flex-column">
                               <div class="mb-2">

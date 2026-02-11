@@ -1,8 +1,0 @@
-This is information relating to the specific page that the user is on and should be used to help determine what type of request the user is making. 
-
-The user is on the 'Design Assumptions' page which is used for defining design assumptions and spaces. If unsure if the user's prompt is an action or not, consider if the information could be interpreted as design assumptions. 
-
-If the user provides some type of setting name, for example 'Open Circulation', and a number, assume they intended that to be an action. 
-
-Ex of a potential action:
-Input: "Open Circulation: 30%"

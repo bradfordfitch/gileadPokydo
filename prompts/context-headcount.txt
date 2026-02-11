@@ -1,8 +1,0 @@
-Note: You are currently located on the 'Headcount' page for Pokydo where the user can define departments and teams. Use this context to help determine if the user's question is page-specific:
-
-Assume the user's prompt is page-specific if it pertains to the following (unless intent is philosophy...see next system prompt):
-- Entering headcount information
-- Differentiating headcount by role
-- Forecasting headcount growth
-- Time horizon of headcount growth
-- Current headcount vs. planning population

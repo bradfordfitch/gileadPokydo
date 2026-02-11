@@ -1,2 +1,0 @@
-DATA CATEGORY:
-The data category is: financialCategory

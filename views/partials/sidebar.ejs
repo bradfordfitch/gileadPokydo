@@ -33,17 +33,7 @@
                 </a>
             </li>
 
-            <li>
-                <a href="/poky/chats" class="nav-link ps-2 theNav text-white">
-                    <i class="bi bi-chat me-2"></i>Chats <span class="halfP">(Beta)</span>
-                </a>
-            </li>
-
             <hr class="my-2">
-
-            <button id="pokyButton" class="nav-link ps-2 theNav text-white align-items-end">
-                <i class="fa-regular fa-comments me-1 pb-1"></i>AI Helper
-            </button>
 
             <button id="whatsNewButton" class="nav-link ps-2 theNav text-white align-items-end text-start">
                 <i class="bi bi-plus-circle me-2 pb-1"></i>What's New
@@ -57,9 +47,6 @@
                 <i class="bi bi-life-preserver me-2"></i>Help Video
             </button>
 
-            <button id="reportBug" class="nav-link ps-2 theNav text-white align-items-end" data-bs-toggle="modal" data-bs-target="#reportIssueModal">
-                <i class="fa-regular fa-paper-plane me-2 pb-1"></i>Report Issue
-            </button>
             
         </ul>
         
@@ -85,7 +72,6 @@
                     <li><a class="dropdown-item" href="/admin/knowledge">Knowledge</a></li>      
                     <li><a class="dropdown-item" href="/admin/buglogs">Bug Logs</a></li>      
                     <li><a class="dropdown-item" href="/admin/blockedIPs">Blocked IP Addresses</a></li>      
-                    <li><a class="dropdown-item" href="/admin/interview">Interview</a></li>      
                 <% } %>
                 <li><a class="dropdown-item" href="/user/settings">Settings</a></li>
                 <li><hr class="dropdown-divider"></li>
@@ -96,29 +82,6 @@
     </div>
 </div>
 
-
-<!-- Report Issue Modal -->
-<div class="modal fade" id="reportIssueModal" tabindex="-1" aria-labelledby="reportIssueModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="reportIssueModalLabel">Report an Issue</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <form id="reportIssueForm">
-            <div class="mb-3">
-              <label for="issueDescription" class="form-label">Describe the issue</label>
-              <textarea class="form-control" maxlength="500" id="issueDescription" rows="3" placeholder="Enter a brief description of the issue..." required></textarea>
-            </div>
-            <div class="modal-footer">
-              <button type="submit" class="btn btn-primary">Submit</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-</div>
 
 <!-- What's New Modal -->
 <div class="modal fade" id="whatsNewModal" tabindex="-1" aria-labelledby="whatsNewModalLabel" aria-hidden="true">
@@ -159,7 +122,7 @@
             <div class="collapse" id="update6">
                 <ul>
                     <li><strong>Advanced Planning Methodology:</strong> Ability to allocate spaces by workpoint coverage targets.</li>
-                    <li><strong>Glossary:</strong> Added a glossary to the sidebar which provides definitions and explanations of key terms used throughout the application. It supports keyword search (just type a term) and semantic search (submit / hit enter a query) and it will do its best to find terms with similar meanings.</li>
+                    <li><strong>Glossary:</strong> Added a glossary to the sidebar which provides definitions and explanations of key terms used throughout the application. It supports keyword search - just type a term and hit enter.</li>
                 </ul>
             </div>    
         </div>
@@ -190,7 +153,7 @@
                                 id="glossaryMessageInput"
                             />
                             <button class="btn btn-primary" id="aiSearchBtn">
-                                <span id="searchBtnText">AI Search</span>
+                                <span id="searchBtnText">Search</span>
                                 <div class="spinner-grow spinner-grow-sm d-none" id="glossaryAiSpinner" role="status">
                                 <span class="visually-hidden">Loading...</span>
                                 </div>
@@ -273,7 +236,7 @@
         
     }
 
-    #helpButton, #reportBug, #pokyButton {
+    #helpButton {
         text-align: left; /* Aligns text to the left */
         display: flex; /* Makes the button's contents flex items */
         align-items: center; /* Vertically centers the items, optional */

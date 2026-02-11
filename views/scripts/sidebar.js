@@ -1,40 +1,3 @@
-const reportIssueModal = new bootstrap.Modal(document.getElementById('reportIssueModal'));
-
-document.getElementById('reportIssueForm').addEventListener('submit', function (event) {
-    event.preventDefault();
-
-    const issueDescription = document.getElementById('issueDescription').value;
-    const currentUrl = window.location.href;
-
-    // Prepare the payload
-    const payload = {
-        message: issueDescription,
-        currentUrl: currentUrl
-    };
-
-    // Use Fetch API to send the data to the backend
-    fetch('/report-issue', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            console.log('Issue reported successfully!');
-        } else {
-            console.log('There was an error reporting the issue: ' + data.error);
-        }
-    })
-    .catch(error => console.error('Error:', error));
-
-    // Close the modal
-    reportIssueModal.hide();
-    showAlert('Issue Submitted', 'primary')
-});
-
 // console.log("NAVBAR")
 document.addEventListener('DOMContentLoaded', function () {
     const navbar = document.querySelector('.navbar');
@@ -96,7 +59,6 @@ document.addEventListener('DOMContentLoaded', function () {
         '/contact': '/contact',
         '/user/assumptions': '/user/assumptions/presets',
         '/user/projects': '/user/projects',
-        '/poky': '/poky/chats',
     };
 
     // Get the current path
@@ -597,9 +559,6 @@ document.addEventListener('DOMContentLoaded', function() {
         glossarySearchInput.placeholder = "Search the knowledge base...";
     }
 
-    // Track whether a vector search is in progress
-    let vectorSearchInProgress = false;
-
     // Debounce function to prevent excessive API calls
     function debounce(func, wait) {
         let timeout;
@@ -638,7 +597,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 // No results found
                 searchResultsContainer.innerHTML = `
                     <div class="alert alert-info">
-                        No exact matches found. Try the "AI Search" button for semantic search.
+                        No matches found. Try different keywords.
                     </div>
                 `;
                 searchResultsContainer.classList.remove('d-none');
@@ -660,7 +619,7 @@ document.addEventListener('DOMContentLoaded', function() {
         searchResultsContainer.innerHTML = '';
         
         // Create header based on search type
-        const headerText = searchType === 'text' ? 'Search Results' : 'AI Semantic Search Results';
+        const headerText = 'Search Results';
         const header = document.createElement('h5');
         header.textContent = headerText;
         header.classList.add('mb-3');
@@ -706,81 +665,6 @@ document.addEventListener('DOMContentLoaded', function() {
         searchResultsContainer.classList.remove('d-none');
     }
 
-    // Properly fixed highlight function
-    
-
-    // Function to perform vector search
-    async function performVectorSearch(query) {
-        if (vectorSearchInProgress || !query || query.trim() === '') return;
-        
-        try {
-            // Update UI to show search in progress
-            vectorSearchInProgress = true;
-            
-            // Show spinner and disable the AI Search button
-            if (aiSearchButton) {
-                const btnText = aiSearchButton.querySelector('#searchBtnText') || aiSearchButton.querySelector('span');
-                const spinner = aiSearchButton.querySelector('.spinner-grow') || aiSearchButton.querySelector('#glossaryAiSpinner');
-                
-                if (btnText) btnText.classList.add('d-none');
-                if (spinner) spinner.classList.remove('d-none');
-                aiSearchButton.disabled = true;
-            }
-            
-            // Make the API call - include pageId if it exists
-            let requestBody = { query, includeChunks: true, limit: 10 };
-            if (typeof pageId !== 'undefined') {
-                requestBody.pageId = pageId;
-            }
-            
-            const response = await fetch('/api/knowledge/definitions/vector-search', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(requestBody)
-            });
-            
-            if (!response.ok) {
-                throw new Error(`Failed to fetch: ${response.status}`);
-            }
-            
-            const data = await response.json();
-            
-            if (data.results && data.results.length > 0) {
-                // Display vector search results
-                displaySearchResults(data.results, 'vector');
-            } else {
-                // No results found
-                searchResultsContainer.innerHTML = `
-                    <div class="alert alert-warning">
-                        No results found for semantic search either. Try different keywords.
-                    </div>
-                `;
-                searchResultsContainer.classList.remove('d-none');
-            }
-        } catch (error) {
-            console.error('Error during vector search:', error);
-            searchResultsContainer.innerHTML = `
-                <div class="alert alert-danger">
-                    Error during semantic search. Please try again later.
-                </div>
-            `;
-            searchResultsContainer.classList.remove('d-none');
-        } finally {
-            // Reset UI
-            vectorSearchInProgress = false;
-            
-            // Restore the AI Search button
-            if (aiSearchButton) {
-                const btnText = aiSearchButton.querySelector('#searchBtnText') || aiSearchButton.querySelector('span');
-                const spinner = aiSearchButton.querySelector('.spinner-grow') || aiSearchButton.querySelector('#glossaryAiSpinner');
-                
-                if (btnText) btnText.classList.remove('d-none');
-                if (spinner) spinner.classList.add('d-none');
-                aiSearchButton.disabled = false;
-            }
-        }
-    }
-
     // Set up event listeners for search
     if (glossarySearchInput) {
         // Listen for input changes for text search
@@ -793,22 +677,23 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
         
-        // Listen for Enter key for vector search
+        // Listen for Enter key for search
         glossarySearchInput.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' && !vectorSearchInProgress && this.value.trim() !== '') {
+            if (e.key === 'Enter' && this.value.trim() !== '') {
                 e.preventDefault();
-                performVectorSearch(this.value);
+                performTextSearch(this.value.trim());
             }
         });
     }
 
-    // Fix AI Search button click event
-    aiSearchButton.addEventListener('click', function() {
-        console.log("AI Search button clicked");
-        if (glossarySearchInput && glossarySearchInput.value.trim() !== '') {
-            performVectorSearch(glossarySearchInput.value.trim());
-        }
-    });
+    // Search button click event
+    if (aiSearchButton) {
+        aiSearchButton.addEventListener('click', function() {
+            if (glossarySearchInput && glossarySearchInput.value.trim() !== '') {
+                performTextSearch(glossarySearchInput.value.trim());
+            }
+        });
+    }
     
 });
 

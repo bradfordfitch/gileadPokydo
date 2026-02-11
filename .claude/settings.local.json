@@ -1,13 +1,23 @@
 {
   "permissions": {
     "allow": [
+      "Edit",
+      "Write",
+      "Bash(find:*)",
+      "Bash(node *)",
       "Bash(node --check:*)",
-      "Bash(ls:*)",
-      "Bash(grep:*)",
-      "Bash(npx stylelint:*)",
-      "Bash(node -c:*)"
-    ],
-    "deny": [],
-    "ask": []
+      "Bash(npm *)",
+      "Bash(wc *)",
+      "Bash(cd *)",
+      "Bash(cat *)",
+      "Bash(mkdir *)",
+      "Bash(ls *)",
+      "Bash(sed *)",
+      "Bash(grep *)",
+      "Bash(for fn in preventBlankInputs beginOperation endOperation updateLocalCategoryColors handleSpecialtySpaceSave updateOpenCircNumberInput updateScenarioSettings updateCollabComposition updateMeetingRoomsTable togglePrimaryUse updateInputEventListeners initializeQuantities sendBatchedEscalations fetchCategorySpaces createSpaceElement createTurnedOffSpaceElement updateCompositionWarnings sendBatchedToggles createNewCategoryCard rebuildExistingCategory populateCategoryWithSpaces)",
+      "Bash(do echo -n \"$fn: \")",
+      "Bash(done)",
+      "Bash(npx stylelint:*)"
+    ]
   }
 }

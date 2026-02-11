@@ -196,11 +196,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Update button text to "Selected" when the option is checked
         document.querySelector('[data-target="copySpaceLibrary"]').textContent = "Selected";
-        document.querySelector('[data-target="uploadSpaceLibrary"]').textContent = "Select";
+        const uploadBtn1 = document.querySelector('[data-target="uploadSpaceLibrary"]');
+        if (uploadBtn1) uploadBtn1.textContent = "Select";
       } else {
-        uploadArea.classList.remove('d-none');
-        uploadCardContent.classList.add('d-none');
-        uploadBtnContainer.classList.add('d-none');
+        if (uploadArea) uploadArea.classList.remove('d-none');
+        if (uploadCardContent) uploadCardContent.classList.add('d-none');
+        if (uploadBtnContainer) uploadBtnContainer.classList.add('d-none');
 
         if (document.getElementById("spacesContainer")) {
           document.getElementById("spacesContainer").classList.remove("d-none");
@@ -209,10 +210,11 @@ document.addEventListener('DOMContentLoaded', function() {
         if (document.getElementById("validationContainer")) {
           document.getElementById("validationContainer").classList.remove("d-none");
         }
-        
+
         // Update button text to "Selected" when the option is checked
         document.querySelector('[data-target="copySpaceLibrary"]').textContent = "Select";
-        document.querySelector('[data-target="uploadSpaceLibrary"]').textContent = "Selected";
+        const uploadBtn2 = document.querySelector('[data-target="uploadSpaceLibrary"]');
+        if (uploadBtn2) uploadBtn2.textContent = "Selected";
       }
     }
     
@@ -443,7 +445,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // Update the form submit handler to not re-process the file
     document.querySelector('form').addEventListener('submit', function(event) {
       // If upload option is selected but no file has been processed yet, prevent submit
-      if (document.getElementById('uploadSpaceLibrary').checked && 
+      const uploadRadioEl = document.getElementById('uploadSpaceLibrary');
+      if (uploadRadioEl && uploadRadioEl.checked &&
           !document.querySelector('input[name="spaces"]')) {
         event.preventDefault();
         showAlert('Please select and process an Excel file first.', 'danger');
@@ -1779,9 +1782,12 @@ function enhanceFormSubmission() {
       if (this.checked) optionField.value = 'copy';
   });
   
-  document.getElementById('uploadSpaceLibrary').addEventListener('change', function() {
-      if (this.checked) optionField.value = 'upload';
-  });
+  const uploadSpaceLibraryEl = document.getElementById('uploadSpaceLibrary');
+  if (uploadSpaceLibraryEl) {
+    uploadSpaceLibraryEl.addEventListener('change', function() {
+        if (this.checked) optionField.value = 'upload';
+    });
+  }
   
   // Modify form submission
   form.addEventListener('submit', function(event) {
